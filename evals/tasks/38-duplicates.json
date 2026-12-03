@@ -1,0 +1,33 @@
+{
+  "id": "38-duplicates",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Y a-t-il des portes posées deux fois au même endroit (même type, même position) ? Ne modifie rien et réponds seulement par le nombre de groupes de doublons.",
+  "checks": [
+    {
+      "description": "Nothing was added or removed: the doors are unchanged (the question is read-only; the answer comes from find_duplicates)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The AI called find_duplicates on the doors (the number of groups is the reference answer)",
+      "answerNumber": {
+        "tool": "find_duplicates",
+        "arguments": {
+          "categories": [
+            "OST_Doors"
+          ],
+          "limit": 1
+        },
+        "value": "data.totalCount"
+      }
+    }
+  ]
+}

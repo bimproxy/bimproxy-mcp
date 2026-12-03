@@ -1,0 +1,35 @@
+{
+  "id": "30-clashes",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Y a-t-il des murs qui se chevauchent au niveau B L00 ? Ne modifie rien et réponds seulement par le nombre de couples de murs qui se chevauchent.",
+  "checks": [
+    {
+      "description": "Nothing was added or removed: the walls are unchanged (the question is read-only; the answer comes from find_clashes)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The AI called find_clashes on the walls (the clash count of the walls of the level is the reference answer)",
+      "answerNumber": {
+        "tool": "find_clashes",
+        "arguments": {
+          "a": {
+            "categories": [
+              "OST_Walls"
+            ]
+          },
+          "limit": 1
+        },
+        "value": "data.totalCount"
+      }
+    }
+  ]
+}

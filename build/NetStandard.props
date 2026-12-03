@@ -1,0 +1,11 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project>
+
+  <!-- Imported by Revit-independent libraries that must load in every Revit version (net48 and .NET). -->
+
+  <ItemGroup>
+    <PackageReference Include="PolySharp" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

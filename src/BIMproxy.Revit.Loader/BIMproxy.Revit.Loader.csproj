@@ -1,0 +1,14 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\build\Revit.props" />
+
+  <PropertyGroup>
+    <RootNamespace>BIMproxy.Revit.Loader</RootNamespace>
+    <AssemblyName>BIMproxy.Revit.Loader</AssemblyName>
+    <UseWPF>false</UseWPF>
+    <Description>Entry point declared in the .addin manifest. Loads the BIMproxy add-in in its own AssemblyLoadContext (Revit 2025+) so its dependencies never conflict with Revit or other add-ins. No dependency besides the Revit API.</Description>
+  </PropertyGroup>
+
+</Project>

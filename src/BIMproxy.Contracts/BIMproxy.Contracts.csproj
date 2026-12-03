@@ -1,0 +1,21 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\build\NetStandard.props" />
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>BIMproxy.Contracts</RootNamespace>
+    <Description>Versioned DTOs, tool contracts and IPC messages shared by every BIMproxy component. No Revit dependency.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BIMproxy.Contracts.Tests" />
+  </ItemGroup>
+
+</Project>

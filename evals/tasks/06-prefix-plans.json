@@ -1,0 +1,39 @@
+{
+  "id": "06-prefix-plans",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Ajoute le préfixe « AR_ » au début du nom de tous les plans d'étage.",
+  "checks": [
+    {
+      "description": "Every floor plan starts with AR_",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "FloorPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "notStartsWith": "AR_"
+      },
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "Three floor plans renamed",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "FloorPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "startsWith": "AR_"
+      },
+      "expect": {
+        "min": 3
+      }
+    }
+  ]
+}

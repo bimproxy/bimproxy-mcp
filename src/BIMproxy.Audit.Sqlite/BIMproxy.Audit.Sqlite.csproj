@@ -1,0 +1,25 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\build\NetStandard.props" />
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>BIMproxy.Audit.Sqlite</RootNamespace>
+    <Description>Persistent, append-only SQLite audit journal with hash chain verification and JSON Lines export.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BIMproxy.Core\BIMproxy.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BIMproxy.Audit.Sqlite.Tests" />
+  </ItemGroup>
+
+</Project>

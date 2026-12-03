@@ -1,0 +1,27 @@
+{
+  "id": "07-renumber-doors",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Renumérote les portes de la maquette : leurs identifiants (marques) doivent devenir P01, P02, P03 et P04.",
+  "checks": [
+    {
+      "description": "The 4 doors are marked P01 to P04",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_MARK",
+            "op": "startsWith",
+            "value": "P0"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 4
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "33-duct",
+  "model": "BIMproxy-Test-MEP.rvt",
+  "prompt": "Trace une gaine rectangulaire 400x200 de (0,0) à (10,0) puis (10,5) à 3 m de haut au niveau 0 avec un coude.",
+  "checks": [
+    {
+      "description": "Two ducts were created (one per segment of the polyline)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_DuctCurves"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    },
+    {
+      "description": "One elbow fitting joins them",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_DuctFitting"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

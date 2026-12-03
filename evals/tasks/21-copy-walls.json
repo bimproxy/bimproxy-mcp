@@ -1,0 +1,22 @@
+{
+  "id": "21-copy-walls",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Copie trois fois les murs du niveau B L00 vers le nord, tous les 15 m.",
+  "checks": [
+    {
+      "description": "18 walls added (6 walls of B L00 copied 3 times)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "fields": [],
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaEquals": 18
+      }
+    }
+  ]
+}

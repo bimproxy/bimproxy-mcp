@@ -1,0 +1,19 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Black-box integration tests against a real Revit 2027 running the deployed Debug add-in and a test model
+    (scripts/test.ps1 -Integration). They drive the real BIMproxy.Server over stdio with an MCP client.
+    Skipped unless BIMPROXY_INTEGRATION=1. See docs/adr/0011-revit-integration-tests.md.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BIMproxy.Server\BIMproxy.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
+
+</Project>

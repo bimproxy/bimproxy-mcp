@@ -1,0 +1,33 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\build\Revit.props" />
+
+  <PropertyGroup>
+    <RootNamespace>BIMproxy.Revit</RootNamespace>
+    <AssemblyName>BIMproxy.Revit</AssemblyName>
+    <Description>BIMproxy Revit add-in: IPC host, single ExternalEvent execution queue, tool handlers, change tracking.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BIMproxy.Contracts\BIMproxy.Contracts.csproj" />
+    <ProjectReference Include="..\BIMproxy.Core\BIMproxy.Core.csproj" />
+    <ProjectReference Include="..\BIMproxy.Audit.Sqlite\BIMproxy.Audit.Sqlite.csproj" />
+    <ProjectReference Include="..\BIMproxy.Transport\BIMproxy.Transport.csproj" />
+    <ProjectReference Include="..\BIMproxy.Revit.UI\BIMproxy.Revit.UI.csproj" />
+    <!-- The loader is deployed next to the add-in but never referenced at run time (ribbon command path only). -->
+    <ProjectReference Include="..\BIMproxy.Revit.Loader\BIMproxy.Revit.Loader.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\packaging\BIMproxy.addin" Link="BIMproxy.addin" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Naming\Labels\*.json" />
+  </ItemGroup>
+
+</Project>

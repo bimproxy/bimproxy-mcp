@@ -1,0 +1,20 @@
+{
+  "id": "10-floor",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une dalle rectangulaire de 10 m sur 6 m sur le niveau B Roof, avec son coin bas-gauche au point (30, 40).",
+  "checks": [
+    {
+      "description": "One floor added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

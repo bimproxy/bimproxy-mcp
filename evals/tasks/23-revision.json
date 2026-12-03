@@ -1,0 +1,33 @@
+{
+  "id": "23-revision",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une révision 'Indice B - mise à jour' et ajoute-la à toutes les feuilles.",
+  "checks": [
+    {
+      "description": "One revision added",
+      "tool": "list_revisions",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The new revision carries the requested description",
+      "tool": "list_revisions",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "description",
+        "equals": "Indice B - mise à jour"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

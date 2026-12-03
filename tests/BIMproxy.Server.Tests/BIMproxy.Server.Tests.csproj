@@ -1,0 +1,28 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BIMproxy.Server\BIMproxy.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
+
+  <!-- Expert mode tests compile scripts against the Revit API reference assemblies (no Revit needed). Year 2027 only: its reference
+       assemblies match the net10 framework of the test host. -->
+  <ItemGroup Condition="'$(BimproxyRevitYear)' == '27'">
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" GeneratePathProperty="true" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" GeneratePathProperty="true" ExcludeAssets="runtime" PrivateAssets="all" />
+    <AssemblyMetadata Include="RevitApiReferenceDirectory" Value="$(PkgNice3point_Revit_Api_RevitAPI)/ref/net10.0-windows7.0" />
+    <AssemblyMetadata Include="RevitApiUiReferenceDirectory" Value="$(PkgNice3point_Revit_Api_RevitAPIUI)/ref/net10.0-windows7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every test starts real server processes with sub-second timeouts: at most 4 test classes at once, so a
+         loaded PC (Revit, Claude Desktop, the other test assemblies) cannot starve them into false failures. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

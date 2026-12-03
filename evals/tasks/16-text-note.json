@@ -1,0 +1,20 @@
+{
+  "id": "16-text-note",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Ajoute une note de texte « À vérifier » dans le plan d'étage B L00, près du point (2, 2).",
+  "checks": [
+    {
+      "description": "One text note added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_TextNotes"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

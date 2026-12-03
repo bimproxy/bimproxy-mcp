@@ -1,0 +1,45 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project>
+
+  <!--
+    Imported by projects that reference the Revit API (BIMproxy.Revit.Loader, BIMproxy.Revit, BIMproxy.Revit.UI).
+    The Revit year comes from the build configuration (Debug.R27, Release.R24, ...).
+    Target frameworks are dictated by Revit itself (docs/adr/0001-target-frameworks.md):
+      R24 -> net48, R25/R26 -> net8.0-windows, R27 -> net10.0-windows (verified on Revit 2027.4 runtimeconfig files).
+  -->
+
+  <PropertyGroup>
+    <TargetFramework Condition="'$(BimproxyRevitYear)' == '24'">net48</TargetFramework>
+    <TargetFramework Condition="'$(BimproxyRevitYear)' == '25' or '$(BimproxyRevitYear)' == '26'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(BimproxyRevitYear)' == '27'">net10.0-windows</TargetFramework>
+    <BimproxyRevitVersion>20$(BimproxyRevitYear)</BimproxyRevitVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <!--
+    Version symbols. They may ONLY be used inside a Compatibility/ folder (docs/adr/0014-revit-compatibility-layer.md).
+  -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);REVIT$(BimproxyRevitVersion)</DefineConstants>
+    <DefineConstants Condition="$(BimproxyRevitYear) &gt;= 24">$(DefineConstants);REVIT2024_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(BimproxyRevitYear) &gt;= 25">$(DefineConstants);REVIT2025_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(BimproxyRevitYear) &gt;= 26">$(DefineConstants);REVIT2026_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(BimproxyRevitYear) &gt;= 27">$(DefineConstants);REVIT2027_OR_GREATER</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Reference assemblies only: Revit provides the real DLLs at run time. -->
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="PolySharp" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

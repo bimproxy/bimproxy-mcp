@@ -1,0 +1,19 @@
+{
+  "id": "04-door-schedule",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une nomenclature des portes avec les colonnes identifiant, type, largeur et hauteur.",
+  "checks": [
+    {
+      "description": "A schedule was added",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "Schedule",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

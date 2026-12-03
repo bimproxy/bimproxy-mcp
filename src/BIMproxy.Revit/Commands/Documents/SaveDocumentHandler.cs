@@ -1,0 +1,292 @@
+// Copyright 2026 The BIMproxy Authors
+// SPDX-License-Identifier: Apache-2.0
+
+using System;
+using System.IO;
+using System.Text.Json.Serialization.Metadata;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using BIMproxy.Contracts.Privacy;
+using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Serialization;
+using BIMproxy.Contracts.Tools;
+using BIMproxy.Contracts.Tools.Documents;
+using BIMproxy.Core.Content;
+using BIMproxy.Core.Documents;
+using BIMproxy.Core.Errors;
+using BIMproxy.Core.Settings;
+using BIMproxy.Revit.Documents;
+using BIMproxy.Revit.Execution;
+using BIMproxy.Revit.Tools;
+
+namespace BIMproxy.Revit.Commands.Documents;
+
+/// <summary>
+/// Handler for <c>save_document</c> (toolset documents, risk Write, destructive hint): <c>save</c> writes the document to its own
+/// file, <c>save_as</c> writes it under a new name in an allowed folder. It does not derive from the write pipeline: Revit refuses
+/// to save while a transaction group is open, and nothing here changes the model. The safety rules are those of
+/// <see cref="DocumentSessionRules"/>; confirmation is always required (same policy and error as the pipeline).
+/// </summary>
+public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, WriteResult<SaveDocumentResult>>
+{
+    private readonly ModelTextFactory _text;
+
+    /// <summary>Initializes a new instance.</summary>
+    /// <param name="services">Shared handler services.</param>
+    /// <param name="text">Model text factory.</param>
+    public SaveDocumentHandler(ToolHandlerServices services, ModelTextFactory text)
+        : base(services)
+    {
+        _text = text ?? throw new ArgumentNullException(nameof(text));
+    }
+
+    /// <inheritdoc />
+    public override ToolDescriptor Descriptor => DocumentFileTools.SaveDocument;
+
+    /// <inheritdoc />
+    protected override JsonTypeInfo<SaveDocumentRequest> RequestTypeInfo => ContractsJsonContext.Default.SaveDocumentRequest;
+
+    /// <inheritdoc />
+    protected override JsonTypeInfo<ToolResponse<WriteResult<SaveDocumentResult>>> ResponseTypeInfo =>
+        ContractsJsonContext.Default.ToolResponseWriteResultSaveDocumentResult;
+
+    /// <inheritdoc />
+    protected override WriteResult<SaveDocumentResult> Execute(ToolCall<SaveDocumentRequest> toolCall)
+    {
+        SaveDocumentRequest request = toolCall.Request;
+        Document document = toolCall.Document.Document;
+        if (document.IsLinked)
+        {
+            throw new BimproxyException(ErrorCodes.DocumentReadOnly, "A linked Revit document cannot be saved.", "Target the host document instead.");
+        }
+
+        var facts = new DocumentSaveFacts(
+            document.IsModelInCloud,
+            document.IsReadOnly,
+            !string.IsNullOrEmpty(document.PathName),
+            document.IsWorkshared,
+            document.IsDetached,
+            PathIsCentralModel(document));
+
+        return request.Mode switch
+        {
+            SaveModes.Save => Save(toolCall, document, facts),
+            SaveModes.SaveAs => SaveAs(toolCall, document, facts),
+            _ => throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown mode.", "Use 'save' or 'save_as'."),
+        };
+    }
+
+    private WriteResult<SaveDocumentResult> Save(ToolCall<SaveDocumentRequest> toolCall, Document document, DocumentSaveFacts facts)
+    {
+        SaveDocumentRequest request = toolCall.Request;
+        DocumentSessionRules.EnsureCanSave(facts);
+        string id = toolCall.Document.Id;
+        if (!document.IsModified)
+        {
+            toolCall.Warn("nothing_to_save", "The document has no unsaved changes: the file was not written.");
+            return DocumentFileSupport.Result(
+                new SaveDocumentResult(SaveModes.Save, false, id, null, null, null, false),
+                request.DryRun,
+                "Nothing to save: no unsaved changes.");
+        }
+
+        bool upgrades = IsSavedByOlderRevit(document.PathName);
+        string summary = upgrades
+            ? "Save the document to its file. The file was saved by an older Revit: it is upgraded to this Revit version and the older Revit can no longer open it."
+            : "Save the document to its file.";
+        if (upgrades)
+        {
+            toolCall.Warn("file_upgraded", "The file on disk was saved by an older Revit: saving upgrades it to this Revit version; the older Revit can no longer open it.");
+        }
+
+        if (request.DryRun)
+        {
+            return DocumentFileSupport.Result(new SaveDocumentResult(SaveModes.Save, false, id, null, null, null, false), true, summary);
+        }
+
+        toolCall.SetApprovalDecision(DocumentFileSupport.RequireConfirmation(Services, Descriptor, toolCall.CallId, request.Confirm, summary));
+        using var dialogWatch = new CallDialogWatch(toolCall.Application, Services.Dialogs?.BeginCall(toolCall.CallId, toolCall.ToolName, toolCall.Egress));
+        try
+        {
+            // Document.Save: since Revit 2012 or earlier, no variant for 2024 to 2027.
+            document.Save();
+        }
+        catch (Exception ex) when (RevitRefusal.Is(ex))
+        {
+            throw new BimproxyException(
+                ErrorCodes.RevitFailure,
+                "Revit could not save the document: " + DocumentFileSupport.HidePaths(ex.Message, document.PathName),
+                "Check that the file is not locked and that the disk has room, then ask the user.");
+        }
+
+        long? size = SizeOf(document.PathName);
+        if (dialogWatch.DialogShown)
+        {
+            toolCall.Warn("dialog_shown", "Revit showed a dialog while saving; it was left for the user.");
+        }
+
+        return DocumentFileSupport.Result(new SaveDocumentResult(SaveModes.Save, true, DocumentResolver.GetId(document), null, null, size, false), false, summary);
+    }
+
+    private WriteResult<SaveDocumentResult> SaveAs(ToolCall<SaveDocumentRequest> toolCall, Document document, DocumentSaveFacts facts)
+    {
+        SaveDocumentRequest request = toolCall.Request;
+        DocumentSessionRules.EnsureCanSaveAs(facts);
+        if (string.IsNullOrWhiteSpace(request.Folder))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'folder' is required for save_as.",
+                "Pass the alias of a folder the user allowed with writing (see list_export_settings), a 'fileName' and optionally a 'subfolder'.");
+        }
+
+        string fileName = DocumentSessionRules.NormalizeModelFileName(request.FileName);
+        AllowedFolders folders = DocumentFileSupport.Folders(Services);
+        string root = folders.Resolve(request.Folder, null, requireWrite: true);
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true);
+        if (!Directory.Exists(root))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The folder does not exist on disk.",
+                "Check the folder in the BIMproxy settings.");
+        }
+
+        string relativeTarget = string.IsNullOrWhiteSpace(request.Subfolder) ? fileName : request.Subfolder!.Trim().TrimEnd('/', '\\') + "/" + fileName;
+        string target = folders.Resolve(request.Folder, relativeTarget, requireWrite: true);
+        if (DocumentFileSupport.SamePath(target, document.PathName))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The target is the file of this document.",
+                "Use mode 'save' to save the document to its own file, or choose another file name.");
+        }
+
+        if (DocumentFileSupport.IsFileOpen(toolCall.Application, target))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "A document with that file name is open in Revit: it cannot be replaced.",
+                "Choose another file name.");
+        }
+
+        bool exists = File.Exists(target);
+        if (Directory.Exists(target))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A folder has that name.", "Choose another file name.");
+        }
+
+        if (exists && request.Overwrite != true)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "A file of that name already exists in the folder: nothing was written.",
+                "Choose another 'fileName', or pass 'overwrite': true (it also needs the user's confirmation) to replace it.");
+        }
+
+        AllowedPath? relative = folders.ToRelative(target);
+        string relativePath = relative?.RelativePath ?? fileName;
+        const string Summary = "Save the document under a new name; the open document moves to the new file.";
+        if (request.DryRun)
+        {
+            return DocumentFileSupport.Result(
+                new SaveDocumentResult(SaveModes.SaveAs, false, toolCall.Document.Id, request.Folder, _text.Create(relativePath, DataClass.Technical), null, exists),
+                true,
+                Summary);
+        }
+
+        toolCall.SetApprovalDecision(DocumentFileSupport.RequireConfirmation(
+            Services,
+            Descriptor,
+            toolCall.CallId,
+            request.Confirm,
+            exists ? "Save the document under a new name, replacing an existing file; the open document moves to the new file." : Summary));
+
+        _ = Directory.CreateDirectory(directory);
+        using var dialogWatch = new CallDialogWatch(toolCall.Application, Services.Dialogs?.BeginCall(toolCall.CallId, toolCall.ToolName, toolCall.Egress));
+        try
+        {
+            // Document.SaveAs(string, SaveAsOptions) and SaveAsOptions.OverwriteExistingFile: since Revit 2012.
+            document.SaveAs(target, new SaveAsOptions { OverwriteExistingFile = exists });
+        }
+        catch (Exception ex) when (RevitRefusal.Is(ex))
+        {
+            throw new BimproxyException(
+                ErrorCodes.RevitFailure,
+                "Revit could not save the document under the new name: " + DocumentFileSupport.HidePaths(ex.Message, target, document.PathName),
+                "Check that the folder is writable and the disk has room, then ask the user.");
+        }
+
+        if (dialogWatch.DialogShown)
+        {
+            toolCall.Warn("dialog_shown", "Revit showed a dialog while saving; it was left for the user.");
+        }
+
+        toolCall.Warn(
+            "document_moved",
+            "The open document now points to the new file and its documentId changed with the path: use the returned documentId from now on. Undo records and modelVersion tokens of earlier calls on the old documentId no longer apply.");
+        return DocumentFileSupport.Result(
+            new SaveDocumentResult(SaveModes.SaveAs, true, DocumentResolver.GetId(document), request.Folder, _text.Create(relativePath, DataClass.Technical), SizeOf(target), exists),
+            false,
+            Summary);
+    }
+
+    /// <inheritdoc />
+    protected override ResolvedDocument ResolveAfterExecute(UIApplication app, ResolvedDocument document)
+    {
+        // Save as changes the path and title, so the documentId: the envelope must describe the document under its new id.
+        string current = DocumentResolver.GetId(document.Document);
+        return string.Equals(current, document.Id, StringComparison.Ordinal) ? document : Services.Documents.Resolve(app, current);
+    }
+
+    private static bool PathIsCentralModel(Document document)
+    {
+        if (!document.IsDetached || string.IsNullOrEmpty(document.PathName))
+        {
+            return false;
+        }
+
+        try
+        {
+            // Document.GetWorksharingCentralModelPath: since Revit 2013; ModelPathUtils.ConvertModelPathToUserVisiblePath: 2012.
+            using ModelPath? central = document.GetWorksharingCentralModelPath();
+            return central is not null
+                && DocumentFileSupport.SamePath(ModelPathUtils.ConvertModelPathToUserVisiblePath(central), document.PathName);
+        }
+        catch (Exception ex) when (RevitRefusal.Is(ex))
+        {
+            return false;
+        }
+    }
+
+    private static bool IsSavedByOlderRevit(string path)
+    {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            // BasicFileInfo.Extract / IsSavedInCurrentVersion: since Revit 2013 (it reads the file header only).
+            using BasicFileInfo info = BasicFileInfo.Extract(path);
+            return !info.IsSavedInCurrentVersion && !info.IsSavedInLaterVersion;
+        }
+        catch (Exception ex) when (RevitRefusal.Is(ex) || ex is IOException)
+        {
+            return false;
+        }
+    }
+
+    private static long? SizeOf(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? new FileInfo(path).Length : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+}

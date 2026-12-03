@@ -1,0 +1,9 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BIMproxy.Audit.Sqlite\BIMproxy.Audit.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

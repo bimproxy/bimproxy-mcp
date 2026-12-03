@@ -1,0 +1,33 @@
+{
+  "id": "01-create-level",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un nouveau niveau nommé « B L02 » à 3,20 m au-dessus du niveau B L01.",
+  "checks": [
+    {
+      "description": "A level named B L02 exists",
+      "tool": "list_levels",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "B L02"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Exactly one level was added",
+      "tool": "list_levels",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

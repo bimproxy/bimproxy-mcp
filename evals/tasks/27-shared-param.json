@@ -1,0 +1,47 @@
+{
+  "id": "27-shared-param",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Ajoute un paramètre d'occurrence texte 'Code CCTP' aux murs et aux portes.",
+  "folders": [
+    {
+      "alias": "params",
+      "write": true
+    }
+  ],
+  "checks": [
+    {
+      "description": "A 'Code CCTP' instance parameter exists (the eval runner gives the AI the allowed folder 'params')",
+      "tool": "list_parameter_definitions",
+      "arguments": {
+        "kind": "project",
+        "nameContains": "Code CCTP",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "scope",
+        "equals": "instance"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "It is bound to the doors as well as to the walls (the categories field lists OST_Walls and OST_Doors)",
+      "tool": "list_parameter_definitions",
+      "arguments": {
+        "kind": "project",
+        "nameContains": "Code CCTP",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "categories.builtIn",
+        "contains": "OST_Doors"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

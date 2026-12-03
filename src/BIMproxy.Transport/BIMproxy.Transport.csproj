@@ -1,0 +1,36 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\build\NetStandard.props" />
+
+  <PropertyGroup>
+    <!--
+      net48 (Revit 2024 add-in) and net8.0-windows (server, Revit 2025+ add-ins) instead of netstandard2.0:
+      creating a named pipe with an explicit ACL needs platform APIs that differ between the two runtimes.
+      See docs/adr/0004-ipc-transport.md.
+    -->
+    <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
+    <RootNamespace>BIMproxy.Transport</RootNamespace>
+    <Description>Secure local transport: per-user named pipe with ACL, session token, length-prefixed JSON-RPC 2.0.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BIMproxy.Contracts\BIMproxy.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net48'" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Condition="'$(TargetFramework)' == 'net48'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BIMproxy.Transport.Tests" />
+  </ItemGroup>
+
+</Project>

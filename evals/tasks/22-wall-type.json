@@ -1,0 +1,51 @@
+{
+  "id": "22-wall-type",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un type de mur 'Test 250 mm' à partir de 'Générique - 200 mm' et applique-le aux murs du niveau B L00.",
+  "checks": [
+    {
+      "description": "A wall type named Test 250 mm exists",
+      "tool": "list_types",
+      "arguments": {
+        "category": "OST_Walls",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "Test 250 mm"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The 6 walls of B L00 use it",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "Test 250 mm"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 6
+      }
+    },
+    {
+      "description": "Walls of other levels keep their type",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "Test 250 mm"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "max": 6
+      }
+    }
+  ]
+}

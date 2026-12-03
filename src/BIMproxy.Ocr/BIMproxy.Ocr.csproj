@@ -1,0 +1,21 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Local OCR helper of the vision tools (docs/adr/0019-vision.md). Runs as a separate process so that the Windows
+    Runtime never loads into Revit. Input: one image path. Output: recognised lines with boxes, as JSON on stdout.
+    No network, no model data other than the image.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>BIMproxy.Ocr</RootNamespace>
+    <AssemblyName>BIMproxy.Ocr</AssemblyName>
+    <Description>BIMproxy local OCR helper: reads the text of a captured image offline with Windows.Media.Ocr.</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+</Project>

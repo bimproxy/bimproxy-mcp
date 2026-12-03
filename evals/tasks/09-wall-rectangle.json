@@ -1,0 +1,20 @@
+{
+  "id": "09-wall-rectangle",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Sur le niveau B Roof, dessine 4 murs formant un rectangle de 8 m sur 5 m dont le coin bas-gauche est au point (30, 30).",
+  "checks": [
+    {
+      "description": "Four walls added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 4
+      }
+    }
+  ]
+}

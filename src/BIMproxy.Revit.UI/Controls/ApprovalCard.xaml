@@ -1,0 +1,84 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Controls.ApprovalCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             Focusable="True"
+             AutomationProperties.LiveSetting="Assertive"
+             PreviewKeyDown="OnCardPreviewKeyDown">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+    <controls:StringToVisibilityConverter x:Key="StringToVis" />
+    <controls:NullToVisibilityConverter x:Key="NullToVis" />
+  </UserControl.Resources>
+
+  <Border Style="{StaticResource Bn.WarnCard}">
+    <StackPanel>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:VectorIcon Grid.Column="0"
+                             Width="{StaticResource Bn.Size.Icon20}"
+                             Height="{StaticResource Bn.Size.Icon20}"
+                             Margin="{StaticResource Bn.Margin.Right12}"
+                             IconKey="Icon.ExclamationCircle"
+                             Tone="Warn"
+                             VerticalAlignment="Top" />
+
+        <StackPanel Grid.Column="1">
+          <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                     Style="{StaticResource Bn.Text.BodyStrong}"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Summary, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                     Style="{StaticResource Bn.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     Margin="{StaticResource Bn.Margin.Top4}" />
+          <TextBlock Text="{Binding Meta, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                     Style="{StaticResource Bn.Text.Caption}"
+                     TextWrapping="Wrap"
+                     Margin="{StaticResource Bn.Margin.Top4}"
+                     Visibility="{Binding Meta, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource StringToVis}}" />
+          <!-- A script (expert mode): the code is readable here before deciding; Revit stays free meanwhile -->
+          <Button Content="{Binding ToggleCodeLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                  Style="{StaticResource Bn.Button.Link}"
+                  HorizontalAlignment="Left"
+                  Margin="{StaticResource Bn.Margin.Top4}"
+                  Click="OnToggleCodeClick"
+                  Visibility="{Binding Code, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource StringToVis}}"
+                  AutomationProperties.Name="{Binding ToggleCodeLabel, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+          <TextBox Style="{StaticResource Bn.JsonViewer}"
+                   Text="{Binding Code, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                   TextWrapping="NoWrap"
+                   MaxHeight="260"
+                   Margin="{StaticResource Bn.Margin.Top8}"
+                   Visibility="{Binding IsCodeVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+      </Grid>
+
+      <StackPanel Orientation="Horizontal"
+                  HorizontalAlignment="Right"
+                  Margin="{StaticResource Bn.Margin.Top12}"
+                  Visibility="{Binding HasDecisionButtons, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+        <Button Content="{Binding DetailsLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Style="{StaticResource Bn.Button.Link}"
+                Command="{Binding DetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Visibility="{Binding DetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource NullToVis}}"
+                AutomationProperties.Name="{Binding DetailsLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Margin="{StaticResource Bn.Margin.Right8}" />
+        <Button Content="{Binding DeclineLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Style="{StaticResource Bn.Button.Secondary}"
+                Command="{Binding DeclineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                AutomationProperties.Name="{Binding DeclineLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Margin="{StaticResource Bn.Margin.Right8}" />
+        <Button Content="{Binding ApproveLabel, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Style="{StaticResource Bn.Button.Primary}"
+                Command="{Binding ApproveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                AutomationProperties.Name="{Binding ApproveLabel, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

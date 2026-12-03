@@ -1,0 +1,31 @@
+{
+  "id": "29-room-finishes",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Donne la surface de murs à peindre par pièce au niveau B L00.",
+  "checks": [
+    {
+      "description": "The finishes estimate holds at least one room (the answer must mention each room and its wall area; checked by hand)",
+      "tool": "compute_room_finishes",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 1
+      }
+    },
+    {
+      "description": "Nothing was added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

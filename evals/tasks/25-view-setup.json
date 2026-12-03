@@ -1,0 +1,23 @@
+{
+  "id": "25-view-setup",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Mets la vue en plan B L01 au 1:50, niveau de détail fin, et masque le mobilier.",
+  "checks": [
+    {
+      "description": "One more floor plan is at scale 1:50 (B L01); detail level fine and furniture hidden in B L01 are checked by hand because checks cannot name a view id",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "FloorPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "scale",
+        "equals": "50"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

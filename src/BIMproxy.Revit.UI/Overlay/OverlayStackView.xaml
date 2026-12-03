@@ -1,0 +1,131 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Overlay.OverlayStackView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             Width="{StaticResource Bn.Width.Overlay}"
+             Focusable="False">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+    <controls:BoolToVisibilityConverter x:Key="NotToVis" Invert="True" />
+  </UserControl.Resources>
+
+  <StackPanel>
+    <!-- The pill: one at a time -->
+    <Border x:Name="Pill"
+            Style="{StaticResource Bn.Card}"
+            CornerRadius="{StaticResource Bn.Radius.Overlay}"
+            Padding="0"
+            Visibility="{Binding HasPill, Converter={StaticResource BoolToVis}}"
+            AutomationProperties.LiveSetting="Polite"
+            MouseEnter="OnPillMouseEnter"
+            MouseLeave="OnPillMouseLeave">
+     <Grid>
+      <Grid Margin="14,10,10,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Icon of a finished pill; while working the thin progress line at the bottom replaces it (no spinner) -->
+        <Grid Grid.Column="0"
+              Width="{StaticResource Bn.Size.Icon20}"
+              Height="{StaticResource Bn.Size.Icon20}"
+              Margin="{StaticResource Bn.Margin.Right12}"
+              VerticalAlignment="Center"
+              Visibility="{Binding IsWorking, Converter={StaticResource NotToVis}}">
+          <controls:VectorIcon IconKey="{Binding PillIconKey}"
+                               Tone="{Binding PillTone}" />
+        </Grid>
+
+        <TextBlock Grid.Column="1"
+                   Text="{Binding PillLabel}"
+                   Style="{StaticResource Bn.Text.Body}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+
+        <Button Grid.Column="2"
+                Content="{Binding PillActionLabel}"
+                Command="{Binding PillActionCommand}"
+                Style="{StaticResource Bn.Button.Link}"
+                Margin="{StaticResource Bn.Margin.Left8}"
+                Visibility="{Binding HasPillAction, Converter={StaticResource BoolToVis}}"
+                AutomationProperties.Name="{Binding PillActionLabel}" />
+      </Grid>
+
+      <!-- Thin progress line: flush with the bottom border, same inset on both sides (the corner radius) -->
+      <controls:ActivityBar Height="{StaticResource Bn.Size.PillProgressHeight}"
+                            VerticalAlignment="Bottom"
+                            Margin="{StaticResource Bn.Margin.PillBar}"
+                            Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"
+                            Value="{Binding PillProgress}"
+                            IsActive="{Binding IsWorking}"
+                            IsReducedMotion="{Binding IsReducedMotion}" />
+     </Grid>
+    </Border>
+
+    <!-- Approval cards under the pill (at most three, then "+N") -->
+    <ItemsControl x:Name="Cards" ItemsSource="{Binding Approvals}" Focusable="False">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource Bn.Card}"
+                  CornerRadius="{StaticResource Bn.Radius.Overlay}"
+                  Padding="14,12,14,12"
+                  Margin="{StaticResource Bn.Margin.Top8}"
+                  Focusable="True"
+                  AutomationProperties.LiveSetting="Assertive"
+                  PreviewKeyDown="OnCardPreviewKeyDown">
+            <StackPanel>
+              <TextBlock Text="{Binding Title}"
+                         Style="{StaticResource Bn.Text.BodyStrong}"
+                         TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Summary}"
+                         Style="{StaticResource Bn.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+              <TextBlock Text="{Binding RequestedBy}"
+                         Style="{StaticResource Bn.Text.Caption}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+              <!-- A script (expert mode): the code can be read from the card before deciding; Revit stays free meanwhile -->
+              <Button Content="{Binding ToggleCodeLabel}"
+                      Command="{Binding ToggleCodeCommand}"
+                      Style="{StaticResource Bn.Button.Link}"
+                      HorizontalAlignment="Left"
+                      Margin="{StaticResource Bn.Margin.Top4}"
+                      Visibility="{Binding HasCode, Converter={StaticResource BoolToVis}}"
+                      AutomationProperties.Name="{Binding ToggleCodeLabel}" />
+              <TextBox Style="{StaticResource Bn.JsonViewer}"
+                       Text="{Binding Code, Mode=OneWay}"
+                       TextWrapping="NoWrap"
+                       MaxHeight="260"
+                       Margin="{StaticResource Bn.Margin.Top8}"
+                       Visibility="{Binding IsCodeVisible, Converter={StaticResource BoolToVis}}" />
+              <StackPanel Orientation="Horizontal"
+                          HorizontalAlignment="Right"
+                          Margin="{StaticResource Bn.Margin.Top12}">
+                <Button Content="{Binding RefuseLabel}"
+                        Command="{Binding RefuseCommand}"
+                        Style="{StaticResource Bn.Button.Secondary}"
+                        Margin="{StaticResource Bn.Margin.Right8}"
+                        AutomationProperties.Name="{Binding RefuseLabel}" />
+                <Button Content="{Binding ApproveLabel}"
+                        Command="{Binding ApproveCommand}"
+                        Style="{StaticResource Bn.Button.Primary}"
+                        AutomationProperties.Name="{Binding ApproveLabel}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Text="{Binding MoreText}"
+               Style="{StaticResource Bn.Text.Caption}"
+               HorizontalAlignment="Right"
+               Margin="0,6,6,0"
+               Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
+  </StackPanel>
+</UserControl>

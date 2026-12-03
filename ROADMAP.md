@@ -1,0 +1,26 @@
+# Roadmap
+
+This is a statement of intent, not a promise of dates. Versioning follows [SemVer](https://semver.org/). Revit support
+follows the four most recent Revit versions.
+
+## Released: 0.1.0
+
+- Reading, vision (masked view captures), writing with risk levels, approvals, dry run, atomic batches and undo.
+- 153 tools covering the Revit model, 26 of them always listed and the others in optional toolsets.
+- Anonymization by default, a local audit journal, and a window that shows what the AI sees.
+- Expert mode (C# scripts and answers to Revit dialogs), off by default.
+- Per-user installer and zip, MCP resources and prompts, English and French interface, AI evaluations.
+- Revit 2027 tested; Revit 2024, 2025 and 2026 built but not tested in Revit.
+
+## Next
+
+- Test Revit 2024, 2025 and 2026 in real conditions and fix what the tests find.
+- Code signing of the add-in and of the installer.
+- Updated dependencies (major versions of Microsoft.Extensions and Roslyn).
+- Feedback from the first users: usability, missing tools, wrong answers.
+
+## Later
+
+- An MSI package and centralized policies for companies (not available today).
+- SBOM and signed releases.
+- Diagnostics export and an independent external security review.

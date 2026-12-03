@@ -1,0 +1,15 @@
+# Line endings: LF everywhere (the build checks it, see .editorconfig), except Windows batch files.
+* text=auto eol=lf
+
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Revit models and families are stored with Git LFS. Extension-based, so every current and future model name
+# matches (tests/models/BIMproxy-Test-*.rvt, *.rfa, ...).
+*.rvt filter=lfs diff=lfs merge=lfs -text
+*.rfa filter=lfs diff=lfs merge=lfs -text
+*.rte filter=lfs diff=lfs merge=lfs -text
+
+# Binary files
+*.png binary
+*.ico binary

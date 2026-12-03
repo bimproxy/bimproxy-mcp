@@ -1,0 +1,39 @@
+# Copyright 2026 The BIMproxy Authors
+# SPDX-License-Identifier: Apache-2.0
+
+name: CodeQL
+
+# CodeQL on a private repository requires GitHub Code Security (paid). This workflow only runs once the
+# repository is public (docs/adr/0015-ci-and-branching.md).
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  analyze:
+    if: github.event.repository.visibility == 'public'
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          lfs: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: csharp
+          build-mode: manual
+      - run: dotnet build BIMproxy.slnx -c Release.R27
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

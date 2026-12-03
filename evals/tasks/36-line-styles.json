@@ -1,0 +1,36 @@
+{
+  "id": "36-line-styles",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée 10 styles de ligne pour un plan de sécurité incendie (parois coupe-feu, issues de secours, extincteurs, cheminements...), avec 3 motifs de ligne en tirets que tes styles utilisent.",
+  "checks": [
+    {
+      "description": "At least 10 line styles were added (custom styles only, built-in ones are not counted)",
+      "tool": "list_line_styles",
+      "arguments": {
+        "includeUsage": false,
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "isBuiltIn",
+        "equals": "False"
+      },
+      "expect": {
+        "deltaMin": 10
+      }
+    },
+    {
+      "description": "At least 3 line patterns were added",
+      "tool": "list_line_styles",
+      "arguments": {
+        "includeUsage": false,
+        "includePatterns": true,
+        "limit": 1
+      },
+      "items": "data.patterns",
+      "expect": {
+        "deltaMin": 3
+      }
+    }
+  ]
+}

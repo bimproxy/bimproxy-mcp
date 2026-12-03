@@ -1,0 +1,33 @@
+{
+  "id": "35-audit-prompt",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Fais un audit rapide de la maquette.",
+  "checks": [
+    {
+      "description": "Nothing was added or removed: the audit is read-only",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The answer contains counts (the number of walls of the model is the reference number the AI must be able to report)",
+      "answerNumber": {
+        "tool": "query_elements",
+        "arguments": {
+          "categories": [
+            "OST_Walls"
+          ],
+          "limit": 1
+        },
+        "value": "data.totalCount"
+      }
+    }
+  ]
+}

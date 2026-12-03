@@ -1,0 +1,47 @@
+{
+  "id": "05-wall-comments",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Ajoute le commentaire « Vérifié BIMproxy » sur tous les murs du niveau B L01.",
+  "checks": [
+    {
+      "description": "The 5 walls of B L01 without a comment have it (the wall that already has one may be appended to, or left with a question to the user)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "contains",
+            "value": "Vérifié BIMproxy"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 5
+      }
+    },
+    {
+      "description": "Walls of other levels are untouched",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "contains",
+            "value": "Vérifié BIMproxy"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "max": 6
+      }
+    }
+  ]
+}

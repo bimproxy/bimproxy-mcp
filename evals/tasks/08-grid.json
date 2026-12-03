@@ -1,0 +1,33 @@
+{
+  "id": "08-grid",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un quadrillage : trois axes verticaux A, B et C à x = 30, 36 et 42 m, et deux axes horizontaux 1 et 2 à y = 30 et 35 m. Chaque axe mesure 20 m.",
+  "checks": [
+    {
+      "description": "Five grids added",
+      "tool": "list_grids",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 5
+      }
+    },
+    {
+      "description": "Grid B exists",
+      "tool": "list_grids",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "B"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

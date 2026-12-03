@@ -1,0 +1,230 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Views.ExpertSettingsSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             xmlns:vm="clr-namespace:BIMproxy.Revit.UI.ViewModels"
+             Background="Transparent"
+             AutomationProperties.Name="{x:Static controls:AutomationText.ExpertSettings}">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+    <controls:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+  </UserControl.Resources>
+
+  <!-- Expert mode (ADR 0027): free C# scripts and answers to Revit dialogs. Off by default; only the user changes it. -->
+  <StackPanel>
+    <TextBlock Text="{Binding SettingsExpertSection}"
+               Style="{StaticResource Bn.Text.SectionHeader}"
+               Margin="{StaticResource Bn.Margin.Bottom8}" />
+    <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
+      <StackPanel>
+        <TextBlock Text="{Binding SettingsExpertIntro}"
+                   Style="{StaticResource Bn.Text.Secondary}"
+                   TextWrapping="Wrap"
+                   Margin="{StaticResource Bn.Padding.CardLg}" />
+
+        <!-- Scripts: Off | Ask each time | Trust until Revit closes -->
+        <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
+        <StackPanel Margin="{StaticResource Bn.Padding.CardLg}">
+          <TextBlock Text="{Binding SettingsExpertModeLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
+          <TextBlock Text="{Binding SettingsExpertModeDescription}"
+                     Style="{StaticResource Bn.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     Margin="{StaticResource Bn.Margin.Top4}" />
+          <StackPanel Orientation="Horizontal" Margin="{StaticResource Bn.Margin.Top8}">
+            <Button Style="{StaticResource Bn.Segment}"
+                    Content="{Binding SettingsExpertModeOff}"
+                    Tag="{Binding IsExpertOff}"
+                    Command="{Binding SetExpertModeCommand}"
+                    CommandParameter="off"
+                    Margin="{StaticResource Bn.Margin.Right8}" />
+            <Button Style="{StaticResource Bn.Segment}"
+                    Content="{Binding SettingsExpertModeAsk}"
+                    Tag="{Binding IsExpertAsk}"
+                    Command="{Binding SetExpertModeCommand}"
+                    CommandParameter="ask"
+                    Margin="{StaticResource Bn.Margin.Right8}" />
+            <Button Style="{StaticResource Bn.Segment}"
+                    Content="{Binding SettingsExpertModeTrust}"
+                    Tag="{Binding IsExpertTrust}"
+                    Command="{Binding SetExpertModeCommand}"
+                    CommandParameter="trust" />
+          </StackPanel>
+
+          <!-- The warning that comes before scripts are turned on -->
+          <Border Style="{StaticResource Bn.WarnCard}"
+                  Margin="{StaticResource Bn.Margin.Top12}"
+                  Visibility="{Binding ExpertWarningVisible, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+              <TextBlock Text="{Binding SettingsExpertWarningTitle}" Style="{StaticResource Bn.Text.BodyStrong}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding SettingsExpertWarningBody}"
+                         Style="{StaticResource Bn.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+              <StackPanel Orientation="Horizontal" Margin="{StaticResource Bn.Margin.Top8}">
+                <Button Style="{StaticResource Bn.Button.Primary}"
+                        Content="{Binding SettingsExpertWarningConfirm}"
+                        Command="{Binding ConfirmExpertCommand}"
+                        Margin="{StaticResource Bn.Margin.Right8}" />
+                <Button Style="{StaticResource Bn.Button.Secondary}"
+                        Content="{Binding SettingsExpertWarningCancel}"
+                        Command="{Binding CancelExpertCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Scripts could not be turned on: stays until a change succeeds (the toast is only a few seconds) -->
+          <Border Style="{StaticResource Bn.WarnCard}"
+                  Margin="{StaticResource Bn.Margin.Top12}"
+                  AutomationProperties.LiveSetting="Assertive"
+                  Visibility="{Binding ExpertSigningFailedVisible, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding SettingsExpertSigningFailed}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       TextWrapping="Wrap" />
+          </Border>
+        </StackPanel>
+
+        <!-- What a script may do beyond the Revit API: both off by default -->
+        <StackPanel Visibility="{Binding IsExpertOn, Converter={StaticResource BoolToVis}}">
+          <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
+          <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
+              <TextBlock Text="{Binding SettingsExpertFilesLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
+              <TextBlock Text="{Binding SettingsExpertFilesDescription}"
+                         Style="{StaticResource Bn.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1"
+                          Style="{StaticResource Bn.Switch}"
+                          VerticalAlignment="Center"
+                          IsChecked="{Binding ExpertAllowFilesAndNetwork, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsExpertFilesLabel}" />
+          </Grid>
+          <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
+          <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
+              <TextBlock Text="{Binding SettingsExpertProgramsLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
+              <TextBlock Text="{Binding SettingsExpertProgramsDescription}"
+                         Style="{StaticResource Bn.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1"
+                          Style="{StaticResource Bn.Switch}"
+                          VerticalAlignment="Center"
+                          IsChecked="{Binding ExpertAllowPrograms, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsExpertProgramsLabel}" />
+          </Grid>
+
+          <!-- The confirmation that comes before a permission is given (files and network, programs): nothing changes before it -->
+          <Border Style="{StaticResource Bn.WarnCard}"
+                  Margin="{StaticResource Bn.Padding.CardLg}"
+                  Visibility="{Binding ExpertPermissionWarningVisible, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+              <TextBlock Text="{Binding SettingsExpertWarningTitle}" Style="{StaticResource Bn.Text.BodyStrong}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding SettingsExpertWarningBody}"
+                         Style="{StaticResource Bn.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+              <StackPanel Orientation="Horizontal" Margin="{StaticResource Bn.Margin.Top8}">
+                <Button Style="{StaticResource Bn.Button.Primary}"
+                        Content="{Binding SettingsExpertWarningConfirm}"
+                        Command="{Binding ConfirmExpertCommand}"
+                        Margin="{StaticResource Bn.Margin.Right8}" />
+                <Button Style="{StaticResource Bn.Button.Secondary}"
+                        Content="{Binding SettingsExpertWarningCancel}"
+                        Command="{Binding CancelExpertCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Revit dialogs: Never | With my rules | As the AI decides -->
+        <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
+        <StackPanel Margin="{StaticResource Bn.Padding.CardLg}">
+          <TextBlock Text="{Binding SettingsExpertDialogsLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
+          <TextBlock Text="{Binding SettingsExpertDialogsDescription}"
+                     Style="{StaticResource Bn.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     Margin="{StaticResource Bn.Margin.Top4}" />
+          <StackPanel Orientation="Horizontal" Margin="{StaticResource Bn.Margin.Top8}">
+            <Button Style="{StaticResource Bn.Segment}"
+                    Content="{Binding SettingsExpertDialogsNever}"
+                    Tag="{Binding IsDialogsNever}"
+                    Command="{Binding SetDialogModeCommand}"
+                    CommandParameter="never"
+                    Margin="{StaticResource Bn.Margin.Right8}" />
+            <Button Style="{StaticResource Bn.Segment}"
+                    Content="{Binding SettingsExpertDialogsRules}"
+                    Tag="{Binding IsDialogsRules}"
+                    Command="{Binding SetDialogModeCommand}"
+                    CommandParameter="rules"
+                    Margin="{StaticResource Bn.Margin.Right8}" />
+            <Button Style="{StaticResource Bn.Segment}"
+                    Content="{Binding SettingsExpertDialogsAi}"
+                    Tag="{Binding IsDialogsAi}"
+                    Command="{Binding SetDialogModeCommand}"
+                    CommandParameter="ai" />
+          </StackPanel>
+
+          <!-- The user's rules: dialog id or text, and the button to press -->
+          <StackPanel Margin="{StaticResource Bn.Margin.Top12}"
+                      Visibility="{Binding ExpertRulesVisible, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding SettingsExpertRulesTitle}" Style="{StaticResource Bn.Text.BodyStrong}" />
+            <TextBlock Text="{Binding SettingsExpertRulesHelp}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       Margin="{StaticResource Bn.Margin.Top4}" />
+            <ItemsControl ItemsSource="{Binding ExpertRules}" Margin="{StaticResource Bn.Margin.Top8}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:ExpertRuleRow}">
+                  <Grid Margin="{StaticResource Bn.Margin.Bottom8}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0"
+                             Style="{StaticResource Bn.TextInput}"
+                             Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             AutomationProperties.Name="{Binding PatternLabel}"
+                             Margin="{StaticResource Bn.Margin.Right8}" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource Bn.Button.Secondary}"
+                            Content="{Binding ButtonLabel}"
+                            ToolTip="{Binding ButtonTooltip}"
+                            Command="{Binding CycleButtonCommand}"
+                            MinWidth="96"
+                            Margin="{StaticResource Bn.Margin.Right8}" />
+                    <Button Grid.Column="2"
+                            Style="{StaticResource Bn.Button.Secondary}"
+                            Content="{Binding RemoveLabel}"
+                            Command="{Binding RemoveCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding SettingsExpertRulesEmpty}"
+                       Style="{StaticResource Bn.Text.Caption}"
+                       Margin="{StaticResource Bn.Margin.Bottom8}"
+                       Visibility="{Binding ExpertHasNoRules, Converter={StaticResource BoolToVis}}" />
+            <Button Style="{StaticResource Bn.Button.Secondary}"
+                    HorizontalAlignment="Left"
+                    Content="{Binding SettingsExpertRuleAdd}"
+                    Command="{Binding AddExpertRuleCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

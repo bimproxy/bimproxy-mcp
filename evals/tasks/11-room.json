@@ -1,0 +1,40 @@
+{
+  "id": "11-room",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Sur le niveau B L01, ferme un local de 4 m sur 3 m avec des séparateurs de pièce (coin bas-gauche au point (30, 50)), puis places-y une pièce nommée « Local technique » et numérotée « LT-01 ».",
+  "checks": [
+    {
+      "description": "One room added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The room is numbered LT-01",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "LT-01"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "40-view-settings",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Quelle est l'échelle de la vue actuellement ouverte dans Revit ? Ne modifie rien et réponds seulement par le dénominateur de l'échelle (par exemple 100 pour 1:100).",
+  "checks": [
+    {
+      "description": "Nothing was added or removed: the views are unchanged (the question is read-only; the answer comes from get_view_settings)",
+      "tool": "list_views",
+      "arguments": {
+        "includeTemplates": true
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The AI read the settings of the open view (its scale is the reference answer)",
+      "answerNumber": {
+        "tool": "get_view_settings",
+        "arguments": {},
+        "value": "data.view.scale"
+      }
+    }
+  ]
+}

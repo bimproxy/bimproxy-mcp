@@ -1,0 +1,19 @@
+{
+  "id": "18-3d-view",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une vue 3D permanente cadrée sur les portes du niveau B L01.",
+  "checks": [
+    {
+      "description": "A 3D view added",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "ThreeD",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

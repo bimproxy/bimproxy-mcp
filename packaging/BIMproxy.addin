@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>BIMproxy</Name>
+    <Assembly>BIMproxy\BIMproxy.Revit.Loader.dll</Assembly>
+    <FullClassName>BIMproxy.Revit.Loader.LoaderApplication</FullClassName>
+    <AddInId>8d2f6c41-5e7a-4b39-a1c8-3f9e2d7b6a10</AddInId>
+    <VendorId>BIMproxy</VendorId>
+    <VendorDescription>BIMproxy, open source MCP server for Autodesk Revit</VendorDescription>
+  </AddIn>
+</RevitAddIns>

@@ -1,0 +1,51 @@
+{
+  "id": "31-project-info",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Renseigne le numéro de projet 2026-042 et le statut 'APD'.",
+  "checks": [
+    {
+      "description": "The Project Information holds the number 2026-042",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_ProjectInformation"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "PROJECT_NUMBER",
+            "op": "eq",
+            "value": "2026-042"
+          }
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The Project Information holds the status APD",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_ProjectInformation"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "PROJECT_STATUS",
+            "op": "eq",
+            "value": "APD"
+          }
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

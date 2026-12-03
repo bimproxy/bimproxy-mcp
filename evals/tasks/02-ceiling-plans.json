@@ -1,0 +1,19 @@
+{
+  "id": "02-ceiling-plans",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un plan de plafond réfléchi pour chaque niveau de la maquette.",
+  "checks": [
+    {
+      "description": "One ceiling plan per level (3 levels)",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "CeilingPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaMin": 3
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "12-stairs",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un escalier droit du niveau B L00 au niveau B L01, qui part du point (40, 40) et monte vers l'est (x croissants).",
+  "checks": [
+    {
+      "description": "One stairs added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Stairs"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

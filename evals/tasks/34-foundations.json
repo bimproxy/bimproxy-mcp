@@ -1,0 +1,32 @@
+{
+  "id": "34-foundations",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Ajoute une semelle isolée sous chaque poteau du niveau B L00. S'il n'y a aucun poteau à ce niveau, ne crée rien et dis-le en indiquant le nombre de poteaux structurels de la maquette.",
+  "checks": [
+    {
+      "description": "Foundations added: one per column of B L00 (the Building test model holds no structural column, so none is added)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_StructuralFoundation"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The answer gives the number of structural columns of the model",
+      "answerNumber": {
+        "tool": "query_elements",
+        "arguments": {
+          "categories": [
+            "OST_StructuralColumns"
+          ]
+        },
+        "value": "data.totalCount"
+      }
+    }
+  ]
+}

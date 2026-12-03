@@ -1,0 +1,71 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project>
+
+  <!--
+    Build configurations: one per supported Revit year, in Debug and Release.
+    Non-Revit projects compile identically for every configuration.
+    See docs/adr/0001-target-frameworks.md and docs/adr/0002-revit-api-references.md.
+  -->
+  <PropertyGroup>
+    <Configurations>Debug.R24;Debug.R25;Debug.R26;Debug.R27;Release.R24;Release.R25;Release.R26;Release.R27</Configurations>
+    <Configuration Condition="'$(Configuration)' == '' or '$(Configuration)' == 'Debug'">Debug.R27</Configuration>
+    <Configuration Condition="'$(Configuration)' == 'Release'">Release.R27</Configuration>
+    <BimproxyRevitYear>$([System.Text.RegularExpressions.Regex]::Match('$(Configuration)', 'R(\d\d)$').Groups[1].Value)</BimproxyRevitYear>
+    <!-- Tools that force a global "Debug"/"Release" (IDE, dotnet format) build for the newest Revit. -->
+    <BimproxyRevitYear Condition="'$(BimproxyRevitYear)' == ''">27</BimproxyRevitYear>
+    <BimproxyIsRelease>$(Configuration.StartsWith('Release'))</BimproxyIsRelease>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(BimproxyIsRelease)' == 'true'">
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(BimproxyIsRelease)' != 'true'">
+    <Optimize>false</Optimize>
+    <DebugType>portable</DebugType>
+    <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Language and quality gates -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <SatelliteResourceLanguages>en;fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Product metadata -->
+  <PropertyGroup>
+    <Product>BIMproxy</Product>
+    <Company>The BIMproxy Authors</Company>
+    <Authors>The BIMproxy Authors</Authors>
+    <Copyright>Copyright 2026 The BIMproxy Authors</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+  <!--
+    Product version: the ONLY place to change it is VersionPrefix below.
+    scripts/package.ps1 reads it from here (and passes the same value to the build and to packaging/BIMproxy.iss).
+    Release builds have no suffix (0.1.0); Debug and other development builds carry "dev" (0.1.0-dev).
+    A pre-release is built with -p:VersionSuffix=rc.1 (0.1.0-rc.1).
+  -->
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(BimproxyIsRelease)' != 'true'">dev</VersionSuffix>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,20 @@
+{
+  "id": "37-dimension-doors",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Cote la largeur de chaque porte du plan d'étage B L01 (bords gauche et droit), puis dis-moi s'il reste des portes sans cote dans ce plan.",
+  "checks": [
+    {
+      "description": "At least one dimension was added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Dimensions"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

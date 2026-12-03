@@ -1,0 +1,22 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Pure presentation rules of the UI (no WPF): compiled here so they are unit tested without Revit. -->
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\FeedbackRules.cs" Link="Linked\FeedbackRules.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Privacy\Corpus\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="Privacy\Corpus" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BIMproxy.Core\BIMproxy.Core.csproj" />
+  </ItemGroup>
+
+</Project>

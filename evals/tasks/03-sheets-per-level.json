@@ -1,0 +1,33 @@
+{
+  "id": "03-sheets-per-level",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une feuille par plan d'étage (B L00, B L01 et B Roof) et place sur chaque feuille le plan d'étage correspondant.",
+  "checks": [
+    {
+      "description": "At least two sheets added (the B L01 plan is already on sheet A-101: reusing it or duplicating the view are both right)",
+      "tool": "list_sheets",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaMin": 2
+      }
+    },
+    {
+      "description": "At least three sheets hold a view",
+      "tool": "list_sheets",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "placedViewCount",
+        "notStartsWith": "0"
+      },
+      "expect": {
+        "min": 3
+      }
+    }
+  ]
+}

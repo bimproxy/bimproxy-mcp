@@ -1,0 +1,37 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug.R24" />
+    <BuildType Name="Debug.R25" />
+    <BuildType Name="Debug.R26" />
+    <BuildType Name="Debug.R27" />
+    <BuildType Name="Release.R24" />
+    <BuildType Name="Release.R25" />
+    <BuildType Name="Release.R26" />
+    <BuildType Name="Release.R27" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/BIMproxy.Contracts/BIMproxy.Contracts.csproj" />
+    <Project Path="src/BIMproxy.Core/BIMproxy.Core.csproj" />
+    <Project Path="src/BIMproxy.Audit.Sqlite/BIMproxy.Audit.Sqlite.csproj" />
+    <Project Path="src/BIMproxy.Transport/BIMproxy.Transport.csproj" />
+    <Project Path="src/BIMproxy.Server/BIMproxy.Server.csproj" />
+    <Project Path="src/BIMproxy.Ocr/BIMproxy.Ocr.csproj" />
+    <Project Path="src/BIMproxy.Revit.Loader/BIMproxy.Revit.Loader.csproj" />
+    <Project Path="src/BIMproxy.Revit/BIMproxy.Revit.csproj" />
+    <Project Path="src/BIMproxy.Revit.UI/BIMproxy.Revit.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BIMproxy.Contracts.Tests/BIMproxy.Contracts.Tests.csproj" />
+    <Project Path="tests/BIMproxy.Core.Tests/BIMproxy.Core.Tests.csproj" />
+    <Project Path="tests/BIMproxy.Audit.Sqlite.Tests/BIMproxy.Audit.Sqlite.Tests.csproj" />
+    <Project Path="tests/BIMproxy.Transport.Tests/BIMproxy.Transport.Tests.csproj" />
+    <Project Path="tests/BIMproxy.Server.Tests/BIMproxy.Server.Tests.csproj" />
+    <Project Path="tests/BIMproxy.Revit.IntegrationTests/BIMproxy.Revit.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BIMproxy.DevTool/BIMproxy.DevTool.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/BIMproxy.Benchmarks/BIMproxy.Benchmarks.csproj" />
+  </Folder>
+</Solution>

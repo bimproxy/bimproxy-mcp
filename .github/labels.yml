@@ -1,0 +1,17 @@
+# Copyright 2026 The BIMproxy Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# Standard labels (applied when the repository is configured; kept here as the source of truth).
+- { name: bug, color: d73a4a, description: Something does not work }
+- { name: enhancement, color: a2eeef, description: New tool or improvement }
+- { name: security, color: b60205, description: Security-related change }
+- { name: good first issue, color: 7057ff, description: Good for newcomers }
+- { name: help wanted, color: 008672, description: Extra attention is needed }
+- { name: 'toolset:core', color: 0e8a16, description: Core toolset }
+- { name: 'toolset:views', color: 0e8a16, description: Views toolset }
+- { name: 'toolset:sheets', color: 0e8a16, description: Sheets toolset }
+- { name: 'toolset:qa', color: 0e8a16, description: Quality control toolset }
+- { name: 'revit:2024', color: 1d76db, description: Revit 2024 specific }
+- { name: 'revit:2025', color: 1d76db, description: Revit 2025 specific }
+- { name: 'revit:2026', color: 1d76db, description: Revit 2026 specific }
+- { name: 'revit:2027', color: 1d76db, description: Revit 2027 specific }

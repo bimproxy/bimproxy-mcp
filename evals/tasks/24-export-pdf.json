@@ -1,0 +1,23 @@
+{
+  "id": "24-export-pdf",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Exporte toutes les feuilles en un seul PDF dans le dossier exports.",
+  "folders": [
+    {
+      "alias": "exports",
+      "write": true
+    }
+  ],
+  "checks": [
+    {
+      "description": "Exactly one non-empty PDF was written in the exports folder",
+      "files": {
+        "folder": "exports",
+        "filter": "*.pdf"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

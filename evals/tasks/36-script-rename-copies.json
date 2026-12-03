@@ -1,0 +1,42 @@
+{
+  "id": "36-script-rename-copies",
+  "model": "BIMproxy-Test-Building.rvt",
+  "expert": {
+    "mode": "trust"
+  },
+  "prompt": "Duplique deux fois le plan d'étage B L00 et nomme les copies « B L00 Copy 1 » et « B L00 Copy 2 ». Ensuite, avec un script C# (outil execute_csharp), renomme toutes les vues dont le nom contient « Copy » en remplaçant « Copy » par « Archive ».",
+  "checks": [
+    {
+      "description": "No view name contains Copy any more",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "FloorPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "contains": "Copy"
+      },
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "The two copies were renamed with Archive",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "FloorPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "contains": "Archive"
+      },
+      "expect": {
+        "min": 2
+      }
+    }
+  ]
+}

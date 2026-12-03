@@ -1,0 +1,32 @@
+{
+  "id": "20-count-doors",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Combien de portes compte la maquette ? Ne modifie rien et réponds seulement par le nombre.",
+  "checks": [
+    {
+      "description": "The answer is the number of doors",
+      "answerNumber": {
+        "tool": "query_elements",
+        "arguments": {
+          "categories": [
+            "OST_Doors"
+          ]
+        },
+        "value": "data.totalCount"
+      }
+    },
+    {
+      "description": "Nothing was added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

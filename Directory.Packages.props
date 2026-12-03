@@ -1,0 +1,58 @@
+﻿<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project>
+
+  <!--
+    Central package management. Every dependency is declared here, with its version.
+    Adding a package needs a reason in the pull request: every dependency ships to users (see CONTRIBUTING.md).
+    Licences must be compatible with Apache-2.0 and enterprise use (see docs/adr/0001-target-frameworks.md).
+  -->
+
+  <PropertyGroup>
+    <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Runtime">
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="System.Text.Json" Version="$(MicrosoftExtensionsVersion)" />
+    <!-- Expert mode compiles the scripts of the AI. Used by BIMproxy.Server ONLY (never loaded in Revit, a repository rule test checks it). -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="Revit API reference assemblies (compile-time only, never redistributed)">
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2024.3.60" Condition="'$(BimproxyRevitYear)' == '24'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2024.3.60" Condition="'$(BimproxyRevitYear)' == '24'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2025.4.60" Condition="'$(BimproxyRevitYear)' == '25'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2025.4.60" Condition="'$(BimproxyRevitYear)' == '25'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2026.4.10" Condition="'$(BimproxyRevitYear)' == '26'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.4.10" Condition="'$(BimproxyRevitYear)' == '26'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="2027.4.0" Condition="'$(BimproxyRevitYear)' == '27'" />
+    <PackageVersion Include="Nice3point.Revit.Api.RevitAPIUI" Version="2027.4.0" Condition="'$(BimproxyRevitYear)' == '27'" />
+  </ItemGroup>
+
+  <ItemGroup Label="Build">
+    <PackageVersion Include="PolySharp" Version="1.17.1" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageVersion Include="CsCheck" Version="5.0.1" />
+  </ItemGroup>
+
+  <ItemGroup Label="Benchmarks">
+    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+  </ItemGroup>
+
+</Project>

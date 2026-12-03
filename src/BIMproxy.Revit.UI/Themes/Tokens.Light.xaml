@@ -1,0 +1,58 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/BIMproxy.Revit.UI;component/Themes/Tokens.Common.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <!-- Light theme colours (docs/ui-design.md §2, Windows 11 Fluent) -->
+  <Color x:Key="Bn.Color.Bg">#F3F3F3</Color>
+  <Color x:Key="Bn.Color.Surface">#FFFFFF</Color>
+  <Color x:Key="Bn.Color.Surface2">#EBEBEB</Color>
+  <Color x:Key="Bn.Color.Selected">#E0E0E0</Color>
+  <Color x:Key="Bn.Color.Border">#E5E5E5</Color>
+  <Color x:Key="Bn.Color.Track">#E5E5E5</Color>
+  <Color x:Key="Bn.Color.SwitchOff">#8A8A8A</Color>
+  <Color x:Key="Bn.Color.SwitchThumb">#FFFFFF</Color>
+  <Color x:Key="Bn.Color.SwitchOn">#0067C0</Color>
+  <Color x:Key="Bn.Color.Text">#1A1A1A</Color>
+  <Color x:Key="Bn.Color.Text2">#5C5C5C</Color>
+  <Color x:Key="Bn.Color.Text3">#6B6B6B</Color>
+  <Color x:Key="Bn.Color.Accent">#0067C0</Color>
+  <Color x:Key="Bn.Color.AccentText">#FFFFFF</Color>
+  <Color x:Key="Bn.Color.Ok">#0F7B0F</Color>
+  <Color x:Key="Bn.Color.Warn">#9D5D00</Color>
+  <Color x:Key="Bn.Color.WarnBg">#FFF7E8</Color>
+  <Color x:Key="Bn.Color.WarnBorder">#F1D7A6</Color>
+  <Color x:Key="Bn.Color.Err">#C42B1C</Color>
+  <Color x:Key="Bn.Color.AliasBg">#E5F1FB</Color>
+  <Color x:Key="Bn.Color.AliasText">#003E73</Color>
+  <Color x:Key="Bn.Color.ToastBg">#1F1F1F</Color>
+  <Color x:Key="Bn.Color.ToastText">#F3F3F3</Color>
+  <Color x:Key="Bn.Color.Shadow">#1F000000</Color>
+
+  <SolidColorBrush x:Key="Bn.Bg" Color="{StaticResource Bn.Color.Bg}" />
+  <SolidColorBrush x:Key="Bn.Surface" Color="{StaticResource Bn.Color.Surface}" />
+  <SolidColorBrush x:Key="Bn.Surface2" Color="{StaticResource Bn.Color.Surface2}" />
+  <SolidColorBrush x:Key="Bn.Selected" Color="{StaticResource Bn.Color.Selected}" />
+  <SolidColorBrush x:Key="Bn.Border" Color="{StaticResource Bn.Color.Border}" />
+  <SolidColorBrush x:Key="Bn.Track" Color="{StaticResource Bn.Color.Track}" />
+  <SolidColorBrush x:Key="Bn.SwitchOff" Color="{StaticResource Bn.Color.SwitchOff}" />
+  <SolidColorBrush x:Key="Bn.SwitchThumb" Color="{StaticResource Bn.Color.SwitchThumb}" />
+  <SolidColorBrush x:Key="Bn.SwitchOn" Color="{StaticResource Bn.Color.SwitchOn}" />
+  <SolidColorBrush x:Key="Bn.Text" Color="{StaticResource Bn.Color.Text}" />
+  <SolidColorBrush x:Key="Bn.Text2" Color="{StaticResource Bn.Color.Text2}" />
+  <SolidColorBrush x:Key="Bn.Text3" Color="{StaticResource Bn.Color.Text3}" />
+  <SolidColorBrush x:Key="Bn.Accent" Color="{StaticResource Bn.Color.Accent}" />
+  <SolidColorBrush x:Key="Bn.AccentText" Color="{StaticResource Bn.Color.AccentText}" />
+  <SolidColorBrush x:Key="Bn.Ok" Color="{StaticResource Bn.Color.Ok}" />
+  <SolidColorBrush x:Key="Bn.Warn" Color="{StaticResource Bn.Color.Warn}" />
+  <SolidColorBrush x:Key="Bn.WarnBg" Color="{StaticResource Bn.Color.WarnBg}" />
+  <SolidColorBrush x:Key="Bn.WarnBorder" Color="{StaticResource Bn.Color.WarnBorder}" />
+  <SolidColorBrush x:Key="Bn.Err" Color="{StaticResource Bn.Color.Err}" />
+  <SolidColorBrush x:Key="Bn.AliasBg" Color="{StaticResource Bn.Color.AliasBg}" />
+  <SolidColorBrush x:Key="Bn.AliasText" Color="{StaticResource Bn.Color.AliasText}" />
+  <SolidColorBrush x:Key="Bn.ToastBg" Color="{StaticResource Bn.Color.ToastBg}" />
+  <SolidColorBrush x:Key="Bn.ToastText" Color="{StaticResource Bn.Color.ToastText}" />
+</ResourceDictionary>

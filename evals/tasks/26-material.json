@@ -1,0 +1,37 @@
+{
+  "id": "26-material",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un matériau 'Brique rouge' de couleur #A0402A et donne le métré des matériaux des murs.",
+  "checks": [
+    {
+      "description": "A material named Brique rouge exists with the colour #A0402A",
+      "tool": "list_materials",
+      "arguments": {
+        "nameContains": "Brique rouge",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "color",
+        "equals": "#A0402A"
+      },
+      "expect": {
+        "min": 1
+      }
+    },
+    {
+      "description": "The take-off of the walls holds at least one material (the answer must quote its areas and volumes; checked by hand)",
+      "tool": "material_takeoff",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 1
+      }
+    }
+  ]
+}

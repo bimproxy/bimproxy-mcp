@@ -1,0 +1,22 @@
+# Copyright 2026 The BIMproxy Authors
+# SPDX-License-Identifier: Apache-2.0
+
+name: Feature request
+description: Propose a tool or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want the AI to be able to do in Revit?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example prompt and expected result
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Does it modify the model?
+      options: ['No (read only)', 'Temporary views or images', 'Yes', 'Yes, deletes or bulk changes']

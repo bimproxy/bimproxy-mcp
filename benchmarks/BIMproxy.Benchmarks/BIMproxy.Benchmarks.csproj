@@ -1,0 +1,23 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>BIMproxy.Benchmarks</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Description>BenchmarkDotNet performance benchmarks for BIMproxy transport and egress serialization.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BIMproxy.Contracts\BIMproxy.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\BIMproxy.Core\BIMproxy.Core.csproj" />
+    <ProjectReference Include="..\..\src\BIMproxy.Transport\BIMproxy.Transport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+</Project>

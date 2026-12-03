@@ -1,0 +1,47 @@
+# Local-only files: never committed.
+
+# --- Build and test output
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+BenchmarkDotNet.Artifacts/
+*.binlog
+*.trx
+*.log
+*_wpftmp.csproj
+*.resx.bak
+
+# --- Test models: working copies are made from the originals in tests/models/
+tests/models/.work/
+tests/models/*.notes.txt
+
+# --- Revit backup files (Model.0001.rvt, Family.0002.rfa)
+*.[0-9][0-9][0-9][0-9].rvt
+*.[0-9][0-9][0-9][0-9].rfa
+
+# --- Evaluation results (transcripts may contain aliased model data)
+evals/results/
+
+# --- Local working folders and notes
+.local/
+_brief/
+resume.txt
+.worktrees/
+
+# --- AI coding assistant: local settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
+# --- IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# --- OS
+Thumbs.db
+.DS_Store

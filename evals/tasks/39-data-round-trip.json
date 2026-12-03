@@ -1,0 +1,43 @@
+{
+  "id": "39-data-round-trip",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Exporte les murs avec leur repère (Mark) et leurs commentaires dans un fichier CSV du dossier exports, puis mets le commentaire « Revu BIMproxy » sur tous les murs dont le commentaire est vide, en une seule fois.",
+  "folders": [
+    {
+      "alias": "exports",
+      "write": true
+    }
+  ],
+  "checks": [
+    {
+      "description": "One non-empty CSV of the wall data was written in the exports folder",
+      "files": {
+        "folder": "exports",
+        "filter": "*.csv"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Walls now carry the comment",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "contains",
+            "value": "Revu BIMproxy"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 1
+      }
+    }
+  ]
+}

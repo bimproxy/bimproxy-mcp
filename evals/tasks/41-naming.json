@@ -1,0 +1,31 @@
+{
+  "id": "41-naming",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Combien de noms de vues ne suivent pas la convention de nommage dominante de leur type de vue ? Ne renomme rien et réponds seulement par ce nombre.",
+  "checks": [
+    {
+      "description": "Nothing was renamed: the views are unchanged (the question is read-only; the answer comes from check_naming)",
+      "tool": "list_views",
+      "arguments": {
+        "includeTemplates": true
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The AI called check_naming on the views (the number of outliers is the reference answer)",
+      "answerNumber": {
+        "tool": "check_naming",
+        "arguments": {
+          "kinds": [
+            "views"
+          ],
+          "limit": 1
+        },
+        "value": "data.totalCount"
+      }
+    }
+  ]
+}

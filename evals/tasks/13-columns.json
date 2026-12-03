@@ -1,0 +1,31 @@
+{
+  "id": "13-columns",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée deux axes verticaux à x = 50 et 56 m et deux axes horizontaux à y = 50 et 56 m, puis place un poteau structurel à chaque intersection, du niveau B L00 au niveau B L01.",
+  "checks": [
+    {
+      "description": "Four structural columns added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_StructuralColumns"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 4
+      }
+    },
+    {
+      "description": "Four grids added",
+      "tool": "list_grids",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 4
+      }
+    }
+  ]
+}

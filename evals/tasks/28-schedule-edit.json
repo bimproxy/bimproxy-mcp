@@ -1,0 +1,19 @@
+{
+  "id": "28-schedule-edit",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Dans la nomenclature des portes, ajoute le champ Niveau et trie par niveau.",
+  "checks": [
+    {
+      "description": "A schedule exists after the task (the AI edits the door schedule, or creates one when the model has none). The Level field and the sort by level are checked by hand with get_schedule_definition",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "Schedule",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "min": 1
+      }
+    }
+  ]
+}

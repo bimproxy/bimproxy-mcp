@@ -1,0 +1,19 @@
+{
+  "id": "17-section",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une coupe permanente qui traverse le bâtiment d'ouest en est en son milieu.",
+  "checks": [
+    {
+      "description": "A section view added",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "Section",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

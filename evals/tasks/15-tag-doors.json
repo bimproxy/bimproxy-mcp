@@ -1,0 +1,20 @@
+{
+  "id": "15-tag-doors",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Étiquette toutes les portes visibles dans le plan d'étage B L01.",
+  "checks": [
+    {
+      "description": "At least 2 door tags added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_DoorTags"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaMin": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\build\Revit.props" />
+
+  <PropertyGroup>
+    <RootNamespace>BIMproxy.Revit.UI</RootNamespace>
+    <AssemblyName>BIMproxy.Revit.UI</AssemblyName>
+    <Description>BIMproxy Revit user interface (WPF, MVVM): top-right menu, activity pill, approval cards and the docked panel.</Description>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BimproxyIsRelease)' == 'True'">
+    <!-- Debug-only screenshot service (its only caller is the DEBUG dev handler). -->
+    <Compile Remove="Diagnostics\PanelCaptureService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BIMproxy.Core\BIMproxy.Core.csproj" />
+  </ItemGroup>
+
+</Project>

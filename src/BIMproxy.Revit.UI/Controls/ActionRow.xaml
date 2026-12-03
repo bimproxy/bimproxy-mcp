@@ -1,0 +1,47 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Controls.ActionRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls">
+  <UserControl.Resources>
+    <controls:StringToVisibilityConverter x:Key="StrToVis" />
+  </UserControl.Resources>
+
+  <Button Style="{StaticResource Bn.Button.Row}"
+          MinHeight="{StaticResource Bn.Height.CompactRow}"
+          Command="{Binding Command, RelativeSource={RelativeSource AncestorType=UserControl}}"
+          CommandParameter="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=UserControl}}"
+          AutomationProperties.Name="{Binding AccessibleName, RelativeSource={RelativeSource AncestorType=UserControl}}">
+    <Grid Margin="{StaticResource Bn.Padding.Row}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <controls:VectorIcon Grid.Column="0"
+                           Width="{StaticResource Bn.Size.Icon16}"
+                           Height="{StaticResource Bn.Size.Icon16}"
+                           Margin="{StaticResource Bn.Margin.Right12}"
+                           IconKey="{Binding IconKey, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           Tone="{Binding Tone, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           VerticalAlignment="Center" />
+
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right8}">
+        <TextBlock Text="{Binding PrimaryText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Style="{StaticResource Bn.Text.Body}"
+                   TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="{Binding SecondaryText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Style="{StaticResource Bn.Text.Caption}"
+                   TextTrimming="CharacterEllipsis"
+                   Visibility="{Binding SecondaryText, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource StrToVis}}" />
+      </StackPanel>
+
+      <TextBlock Grid.Column="2"
+                 Text="{Binding TimeText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                 Style="{StaticResource Bn.Text.Caption}"
+                 VerticalAlignment="Center" />
+    </Grid>
+  </Button>
+</UserControl>

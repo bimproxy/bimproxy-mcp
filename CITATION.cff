@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "BIMproxy"
+abstract: "Open source MCP server for Autodesk Revit: lets an AI assistant read, analyse and modify the Revit model open on your computer, transparently and safely."
+authors:
+  - name: "The BIMproxy Authors"
+license: Apache-2.0
+repository-code: "https://github.com/bimproxy/bimproxy-mcp"
+url: "https://bimproxy.com"
+version: 0.1.0
+date-released: 2026-12-03

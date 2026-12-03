@@ -1,0 +1,22 @@
+{
+  "id": "14-view-filter",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un filtre de vue nommé « Portes BIMproxy » sur la catégorie des portes, et applique-le au plan d'étage B L01 avec des lignes rouges.",
+  "checks": [
+    {
+      "description": "The filter exists",
+      "tool": "list_view_filters",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "Portes BIMproxy"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

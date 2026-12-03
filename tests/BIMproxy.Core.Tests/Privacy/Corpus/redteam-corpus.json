@@ -1,0 +1,6695 @@
+{
+ "description": "Red-team corpus for the anonymization leak-rate harness. Fully invented data: fictional names, 555 phone numbers, example.* domains, invented IBANs with valid checksums.",
+ "entries": [
+  {
+   "text": "Validé : Éric Delmas",
+   "spans": [
+    {
+     "value": "Éric Delmas",
+     "category": "person"
+    }
+   ],
+   "id": 1
+  },
+  {
+   "text": "Deliver to 144 Mill Drive",
+   "spans": [
+    {
+     "value": "144 Mill Drive",
+     "category": "address"
+    }
+   ],
+   "id": 2
+  },
+  {
+   "text": "Urgence 06.88.30.71.67",
+   "spans": [
+    {
+     "value": "06.88.30.71.67",
+     "category": "phone"
+    }
+   ],
+   "id": 3
+  },
+  {
+   "text": "Bureau Maître Garnier",
+   "spans": [
+    {
+     "value": "Garnier",
+     "category": "person"
+    }
+   ],
+   "id": 4
+  },
+  {
+   "text": "Cabinet médical",
+   "spans": [],
+   "id": 5
+  },
+  {
+   "text": "Mobile: +33 4 43 45 04 54",
+   "spans": [
+    {
+     "value": "+33 4 43 45 04 54",
+     "category": "phone"
+    }
+   ],
+   "id": 6
+  },
+  {
+   "text": "Bloc opératoire",
+   "spans": [],
+   "id": 7
+  },
+  {
+   "text": "Bleu Gris",
+   "spans": [],
+   "id": 8
+  },
+  {
+   "text": "S-100 Fondations",
+   "spans": [],
+   "id": 9
+  },
+  {
+   "text": "Please contact secretariat@cabinet-test.example.com before Friday",
+   "spans": [
+    {
+     "value": "secretariat@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 10
+  },
+  {
+   "text": "Lot 03 - Menuiseries extérieures",
+   "spans": [],
+   "id": 11
+  },
+  {
+   "text": "Urgence +33 6 97 18 21 67",
+   "spans": [
+    {
+     "value": "+33 6 97 18 21 67",
+     "category": "phone"
+    }
+   ],
+   "id": 12
+  },
+  {
+   "text": "contact: Mathieu Turner",
+   "spans": [
+    {
+     "value": "Mathieu Turner",
+     "category": "person"
+    }
+   ],
+   "id": 13
+  },
+  {
+   "text": "IBAN GB21 WEST 0827 2794 0071 10",
+   "spans": [
+    {
+     "value": "GB21 WEST 0827 2794 0071 10",
+     "category": "iban"
+    }
+   ],
+   "id": 14
+  },
+  {
+   "text": "Note par : Stéphanie Turner",
+   "spans": [
+    {
+     "value": "Stéphanie Turner",
+     "category": "person"
+    }
+   ],
+   "id": 15
+  },
+  {
+   "text": "Dessiné par Vincent Legrand",
+   "spans": [
+    {
+     "value": "Vincent Legrand",
+     "category": "person"
+    }
+   ],
+   "id": 16
+  },
+  {
+   "text": "Notes générales",
+   "spans": [],
+   "id": 17
+  },
+  {
+   "text": "Note de la part de: Nicolas Baker",
+   "spans": [
+    {
+     "value": "Nicolas Baker",
+     "category": "person"
+    }
+   ],
+   "id": 18
+  },
+  {
+   "text": "Limited Access",
+   "spans": [],
+   "id": 19
+  },
+  {
+   "text": "72 Park Avenue",
+   "spans": [
+    {
+     "value": "72 Park Avenue",
+     "category": "address"
+    }
+   ],
+   "id": 20
+  },
+  {
+   "text": "Client : GIE Ellis Plumbing",
+   "spans": [
+    {
+     "value": "GIE Ellis Plumbing",
+     "category": "company"
+    }
+   ],
+   "id": 21
+  },
+  {
+   "text": "Lot 12 Menuiseries Intérieures",
+   "spans": [],
+   "id": 22
+  },
+  {
+   "text": "Gaine G 7",
+   "spans": [],
+   "id": 23
+  },
+  {
+   "text": "Shared Levels and Grids",
+   "spans": [],
+   "id": 24
+  },
+  {
+   "text": "Bureau Prof Hughes",
+   "spans": [
+    {
+     "value": "Hughes",
+     "category": "person"
+    }
+   ],
+   "id": 25
+  },
+  {
+   "text": "Chêne Naturel",
+   "spans": [],
+   "id": 26
+  },
+  {
+   "text": "Appeler le +33 1 04 94 09 37",
+   "spans": [
+    {
+     "value": "+33 1 04 94 09 37",
+     "category": "phone"
+    }
+   ],
+   "id": 27
+  },
+  {
+   "text": "Chantier situé 57 boulevard Haussmann",
+   "spans": [
+    {
+     "value": "57 boulevard Haussmann",
+     "category": "address"
+    }
+   ],
+   "id": 28
+  },
+  {
+   "text": "Façade Sud",
+   "spans": [],
+   "id": 29
+  },
+  {
+   "text": "Porte palière",
+   "spans": [],
+   "id": 30
+  },
+  {
+   "text": "FR89 3042 6156 9183 9201 9313 2",
+   "spans": [
+    {
+     "value": "FR89 3042 6156 9183 9201 9313 2",
+     "category": "iban"
+    }
+   ],
+   "id": 31
+  },
+  {
+   "text": "Bureau Sra Colin",
+   "spans": [
+    {
+     "value": "Colin",
+     "category": "person"
+    }
+   ],
+   "id": 32
+  },
+  {
+   "text": "Commentaire : renvoyer la version B à site.manager@studio.example.com",
+   "spans": [
+    {
+     "value": "site.manager@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 33
+  },
+  {
+   "text": "Appeler le 07 33 89 04 57",
+   "spans": [
+    {
+     "value": "07 33 89 04 57",
+     "category": "phone"
+    }
+   ],
+   "id": 34
+  },
+  {
+   "text": "IBAN FR45 3045 5814 8439 7107 3508 2",
+   "spans": [
+    {
+     "value": "FR45 3045 5814 8439 7107 3508 2",
+     "category": "iban"
+    }
+   ],
+   "id": 35
+  },
+  {
+   "text": "Hosted Sweep",
+   "spans": [],
+   "id": 36
+  },
+  {
+   "text": "Dossier suivi par Christophe Ellis chez SASU Lumière Verte",
+   "spans": [
+    {
+     "value": "Christophe Ellis",
+     "category": "person"
+    },
+    {
+     "value": "SASU Lumière Verte",
+     "category": "company"
+    }
+   ],
+   "id": 37
+  },
+  {
+   "text": "Virement sur FR92 3021 5704 7016 2346 1635 1",
+   "spans": [
+    {
+     "value": "FR92 3021 5704 7016 2346 1635 1",
+     "category": "iban"
+    }
+   ],
+   "id": 38
+  },
+  {
+   "text": "Structural Columns",
+   "spans": [],
+   "id": 39
+  },
+  {
+   "text": "Note de calcul Campus Vauban",
+   "spans": [
+    {
+     "value": "Campus Vauban",
+     "category": "project"
+    }
+   ],
+   "id": 40
+  },
+  {
+   "text": "Logement Mlle Walker",
+   "spans": [
+    {
+     "value": "Mlle Walker",
+     "category": "person"
+    }
+   ],
+   "id": 41
+  },
+  {
+   "text": "Émis pour exécution",
+   "spans": [],
+   "id": 42
+  },
+  {
+   "text": "Bureau de Anne-Sophie Girard",
+   "spans": [
+    {
+     "value": "Anne-Sophie Girard",
+     "category": "person"
+    }
+   ],
+   "id": 43
+  },
+  {
+   "text": "Office",
+   "spans": [],
+   "id": 44
+  },
+  {
+   "text": "Virement sur FR12 3006 6901 8387 1710 8940 8",
+   "spans": [
+    {
+     "value": "FR12 3006 6901 8387 1710 8940 8",
+     "category": "iban"
+    }
+   ],
+   "id": 45
+  },
+  {
+   "text": "Salle des professeurs",
+   "spans": [],
+   "id": 46
+  },
+  {
+   "text": "Project in Springfield, IL 62704",
+   "spans": [
+    {
+     "value": "Springfield, IL 62704",
+     "category": "address"
+    }
+   ],
+   "id": 47
+  },
+  {
+   "text": "Bureau Pr Whitaker",
+   "spans": [
+    {
+     "value": "Pr Whitaker",
+     "category": "person"
+    }
+   ],
+   "id": 48
+  },
+  {
+   "text": "P-001 Plomberie",
+   "spans": [],
+   "id": 49
+  },
+  {
+   "text": "Colonne sèche",
+   "spans": [],
+   "id": 50
+  },
+  {
+   "text": "Bureau de Hélène Aubert",
+   "spans": [
+    {
+     "value": "Hélène Aubert",
+     "category": "person"
+    }
+   ],
+   "id": 51
+  },
+  {
+   "text": "Contact John Gauthier - john.gauthier@example.com - 07 20 61 63 36",
+   "spans": [
+    {
+     "value": "John Gauthier",
+     "category": "person"
+    },
+    {
+     "value": "john.gauthier@example.com",
+     "category": "email"
+    },
+    {
+     "value": "07 20 61 63 36",
+     "category": "phone"
+    }
+   ],
+   "id": 52
+  },
+  {
+   "text": "Salle Guillaume Gauthier",
+   "spans": [
+    {
+     "value": "Guillaume Gauthier",
+     "category": "person"
+    }
+   ],
+   "id": 53
+  },
+  {
+   "text": "Plan RDC",
+   "spans": [],
+   "id": 54
+  },
+  {
+   "text": "Plafond suspendu",
+   "spans": [],
+   "id": 55
+  },
+  {
+   "text": "Place PMR",
+   "spans": [],
+   "id": 56
+  },
+  {
+   "text": "RIB : FR08300080515816486308410",
+   "spans": [
+    {
+     "value": "FR08300080515816486308410",
+     "category": "iban"
+    }
+   ],
+   "id": 57
+  },
+  {
+   "text": "Légende des Matériaux",
+   "spans": [],
+   "id": 58
+  },
+  {
+   "text": "P-471",
+   "spans": [],
+   "id": 59
+  },
+  {
+   "text": "Depth 3.83 m",
+   "spans": [],
+   "id": 60
+  },
+  {
+   "text": "Rouge Brique",
+   "spans": [],
+   "id": 61
+  },
+  {
+   "text": "Plan - B 12",
+   "spans": [],
+   "id": 62
+  },
+  {
+   "text": "Chemin Piéton",
+   "spans": [],
+   "id": 63
+  },
+  {
+   "text": "Titleblock A1 Metric",
+   "spans": [],
+   "id": 64
+  },
+  {
+   "text": "Entreprise : Pemberton Group LLC",
+   "spans": [
+    {
+     "value": "Pemberton Group LLC",
+     "category": "company"
+    }
+   ],
+   "id": 65
+  },
+  {
+   "text": "R = 3.5 m²K/W",
+   "spans": [],
+   "id": 66
+  },
+  {
+   "text": "Draft",
+   "spans": [],
+   "id": 67
+  },
+  {
+   "text": "Contact Sandrine Lindqvist - sandrine.lindqvist@example.com - 04 92 50 80 50",
+   "spans": [
+    {
+     "value": "Sandrine Lindqvist",
+     "category": "person"
+    },
+    {
+     "value": "sandrine.lindqvist@example.com",
+     "category": "email"
+    },
+    {
+     "value": "04 92 50 80 50",
+     "category": "phone"
+    }
+   ],
+   "id": 68
+  },
+  {
+   "text": "Tél. 01 97 26 12 21",
+   "spans": [
+    {
+     "value": "01 97 26 12 21",
+     "category": "phone"
+    }
+   ],
+   "id": 69
+  },
+  {
+   "text": "Generic - 300mm",
+   "spans": [],
+   "id": 70
+  },
+  {
+   "text": "Entourage - Arbre",
+   "spans": [],
+   "id": 71
+  },
+  {
+   "text": "Dalle 220",
+   "spans": [],
+   "id": 72
+  },
+  {
+   "text": "Olive Oil Finish",
+   "spans": [],
+   "id": 73
+  },
+  {
+   "text": "Bloc Autonome Éclairage de Sécurité",
+   "spans": [],
+   "id": 74
+  },
+  {
+   "text": "Clash with beam B12",
+   "spans": [],
+   "id": 75
+  },
+  {
+   "text": "Call 0626722881 to book access",
+   "spans": [
+    {
+     "value": "0626722881",
+     "category": "phone"
+    }
+   ],
+   "id": 76
+  },
+  {
+   "text": "Maison de santé",
+   "spans": [],
+   "id": 77
+  },
+  {
+   "text": "Revit Server",
+   "spans": [],
+   "id": 78
+  },
+  {
+   "text": "Fourni par Alpen Bau Ltd",
+   "spans": [
+    {
+     "value": "Alpen Bau Ltd",
+     "category": "company"
+    }
+   ],
+   "id": 79
+  },
+  {
+   "text": "Voir note de détail 4",
+   "spans": [],
+   "id": 80
+  },
+  {
+   "text": "Phase Created: New Construction",
+   "spans": [],
+   "id": 81
+  },
+  {
+   "text": "Faux plafond BA13 sur ossature",
+   "spans": [],
+   "id": 82
+  },
+  {
+   "text": "25 chemin de la Source, 34000 Montpellier",
+   "spans": [
+    {
+     "value": "25 chemin de la Source, 34000 Montpellier",
+     "category": "address"
+    }
+   ],
+   "id": 83
+  },
+  {
+   "text": "Facturation : 13001 Marseille",
+   "spans": [
+    {
+     "value": "13001 Marseille",
+     "category": "address"
+    }
+   ],
+   "id": 84
+  },
+  {
+   "text": "T.O. Dalle",
+   "spans": [],
+   "id": 85
+  },
+  {
+   "text": "Poteau béton rectangulaire",
+   "spans": [],
+   "id": 86
+  },
+  {
+   "text": "Open space Nord",
+   "spans": [],
+   "id": 87
+  },
+  {
+   "text": "Cuisine ouverte",
+   "spans": [],
+   "id": 88
+  },
+  {
+   "text": "Level 1 - Floor Plan",
+   "spans": [],
+   "id": 89
+  },
+  {
+   "text": "Client : EURL Blanchard Fluides",
+   "spans": [
+    {
+     "value": "EURL Blanchard Fluides",
+     "category": "company"
+    }
+   ],
+   "id": 90
+  },
+  {
+   "text": "Mur de refend BA 160",
+   "spans": [],
+   "id": 91
+  },
+  {
+   "text": "Gaine G 65",
+   "spans": [],
+   "id": 92
+  },
+  {
+   "text": "Mail du client : john.smith@cabinet-test.example.com (urgent)",
+   "spans": [
+    {
+     "value": "john.smith@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 93
+  },
+  {
+   "text": "Voir Garnier Menuiseries AG",
+   "spans": [
+    {
+     "value": "Garnier Menuiseries AG",
+     "category": "company"
+    }
+   ],
+   "id": 94
+  },
+  {
+   "text": "Please contact hugues.vidal@example.com before Friday",
+   "spans": [
+    {
+     "value": "hugues.vidal@example.com",
+     "category": "email"
+    }
+   ],
+   "id": 95
+  },
+  {
+   "text": "Interrupteur Va-et-Vient",
+   "spans": [],
+   "id": 96
+  },
+  {
+   "text": "Facturation : 34000 Montpellier",
+   "spans": [
+    {
+     "value": "34000 Montpellier",
+     "category": "address"
+    }
+   ],
+   "id": 97
+  },
+  {
+   "text": "Entreprise SASU Lumière Verte",
+   "spans": [
+    {
+     "value": "SASU Lumière Verte",
+     "category": "company"
+    }
+   ],
+   "id": 98
+  },
+  {
+   "text": "Bureau mr Baker",
+   "spans": [
+    {
+     "value": "Baker",
+     "category": "person"
+    }
+   ],
+   "id": 99
+  },
+  {
+   "text": "Rose window detail",
+   "spans": [],
+   "id": 100
+  },
+  {
+   "text": "600 x 200 x 260 mm",
+   "spans": [],
+   "id": 101
+  },
+  {
+   "text": "Generic Model",
+   "spans": [],
+   "id": 102
+  },
+  {
+   "text": "Voir le gardien +44 20 7946 0545",
+   "spans": [
+    {
+     "value": "+44 20 7946 0545",
+     "category": "phone"
+    }
+   ],
+   "id": 103
+  },
+  {
+   "text": "Standard : (212) 555-0165 - poste 12",
+   "spans": [
+    {
+     "value": "(212) 555-0165",
+     "category": "phone"
+    }
+   ],
+   "id": 104
+  },
+  {
+   "text": "Site : 126 avenue Victor Hugo",
+   "spans": [
+    {
+     "value": "126 avenue Victor Hugo",
+     "category": "address"
+    }
+   ],
+   "id": 105
+  },
+  {
+   "text": "Fenêtre : Fixe",
+   "spans": [],
+   "id": 106
+  },
+  {
+   "text": "Dossier suivi par Sarah Girard chez SCI Lumière Verte",
+   "spans": [
+    {
+     "value": "Sarah Girard",
+     "category": "person"
+    },
+    {
+     "value": "SCI Lumière Verte",
+     "category": "company"
+    }
+   ],
+   "id": 107
+  },
+  {
+   "text": "Hauteur 7.86 m",
+   "spans": [],
+   "id": 108
+  },
+  {
+   "text": "WC PMR",
+   "spans": [],
+   "id": 109
+  },
+  {
+   "text": "Oak Veneer",
+   "spans": [],
+   "id": 110
+  },
+  {
+   "text": "Office M. Turner",
+   "spans": [
+    {
+     "value": "M. Turner",
+     "category": "person"
+    }
+   ],
+   "id": 111
+  },
+  {
+   "text": "Cloison C 35",
+   "spans": [],
+   "id": 112
+  },
+  {
+   "text": "M-822",
+   "spans": [],
+   "id": 113
+  },
+  {
+   "text": "Commentaire : renvoyer la version B à nicolas.fournier@mail.example.net",
+   "spans": [
+    {
+     "value": "nicolas.fournier@mail.example.net",
+     "category": "email"
+    }
+   ],
+   "id": 114
+  },
+  {
+   "text": "Escalier Type 1",
+   "spans": [],
+   "id": 115
+  },
+  {
+   "text": "Appeler le +33 6 79 60 22 49",
+   "spans": [
+    {
+     "value": "+33 6 79 60 22 49",
+     "category": "phone"
+    }
+   ],
+   "id": 116
+  },
+  {
+   "text": "Bureau Herr Novak",
+   "spans": [
+    {
+     "value": "Novak",
+     "category": "person"
+    }
+   ],
+   "id": 117
+  },
+  {
+   "text": "Site address: 60 High Street",
+   "spans": [
+    {
+     "value": "60 High Street",
+     "category": "address"
+    }
+   ],
+   "id": 118
+  },
+  {
+   "text": "Porte double 1800 x 2100",
+   "spans": [],
+   "id": 119
+  },
+  {
+   "text": "E-354",
+   "spans": [],
+   "id": 120
+  },
+  {
+   "text": "Tél. 01.04.97.48.90",
+   "spans": [
+    {
+     "value": "01.04.97.48.90",
+     "category": "phone"
+    }
+   ],
+   "id": 121
+  },
+  {
+   "text": "Plan de Situation",
+   "spans": [],
+   "id": 122
+  },
+  {
+   "text": "Chambre - Standard",
+   "spans": [],
+   "id": 123
+  },
+  {
+   "text": "Mur - Maçonnerie Brique Rouge",
+   "spans": [],
+   "id": 124
+  },
+  {
+   "text": "Phone (212) 555-0121 after 5pm",
+   "spans": [
+    {
+     "value": "(212) 555-0121",
+     "category": "phone"
+    }
+   ],
+   "id": 125
+  },
+  {
+   "text": "Salle de classe",
+   "spans": [],
+   "id": 126
+  },
+  {
+   "text": "A-680",
+   "spans": [],
+   "id": 127
+  },
+  {
+   "text": "Call +33 6 66 92 70 59 to book access",
+   "spans": [
+    {
+     "value": "+33 6 66 92 70 59",
+     "category": "phone"
+    }
+   ],
+   "id": 128
+  },
+  {
+   "text": "Pad Footing",
+   "spans": [],
+   "id": 129
+  },
+  {
+   "text": "Établissements Barbier",
+   "spans": [
+    {
+     "value": "Établissements Barbier",
+     "category": "company"
+    }
+   ],
+   "id": 130
+  },
+  {
+   "text": "Reprise à prévoir",
+   "spans": [],
+   "id": 131
+  },
+  {
+   "text": "Hôtel de ville",
+   "spans": [],
+   "id": 132
+  },
+  {
+   "text": "Floor Area",
+   "spans": [],
+   "id": 133
+  },
+  {
+   "text": "A-900",
+   "spans": [],
+   "id": 134
+  },
+  {
+   "text": "Limited Use",
+   "spans": [],
+   "id": 135
+  },
+  {
+   "text": "A-156",
+   "spans": [],
+   "id": 136
+  },
+  {
+   "text": "Fenêtre à la française 2 vantaux",
+   "spans": [],
+   "id": 137
+  },
+  {
+   "text": "Bureau de Mr Pemberton",
+   "spans": [
+    {
+     "value": "Mr Pemberton",
+     "category": "person"
+    }
+   ],
+   "id": 138
+  },
+  {
+   "text": "Tour Est",
+   "spans": [],
+   "id": 139
+  },
+  {
+   "text": "Bureau Dr. Whitaker",
+   "spans": [
+    {
+     "value": "Whitaker",
+     "category": "person"
+    }
+   ],
+   "id": 140
+  },
+  {
+   "text": "Commentaire : à vérifier avec FOURNIER Christophe",
+   "spans": [
+    {
+     "value": "FOURNIER Christophe",
+     "category": "person"
+    }
+   ],
+   "id": 141
+  },
+  {
+   "text": "Réserve",
+   "spans": [],
+   "id": 142
+  },
+  {
+   "text": "Atelier Joly",
+   "spans": [
+    {
+     "value": "Atelier Joly",
+     "category": "company"
+    }
+   ],
+   "id": 143
+  },
+  {
+   "text": "Mur Nord-Est",
+   "spans": [],
+   "id": 144
+  },
+  {
+   "text": "Logement T2 Duplex",
+   "spans": [],
+   "id": 145
+  },
+  {
+   "text": "Niveau 1",
+   "spans": [],
+   "id": 146
+  },
+  {
+   "text": "Voir avec SCOP Garnier Menuiseries",
+   "spans": [
+    {
+     "value": "SCOP Garnier Menuiseries",
+     "category": "company"
+    }
+   ],
+   "id": 147
+  },
+  {
+   "text": "Phase Demolished",
+   "spans": [],
+   "id": 148
+  },
+  {
+   "text": "Salon",
+   "spans": [],
+   "id": 149
+  },
+  {
+   "text": "Phone 07 11 19 51 85 after 5pm",
+   "spans": [
+    {
+     "value": "07 11 19 51 85",
+     "category": "phone"
+    }
+   ],
+   "id": 150
+  },
+  {
+   "text": "Coupe Transversale BB",
+   "spans": [],
+   "id": 151
+  },
+  {
+   "text": "Resp. chantier a.girard@example.org / tel en bas",
+   "spans": [
+    {
+     "value": "a.girard@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 152
+  },
+  {
+   "text": "Poteau P 89",
+   "spans": [],
+   "id": 153
+  },
+  {
+   "text": "Isolated Foundation",
+   "spans": [],
+   "id": 154
+  },
+  {
+   "text": "Resp. chantier nicolas.fournier@example.org / tel en bas",
+   "spans": [
+    {
+     "value": "nicolas.fournier@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 155
+  },
+  {
+   "text": "Vue de travail",
+   "spans": [],
+   "id": 156
+  },
+  {
+   "text": "GIE Walker Steel, 41 allée des Peupliers, 44000 Nantes",
+   "spans": [
+    {
+     "value": "GIE Walker Steel",
+     "category": "company"
+    },
+    {
+     "value": "41 allée des Peupliers, 44000 Nantes",
+     "category": "address"
+    }
+   ],
+   "id": 157
+  },
+  {
+   "text": "Basic Roof: Generic 300mm",
+   "spans": [],
+   "id": 158
+  },
+  {
+   "text": "Contact : d.turner@example.org",
+   "spans": [
+    {
+     "value": "d.turner@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 159
+  },
+  {
+   "text": "Réunion avec Aurélie Chevalier jeudi",
+   "spans": [
+    {
+     "value": "Aurélie Chevalier",
+     "category": "person"
+    }
+   ],
+   "id": 160
+  },
+  {
+   "text": "Provided by Owner",
+   "spans": [],
+   "id": 161
+  },
+  {
+   "text": "Réservé Mrs Perrin",
+   "spans": [
+    {
+     "value": "Mrs Perrin",
+     "category": "person"
+    }
+   ],
+   "id": 162
+  },
+  {
+   "text": "Level 2",
+   "spans": [],
+   "id": 163
+  },
+  {
+   "text": "Supplier: Atlas Structures SCI",
+   "spans": [
+    {
+     "value": "Atlas Structures SCI",
+     "category": "company"
+    }
+   ],
+   "id": 164
+  },
+  {
+   "text": "Checked By",
+   "spans": [],
+   "id": 165
+  },
+  {
+   "text": "Pearl White",
+   "spans": [],
+   "id": 166
+  },
+  {
+   "text": "FR46307554813560278294311",
+   "spans": [
+    {
+     "value": "FR46307554813560278294311",
+     "category": "iban"
+    }
+   ],
+   "id": 167
+  },
+  {
+   "text": "Mark A-12",
+   "spans": [],
+   "id": 168
+  },
+  {
+   "text": "john.smith@example.org",
+   "spans": [
+    {
+     "value": "john.smith@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 169
+  },
+  {
+   "text": "RDV sur place, 127 rue des Lilas, 31000 Toulouse",
+   "spans": [
+    {
+     "value": "127 rue des Lilas, 31000 Toulouse",
+     "category": "address"
+    }
+   ],
+   "id": 170
+  },
+  {
+   "text": "Contact Matthew Faure - matthew.faure@example.com - 02 67 51 93 36",
+   "spans": [
+    {
+     "value": "Matthew Faure",
+     "category": "person"
+    },
+    {
+     "value": "matthew.faure@example.com",
+     "category": "email"
+    },
+    {
+     "value": "02 67 51 93 36",
+     "category": "phone"
+    }
+   ],
+   "id": 171
+  },
+  {
+   "text": "A-101 Plan RDC",
+   "spans": [],
+   "id": 172
+  },
+  {
+   "text": "GIE Clair Obscur, 90 avenue Victor Hugo, 35000 Rennes",
+   "spans": [
+    {
+     "value": "GIE Clair Obscur",
+     "category": "company"
+    },
+    {
+     "value": "90 avenue Victor Hugo, 35000 Rennes",
+     "category": "address"
+    }
+   ],
+   "id": 173
+  },
+  {
+   "text": "Revêtement de sol carrelage",
+   "spans": [],
+   "id": 174
+  },
+  {
+   "text": "Voir le gardien 04.62.77.23.44",
+   "spans": [
+    {
+     "value": "04.62.77.23.44",
+     "category": "phone"
+    }
+   ],
+   "id": 175
+  },
+  {
+   "text": "À vérifier sur site",
+   "spans": [],
+   "id": 176
+  },
+  {
+   "text": "Property at 139 Station Road",
+   "spans": [
+    {
+     "value": "139 Station Road",
+     "category": "address"
+    }
+   ],
+   "id": 177
+  },
+  {
+   "text": "Radiateur",
+   "spans": [],
+   "id": 178
+  },
+  {
+   "text": "Resp. chantier thomas_g@studio.example.com / tel en bas",
+   "spans": [
+    {
+     "value": "thomas_g@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 179
+  },
+  {
+   "text": "Owner Furnished",
+   "spans": [],
+   "id": 180
+  },
+  {
+   "text": "Base Offset",
+   "spans": [],
+   "id": 181
+  },
+  {
+   "text": "Payer à GB35 WEST 8147 7978 7671 73 avant fin de mois",
+   "spans": [
+    {
+     "value": "GB35 WEST 8147 7978 7671 73",
+     "category": "iban"
+    }
+   ],
+   "id": 182
+  },
+  {
+   "text": "Habitant : Andrew Perrin",
+   "spans": [
+    {
+     "value": "Andrew Perrin",
+     "category": "person"
+    }
+   ],
+   "id": 183
+  },
+  {
+   "text": "Commentaire : à vérifier avec BLANCHARD James",
+   "spans": [
+    {
+     "value": "BLANCHARD James",
+     "category": "person"
+    }
+   ],
+   "id": 184
+  },
+  {
+   "text": "Voie Pompiers",
+   "spans": [],
+   "id": 185
+  },
+  {
+   "text": "Elevation East - Sheet A-201",
+   "spans": [],
+   "id": 186
+  },
+  {
+   "text": "Livraison 131 route de Lyon, 67000 Strasbourg",
+   "spans": [
+    {
+     "value": "131 route de Lyon, 67000 Strasbourg",
+     "category": "address"
+    }
+   ],
+   "id": 187
+  },
+  {
+   "text": "Contact Alexandre Johnson - alexandre.johnson@example.com - 04 36 79 25 67",
+   "spans": [
+    {
+     "value": "Alexandre Johnson",
+     "category": "person"
+    },
+    {
+     "value": "alexandre.johnson@example.com",
+     "category": "email"
+    },
+    {
+     "value": "04 36 79 25 67",
+     "category": "phone"
+    }
+   ],
+   "id": 188
+  },
+  {
+   "text": "Urgence (312) 555-0126",
+   "spans": [
+    {
+     "value": "(312) 555-0126",
+     "category": "phone"
+    }
+   ],
+   "id": 189
+  },
+  {
+   "text": "Project Name",
+   "spans": [],
+   "id": 190
+  },
+  {
+   "text": "Facturation : 44000 Nantes",
+   "spans": [
+    {
+     "value": "44000 Nantes",
+     "category": "address"
+    }
+   ],
+   "id": 191
+  },
+  {
+   "text": "Bureau Monsieur Girard",
+   "spans": [
+    {
+     "value": "Girard",
+     "category": "person"
+    }
+   ],
+   "id": 192
+  },
+  {
+   "text": "Contact Olivia Legrand - olivia.legrand@example.com - 03 48 82 27 55",
+   "spans": [
+    {
+     "value": "Olivia Legrand",
+     "category": "person"
+    },
+    {
+     "value": "olivia.legrand@example.com",
+     "category": "email"
+    },
+    {
+     "value": "03 48 82 27 55",
+     "category": "phone"
+    }
+   ],
+   "id": 193
+  },
+  {
+   "text": "Loge gardien",
+   "spans": [],
+   "id": 194
+  },
+  {
+   "text": "Dossier suivi par Pierre Hughes chez SARL Fletcher Builders",
+   "spans": [
+    {
+     "value": "Pierre Hughes",
+     "category": "person"
+    },
+    {
+     "value": "SARL Fletcher Builders",
+     "category": "company"
+    }
+   ],
+   "id": 195
+  },
+  {
+   "text": "M_Concrete-Rectangular-Column",
+   "spans": [],
+   "id": 196
+  },
+  {
+   "text": "Détail Seuil PMR",
+   "spans": [],
+   "id": 197
+  },
+  {
+   "text": "Voir avec SAS Turner",
+   "spans": [
+    {
+     "value": "SAS Turner",
+     "category": "company"
+    }
+   ],
+   "id": 198
+  },
+  {
+   "text": "Lot 02 - SNC Pemberton Group",
+   "spans": [
+    {
+     "value": "SNC Pemberton Group",
+     "category": "company"
+    }
+   ],
+   "id": 199
+  },
+  {
+   "text": "RDV sur place, 160 cours Gambetta, 31000 Toulouse",
+   "spans": [
+    {
+     "value": "160 cours Gambetta, 31000 Toulouse",
+     "category": "address"
+    }
+   ],
+   "id": 200
+  },
+  {
+   "text": "Plan de Faux-Plafond",
+   "spans": [],
+   "id": 201
+  },
+  {
+   "text": "Contractor Pemberton Group LLC",
+   "spans": [
+    {
+     "value": "Pemberton Group LLC",
+     "category": "company"
+    }
+   ],
+   "id": 202
+  },
+  {
+   "text": "Commentaire : à vérifier avec Peter Tessier",
+   "spans": [
+    {
+     "value": "Peter Tessier",
+     "category": "person"
+    }
+   ],
+   "id": 203
+  },
+  {
+   "text": "Resp. chantier thomas_g@studio.example.com / tel en bas",
+   "spans": [
+    {
+     "value": "thomas_g@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 204
+  },
+  {
+   "text": "Top Constraint",
+   "spans": [],
+   "id": 205
+  },
+  {
+   "text": "Buanderie",
+   "spans": [],
+   "id": 206
+  },
+  {
+   "text": "Author",
+   "spans": [],
+   "id": 207
+  },
+  {
+   "text": "Gaine G 72",
+   "spans": [],
+   "id": 208
+  },
+  {
+   "text": "Cafétéria",
+   "spans": [],
+   "id": 209
+  },
+  {
+   "text": "Structural Framing",
+   "spans": [],
+   "id": 210
+  },
+  {
+   "text": "GB97WEST03908473053369",
+   "spans": [
+    {
+     "value": "GB97WEST03908473053369",
+     "category": "iban"
+    }
+   ],
+   "id": 211
+  },
+  {
+   "text": "Single-Flush: 0915 x 2134",
+   "spans": [],
+   "id": 212
+  },
+  {
+   "text": "Harper Interiors LLC",
+   "spans": [
+    {
+     "value": "Harper Interiors LLC",
+     "category": "company"
+    }
+   ],
+   "id": 213
+  },
+  {
+   "text": "Salle Jean Pierre Martin",
+   "spans": [
+    {
+     "value": "Jean Pierre Martin",
+     "category": "person"
+    }
+   ],
+   "id": 214
+  },
+  {
+   "text": "Sheet List",
+   "spans": [],
+   "id": 215
+  },
+  {
+   "text": "Voir Ms Nathalie Gauthier",
+   "spans": [
+    {
+     "value": "Ms Nathalie Gauthier",
+     "category": "person"
+    }
+   ],
+   "id": 216
+  },
+  {
+   "text": "Bureau mme Perrin",
+   "spans": [
+    {
+     "value": "Perrin",
+     "category": "person"
+    }
+   ],
+   "id": 217
+  },
+  {
+   "text": "Paroi Moulée",
+   "spans": [],
+   "id": 218
+  },
+  {
+   "text": "Standard : 06.12.99.19.42 - poste 12",
+   "spans": [
+    {
+     "value": "06.12.99.19.42",
+     "category": "phone"
+    }
+   ],
+   "id": 219
+  },
+  {
+   "text": "Plan validé par Anne Marie Lefèvre",
+   "spans": [
+    {
+     "value": "Anne Marie Lefèvre",
+     "category": "person"
+    }
+   ],
+   "id": 220
+  },
+  {
+   "text": "Transmis par hugues.vidal@example.fr",
+   "spans": [
+    {
+     "value": "hugues.vidal@example.fr",
+     "category": "email"
+    }
+   ],
+   "id": 221
+  },
+  {
+   "text": "Menuiserie aluminium RAL 7016",
+   "spans": [],
+   "id": 222
+  },
+  {
+   "text": "Contact Nathalie Johnson - nathalie.johnson@example.com - 05 95 65 36 99",
+   "spans": [
+    {
+     "value": "Nathalie Johnson",
+     "category": "person"
+    },
+    {
+     "value": "nathalie.johnson@example.com",
+     "category": "email"
+    },
+    {
+     "value": "05 95 65 36 99",
+     "category": "phone"
+    }
+   ],
+   "id": 223
+  },
+  {
+   "text": "M-677",
+   "spans": [],
+   "id": 224
+  },
+  {
+   "text": "Verrière",
+   "spans": [],
+   "id": 225
+  },
+  {
+   "text": "1200 x 200 x 258 mm",
+   "spans": [],
+   "id": 226
+  },
+  {
+   "text": "Cadre de Plan A1",
+   "spans": [],
+   "id": 227
+  },
+  {
+   "text": "client Hargreaves",
+   "spans": [
+    {
+     "value": "Hargreaves",
+     "category": "person"
+    }
+   ],
+   "id": 228
+  },
+  {
+   "text": "DE84936640022971950016",
+   "spans": [
+    {
+     "value": "DE84936640022971950016",
+     "category": "iban"
+    }
+   ],
+   "id": 229
+  },
+  {
+   "text": "responsable: Legrand",
+   "spans": [
+    {
+     "value": "Legrand",
+     "category": "person"
+    }
+   ],
+   "id": 230
+  },
+  {
+   "text": "DE69774199537173817210",
+   "spans": [
+    {
+     "value": "DE69774199537173817210",
+     "category": "iban"
+    }
+   ],
+   "id": 231
+  },
+  {
+   "text": "Résidence étudiante",
+   "spans": [],
+   "id": 232
+  },
+  {
+   "text": "Facturation : 59000 Lille",
+   "spans": [
+    {
+     "value": "59000 Lille",
+     "category": "address"
+    }
+   ],
+   "id": 233
+  },
+  {
+   "text": "Cuisine Standard",
+   "spans": [],
+   "id": 234
+  },
+  {
+   "text": "Classe de réaction au feu A2-s1,d0",
+   "spans": [],
+   "id": 235
+  },
+  {
+   "text": "Bureau DR WALKER",
+   "spans": [
+    {
+     "value": "WALKER",
+     "category": "person"
+    }
+   ],
+   "id": 236
+  },
+  {
+   "text": "Plan chef de projet: Emma Barbier (indice B)",
+   "spans": [
+    {
+     "value": "Emma Barbier",
+     "category": "person"
+    }
+   ],
+   "id": 237
+  },
+  {
+   "text": "Salle Robert Garnier",
+   "spans": [
+    {
+     "value": "Robert Garnier",
+     "category": "person"
+    }
+   ],
+   "id": 238
+  },
+  {
+   "text": "Payer à FR47305169811934022786921 avant fin de mois",
+   "spans": [
+    {
+     "value": "FR47305169811934022786921",
+     "category": "iban"
+    }
+   ],
+   "id": 239
+  },
+  {
+   "text": "Fire Rating: 2 hr",
+   "spans": [],
+   "id": 240
+  },
+  {
+   "text": "Checked by JOHNSON Marie",
+   "spans": [
+    {
+     "value": "JOHNSON Marie",
+     "category": "person"
+    }
+   ],
+   "id": 241
+  },
+  {
+   "text": "Contact Isabelle Smith - isabelle.smith@example.com - 04 00 51 28 44",
+   "spans": [
+    {
+     "value": "Isabelle Smith",
+     "category": "person"
+    },
+    {
+     "value": "isabelle.smith@example.com",
+     "category": "email"
+    },
+    {
+     "value": "04 00 51 28 44",
+     "category": "phone"
+    }
+   ],
+   "id": 242
+  },
+  {
+   "text": "Bank account FR03 3072 8085 3135 5680 5149 3 (deposit)",
+   "spans": [
+    {
+     "value": "FR03 3072 8085 3135 5680 5149 3",
+     "category": "iban"
+    }
+   ],
+   "id": 243
+  },
+  {
+   "text": "Salle Mme Andrew Bonnet",
+   "spans": [
+    {
+     "value": "Mme Andrew Bonnet",
+     "category": "person"
+    }
+   ],
+   "id": 244
+  },
+  {
+   "text": "900 x 2100 x 218 mm",
+   "spans": [],
+   "id": 245
+  },
+  {
+   "text": "Others",
+   "spans": [],
+   "id": 246
+  },
+  {
+   "text": "1200 x 2100 x 279 mm",
+   "spans": [],
+   "id": 247
+  },
+  {
+   "text": "Semelle filante",
+   "spans": [],
+   "id": 248
+  },
+  {
+   "text": "1200 x 2100 x 69 mm",
+   "spans": [],
+   "id": 249
+  },
+  {
+   "text": "Lot 07 Plomberie CVC",
+   "spans": [],
+   "id": 250
+  },
+  {
+   "text": "Keynote 09 21 16",
+   "spans": [],
+   "id": 251
+  },
+  {
+   "text": "Mur porteur Est",
+   "spans": [],
+   "id": 252
+  },
+  {
+   "text": "Drawn By",
+   "spans": [],
+   "id": 253
+  },
+  {
+   "text": "Fiche suivie par Mary Bonnet",
+   "spans": [
+    {
+     "value": "Mary Bonnet",
+     "category": "person"
+    }
+   ],
+   "id": 254
+  },
+  {
+   "text": "Salle Pierre Baudry",
+   "spans": [
+    {
+     "value": "Pierre Baudry",
+     "category": "person"
+    }
+   ],
+   "id": 255
+  },
+  {
+   "text": "Cabinet Ms Benoît Blanchard",
+   "spans": [
+    {
+     "value": "Ms Benoît Blanchard",
+     "category": "person"
+    }
+   ],
+   "id": 256
+  },
+  {
+   "text": "Chaise",
+   "spans": [],
+   "id": 257
+  },
+  {
+   "text": "Marque 12",
+   "spans": [],
+   "id": 258
+  },
+  {
+   "text": "Pavillon Central",
+   "spans": [],
+   "id": 259
+  },
+  {
+   "text": "Pente 2%",
+   "spans": [],
+   "id": 260
+  },
+  {
+   "text": "GB94 WEST 4260 9112 9197 48",
+   "spans": [
+    {
+     "value": "GB94 WEST 4260 9112 9197 48",
+     "category": "iban"
+    }
+   ],
+   "id": 261
+  },
+  {
+   "text": "A-301 Coupes",
+   "spans": [],
+   "id": 262
+  },
+  {
+   "text": "Project in Austin, TX 78701",
+   "spans": [
+    {
+     "value": "Austin, TX 78701",
+     "category": "address"
+    }
+   ],
+   "id": 263
+  },
+  {
+   "text": "Specialty Equipment",
+   "spans": [],
+   "id": 264
+  },
+  {
+   "text": "Réunion avec BONNET Pierre jeudi",
+   "spans": [
+    {
+     "value": "BONNET Pierre",
+     "category": "person"
+    }
+   ],
+   "id": 265
+  },
+  {
+   "text": "Facturation : 67000 Strasbourg",
+   "spans": [
+    {
+     "value": "67000 Strasbourg",
+     "category": "address"
+    }
+   ],
+   "id": 266
+  },
+  {
+   "text": "Plan de masse",
+   "spans": [],
+   "id": 267
+  },
+  {
+   "text": "Entreprise EURL Turner",
+   "spans": [
+    {
+     "value": "EURL Turner",
+     "category": "company"
+    }
+   ],
+   "id": 268
+  },
+  {
+   "text": "Revision Schedule",
+   "spans": [],
+   "id": 269
+  },
+  {
+   "text": "Escalier principal",
+   "spans": [],
+   "id": 270
+  },
+  {
+   "text": "Bureau de Mme Pierre Lefèvre",
+   "spans": [
+    {
+     "value": "Mme Pierre Lefèvre",
+     "category": "person"
+    }
+   ],
+   "id": 271
+  },
+  {
+   "text": "Site : 110 rue de la République",
+   "spans": [
+    {
+     "value": "110 rue de la République",
+     "category": "address"
+    }
+   ],
+   "id": 272
+  },
+  {
+   "text": "Borne de recharge",
+   "spans": [],
+   "id": 273
+  },
+  {
+   "text": "Adresse : 156 impasse des Tilleuls, 75011 Paris",
+   "spans": [
+    {
+     "value": "156 impasse des Tilleuls, 75011 Paris",
+     "category": "address"
+    }
+   ],
+   "id": 274
+  },
+  {
+   "text": "Plan validé par John Paul Smith",
+   "spans": [
+    {
+     "value": "John Paul Smith",
+     "category": "person"
+    }
+   ],
+   "id": 275
+  },
+  {
+   "text": "Adresse du projet",
+   "spans": [],
+   "id": 276
+  },
+  {
+   "text": "by : Mercier",
+   "spans": [
+    {
+     "value": "Mercier",
+     "category": "person"
+    }
+   ],
+   "id": 277
+  },
+  {
+   "text": "Salle Mary Jane Walker",
+   "spans": [
+    {
+     "value": "Mary Jane Walker",
+     "category": "person"
+    }
+   ],
+   "id": 278
+  },
+  {
+   "text": "Cloison placo BA13 72/48",
+   "spans": [],
+   "id": 279
+  },
+  {
+   "text": "Contact Mme, Dupont",
+   "spans": [
+    {
+     "value": "Dupont",
+     "category": "person"
+    }
+   ],
+   "id": 280
+  },
+  {
+   "text": "Niveau Principal",
+   "spans": [],
+   "id": 281
+  },
+  {
+   "text": "Visite avec Maison Colin",
+   "spans": [
+    {
+     "value": "Maison Colin",
+     "category": "company"
+    }
+   ],
+   "id": 282
+  },
+  {
+   "text": "Mail du client : r.hughes@example.org (urgent)",
+   "spans": [
+    {
+     "value": "r.hughes@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 283
+  },
+  {
+   "text": "Cloison C 82",
+   "spans": [],
+   "id": 284
+  },
+  {
+   "text": "Salle polyvalente",
+   "spans": [],
+   "id": 285
+  },
+  {
+   "text": "Brise-soleil horizontal",
+   "spans": [],
+   "id": 286
+  },
+  {
+   "text": "Poutre PRE 74",
+   "spans": [],
+   "id": 287
+  },
+  {
+   "text": "Deliver to 129 Church Lane",
+   "spans": [
+    {
+     "value": "129 Church Lane",
+     "category": "address"
+    }
+   ],
+   "id": 288
+  },
+  {
+   "text": "Fourni par Durand Bâtiment Limited",
+   "spans": [
+    {
+     "value": "Durand Bâtiment Limited",
+     "category": "company"
+    }
+   ],
+   "id": 289
+  },
+  {
+   "text": "Client office, 102 Oak Lane",
+   "spans": [
+    {
+     "value": "102 Oak Lane",
+     "category": "address"
+    }
+   ],
+   "id": 290
+  },
+  {
+   "text": "Tél. (202) 555-0103",
+   "spans": [
+    {
+     "value": "(202) 555-0103",
+     "category": "phone"
+    }
+   ],
+   "id": 291
+  },
+  {
+   "text": "Dalle D 51",
+   "spans": [],
+   "id": 292
+  },
+  {
+   "text": "Contact chantier : 06 20 56 00 05",
+   "spans": [
+    {
+     "value": "06 20 56 00 05",
+     "category": "phone"
+    }
+   ],
+   "id": 293
+  },
+  {
+   "text": "Poutre PRE 65",
+   "spans": [],
+   "id": 294
+  },
+  {
+   "text": "Poteau P 44",
+   "spans": [],
+   "id": 295
+  },
+  {
+   "text": "Harper Interiors LLP",
+   "spans": [
+    {
+     "value": "Harper Interiors LLP",
+     "category": "company"
+    }
+   ],
+   "id": 296
+  },
+  {
+   "text": "Virement sur DE96 6953 5558 7305 1689 55",
+   "spans": [
+    {
+     "value": "DE96 6953 5558 7305 1689 55",
+     "category": "iban"
+    }
+   ],
+   "id": 297
+  },
+  {
+   "text": "Logement T3 - Type A",
+   "spans": [],
+   "id": 298
+  },
+  {
+   "text": "Contact : secretariat@cabinet-test.example.com",
+   "spans": [
+    {
+     "value": "secretariat@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 299
+  },
+  {
+   "text": "Tél. 03 99 02 77 55",
+   "spans": [
+    {
+     "value": "03 99 02 77 55",
+     "category": "phone"
+    }
+   ],
+   "id": 300
+  },
+  {
+   "text": "Liste des Feuilles",
+   "spans": [],
+   "id": 301
+  },
+  {
+   "text": "Légende des symboles",
+   "spans": [],
+   "id": 302
+  },
+  {
+   "text": "Poteau P 51",
+   "spans": [],
+   "id": 303
+  },
+  {
+   "text": "Approved by SMITH Julien",
+   "spans": [
+    {
+     "value": "SMITH Julien",
+     "category": "person"
+    }
+   ],
+   "id": 304
+  },
+  {
+   "text": "Poste de Transformation",
+   "spans": [],
+   "id": 305
+  },
+  {
+   "text": "Bâtiment au 135 rue des Lilas, 69003 Lyon",
+   "spans": [
+    {
+     "value": "135 rue des Lilas, 69003 Lyon",
+     "category": "address"
+    }
+   ],
+   "id": 306
+  },
+  {
+   "text": "Note de la part de: Olivier Gauthier",
+   "spans": [
+    {
+     "value": "Olivier Gauthier",
+     "category": "person"
+    }
+   ],
+   "id": 307
+  },
+  {
+   "text": "Hauteur 2.50 m",
+   "spans": [],
+   "id": 308
+  },
+  {
+   "text": "Bassin de Rétention",
+   "spans": [],
+   "id": 309
+  },
+  {
+   "text": "responsable Girard",
+   "spans": [
+    {
+     "value": "Girard",
+     "category": "person"
+    }
+   ],
+   "id": 310
+  },
+  {
+   "text": "E-571",
+   "spans": [],
+   "id": 311
+  },
+  {
+   "text": "Dessinateur",
+   "spans": [],
+   "id": 312
+  },
+  {
+   "text": "tel 05 55 43 78 72 (gardien)",
+   "spans": [
+    {
+     "value": "05 55 43 78 72",
+     "category": "phone"
+    }
+   ],
+   "id": 313
+  },
+  {
+   "text": "Feuille 12 - Détails",
+   "spans": [],
+   "id": 314
+  },
+  {
+   "text": "Contact : info@example.fr",
+   "spans": [
+    {
+     "value": "info@example.fr",
+     "category": "email"
+    }
+   ],
+   "id": 315
+  },
+  {
+   "text": "Rose Quartz",
+   "spans": [],
+   "id": 316
+  },
+  {
+   "text": "Cage d'escalier Sud",
+   "spans": [],
+   "id": 317
+  },
+  {
+   "text": "Site : 15 allée des Peupliers",
+   "spans": [
+    {
+     "value": "15 allée des Peupliers",
+     "category": "address"
+    }
+   ],
+   "id": 318
+  },
+  {
+   "text": "Marine grade stainless steel",
+   "spans": [],
+   "id": 319
+  },
+  {
+   "text": "Livré par SASU Walker Steel le 12/03",
+   "spans": [
+    {
+     "value": "SASU Walker Steel",
+     "category": "company"
+    }
+   ],
+   "id": 320
+  },
+  {
+   "text": "Descente EP",
+   "spans": [],
+   "id": 321
+  },
+  {
+   "text": "Coordination à valider",
+   "spans": [],
+   "id": 322
+  },
+  {
+   "text": "A-901 Schedules",
+   "spans": [],
+   "id": 323
+  },
+  {
+   "text": "Salle d'attente",
+   "spans": [],
+   "id": 324
+  },
+  {
+   "text": "Vue d'ensemble",
+   "spans": [],
+   "id": 325
+  },
+  {
+   "text": "Bureau MME DUPONT",
+   "spans": [
+    {
+     "value": "DUPONT",
+     "category": "person"
+    }
+   ],
+   "id": 326
+  },
+  {
+   "text": "Visa Stéphanie Baker - 12/03",
+   "spans": [
+    {
+     "value": "Stéphanie Baker",
+     "category": "person"
+    }
+   ],
+   "id": 327
+  },
+  {
+   "text": "Atelier",
+   "spans": [],
+   "id": 328
+  },
+  {
+   "text": "Aire de Livraison",
+   "spans": [],
+   "id": 329
+  },
+  {
+   "text": "Hall Sud",
+   "spans": [],
+   "id": 330
+  },
+  {
+   "text": "architecte: Karen Vidal",
+   "spans": [
+    {
+     "value": "Karen Vidal",
+     "category": "person"
+    }
+   ],
+   "id": 331
+  },
+  {
+   "text": "Grant funded area",
+   "spans": [],
+   "id": 332
+  },
+  {
+   "text": "Indice C du 12/03",
+   "spans": [],
+   "id": 333
+  },
+  {
+   "text": "Please contact emma.walker@cabinet-test.example.com before Friday",
+   "spans": [
+    {
+     "value": "emma.walker@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 334
+  },
+  {
+   "text": "Bâtiment B",
+   "spans": [],
+   "id": 335
+  },
+  {
+   "text": "Escalier droit",
+   "spans": [],
+   "id": 336
+  },
+  {
+   "text": "North Elevation",
+   "spans": [],
+   "id": 337
+  },
+  {
+   "text": "Projet Hôtel Beauséjour - phase PRO",
+   "spans": [
+    {
+     "value": "Hôtel Beauséjour",
+     "category": "project"
+    }
+   ],
+   "id": 338
+  },
+  {
+   "text": "Nomenclature des Portes",
+   "spans": [],
+   "id": 339
+  },
+  {
+   "text": "Contact Jean Legrand - jean.legrand@example.com - 05 07 20 01 50",
+   "spans": [
+    {
+     "value": "Jean Legrand",
+     "category": "person"
+    },
+    {
+     "value": "jean.legrand@example.com",
+     "category": "email"
+    },
+    {
+     "value": "05 07 20 01 50",
+     "category": "phone"
+    }
+   ],
+   "id": 340
+  },
+  {
+   "text": "Gymnase",
+   "spans": [],
+   "id": 341
+  },
+  {
+   "text": "Pearl Grey",
+   "spans": [],
+   "id": 342
+  },
+  {
+   "text": "responsable : Hargreaves",
+   "spans": [
+    {
+     "value": "Hargreaves",
+     "category": "person"
+    }
+   ],
+   "id": 343
+  },
+  {
+   "text": "Poteau P 36",
+   "spans": [],
+   "id": 344
+  },
+  {
+   "text": "Appeler le +33 2 39 54 21 70",
+   "spans": [
+    {
+     "value": "+33 2 39 54 21 70",
+     "category": "phone"
+    }
+   ],
+   "id": 345
+  },
+  {
+   "text": "Contact Guillaume Harper - guillaume.harper@example.com - 07 00 92 71 54",
+   "spans": [
+    {
+     "value": "Guillaume Harper",
+     "category": "person"
+    },
+    {
+     "value": "guillaume.harper@example.com",
+     "category": "email"
+    },
+    {
+     "value": "07 00 92 71 54",
+     "category": "phone"
+    }
+   ],
+   "id": 346
+  },
+  {
+   "text": "General Notes",
+   "spans": [],
+   "id": 347
+  },
+  {
+   "text": "Voile V 6",
+   "spans": [],
+   "id": 348
+  },
+  {
+   "text": "Noue zinc",
+   "spans": [],
+   "id": 349
+  },
+  {
+   "text": "Window - Fixed 1200 x 1500",
+   "spans": [],
+   "id": 350
+  },
+  {
+   "text": "Perspective hall",
+   "spans": [],
+   "id": 351
+  },
+  {
+   "text": "Contact James Baker - james.baker@example.com - 04 30 08 44 88",
+   "spans": [
+    {
+     "value": "James Baker",
+     "category": "person"
+    },
+    {
+     "value": "james.baker@example.com",
+     "category": "email"
+    },
+    {
+     "value": "04 30 08 44 88",
+     "category": "phone"
+    }
+   ],
+   "id": 352
+  },
+  {
+   "text": "Prise 2P+T",
+   "spans": [],
+   "id": 353
+  },
+  {
+   "text": "Level 03 - Podium",
+   "spans": [],
+   "id": 354
+  },
+  {
+   "text": "Salle - Nord",
+   "spans": [],
+   "id": 355
+  },
+  {
+   "text": "Lobby",
+   "spans": [],
+   "id": 356
+  },
+  {
+   "text": "Visite avec Atelier Joly",
+   "spans": [
+    {
+     "value": "Atelier Joly",
+     "category": "company"
+    }
+   ],
+   "id": 357
+  },
+  {
+   "text": "Bureau Marie Claire Dubois",
+   "spans": [
+    {
+     "value": "Marie Claire Dubois",
+     "category": "person"
+    }
+   ],
+   "id": 358
+  },
+  {
+   "text": "Fourni par Lumière Verte SARL",
+   "spans": [
+    {
+     "value": "Lumière Verte SARL",
+     "category": "company"
+    }
+   ],
+   "id": 359
+  },
+  {
+   "text": "Auteur",
+   "spans": [],
+   "id": 360
+  },
+  {
+   "text": "Hold for coordination",
+   "spans": [],
+   "id": 361
+  },
+  {
+   "text": "Salle des fêtes",
+   "spans": [],
+   "id": 362
+  },
+  {
+   "text": "Plan Est",
+   "spans": [],
+   "id": 363
+  },
+  {
+   "text": "Spread Footing",
+   "spans": [],
+   "id": 364
+  },
+  {
+   "text": "Dalle D 23",
+   "spans": [],
+   "id": 365
+  },
+  {
+   "text": "chef de projet : Laura Mercier",
+   "spans": [
+    {
+     "value": "Laura Mercier",
+     "category": "person"
+    }
+   ],
+   "id": 366
+  },
+  {
+   "text": "Contact Sébastien Gauthier - sebastien.gauthier@example.com - 05 18 26 46 01",
+   "spans": [
+    {
+     "value": "Sébastien Gauthier",
+     "category": "person"
+    },
+    {
+     "value": "sebastien.gauthier@example.com",
+     "category": "email"
+    },
+    {
+     "value": "05 18 26 46 01",
+     "category": "phone"
+    }
+   ],
+   "id": 367
+  },
+  {
+   "text": "Client Name",
+   "spans": [],
+   "id": 368
+  },
+  {
+   "text": "responsable Chevalier",
+   "spans": [
+    {
+     "value": "Chevalier",
+     "category": "person"
+    }
+   ],
+   "id": 369
+  },
+  {
+   "text": "Transmis par p.lefevre@example.org",
+   "spans": [
+    {
+     "value": "p.lefevre@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 370
+  },
+  {
+   "text": "tel 0647865755 (gardien)",
+   "spans": [
+    {
+     "value": "0647865755",
+     "category": "phone"
+    }
+   ],
+   "id": 371
+  },
+  {
+   "text": "Poteau P 69",
+   "spans": [],
+   "id": 372
+  },
+  {
+   "text": "Maquette de Thomas Chevalier",
+   "spans": [
+    {
+     "value": "Thomas Chevalier",
+     "category": "person"
+    }
+   ],
+   "id": 373
+  },
+  {
+   "text": "Urgence +44 20 7946 0110",
+   "spans": [
+    {
+     "value": "+44 20 7946 0110",
+     "category": "phone"
+    }
+   ],
+   "id": 374
+  },
+  {
+   "text": "Salle - Principal",
+   "spans": [],
+   "id": 375
+  },
+  {
+   "text": "Site address: 34 Maple Avenue",
+   "spans": [
+    {
+     "value": "34 Maple Avenue",
+     "category": "address"
+    }
+   ],
+   "id": 376
+  },
+  {
+   "text": "SAS Delmas Construction, 92 allée des Peupliers, 59000 Lille",
+   "spans": [
+    {
+     "value": "SAS Delmas Construction",
+     "category": "company"
+    },
+    {
+     "value": "92 allée des Peupliers, 59000 Lille",
+     "category": "address"
+    }
+   ],
+   "id": 377
+  },
+  {
+   "text": "Façade Pemberton Group Ltd",
+   "spans": [
+    {
+     "value": "Pemberton Group Ltd",
+     "category": "company"
+    }
+   ],
+   "id": 378
+  },
+  {
+   "text": "Bank account GB26 WEST 2994 7596 1470 58 (deposit)",
+   "spans": [
+    {
+     "value": "GB26 WEST 2994 7596 1470 58",
+     "category": "iban"
+    }
+   ],
+   "id": 379
+  },
+  {
+   "text": "Tôle ondulée",
+   "spans": [],
+   "id": 380
+  },
+  {
+   "text": "Cuve Gaz",
+   "spans": [],
+   "id": 381
+  },
+  {
+   "text": "Livery site EC1A 1BB",
+   "spans": [
+    {
+     "value": "EC1A 1BB",
+     "category": "address"
+    }
+   ],
+   "id": 382
+  },
+  {
+   "text": "Poutre PRE 63",
+   "spans": [],
+   "id": 383
+  },
+  {
+   "text": "Épaisseur 4.58 m",
+   "spans": [],
+   "id": 384
+  },
+  {
+   "text": "Approved by Mathieu Brunet",
+   "spans": [
+    {
+     "value": "Mathieu Brunet",
+     "category": "person"
+    }
+   ],
+   "id": 385
+  },
+  {
+   "text": "Mechanical Room",
+   "spans": [],
+   "id": 386
+  },
+  {
+   "text": "Bureau Mr Brunet",
+   "spans": [
+    {
+     "value": "Mr Brunet",
+     "category": "person"
+    }
+   ],
+   "id": 387
+  },
+  {
+   "text": "Largeur 5.68 m",
+   "spans": [],
+   "id": 388
+  },
+  {
+   "text": "Contact Laura Okafor - laura.okafor@example.com - 06 88 70 91 76",
+   "spans": [
+    {
+     "value": "Laura Okafor",
+     "category": "person"
+    },
+    {
+     "value": "laura.okafor@example.com",
+     "category": "email"
+    },
+    {
+     "value": "06 88 70 91 76",
+     "category": "phone"
+    }
+   ],
+   "id": 389
+  },
+  {
+   "text": "Olive Green",
+   "spans": [],
+   "id": 390
+  },
+  {
+   "text": "Designed By",
+   "spans": [],
+   "id": 391
+  },
+  {
+   "text": "Owner: Marie Girard",
+   "spans": [
+    {
+     "value": "Marie Girard",
+     "category": "person"
+    }
+   ],
+   "id": 392
+  },
+  {
+   "text": "Dalle Béton Lissé",
+   "spans": [],
+   "id": 393
+  },
+  {
+   "text": "Urgence 01 32 75 75 96",
+   "spans": [
+    {
+     "value": "01 32 75 75 96",
+     "category": "phone"
+    }
+   ],
+   "id": 394
+  },
+  {
+   "text": "Chantier situé 26 rue des Lilas",
+   "spans": [
+    {
+     "value": "26 rue des Lilas",
+     "category": "address"
+    }
+   ],
+   "id": 395
+  },
+  {
+   "text": "Project in Denver, CO 80202",
+   "spans": [
+    {
+     "value": "Denver, CO 80202",
+     "category": "address"
+    }
+   ],
+   "id": 396
+  },
+  {
+   "text": "Voir avec EURL Fletcher Builders",
+   "spans": [
+    {
+     "value": "EURL Fletcher Builders",
+     "category": "company"
+    }
+   ],
+   "id": 397
+  },
+  {
+   "text": "Contractor Moreau Ltd",
+   "spans": [
+    {
+     "value": "Moreau Ltd",
+     "category": "company"
+    }
+   ],
+   "id": 398
+  },
+  {
+   "text": "Gaine rectangulaire",
+   "spans": [],
+   "id": 399
+  },
+  {
+   "text": "Site : 125 cours Gambetta",
+   "spans": [
+    {
+     "value": "125 cours Gambetta",
+     "category": "address"
+    }
+   ],
+   "id": 400
+  },
+  {
+   "text": "Radier général",
+   "spans": [],
+   "id": 401
+  },
+  {
+   "text": "Electrical Fixtures",
+   "spans": [],
+   "id": 402
+  },
+  {
+   "text": "Coupe AA",
+   "spans": [],
+   "id": 403
+  },
+  {
+   "text": "Lot 04 Gros Oeuvre",
+   "spans": [],
+   "id": 404
+  },
+  {
+   "text": "Bureau Jean Luc Blanchard",
+   "spans": [
+    {
+     "value": "Jean Luc Blanchard",
+     "category": "person"
+    }
+   ],
+   "id": 405
+  },
+  {
+   "text": "Standard : 02.74.85.45.03 - poste 12",
+   "spans": [
+    {
+     "value": "02.74.85.45.03",
+     "category": "phone"
+    }
+   ],
+   "id": 406
+  },
+  {
+   "text": "Supplier: Garnier Menuiseries GmbH",
+   "spans": [
+    {
+     "value": "Garnier Menuiseries GmbH",
+     "category": "company"
+    }
+   ],
+   "id": 407
+  },
+  {
+   "text": "Dossier suivi par Valérie Faure chez SCI Pemberton Group",
+   "spans": [
+    {
+     "value": "Valérie Faure",
+     "category": "person"
+    },
+    {
+     "value": "SCI Pemberton Group",
+     "category": "company"
+    }
+   ],
+   "id": 408
+  },
+  {
+   "text": "Phone 07.32.59.90.90 after 5pm",
+   "spans": [
+    {
+     "value": "07.32.59.90.90",
+     "category": "phone"
+    }
+   ],
+   "id": 409
+  },
+  {
+   "text": "RIA",
+   "spans": [],
+   "id": 410
+  },
+  {
+   "text": "Fosse Septique",
+   "spans": [],
+   "id": 411
+  },
+  {
+   "text": "Facturation : 69003 Lyon",
+   "spans": [
+    {
+     "value": "69003 Lyon",
+     "category": "address"
+    }
+   ],
+   "id": 412
+  },
+  {
+   "text": "Projet Héliopolis",
+   "spans": [
+    {
+     "value": "Projet Héliopolis",
+     "category": "project"
+    }
+   ],
+   "id": 413
+  },
+  {
+   "text": "TBC avec le BET structure",
+   "spans": [],
+   "id": 414
+  },
+  {
+   "text": "Appeler le 05 48 35 11 14",
+   "spans": [
+    {
+     "value": "05 48 35 11 14",
+     "category": "phone"
+    }
+   ],
+   "id": 415
+  },
+  {
+   "text": "Enduit monocouche gratté",
+   "spans": [],
+   "id": 416
+  },
+  {
+   "text": "Caméra",
+   "spans": [],
+   "id": 417
+  },
+  {
+   "text": "Livraison 94 impasse des Tilleuls, 75011 Paris",
+   "spans": [
+    {
+     "value": "94 impasse des Tilleuls, 75011 Paris",
+     "category": "address"
+    }
+   ],
+   "id": 418
+  },
+  {
+   "text": "Bloc titre",
+   "spans": [],
+   "id": 419
+  },
+  {
+   "text": "Entreprise EURL Atlas Structures",
+   "spans": [
+    {
+     "value": "EURL Atlas Structures",
+     "category": "company"
+    }
+   ],
+   "id": 420
+  },
+  {
+   "text": "Curtain Wall: Storefront",
+   "spans": [],
+   "id": 421
+  },
+  {
+   "text": "Auvent acier",
+   "spans": [],
+   "id": 422
+  },
+  {
+   "text": "Commentaire : renvoyer la version B à c.bonnet@studio.example.com",
+   "spans": [
+    {
+     "value": "c.bonnet@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 423
+  },
+  {
+   "text": "Peinture mate blanche",
+   "spans": [],
+   "id": 424
+  },
+  {
+   "text": "Réunion avec Olivier Girard jeudi",
+   "spans": [
+    {
+     "value": "Olivier Girard",
+     "category": "person"
+    }
+   ],
+   "id": 425
+  },
+  {
+   "text": "Note de calcul Résidence Les Orangers",
+   "spans": [
+    {
+     "value": "Résidence Les Orangers",
+     "category": "project"
+    }
+   ],
+   "id": 426
+  },
+  {
+   "text": "Dossier suivi par Julien Baudry chez SCOP Blanchard Fluides",
+   "spans": [
+    {
+     "value": "Julien Baudry",
+     "category": "person"
+    },
+    {
+     "value": "SCOP Blanchard Fluides",
+     "category": "company"
+    }
+   ],
+   "id": 427
+  },
+  {
+   "text": "Tél. +44 20 7946 0959",
+   "spans": [
+    {
+     "value": "+44 20 7946 0959",
+     "category": "phone"
+    }
+   ],
+   "id": 428
+  },
+  {
+   "text": "600 x 200 x 148 mm",
+   "spans": [],
+   "id": 429
+  },
+  {
+   "text": "Porte simple 900 x 2100",
+   "spans": [],
+   "id": 430
+  },
+  {
+   "text": "Appartement Me Brunet",
+   "spans": [
+    {
+     "value": "Me Brunet",
+     "category": "person"
+    }
+   ],
+   "id": 431
+  },
+  {
+   "text": "SASU Blanchard Fluides, 18 avenue Victor Hugo, 59000 Lille",
+   "spans": [
+    {
+     "value": "SASU Blanchard Fluides",
+     "category": "company"
+    },
+    {
+     "value": "18 avenue Victor Hugo, 59000 Lille",
+     "category": "address"
+    }
+   ],
+   "id": 432
+  },
+  {
+   "text": "Fournisseur : EURL Garnier Menuiseries",
+   "spans": [
+    {
+     "value": "EURL Garnier Menuiseries",
+     "category": "company"
+    }
+   ],
+   "id": 433
+  },
+  {
+   "text": "Salle Zoé Collet",
+   "spans": [
+    {
+     "value": "Zoé Collet",
+     "category": "person"
+    }
+   ],
+   "id": 434
+  },
+  {
+   "text": "Commentaire : renvoyer la version B à info@example.org",
+   "spans": [
+    {
+     "value": "info@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 435
+  },
+  {
+   "text": "Plan de Ferraillage Dalle",
+   "spans": [],
+   "id": 436
+  },
+  {
+   "text": "Contact chantier : 01 21 24 15 83",
+   "spans": [
+    {
+     "value": "01 21 24 15 83",
+     "category": "phone"
+    }
+   ],
+   "id": 437
+  },
+  {
+   "text": "Garage",
+   "spans": [],
+   "id": 438
+  },
+  {
+   "text": "Zone Nord - Phase 2",
+   "spans": [],
+   "id": 439
+  },
+  {
+   "text": "M_Door-Double-Flush",
+   "spans": [],
+   "id": 440
+  },
+  {
+   "text": "Bank account FR23 3009 7039 3604 6816 1301 4 (deposit)",
+   "spans": [
+    {
+     "value": "FR23 3009 7039 3604 6816 1301 4",
+     "category": "iban"
+    }
+   ],
+   "id": 441
+  },
+  {
+   "text": "Exutoire de fumée",
+   "spans": [],
+   "id": 442
+  },
+  {
+   "text": "Bank account DE76993426473360280070 (deposit)",
+   "spans": [
+    {
+     "value": "DE76993426473360280070",
+     "category": "iban"
+    }
+   ],
+   "id": 443
+  },
+  {
+   "text": "Luminaire encastré 600x600",
+   "spans": [],
+   "id": 444
+  },
+  {
+   "text": "Armoire de brassage",
+   "spans": [],
+   "id": 445
+  },
+  {
+   "text": "RDV sur place, 123 route de Lyon, 69003 Lyon",
+   "spans": [
+    {
+     "value": "123 route de Lyon, 69003 Lyon",
+     "category": "address"
+    }
+   ],
+   "id": 446
+  },
+  {
+   "text": "Voile V 17",
+   "spans": [],
+   "id": 447
+  },
+  {
+   "text": "Réservations à reprendre",
+   "spans": [],
+   "id": 448
+  },
+  {
+   "text": "Envoyer à c.bonnet@example.fr",
+   "spans": [
+    {
+     "value": "c.bonnet@example.fr",
+     "category": "email"
+    }
+   ],
+   "id": 449
+  },
+  {
+   "text": "Niveau Terrasse",
+   "spans": [],
+   "id": 450
+  },
+  {
+   "text": "Voir Me Fournier",
+   "spans": [
+    {
+     "value": "Me Fournier",
+     "category": "person"
+    }
+   ],
+   "id": 451
+  },
+  {
+   "text": "Resp. chantier p.lefevre@example.org / tel en bas",
+   "spans": [
+    {
+     "value": "p.lefevre@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 452
+  },
+  {
+   "text": "Mail du client : a.girard@example.com (urgent)",
+   "spans": [
+    {
+     "value": "a.girard@example.com",
+     "category": "email"
+    }
+   ],
+   "id": 453
+  },
+  {
+   "text": "Project Number",
+   "spans": [],
+   "id": 454
+  },
+  {
+   "text": "Pierre Naturelle",
+   "spans": [],
+   "id": 455
+  },
+  {
+   "text": "Porte Type 3",
+   "spans": [],
+   "id": 456
+  },
+  {
+   "text": "Transmis par c.bonnet@cabinet-test.example.com",
+   "spans": [
+    {
+     "value": "c.bonnet@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 457
+  },
+  {
+   "text": "Adresse : 155 cours Gambetta, 33000 Bordeaux",
+   "spans": [
+    {
+     "value": "155 cours Gambetta, 33000 Bordeaux",
+     "category": "address"
+    }
+   ],
+   "id": 458
+  },
+  {
+   "text": "Adresse : 92 allée des Peupliers, 33000 Bordeaux",
+   "spans": [
+    {
+     "value": "92 allée des Peupliers, 33000 Bordeaux",
+     "category": "address"
+    }
+   ],
+   "id": 459
+  },
+  {
+   "text": "Rev A, MOE : Olivier Turner",
+   "spans": [
+    {
+     "value": "Olivier Turner",
+     "category": "person"
+    }
+   ],
+   "id": 460
+  },
+  {
+   "text": "Élévation Ouest",
+   "spans": [],
+   "id": 461
+  },
+  {
+   "text": "Voir Fletcher Builders SARL",
+   "spans": [
+    {
+     "value": "Fletcher Builders SARL",
+     "category": "company"
+    }
+   ],
+   "id": 462
+  },
+  {
+   "text": "BAES",
+   "spans": [],
+   "id": 463
+  },
+  {
+   "text": "Code Uniformat B2010",
+   "spans": [],
+   "id": 464
+  },
+  {
+   "text": "Dessiné par Joël Tessier",
+   "spans": [
+    {
+     "value": "Joël Tessier",
+     "category": "person"
+    }
+   ],
+   "id": 465
+  },
+  {
+   "text": "Property at 215 Park Avenue",
+   "spans": [
+    {
+     "value": "215 Park Avenue",
+     "category": "address"
+    }
+   ],
+   "id": 466
+  },
+  {
+   "text": "{3D}",
+   "spans": [],
+   "id": 467
+  },
+  {
+   "text": "Toit plat étanchéité",
+   "spans": [],
+   "id": 468
+  },
+  {
+   "text": "Tél. (312) 555-0125",
+   "spans": [
+    {
+     "value": "(312) 555-0125",
+     "category": "phone"
+    }
+   ],
+   "id": 469
+  },
+  {
+   "text": "Cour intérieure",
+   "spans": [],
+   "id": 470
+  },
+  {
+   "text": "GIE Durand Bâtiment",
+   "spans": [
+    {
+     "value": "GIE Durand Bâtiment",
+     "category": "company"
+    }
+   ],
+   "id": 471
+  },
+  {
+   "text": "Checked by Aurélie Mercier",
+   "spans": [
+    {
+     "value": "Aurélie Mercier",
+     "category": "person"
+    }
+   ],
+   "id": 472
+  },
+  {
+   "text": "Salle de bains",
+   "spans": [],
+   "id": 473
+  },
+  {
+   "text": "Bank account FR47 3057 0852 9291 0219 3882 0 (deposit)",
+   "spans": [
+    {
+     "value": "FR47 3057 0852 9291 0219 3882 0",
+     "category": "iban"
+    }
+   ],
+   "id": 474
+  },
+  {
+   "text": "architecte : Walker",
+   "spans": [
+    {
+     "value": "Walker",
+     "category": "person"
+    }
+   ],
+   "id": 475
+  },
+  {
+   "text": "Appartement M. Isabelle Lindqvist",
+   "spans": [
+    {
+     "value": "M. Isabelle Lindqvist",
+     "category": "person"
+    }
+   ],
+   "id": 476
+  },
+  {
+   "text": "Contractor Nord Terrassement LLP",
+   "spans": [
+    {
+     "value": "Nord Terrassement LLP",
+     "category": "company"
+    }
+   ],
+   "id": 477
+  },
+  {
+   "text": "Sol Souple PVC",
+   "spans": [],
+   "id": 478
+  },
+  {
+   "text": "Niveau - Est",
+   "spans": [],
+   "id": 479
+  },
+  {
+   "text": "R+1",
+   "spans": [],
+   "id": 480
+  },
+  {
+   "text": "Regard EP",
+   "spans": [],
+   "id": 481
+  },
+  {
+   "text": "Bouche de soufflage",
+   "spans": [],
+   "id": 482
+  },
+  {
+   "text": "Transmis par s.moreau@example.org",
+   "spans": [
+    {
+     "value": "s.moreau@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 483
+  },
+  {
+   "text": "Contractor Atlas Structures Limited",
+   "spans": [
+    {
+     "value": "Atlas Structures Limited",
+     "category": "company"
+    }
+   ],
+   "id": 484
+  },
+  {
+   "text": "Longrine béton armé",
+   "spans": [],
+   "id": 485
+  },
+  {
+   "text": "Rev A, MOA Michael Hughes",
+   "spans": [
+    {
+     "value": "Michael Hughes",
+     "category": "person"
+    }
+   ],
+   "id": 486
+  },
+  {
+   "text": "Cloison C 31",
+   "spans": [],
+   "id": 487
+  },
+  {
+   "text": "Voir Durand Bâtiment SARL",
+   "spans": [
+    {
+     "value": "Durand Bâtiment SARL",
+     "category": "company"
+    }
+   ],
+   "id": 488
+  },
+  {
+   "text": "Plan de Coffrage R+1",
+   "spans": [],
+   "id": 489
+  },
+  {
+   "text": "Voie Engins",
+   "spans": [],
+   "id": 490
+  },
+  {
+   "text": "Site : 14 place du Marché, 35000 Rennes",
+   "spans": [
+    {
+     "value": "14 place du Marché, 35000 Rennes",
+     "category": "address"
+    }
+   ],
+   "id": 491
+  },
+  {
+   "text": "Rose Gold",
+   "spans": [],
+   "id": 492
+  },
+  {
+   "text": "Revision B - Issue for construction",
+   "spans": [],
+   "id": 493
+  },
+  {
+   "text": "Propriétaire : M. Thomas Blanchard",
+   "spans": [
+    {
+     "value": "M. Thomas Blanchard",
+     "category": "person"
+    }
+   ],
+   "id": 494
+  },
+  {
+   "text": "Validé : Jean-Pierre Lefèvre",
+   "spans": [
+    {
+     "value": "Jean-Pierre Lefèvre",
+     "category": "person"
+    }
+   ],
+   "id": 495
+  },
+  {
+   "text": "Mur rideau Façade Nord",
+   "spans": [],
+   "id": 496
+  },
+  {
+   "text": "Séjour",
+   "spans": [],
+   "id": 497
+  },
+  {
+   "text": "Resp. chantier hugues.vidal@studio.example.com / tel en bas",
+   "spans": [
+    {
+     "value": "hugues.vidal@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 498
+  },
+  {
+   "text": "Bureau Mr., Ellis",
+   "spans": [
+    {
+     "value": "Ellis",
+     "category": "person"
+    }
+   ],
+   "id": 499
+  },
+  {
+   "text": "Gaine G 59",
+   "spans": [],
+   "id": 500
+  },
+  {
+   "text": "Client : SA Atlas Structures",
+   "spans": [
+    {
+     "value": "SA Atlas Structures",
+     "category": "company"
+    }
+   ],
+   "id": 501
+  },
+  {
+   "text": "Dressing",
+   "spans": [],
+   "id": 502
+  },
+  {
+   "text": "Please contact info@example.org before Friday",
+   "spans": [
+    {
+     "value": "info@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 503
+  },
+  {
+   "text": "Fourni par Fletcher Builders SCI",
+   "spans": [
+    {
+     "value": "Fletcher Builders SCI",
+     "category": "company"
+    }
+   ],
+   "id": 504
+  },
+  {
+   "text": "Validé : Jean-Luc Moreau",
+   "spans": [
+    {
+     "value": "Jean-Luc Moreau",
+     "category": "person"
+    }
+   ],
+   "id": 505
+  },
+  {
+   "text": "Planting",
+   "spans": [],
+   "id": 506
+  },
+  {
+   "text": "Haie Végétale",
+   "spans": [],
+   "id": 507
+  },
+  {
+   "text": "Hall d'entrée",
+   "spans": [],
+   "id": 508
+  },
+  {
+   "text": "Point d'accès WiFi",
+   "spans": [],
+   "id": 509
+  },
+  {
+   "text": "Call (415) 555-0127 to book access",
+   "spans": [
+    {
+     "value": "(415) 555-0127",
+     "category": "phone"
+    }
+   ],
+   "id": 510
+  },
+  {
+   "text": "SCI Moreau, 42 impasse des Tilleuls, 75011 Paris",
+   "spans": [
+    {
+     "value": "SCI Moreau",
+     "category": "company"
+    },
+    {
+     "value": "42 impasse des Tilleuls, 75011 Paris",
+     "category": "address"
+    }
+   ],
+   "id": 511
+  },
+  {
+   "text": "Tranchée Drainante",
+   "spans": [],
+   "id": 512
+  },
+  {
+   "text": "architecte: Blanchard",
+   "spans": [
+    {
+     "value": "Blanchard",
+     "category": "person"
+    }
+   ],
+   "id": 513
+  },
+  {
+   "text": "Réservation 200x200 pour gaine",
+   "spans": [],
+   "id": 514
+  },
+  {
+   "text": "Numéro du projet",
+   "spans": [],
+   "id": 515
+  },
+  {
+   "text": "Payer à DE84 4213 8279 5730 1102 91 avant fin de mois",
+   "spans": [
+    {
+     "value": "DE84 4213 8279 5730 1102 91",
+     "category": "iban"
+    }
+   ],
+   "id": 516
+  },
+  {
+   "text": "Approbateur",
+   "spans": [],
+   "id": 517
+  },
+  {
+   "text": "Acrotère béton",
+   "spans": [],
+   "id": 518
+  },
+  {
+   "text": "Virement sur FR73307171524840985561420",
+   "spans": [
+    {
+     "value": "FR73307171524840985561420",
+     "category": "iban"
+    }
+   ],
+   "id": 519
+  },
+  {
+   "text": "Lot 02 - EURL Harper Interiors",
+   "spans": [
+    {
+     "value": "EURL Harper Interiors",
+     "category": "company"
+    }
+   ],
+   "id": 520
+  },
+  {
+   "text": "Voir avec SA Fletcher Builders",
+   "spans": [
+    {
+     "value": "SA Fletcher Builders",
+     "category": "company"
+    }
+   ],
+   "id": 521
+  },
+  {
+   "text": "Dessiné par Olivier Joly",
+   "spans": [
+    {
+     "value": "Olivier Joly",
+     "category": "person"
+    }
+   ],
+   "id": 522
+  },
+  {
+   "text": "Isolation laine de roche 100",
+   "spans": [],
+   "id": 523
+  },
+  {
+   "text": "Maçonnerie traditionnelle",
+   "spans": [],
+   "id": 524
+  },
+  {
+   "text": "Gaine ronde",
+   "spans": [],
+   "id": 525
+  },
+  {
+   "text": "Appartement 12",
+   "spans": [],
+   "id": 526
+  },
+  {
+   "text": "Bureau MADAME FOURNIER",
+   "spans": [
+    {
+     "value": "FOURNIER",
+     "category": "person"
+    }
+   ],
+   "id": 527
+  },
+  {
+   "text": "Médiathèque",
+   "spans": [],
+   "id": 528
+  },
+  {
+   "text": "London B33 8TH",
+   "spans": [
+    {
+     "value": "B33 8TH",
+     "category": "address"
+    }
+   ],
+   "id": 529
+  },
+  {
+   "text": "Salle - Sud",
+   "spans": [],
+   "id": 530
+  },
+  {
+   "text": "Bâtiment au 37 quai des Chartrons, 33000 Bordeaux",
+   "spans": [
+    {
+     "value": "37 quai des Chartrons, 33000 Bordeaux",
+     "category": "address"
+    }
+   ],
+   "id": 531
+  },
+  {
+   "text": "S-969",
+   "spans": [],
+   "id": 532
+  },
+  {
+   "text": "Facturation : 44000 Nantes",
+   "spans": [
+    {
+     "value": "44000 Nantes",
+     "category": "address"
+    }
+   ],
+   "id": 533
+  },
+  {
+   "text": "Rentable Area",
+   "spans": [],
+   "id": 534
+  },
+  {
+   "text": "maître d'ouvrage Ellis",
+   "spans": [
+    {
+     "value": "Ellis",
+     "category": "person"
+    }
+   ],
+   "id": 535
+  },
+  {
+   "text": "Légende",
+   "spans": [],
+   "id": 536
+  },
+  {
+   "text": "Wall Foundation",
+   "spans": [],
+   "id": 537
+  },
+  {
+   "text": "Terrasse Ouest",
+   "spans": [],
+   "id": 538
+  },
+  {
+   "text": "Owner",
+   "spans": [],
+   "id": 539
+  },
+  {
+   "text": "Préau",
+   "spans": [],
+   "id": 540
+  },
+  {
+   "text": "Voir Fletcher Builders Corp",
+   "spans": [
+    {
+     "value": "Fletcher Builders Corp",
+     "category": "company"
+    }
+   ],
+   "id": 541
+  },
+  {
+   "text": "Bâtiment A - Cage 2",
+   "spans": [],
+   "id": 542
+  },
+  {
+   "text": "Chaînage horizontal",
+   "spans": [],
+   "id": 543
+  },
+  {
+   "text": "Bureau Frau Lindqvist",
+   "spans": [
+    {
+     "value": "Lindqvist",
+     "category": "person"
+    }
+   ],
+   "id": 544
+  },
+  {
+   "text": "Voir le gardien 06.77.46.46.79",
+   "spans": [
+    {
+     "value": "06.77.46.46.79",
+     "category": "phone"
+    }
+   ],
+   "id": 545
+  },
+  {
+   "text": "Longueur 2.21 m",
+   "spans": [],
+   "id": 546
+  },
+  {
+   "text": "Envoyer à john.smith@studio.example.com",
+   "spans": [
+    {
+     "value": "john.smith@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 547
+  },
+  {
+   "text": "Dalle D 17",
+   "spans": [],
+   "id": 548
+  },
+  {
+   "text": "Bureau Sr Moreau",
+   "spans": [
+    {
+     "value": "Moreau",
+     "category": "person"
+    }
+   ],
+   "id": 549
+  },
+  {
+   "text": "Coupe-feu 2h au droit de la trémie",
+   "spans": [],
+   "id": 550
+  },
+  {
+   "text": "Toiture",
+   "spans": [],
+   "id": 551
+  },
+  {
+   "text": "Contact : p.lefevre@example.org",
+   "spans": [
+    {
+     "value": "p.lefevre@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 552
+  },
+  {
+   "text": "Cour de récréation",
+   "spans": [],
+   "id": 553
+  },
+  {
+   "text": "Marine Blue",
+   "spans": [],
+   "id": 554
+  },
+  {
+   "text": "c.bonnet@example.com",
+   "spans": [
+    {
+     "value": "c.bonnet@example.com",
+     "category": "email"
+    }
+   ],
+   "id": 555
+  },
+  {
+   "text": "Interphone",
+   "spans": [],
+   "id": 556
+  },
+  {
+   "text": "Bureau MLLE MARTIN",
+   "spans": [
+    {
+     "value": "MARTIN",
+     "category": "person"
+    }
+   ],
+   "id": 557
+  },
+  {
+   "text": "SARL Moreau, 34 rue Pasteur, 75011 Paris",
+   "spans": [
+    {
+     "value": "SARL Moreau",
+     "category": "company"
+    },
+    {
+     "value": "34 rue Pasteur, 75011 Paris",
+     "category": "address"
+    }
+   ],
+   "id": 558
+  },
+  {
+   "text": "E-907",
+   "spans": [],
+   "id": 559
+  },
+  {
+   "text": "Chéneau",
+   "spans": [],
+   "id": 560
+  },
+  {
+   "text": "Dimensions 2400 x 1200 x 18 mm",
+   "spans": [],
+   "id": 561
+  },
+  {
+   "text": "Door-Passage-Single-Flush",
+   "spans": [],
+   "id": 562
+  },
+  {
+   "text": "Resp. chantier s.moreau@studio.example.com / tel en bas",
+   "spans": [
+    {
+     "value": "s.moreau@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 563
+  },
+  {
+   "text": "Cc contact@example.com; secretariat@example.fr",
+   "spans": [
+    {
+     "value": "contact@example.com",
+     "category": "email"
+    },
+    {
+     "value": "secretariat@example.fr",
+     "category": "email"
+    }
+   ],
+   "id": 564
+  },
+  {
+   "text": "Contact Karen Barbier - karen.barbier@example.com - 01 58 15 21 58",
+   "spans": [
+    {
+     "value": "Karen Barbier",
+     "category": "person"
+    },
+    {
+     "value": "karen.barbier@example.com",
+     "category": "email"
+    },
+    {
+     "value": "01 58 15 21 58",
+     "category": "phone"
+    }
+   ],
+   "id": 565
+  },
+  {
+   "text": "Standard : +44 20 7946 0683 - poste 12",
+   "spans": [
+    {
+     "value": "+44 20 7946 0683",
+     "category": "phone"
+    }
+   ],
+   "id": 566
+  },
+  {
+   "text": "Visa Aurélie Girard - 12/03",
+   "spans": [
+    {
+     "value": "Aurélie Girard",
+     "category": "person"
+    }
+   ],
+   "id": 567
+  },
+  {
+   "text": "Door swing to the left",
+   "spans": [],
+   "id": 568
+  },
+  {
+   "text": "Groupe Carpentier",
+   "spans": [
+    {
+     "value": "Groupe Carpentier",
+     "category": "company"
+    }
+   ],
+   "id": 569
+  },
+  {
+   "text": "contact: Fletcher",
+   "spans": [
+    {
+     "value": "Fletcher",
+     "category": "person"
+    }
+   ],
+   "id": 570
+  },
+  {
+   "text": "Bibliothèque municipale",
+   "spans": [],
+   "id": 571
+  },
+  {
+   "text": "FR08 3007 5671 8920 2672 2259 0",
+   "spans": [
+    {
+     "value": "FR08 3007 5671 8920 2672 2259 0",
+     "category": "iban"
+    }
+   ],
+   "id": 572
+  },
+  {
+   "text": "Standard : 0657368833 - poste 12",
+   "spans": [
+    {
+     "value": "0657368833",
+     "category": "phone"
+    }
+   ],
+   "id": 573
+  },
+  {
+   "text": "Postcode B33 8TH",
+   "spans": [
+    {
+     "value": "B33 8TH",
+     "category": "address"
+    }
+   ],
+   "id": 574
+  },
+  {
+   "text": "Appartement M. Whitaker",
+   "spans": [
+    {
+     "value": "M. Whitaker",
+     "category": "person"
+    }
+   ],
+   "id": 575
+  },
+  {
+   "text": "Urgence 05.47.74.39.35",
+   "spans": [
+    {
+     "value": "05.47.74.39.35",
+     "category": "phone"
+    }
+   ],
+   "id": 576
+  },
+  {
+   "text": "Tableau Électrique Général",
+   "spans": [],
+   "id": 577
+  },
+  {
+   "text": "Livré par SAS Atlas Structures le 12/03",
+   "spans": [
+    {
+     "value": "SAS Atlas Structures",
+     "category": "company"
+    }
+   ],
+   "id": 578
+  },
+  {
+   "text": "2400 x 200 x 254 mm",
+   "spans": [],
+   "id": 579
+  },
+  {
+   "text": "Cloison 98/48 EI30",
+   "spans": [],
+   "id": 580
+  },
+  {
+   "text": "Virement sur FR08 3083 0193 8067 8390 8156 3",
+   "spans": [
+    {
+     "value": "FR08 3083 0193 8067 8390 8156 3",
+     "category": "iban"
+    }
+   ],
+   "id": 581
+  },
+  {
+   "text": "Digicode",
+   "spans": [],
+   "id": 582
+  },
+  {
+   "text": "Épaisseur 1.61 m",
+   "spans": [],
+   "id": 583
+  },
+  {
+   "text": "Project in Springfield, IL 62704",
+   "spans": [
+    {
+     "value": "Springfield, IL 62704",
+     "category": "address"
+    }
+   ],
+   "id": 584
+  },
+  {
+   "text": "Appeler le 0603266462",
+   "spans": [
+    {
+     "value": "0603266462",
+     "category": "phone"
+    }
+   ],
+   "id": 585
+  },
+  {
+   "text": "Visa VIDAL Laura - 12/03",
+   "spans": [
+    {
+     "value": "VIDAL Laura",
+     "category": "person"
+    }
+   ],
+   "id": 586
+  },
+  {
+   "text": "Bureau - Type 2",
+   "spans": [],
+   "id": 587
+  },
+  {
+   "text": "contact@example.org",
+   "spans": [
+    {
+     "value": "contact@example.org",
+     "category": "email"
+    }
+   ],
+   "id": 588
+  },
+  {
+   "text": "RDV avec Mme Ellis",
+   "spans": [
+    {
+     "value": "Mme Ellis",
+     "category": "person"
+    }
+   ],
+   "id": 589
+  },
+  {
+   "text": "Chantier situé 5 route de Lyon, 33000 Bordeaux",
+   "spans": [
+    {
+     "value": "5 route de Lyon, 33000 Bordeaux",
+     "category": "address"
+    }
+   ],
+   "id": 590
+  },
+  {
+   "text": "R+2",
+   "spans": [],
+   "id": 591
+  },
+  {
+   "text": "Bureau Mademoiselle Vidal",
+   "spans": [
+    {
+     "value": "Vidal",
+     "category": "person"
+    }
+   ],
+   "id": 592
+  },
+  {
+   "text": "Voir avec SCI Vidal Électricité",
+   "spans": [
+    {
+     "value": "SCI Vidal Électricité",
+     "category": "company"
+    }
+   ],
+   "id": 593
+  },
+  {
+   "text": "Plan client : Hélène Okafor (indice B)",
+   "spans": [
+    {
+     "value": "Hélène Okafor",
+     "category": "person"
+    }
+   ],
+   "id": 594
+  },
+  {
+   "text": "Bedroom 2",
+   "spans": [],
+   "id": 595
+  },
+  {
+   "text": "Checked by Marie Anne Perrin",
+   "spans": [
+    {
+     "value": "Marie Anne Perrin",
+     "category": "person"
+    }
+   ],
+   "id": 596
+  },
+  {
+   "text": "Ref. detail A/301",
+   "spans": [],
+   "id": 597
+  },
+  {
+   "text": "Dôme de désenfumage",
+   "spans": [],
+   "id": 598
+  },
+  {
+   "text": "Bon pour exécution",
+   "spans": [],
+   "id": 599
+  },
+  {
+   "text": "Pierre de taille",
+   "spans": [],
+   "id": 600
+  },
+  {
+   "text": "Bureau Madame Rousseau",
+   "spans": [
+    {
+     "value": "Rousseau",
+     "category": "person"
+    }
+   ],
+   "id": 601
+  },
+  {
+   "text": "Urgence +33 6 36 13 33 55",
+   "spans": [
+    {
+     "value": "+33 6 36 13 33 55",
+     "category": "phone"
+    }
+   ],
+   "id": 602
+  },
+  {
+   "text": "Plan MOE Mary Delmas (indice B)",
+   "spans": [
+    {
+     "value": "Mary Delmas",
+     "category": "person"
+    }
+   ],
+   "id": 603
+  },
+  {
+   "text": "Cartouche A0",
+   "spans": [],
+   "id": 604
+  },
+  {
+   "text": "Livraison 28 allée des Peupliers",
+   "spans": [
+    {
+     "value": "28 allée des Peupliers",
+     "category": "address"
+    }
+   ],
+   "id": 605
+  },
+  {
+   "text": "Maquette de PEMBERTON Sandrine",
+   "spans": [
+    {
+     "value": "PEMBERTON Sandrine",
+     "category": "person"
+    }
+   ],
+   "id": 606
+  },
+  {
+   "text": "Poutre Voile",
+   "spans": [],
+   "id": 607
+  },
+  {
+   "text": "Will be confirmed by the contractor",
+   "spans": [],
+   "id": 608
+  },
+  {
+   "text": "Entreprise : Moreau LLC",
+   "spans": [
+    {
+     "value": "Moreau LLC",
+     "category": "company"
+    }
+   ],
+   "id": 609
+  },
+  {
+   "text": "Tuyau PVC DN100",
+   "spans": [],
+   "id": 610
+  },
+  {
+   "text": "East Wing",
+   "spans": [],
+   "id": 611
+  },
+  {
+   "text": "Palier",
+   "spans": [],
+   "id": 612
+  },
+  {
+   "text": "Alarme Sonore",
+   "spans": [],
+   "id": 613
+  },
+  {
+   "text": "Ceiling Plan Level 2",
+   "spans": [],
+   "id": 614
+  },
+  {
+   "text": "Plan validé par Isabelle Bonnet",
+   "spans": [
+    {
+     "value": "Isabelle Bonnet",
+     "category": "person"
+    }
+   ],
+   "id": 615
+  },
+  {
+   "text": "Mail du client : s.moreau@example.com (urgent)",
+   "spans": [
+    {
+     "value": "s.moreau@example.com",
+     "category": "email"
+    }
+   ],
+   "id": 616
+  },
+  {
+   "text": "Chantier situé 165 rue de la République, 33000 Bordeaux",
+   "spans": [
+    {
+     "value": "165 rue de la République, 33000 Bordeaux",
+     "category": "address"
+    }
+   ],
+   "id": 617
+  },
+  {
+   "text": "Livré par SCOP Baker Roofing le 12/03",
+   "spans": [
+    {
+     "value": "SCOP Baker Roofing",
+     "category": "company"
+    }
+   ],
+   "id": 618
+  },
+  {
+   "text": "Pierre Grise",
+   "spans": [],
+   "id": 619
+  },
+  {
+   "text": "Pierre de Bourgogne",
+   "spans": [],
+   "id": 620
+  },
+  {
+   "text": "160 Church Lane",
+   "spans": [
+    {
+     "value": "160 Church Lane",
+     "category": "address"
+    }
+   ],
+   "id": 621
+  },
+  {
+   "text": "Ceiling Height",
+   "spans": [],
+   "id": 622
+  },
+  {
+   "text": "Plan de fondations",
+   "spans": [],
+   "id": 623
+  },
+  {
+   "text": "Commentaire : à vérifier avec Émilie Garnier",
+   "spans": [
+    {
+     "value": "Émilie Garnier",
+     "category": "person"
+    }
+   ],
+   "id": 624
+  },
+  {
+   "text": "Page de garde",
+   "spans": [],
+   "id": 625
+  },
+  {
+   "text": "voir contact@example.fr pour les plans",
+   "spans": [
+    {
+     "value": "contact@example.fr",
+     "category": "email"
+    }
+   ],
+   "id": 626
+  },
+  {
+   "text": "1200 x 2100 x 125 mm",
+   "spans": [],
+   "id": 627
+  },
+  {
+   "text": "E-101 Éclairage",
+   "spans": [],
+   "id": 628
+  },
+  {
+   "text": "Contact David Joly - david.joly@example.com - 04 12 66 90 09",
+   "spans": [
+    {
+     "value": "David Joly",
+     "category": "person"
+    },
+    {
+     "value": "david.joly@example.com",
+     "category": "email"
+    },
+    {
+     "value": "04 12 66 90 09",
+     "category": "phone"
+    }
+   ],
+   "id": 629
+  },
+  {
+   "text": "Plan de Calepinage Sol",
+   "spans": [],
+   "id": 630
+  },
+  {
+   "text": "Contact Emma Martin - emma.martin@example.com - 02 90 37 49 61",
+   "spans": [
+    {
+     "value": "Emma Martin",
+     "category": "person"
+    },
+    {
+     "value": "emma.martin@example.com",
+     "category": "email"
+    },
+    {
+     "value": "02 90 37 49 61",
+     "category": "phone"
+    }
+   ],
+   "id": 631
+  },
+  {
+   "text": "Niveau - Sud",
+   "spans": [],
+   "id": 632
+  },
+  {
+   "text": "Extincteur CO2 2kg",
+   "spans": [],
+   "id": 633
+  },
+  {
+   "text": "Faîtage",
+   "spans": [],
+   "id": 634
+  },
+  {
+   "text": "Contractor Horizon Promotion LLP",
+   "spans": [
+    {
+     "value": "Horizon Promotion LLP",
+     "category": "company"
+    }
+   ],
+   "id": 635
+  },
+  {
+   "text": "Bureau MR SMITH",
+   "spans": [
+    {
+     "value": "SMITH",
+     "category": "person"
+    }
+   ],
+   "id": 636
+  },
+  {
+   "text": "Urgence +33 6 82 39 76 11",
+   "spans": [
+    {
+     "value": "+33 6 82 39 76 11",
+     "category": "phone"
+    }
+   ],
+   "id": 637
+  },
+  {
+   "text": "de la part de: Robert Baudry",
+   "spans": [
+    {
+     "value": "Robert Baudry",
+     "category": "person"
+    }
+   ],
+   "id": 638
+  },
+  {
+   "text": "Local poubelles",
+   "spans": [],
+   "id": 639
+  },
+  {
+   "text": "Site address: 132 Station Road",
+   "spans": [
+    {
+     "value": "132 Station Road",
+     "category": "address"
+    }
+   ],
+   "id": 640
+  },
+  {
+   "text": "Local vélos",
+   "spans": [],
+   "id": 641
+  },
+  {
+   "text": "Rectangular Column 300 x 600",
+   "spans": [],
+   "id": 642
+  },
+  {
+   "text": "Entreprise EURL Alpen Bau",
+   "spans": [
+    {
+     "value": "EURL Alpen Bau",
+     "category": "company"
+    }
+   ],
+   "id": 643
+  },
+  {
+   "text": "Regard EU",
+   "spans": [],
+   "id": 644
+  },
+  {
+   "text": "Vérificateur",
+   "spans": [],
+   "id": 645
+  },
+  {
+   "text": "Note chef de projet: Karen Perrin",
+   "spans": [
+    {
+     "value": "Karen Perrin",
+     "category": "person"
+    }
+   ],
+   "id": 646
+  },
+  {
+   "text": "Plan de recolement",
+   "spans": [],
+   "id": 647
+  },
+  {
+   "text": "Chemin de câbles 200",
+   "spans": [],
+   "id": 648
+  },
+  {
+   "text": "Cloison C 72",
+   "spans": [],
+   "id": 649
+  },
+  {
+   "text": "Room Schedule",
+   "spans": [],
+   "id": 650
+  },
+  {
+   "text": "Furnished by Others",
+   "spans": [],
+   "id": 651
+  },
+  {
+   "text": "Noue Paysagère",
+   "spans": [],
+   "id": 652
+  },
+  {
+   "text": "Largeur 5.5 m",
+   "spans": [],
+   "id": 653
+  },
+  {
+   "text": "Plan validé par Jean Michel Garnier",
+   "spans": [
+    {
+     "value": "Jean Michel Garnier",
+     "category": "person"
+    }
+   ],
+   "id": 654
+  },
+  {
+   "text": "Entreprise SAS Horizon Promotion",
+   "spans": [
+    {
+     "value": "SAS Horizon Promotion",
+     "category": "company"
+    }
+   ],
+   "id": 655
+  },
+  {
+   "text": "Contrôle d'accès Lecteur Badge",
+   "spans": [],
+   "id": 656
+  },
+  {
+   "text": "Table de réunion",
+   "spans": [],
+   "id": 657
+  },
+  {
+   "text": "Lucarne",
+   "spans": [],
+   "id": 658
+  },
+  {
+   "text": "Roads",
+   "spans": [],
+   "id": 659
+  },
+  {
+   "text": "Coupe - Ouest",
+   "spans": [],
+   "id": 660
+  },
+  {
+   "text": "Basic Wall: Generic - 200mm",
+   "spans": [],
+   "id": 661
+  },
+  {
+   "text": "TGBT",
+   "spans": [],
+   "id": 662
+  },
+  {
+   "text": "Note maître d'ouvrage Laurent Walker",
+   "spans": [
+    {
+     "value": "Laurent Walker",
+     "category": "person"
+    }
+   ],
+   "id": 663
+  },
+  {
+   "text": "Cover Sheet",
+   "spans": [],
+   "id": 664
+  },
+  {
+   "text": "Muret Béton",
+   "spans": [],
+   "id": 665
+  },
+  {
+   "text": "Structural Usage: Bearing",
+   "spans": [],
+   "id": 666
+  },
+  {
+   "text": "Unbounded Height",
+   "spans": [],
+   "id": 667
+  },
+  {
+   "text": "Workset1",
+   "spans": [],
+   "id": 668
+  },
+  {
+   "text": "U = 0.28",
+   "spans": [],
+   "id": 669
+  },
+  {
+   "text": "Office M. Hélène Baker",
+   "spans": [
+    {
+     "value": "M. Hélène Baker",
+     "category": "person"
+    }
+   ],
+   "id": 670
+  },
+  {
+   "text": "Plan - Sud",
+   "spans": [],
+   "id": 671
+  },
+  {
+   "text": "Salle Nicolas Brunet",
+   "spans": [
+    {
+     "value": "Nicolas Brunet",
+     "category": "person"
+    }
+   ],
+   "id": 672
+  },
+  {
+   "text": "Fourni par Maison Colin",
+   "spans": [
+    {
+     "value": "Maison Colin",
+     "category": "company"
+    }
+   ],
+   "id": 673
+  },
+  {
+   "text": "Urgence +33 2 87 09 77 29",
+   "spans": [
+    {
+     "value": "+33 2 87 09 77 29",
+     "category": "phone"
+    }
+   ],
+   "id": 674
+  },
+  {
+   "text": "by Others",
+   "spans": [],
+   "id": 675
+  },
+  {
+   "text": "Rev A, chef de projet: James Bonnet",
+   "spans": [
+    {
+     "value": "James Bonnet",
+     "category": "person"
+    }
+   ],
+   "id": 676
+  },
+  {
+   "text": "Tél. (312) 555-0133",
+   "spans": [
+    {
+     "value": "(312) 555-0133",
+     "category": "phone"
+    }
+   ],
+   "id": 677
+  },
+  {
+   "text": "Plan de repérage",
+   "spans": [],
+   "id": 678
+  },
+  {
+   "text": "Aile Ouest",
+   "spans": [],
+   "id": 679
+  },
+  {
+   "text": "Baie informatique",
+   "spans": [],
+   "id": 680
+  },
+  {
+   "text": "Façade Moreau BV",
+   "spans": [
+    {
+     "value": "Moreau BV",
+     "category": "company"
+    }
+   ],
+   "id": 681
+  },
+  {
+   "text": "Poutre PRE 8",
+   "spans": [],
+   "id": 682
+  },
+  {
+   "text": "Default Floor Plan",
+   "spans": [],
+   "id": 683
+  },
+  {
+   "text": "Salle Me Faure",
+   "spans": [
+    {
+     "value": "Me Faure",
+     "category": "person"
+    }
+   ],
+   "id": 684
+  },
+  {
+   "text": "Fenêtre fixe",
+   "spans": [],
+   "id": 685
+  },
+  {
+   "text": "Round Duct: Mitered Elbows",
+   "spans": [],
+   "id": 686
+  },
+  {
+   "text": "responsable : Walker",
+   "spans": [
+    {
+     "value": "Walker",
+     "category": "person"
+    }
+   ],
+   "id": 687
+  },
+  {
+   "text": "Approved for construction",
+   "spans": [],
+   "id": 688
+  },
+  {
+   "text": "Plan de la part de: Ilyana Rousseau (indice B)",
+   "spans": [
+    {
+     "value": "Ilyana Rousseau",
+     "category": "person"
+    }
+   ],
+   "id": 689
+  },
+  {
+   "text": "Porte P 62",
+   "spans": [],
+   "id": 690
+  },
+  {
+   "text": "Place Visiteur",
+   "spans": [],
+   "id": 691
+  },
+  {
+   "text": "Client : SNC Pemberton Group",
+   "spans": [
+    {
+     "value": "SNC Pemberton Group",
+     "category": "company"
+    }
+   ],
+   "id": 692
+  },
+  {
+   "text": "Meeting Room",
+   "spans": [],
+   "id": 693
+  },
+  {
+   "text": "Poutre béton",
+   "spans": [],
+   "id": 694
+  },
+  {
+   "text": "Bureau paysager",
+   "spans": [],
+   "id": 695
+  },
+  {
+   "text": "London SW1A 1AA",
+   "spans": [
+    {
+     "value": "SW1A 1AA",
+     "category": "address"
+    }
+   ],
+   "id": 696
+  },
+  {
+   "text": "Attente électrique en plafond",
+   "spans": [],
+   "id": 697
+  },
+  {
+   "text": "To be confirmed on site",
+   "spans": [],
+   "id": 698
+  },
+  {
+   "text": "Site Plan",
+   "spans": [],
+   "id": 699
+  },
+  {
+   "text": "Storage",
+   "spans": [],
+   "id": 700
+  },
+  {
+   "text": "Détecteur Incendie",
+   "spans": [],
+   "id": 701
+  },
+  {
+   "text": "Approved By",
+   "spans": [],
+   "id": 702
+  },
+  {
+   "text": "Mechanical Equipment",
+   "spans": [],
+   "id": 703
+  },
+  {
+   "text": "A-201 Façades",
+   "spans": [],
+   "id": 704
+  },
+  {
+   "text": "Plan de site Existant",
+   "spans": [],
+   "id": 705
+  },
+  {
+   "text": "Lot 02 - GIE Blanchard Fluides",
+   "spans": [
+    {
+     "value": "GIE Blanchard Fluides",
+     "category": "company"
+    }
+   ],
+   "id": 706
+  },
+  {
+   "text": "Rampe PMR",
+   "spans": [],
+   "id": 707
+  },
+  {
+   "text": "Contact chantier : 03 72 67 76 37",
+   "spans": [
+    {
+     "value": "03 72 67 76 37",
+     "category": "phone"
+    }
+   ],
+   "id": 708
+  },
+  {
+   "text": "Access Limited",
+   "spans": [],
+   "id": 709
+  },
+  {
+   "text": "Famille système : Mur",
+   "spans": [],
+   "id": 710
+  },
+  {
+   "text": "voir marie.martin@cabinet-test.example.com pour les plans",
+   "spans": [
+    {
+     "value": "marie.martin@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 711
+  },
+  {
+   "text": "Owner: Olivier Blanchard",
+   "spans": [
+    {
+     "value": "Olivier Blanchard",
+     "category": "person"
+    }
+   ],
+   "id": 712
+  },
+  {
+   "text": "Approved by HUGHES Stéphanie",
+   "spans": [
+    {
+     "value": "HUGHES Stéphanie",
+     "category": "person"
+    }
+   ],
+   "id": 713
+  },
+  {
+   "text": "Facturation : 34000 Montpellier",
+   "spans": [
+    {
+     "value": "34000 Montpellier",
+     "category": "address"
+    }
+   ],
+   "id": 714
+  },
+  {
+   "text": "Exterior - Brick on CMU",
+   "spans": [],
+   "id": 715
+  },
+  {
+   "text": "Type A - Générique",
+   "spans": [],
+   "id": 716
+  },
+  {
+   "text": "Voir le gardien +44 20 7946 0998",
+   "spans": [
+    {
+     "value": "+44 20 7946 0998",
+     "category": "phone"
+    }
+   ],
+   "id": 717
+  },
+  {
+   "text": "900 x 200 x 215 mm",
+   "spans": [],
+   "id": 718
+  },
+  {
+   "text": "Voir avec SASU Perrin Frères",
+   "spans": [
+    {
+     "value": "SASU Perrin Frères",
+     "category": "company"
+    }
+   ],
+   "id": 719
+  },
+  {
+   "text": "Local Vélos Sécurisé",
+   "spans": [],
+   "id": 720
+  },
+  {
+   "text": "Costière",
+   "spans": [],
+   "id": 721
+  },
+  {
+   "text": "Depth 4.92 m",
+   "spans": [],
+   "id": 722
+  },
+  {
+   "text": "Door Schedule",
+   "spans": [],
+   "id": 723
+  },
+  {
+   "text": "Contact Pierre Baudry - pierre.baudry@example.com - 04 12 42 09 30",
+   "spans": [
+    {
+     "value": "Pierre Baudry",
+     "category": "person"
+    },
+    {
+     "value": "pierre.baudry@example.com",
+     "category": "email"
+    },
+    {
+     "value": "04 12 42 09 30",
+     "category": "phone"
+    }
+   ],
+   "id": 724
+  },
+  {
+   "text": "Material Takeoff",
+   "spans": [],
+   "id": 725
+  },
+  {
+   "text": "Rev A, contact Sarah Mercier",
+   "spans": [
+    {
+     "value": "Sarah Mercier",
+     "category": "person"
+    }
+   ],
+   "id": 726
+  },
+  {
+   "text": "Détail Appui de Fenêtre",
+   "spans": [],
+   "id": 727
+  },
+  {
+   "text": "Locaux Techniques Sud",
+   "spans": [],
+   "id": 728
+  },
+  {
+   "text": "Pergola bois",
+   "spans": [],
+   "id": 729
+  },
+  {
+   "text": "architecte : Aubert",
+   "spans": [
+    {
+     "value": "Aubert",
+     "category": "person"
+    }
+   ],
+   "id": 730
+  },
+  {
+   "text": "Bâtiment au 73 impasse des Tilleuls",
+   "spans": [
+    {
+     "value": "73 impasse des Tilleuls",
+     "category": "address"
+    }
+   ],
+   "id": 731
+  },
+  {
+   "text": "Note maître d'ouvrage: Mathieu Baudry",
+   "spans": [
+    {
+     "value": "Mathieu Baudry",
+     "category": "person"
+    }
+   ],
+   "id": 732
+  },
+  {
+   "text": "Bureau d'études Faure",
+   "spans": [
+    {
+     "value": "Bureau d'études Faure",
+     "category": "company"
+    }
+   ],
+   "id": 733
+  },
+  {
+   "text": "Pieu Foré",
+   "spans": [],
+   "id": 734
+  },
+  {
+   "text": "Linteau béton",
+   "spans": [],
+   "id": 735
+  },
+  {
+   "text": "Fourni par Garnier Menuiseries SPRL",
+   "spans": [
+    {
+     "value": "Garnier Menuiseries SPRL",
+     "category": "company"
+    }
+   ],
+   "id": 736
+  },
+  {
+   "text": "Plan de structure R+1",
+   "spans": [],
+   "id": 737
+  },
+  {
+   "text": "Plan de toiture",
+   "spans": [],
+   "id": 738
+  },
+  {
+   "text": "Arbre Existant à Conserver",
+   "spans": [],
+   "id": 739
+  },
+  {
+   "text": "Project Status",
+   "spans": [],
+   "id": 740
+  },
+  {
+   "text": "Élévation Cour Intérieure",
+   "spans": [],
+   "id": 741
+  },
+  {
+   "text": "Contact John Fournier - john.fournier@example.com - 01 69 26 45 56",
+   "spans": [
+    {
+     "value": "John Fournier",
+     "category": "person"
+    },
+    {
+     "value": "john.fournier@example.com",
+     "category": "email"
+    },
+    {
+     "value": "01 69 26 45 56",
+     "category": "phone"
+    }
+   ],
+   "id": 742
+  },
+  {
+   "text": "Sous-face visible",
+   "spans": [],
+   "id": 743
+  },
+  {
+   "text": "Sas d'entrée",
+   "spans": [],
+   "id": 744
+  },
+  {
+   "text": "Gaine G 21",
+   "spans": [],
+   "id": 745
+  },
+  {
+   "text": "West Entrance",
+   "spans": [],
+   "id": 746
+  },
+  {
+   "text": "Surface 24.5 m²",
+   "spans": [],
+   "id": 747
+  },
+  {
+   "text": "Note de calcul Villa Mistral",
+   "spans": [
+    {
+     "value": "Villa Mistral",
+     "category": "project"
+    }
+   ],
+   "id": 748
+  },
+  {
+   "text": "Curtain Panels",
+   "spans": [],
+   "id": 749
+  },
+  {
+   "text": "Évier double bac",
+   "spans": [],
+   "id": 750
+  },
+  {
+   "text": "Façade Nord",
+   "spans": [],
+   "id": 751
+  },
+  {
+   "text": "Volet roulant",
+   "spans": [],
+   "id": 752
+  },
+  {
+   "text": "Sous-traitant SAS Alpen Bau",
+   "spans": [
+    {
+     "value": "SAS Alpen Bau",
+     "category": "company"
+    }
+   ],
+   "id": 753
+  },
+  {
+   "text": "Callout 1 - Stair",
+   "spans": [],
+   "id": 754
+  },
+  {
+   "text": "maître d'ouvrage Garnier",
+   "spans": [
+    {
+     "value": "Garnier",
+     "category": "person"
+    }
+   ],
+   "id": 755
+  },
+  {
+   "text": "Phase Neuf",
+   "spans": [],
+   "id": 756
+  },
+  {
+   "text": "Relevé d'étanchéité",
+   "spans": [],
+   "id": 757
+  },
+  {
+   "text": "Crèche",
+   "spans": [],
+   "id": 758
+  },
+  {
+   "text": "M-001 CVC Niveau 1",
+   "spans": [],
+   "id": 759
+  },
+  {
+   "text": "Sol coulé béton ciré",
+   "spans": [],
+   "id": 760
+  },
+  {
+   "text": "Trémie ascenseur",
+   "spans": [],
+   "id": 761
+  },
+  {
+   "text": "42 Church Lane",
+   "spans": [
+    {
+     "value": "42 Church Lane",
+     "category": "address"
+    }
+   ],
+   "id": 762
+  },
+  {
+   "text": "Acier S235",
+   "spans": [],
+   "id": 763
+  },
+  {
+   "text": "Voile béton armé 250",
+   "spans": [],
+   "id": 764
+  },
+  {
+   "text": "by: Fletcher",
+   "spans": [
+    {
+     "value": "Fletcher",
+     "category": "person"
+    }
+   ],
+   "id": 765
+  },
+  {
+   "text": "Réfectoire",
+   "spans": [],
+   "id": 766
+  },
+  {
+   "text": "Area Plan (Gross Building)",
+   "spans": [],
+   "id": 767
+  },
+  {
+   "text": "Longueur 4.87 m",
+   "spans": [],
+   "id": 768
+  },
+  {
+   "text": "Sous-sol -1",
+   "spans": [],
+   "id": 769
+  },
+  {
+   "text": "Statut du projet",
+   "spans": [],
+   "id": 770
+  },
+  {
+   "text": "Contact Alexandre Fournier - alexandre.fournier@example.com - 01 34 35 77 67",
+   "spans": [
+    {
+     "value": "Alexandre Fournier",
+     "category": "person"
+    },
+    {
+     "value": "alexandre.fournier@example.com",
+     "category": "email"
+    },
+    {
+     "value": "01 34 35 77 67",
+     "category": "phone"
+    }
+   ],
+   "id": 771
+  },
+  {
+   "text": "White Gloss Paint",
+   "spans": [],
+   "id": 772
+  },
+  {
+   "text": "Dossier suivi par Valérie Whitaker chez EURL Harper Interiors",
+   "spans": [
+    {
+     "value": "Valérie Whitaker",
+     "category": "person"
+    },
+    {
+     "value": "EURL Harper Interiors",
+     "category": "company"
+    }
+   ],
+   "id": 773
+  },
+  {
+   "text": "Supplier: Nord Terrassement LLC",
+   "spans": [
+    {
+     "value": "Nord Terrassement LLC",
+     "category": "company"
+    }
+   ],
+   "id": 774
+  },
+  {
+   "text": "Couverture zinc",
+   "spans": [],
+   "id": 775
+  },
+  {
+   "text": "Hauteur 4.61 m",
+   "spans": [],
+   "id": 776
+  },
+  {
+   "text": "Détail Acrotère",
+   "spans": [],
+   "id": 777
+  },
+  {
+   "text": "Coupe - A",
+   "spans": [],
+   "id": 778
+  },
+  {
+   "text": "Width 2.50 m",
+   "spans": [],
+   "id": 779
+  },
+  {
+   "text": "Note MOE : Sandrine Dupont",
+   "spans": [
+    {
+     "value": "Sandrine Dupont",
+     "category": "person"
+    }
+   ],
+   "id": 780
+  },
+  {
+   "text": "Salle Marie-Claire Perrin",
+   "spans": [
+    {
+     "value": "Marie-Claire Perrin",
+     "category": "person"
+    }
+   ],
+   "id": 781
+  },
+  {
+   "text": "Mobile: 07 69 36 15 35",
+   "spans": [
+    {
+     "value": "07 69 36 15 35",
+     "category": "phone"
+    }
+   ],
+   "id": 782
+  },
+  {
+   "text": "Contact Sophie Johnson - sophie.johnson@example.com - 05 59 91 66 32",
+   "spans": [
+    {
+     "value": "Sophie Johnson",
+     "category": "person"
+    },
+    {
+     "value": "sophie.johnson@example.com",
+     "category": "email"
+    },
+    {
+     "value": "05 59 91 66 32",
+     "category": "phone"
+    }
+   ],
+   "id": 783
+  },
+  {
+   "text": "Voir le gardien 04 61 93 24 85",
+   "spans": [
+    {
+     "value": "04 61 93 24 85",
+     "category": "phone"
+    }
+   ],
+   "id": 784
+  },
+  {
+   "text": "Jade Green",
+   "spans": [],
+   "id": 785
+  },
+  {
+   "text": "Default Wall Type",
+   "spans": [],
+   "id": 786
+  },
+  {
+   "text": "Nomenclature des Pièces",
+   "spans": [],
+   "id": 787
+  },
+  {
+   "text": "Tél. +33 2 29 21 72 69",
+   "spans": [
+    {
+     "value": "+33 2 29 21 72 69",
+     "category": "phone"
+    }
+   ],
+   "id": 788
+  },
+  {
+   "text": "Salle MERCIER Benoît",
+   "spans": [
+    {
+     "value": "MERCIER Benoît",
+     "category": "person"
+    }
+   ],
+   "id": 789
+  },
+  {
+   "text": "RDC",
+   "spans": [],
+   "id": 790
+  },
+  {
+   "text": "tel +44 20 7946 0923 (gardien)",
+   "spans": [
+    {
+     "value": "+44 20 7946 0923",
+     "category": "phone"
+    }
+   ],
+   "id": 791
+  },
+  {
+   "text": "Envoyer à site.manager@cabinet-test.example.com",
+   "spans": [
+    {
+     "value": "site.manager@cabinet-test.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 792
+  },
+  {
+   "text": "Supplier: Delmas Construction NV",
+   "spans": [
+    {
+     "value": "Delmas Construction NV",
+     "category": "company"
+    }
+   ],
+   "id": 793
+  },
+  {
+   "text": "Skylight",
+   "spans": [],
+   "id": 794
+  },
+  {
+   "text": "Maquette Tour Belvédère v3",
+   "spans": [
+    {
+     "value": "Tour Belvédère",
+     "category": "project"
+    }
+   ],
+   "id": 795
+  },
+  {
+   "text": "Assemblage C2010",
+   "spans": [],
+   "id": 796
+  },
+  {
+   "text": "Bureau Mlle Chevalier",
+   "spans": [
+    {
+     "value": "Mlle Chevalier",
+     "category": "person"
+    }
+   ],
+   "id": 797
+  },
+  {
+   "text": "Porte coupe-feu EI 60",
+   "spans": [],
+   "id": 798
+  },
+  {
+   "text": "Local technique",
+   "spans": [],
+   "id": 799
+  },
+  {
+   "text": "Détail seuil",
+   "spans": [],
+   "id": 800
+  },
+  {
+   "text": "Virement sur FR49308245001476342377834",
+   "spans": [
+    {
+     "value": "FR49308245001476342377834",
+     "category": "iban"
+    }
+   ],
+   "id": 801
+  },
+  {
+   "text": "Facturation : 67000 Strasbourg",
+   "spans": [
+    {
+     "value": "67000 Strasbourg",
+     "category": "address"
+    }
+   ],
+   "id": 802
+  },
+  {
+   "text": "Phone 07 16 47 28 88 after 5pm",
+   "spans": [
+    {
+     "value": "07 16 47 28 88",
+     "category": "phone"
+    }
+   ],
+   "id": 803
+  },
+  {
+   "text": "Maquette Clinique du Parc Saint-Lucien v3",
+   "spans": [
+    {
+     "value": "Clinique du Parc Saint-Lucien",
+     "category": "project"
+    }
+   ],
+   "id": 804
+  },
+  {
+   "text": "Fiche suivie par Alexandre Tessier",
+   "spans": [
+    {
+     "value": "Alexandre Tessier",
+     "category": "person"
+    }
+   ],
+   "id": 805
+  },
+  {
+   "text": "Bureau - Principal",
+   "spans": [],
+   "id": 806
+  },
+  {
+   "text": "Coupe Standard",
+   "spans": [],
+   "id": 807
+  },
+  {
+   "text": "Rev 3",
+   "spans": [],
+   "id": 808
+  },
+  {
+   "text": "Use Only",
+   "spans": [],
+   "id": 809
+  },
+  {
+   "text": "Adresse : 109 rue de la République",
+   "spans": [
+    {
+     "value": "109 rue de la République",
+     "category": "address"
+    }
+   ],
+   "id": 810
+  },
+  {
+   "text": "Cage d'ascenseur",
+   "spans": [],
+   "id": 811
+  },
+  {
+   "text": "Plan de la part de: Karen Vidal (indice B)",
+   "spans": [
+    {
+     "value": "Karen Vidal",
+     "category": "person"
+    }
+   ],
+   "id": 812
+  },
+  {
+   "text": "Voile V 11",
+   "spans": [],
+   "id": 813
+  },
+  {
+   "text": "Gold Finish",
+   "spans": [],
+   "id": 814
+  },
+  {
+   "text": "Tél. +33 6 66 43 63 44",
+   "spans": [
+    {
+     "value": "+33 6 66 43 63 44",
+     "category": "phone"
+    }
+   ],
+   "id": 815
+  },
+  {
+   "text": "Resp. chantier c.bonnet@example.com / tel en bas",
+   "spans": [
+    {
+     "value": "c.bonnet@example.com",
+     "category": "email"
+    }
+   ],
+   "id": 816
+  },
+  {
+   "text": "Urgence +33 7 68 04 52 27",
+   "spans": [
+    {
+     "value": "+33 7 68 04 52 27",
+     "category": "phone"
+    }
+   ],
+   "id": 817
+  },
+  {
+   "text": "Porte P 55",
+   "spans": [],
+   "id": 818
+  },
+  {
+   "text": "2400 x 400 x 11 mm",
+   "spans": [],
+   "id": 819
+  },
+  {
+   "text": "Baker Roofing Inc",
+   "spans": [
+    {
+     "value": "Baker Roofing Inc",
+     "category": "company"
+    }
+   ],
+   "id": 820
+  },
+  {
+   "text": "Épaisseur 200 mm",
+   "spans": [],
+   "id": 821
+  },
+  {
+   "text": "Résistance au feu REI 60",
+   "spans": [],
+   "id": 822
+  },
+  {
+   "text": "Plancher haut RDC",
+   "spans": [],
+   "id": 823
+  },
+  {
+   "text": "SCI Fletcher Builders, 71 chemin de la Source, 35000 Rennes",
+   "spans": [
+    {
+     "value": "SCI Fletcher Builders",
+     "category": "company"
+    },
+    {
+     "value": "71 chemin de la Source, 35000 Rennes",
+     "category": "address"
+    }
+   ],
+   "id": 824
+  },
+  {
+   "text": "Resp. chantier site.manager@mail.example.net / tel en bas",
+   "spans": [
+    {
+     "value": "site.manager@mail.example.net",
+     "category": "email"
+    }
+   ],
+   "id": 825
+  },
+  {
+   "text": "Portail Coulissant",
+   "spans": [],
+   "id": 826
+  },
+  {
+   "text": "Width 8.84 m",
+   "spans": [],
+   "id": 827
+  },
+  {
+   "text": "Property at 30 Maple Avenue",
+   "spans": [
+    {
+     "value": "30 Maple Avenue",
+     "category": "address"
+    }
+   ],
+   "id": 828
+  },
+  {
+   "text": "Window Schedule",
+   "spans": [],
+   "id": 829
+  },
+  {
+   "text": "Siège WC suspendu",
+   "spans": [],
+   "id": 830
+  },
+  {
+   "text": "Call (212) 555-0198 to book access",
+   "spans": [
+    {
+     "value": "(212) 555-0198",
+     "category": "phone"
+    }
+   ],
+   "id": 831
+  },
+  {
+   "text": "Fournisseur : SCI Ellis Plumbing",
+   "spans": [
+    {
+     "value": "SCI Ellis Plumbing",
+     "category": "company"
+    }
+   ],
+   "id": 832
+  },
+  {
+   "text": "Type Standard",
+   "spans": [],
+   "id": 833
+  },
+  {
+   "text": "Vue de travail Thomas Novak",
+   "spans": [
+    {
+     "value": "Thomas Novak",
+     "category": "person"
+    }
+   ],
+   "id": 834
+  },
+  {
+   "text": "Pièce de réunion",
+   "spans": [],
+   "id": 835
+  },
+  {
+   "text": "Urgence 07 99 48 82 50",
+   "spans": [
+    {
+     "value": "07 99 48 82 50",
+     "category": "phone"
+    }
+   ],
+   "id": 836
+  },
+  {
+   "text": "Facturation : 34000 Montpellier",
+   "spans": [
+    {
+     "value": "34000 Montpellier",
+     "category": "address"
+    }
+   ],
+   "id": 837
+  },
+  {
+   "text": "Stone Wall Cladding",
+   "spans": [],
+   "id": 838
+  },
+  {
+   "text": "Vue de travail Emma Baudry",
+   "spans": [
+    {
+     "value": "Emma Baudry",
+     "category": "person"
+    }
+   ],
+   "id": 839
+  },
+  {
+   "text": "Mur extérieur - Béton 200",
+   "spans": [],
+   "id": 840
+  },
+  {
+   "text": "Nom du client",
+   "spans": [],
+   "id": 841
+  },
+  {
+   "text": "Site address: 97 Mill Drive",
+   "spans": [
+    {
+     "value": "97 Mill Drive",
+     "category": "address"
+    }
+   ],
+   "id": 842
+  },
+  {
+   "text": "Black Anodized Aluminium",
+   "spans": [],
+   "id": 843
+  },
+  {
+   "text": "Bureau M. Mercier",
+   "spans": [
+    {
+     "value": "M. Mercier",
+     "category": "person"
+    }
+   ],
+   "id": 844
+  },
+  {
+   "text": "Pierre Bleue",
+   "spans": [],
+   "id": 845
+  },
+  {
+   "text": "Chambre 1",
+   "spans": [],
+   "id": 846
+  },
+  {
+   "text": "Plan par : Mathieu Moreau (indice B)",
+   "spans": [
+    {
+     "value": "Mathieu Moreau",
+     "category": "person"
+    }
+   ],
+   "id": 847
+  },
+  {
+   "text": "Façade - Nord",
+   "spans": [],
+   "id": 848
+  },
+  {
+   "text": "Project in Boston, MA 02108",
+   "spans": [
+    {
+     "value": "Boston, MA 02108",
+     "category": "address"
+    }
+   ],
+   "id": 849
+  },
+  {
+   "text": "Coupe longitudinale",
+   "spans": [],
+   "id": 850
+  },
+  {
+   "text": "Pour information",
+   "spans": [],
+   "id": 851
+  },
+  {
+   "text": "Entreprise Tessier",
+   "spans": [
+    {
+     "value": "Entreprise Tessier",
+     "category": "company"
+    }
+   ],
+   "id": 852
+  },
+  {
+   "text": "Voir M. Thomas Smith",
+   "spans": [
+    {
+     "value": "M. Thomas Smith",
+     "category": "person"
+    }
+   ],
+   "id": 853
+  },
+  {
+   "text": "Profondeur 8.0 m",
+   "spans": [],
+   "id": 854
+  },
+  {
+   "text": "Piscine couverte",
+   "spans": [],
+   "id": 855
+  },
+  {
+   "text": "Lot 02 - SCOP Alpen Bau",
+   "spans": [
+    {
+     "value": "SCOP Alpen Bau",
+     "category": "company"
+    }
+   ],
+   "id": 856
+  },
+  {
+   "text": "Adresse : 7 rue Pasteur, 33000 Bordeaux",
+   "spans": [
+    {
+     "value": "7 rue Pasteur, 33000 Bordeaux",
+     "category": "address"
+    }
+   ],
+   "id": 857
+  },
+  {
+   "text": "Cabinet Mme Colin",
+   "spans": [
+    {
+     "value": "Mme Colin",
+     "category": "person"
+    }
+   ],
+   "id": 858
+  },
+  {
+   "text": "Adresse : 60 chemin de la Source, 44000 Nantes",
+   "spans": [
+    {
+     "value": "60 chemin de la Source, 44000 Nantes",
+     "category": "address"
+    }
+   ],
+   "id": 859
+  },
+  {
+   "text": "Plan by: Olivier Baker (indice B)",
+   "spans": [
+    {
+     "value": "Olivier Baker",
+     "category": "person"
+    }
+   ],
+   "id": 860
+  },
+  {
+   "text": "Clôture Grillagée",
+   "spans": [],
+   "id": 861
+  },
+  {
+   "text": "Vérifier l'alignement avec la poutre",
+   "spans": [],
+   "id": 862
+  },
+  {
+   "text": "Voir Perrin Frères Inc",
+   "spans": [
+    {
+     "value": "Perrin Frères Inc",
+     "category": "company"
+    }
+   ],
+   "id": 863
+  },
+  {
+   "text": "Gaine G 49",
+   "spans": [],
+   "id": 864
+  },
+  {
+   "text": "Chambre - A",
+   "spans": [],
+   "id": 865
+  },
+  {
+   "text": "Bank account GB14 WEST 8586 4657 1726 15 (deposit)",
+   "spans": [
+    {
+     "value": "GB14 WEST 8586 4657 1726 15",
+     "category": "iban"
+    }
+   ],
+   "id": 866
+  },
+  {
+   "text": "Transmis par site.manager@example.fr",
+   "spans": [
+    {
+     "value": "site.manager@example.fr",
+     "category": "email"
+    }
+   ],
+   "id": 867
+  },
+  {
+   "text": "Poteau P 62",
+   "spans": [],
+   "id": 868
+  },
+  {
+   "text": "Depth 5.94 m",
+   "spans": [],
+   "id": 869
+  },
+  {
+   "text": "Finition peinture blanche",
+   "spans": [],
+   "id": 870
+  },
+  {
+   "text": "Contact Céline Girard - celine.girard@example.com - 05 40 54 35 87",
+   "spans": [
+    {
+     "value": "Céline Girard",
+     "category": "person"
+    },
+    {
+     "value": "celine.girard@example.com",
+     "category": "email"
+    },
+    {
+     "value": "05 40 54 35 87",
+     "category": "phone"
+    }
+   ],
+   "id": 871
+  },
+  {
+   "text": "Coffret EDF",
+   "spans": [],
+   "id": 872
+  },
+  {
+   "text": "Bâtiment au 122 quai des Chartrons",
+   "spans": [
+    {
+     "value": "122 quai des Chartrons",
+     "category": "address"
+    }
+   ],
+   "id": 873
+  },
+  {
+   "text": "Please contact c.bonnet@studio.example.com before Friday",
+   "spans": [
+    {
+     "value": "c.bonnet@studio.example.com",
+     "category": "email"
+    }
+   ],
+   "id": 874
+  },
+  {
+   "text": "Porte d'entrée vitrée",
+   "spans": [],
+   "id": 875
+  },
+  {
+   "text": "Garde-corps verre",
+   "spans": [],
+   "id": 876
+  },
+  {
+   "text": "Contact chantier : 07.68.20.26.07",
+   "spans": [
+    {
+     "value": "07.68.20.26.07",
+     "category": "phone"
+    }
+   ],
+   "id": 877
+  },
+  {
+   "text": "169 Park Avenue",
+   "spans": [
+    {
+     "value": "169 Park Avenue",
+     "category": "address"
+    }
+   ],
+   "id": 878
+  },
+  {
+   "text": "Béton C25/30",
+   "spans": [],
+   "id": 879
+  },
+  {
+   "text": "Profondeur 1.4 m",
+   "spans": [],
+   "id": 880
+  },
+  {
+   "text": "Salle de réunion Est",
+   "spans": [],
+   "id": 881
+  },
+  {
+   "text": "EURL Clair Obscur, 21 impasse des Tilleuls, 59000 Lille",
+   "spans": [
+    {
+     "value": "EURL Clair Obscur",
+     "category": "company"
+    },
+    {
+     "value": "21 impasse des Tilleuls, 59000 Lille",
+     "category": "address"
+    }
+   ],
+   "id": 882
+  },
+  {
+   "text": "Niveau 0",
+   "spans": [],
+   "id": 883
+  },
+  {
+   "text": "Poteau P 3",
+   "spans": [],
+   "id": 884
+  },
+  {
+   "text": "London W1A 0AX",
+   "spans": [
+    {
+     "value": "W1A 0AX",
+     "category": "address"
+    }
+   ],
+   "id": 885
+  },
+  {
+   "text": "Compteur Eau",
+   "spans": [],
+   "id": 886
+  },
+  {
+   "text": "Appeler le 07.47.93.28.56",
+   "spans": [
+    {
+     "value": "07.47.93.28.56",
+     "category": "phone"
+    }
+   ],
+   "id": 887
+  },
+  {
+   "text": "Vue 3D",
+   "spans": [],
+   "id": 888
+  },
+  {
+   "text": "Section 1",
+   "spans": [],
+   "id": 889
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "19-duplicate-plan",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Duplique le plan d'étage B L01 et nomme la copie « B L01 - Mobilier ».",
+  "checks": [
+    {
+      "description": "The copy exists",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "FloorPlan",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "B L01 - Mobilier"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+# Copyright 2026 The BIMproxy Authors
+# SPDX-License-Identifier: Apache-2.0
+
+name: CI
+
+# Economical CI (docs/adr/0015-ci-and-branching.md). No secrets are used.
+# - branches and pull requests: Revit 2027 build + unit tests (the installer tests are skipped without Inno Setup);
+# - main and manual runs: every Revit configuration in Release, tests including the installer, docs and dependency checks.
+# There is no release or publish workflow: packages are built locally (scripts/package.ps1).
+
+on:
+  push:
+    branches: [main, 'lot/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per commit and kind of job: the same commit reached by two events (push and pull request, push and manual
+# run) never runs the same job twice; a run of an older commit of the same branch is cancelled by the next push.
+concurrency:
+  group: ci-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  CI: 'true'
+
+jobs:
+  quick:
+    name: Quick (Revit 2027, unit tests)
+    if: github.ref != 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          lfs: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+      - name: Build Debug.R27
+        run: dotnet build BIMproxy.slnx -c Debug.R27
+      - name: Whitespace formatting
+        run: dotnet format whitespace BIMproxy.slnx --verify-no-changes
+      - name: Unit and protocol tests
+        run: dotnet test --solution BIMproxy.slnx -c Debug.R27 --no-build --max-parallel-test-modules 1
+
+  full:
+    name: Full (Revit 2024-2027)
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          lfs: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+      - name: Build Release.R24
+        run: dotnet build BIMproxy.slnx -c Release.R24
+      - name: Build Release.R25
+        run: dotnet build BIMproxy.slnx -c Release.R25
+      - name: Build Release.R26
+        run: dotnet build BIMproxy.slnx -c Release.R26
+      - name: Build Release.R27
+        run: dotnet build BIMproxy.slnx -c Release.R27
+      - name: Whitespace formatting
+        run: dotnet format whitespace BIMproxy.slnx --verify-no-changes
+      - name: Inno Setup (for the installer tests)
+        # The installer tests compile and run the real setup. Without ISCC.exe they are skipped, with the reason
+        # "Inno Setup (ISCC.exe) is not installed" (the quick job relies on that skip).
+        shell: pwsh
+        run: |
+          $candidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          Write-Host "Inno Setup $((Get-Item $iscc).VersionInfo.ProductVersion): $iscc"
+      - name: Unit and protocol tests (includes the generated docs check)
+        # One test assembly at a time: the shared 2-core runner is too slow when the packaging, server (one dotnet
+        # process per test) and transport tests compete for it, and their real timeouts then expire.
+        run: dotnet test --solution BIMproxy.slnx -c Release.R27 --no-build --max-parallel-test-modules 1
+      - name: Vulnerable packages
+        shell: pwsh
+        run: |
+          $json = dotnet list BIMproxy.slnx package --vulnerable --include-transitive --format json | Out-String
+          Write-Output $json
+          $report = $json | ConvertFrom-Json
+          $found = @()
+          foreach ($project in $report.projects) {
+            foreach ($framework in $project.frameworks) {
+              foreach ($package in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if ($package -and $package.vulnerabilities) { $found += "$($package.id) $($package.resolvedVersion)" }
+              }
+            }
+          }
+          if ($found.Count -gt 0) { throw "Vulnerable packages found: $($found -join ', ')" }
