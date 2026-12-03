@@ -9,7 +9,7 @@
   -->
 
   <PropertyGroup>
-    <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
+    <MicrosoftExtensionsVersion>11.0.0</MicrosoftExtensionsVersion>
   </PropertyGroup>
 
   <ItemGroup Label="Runtime">
@@ -25,7 +25,7 @@
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="System.Text.Json" Version="$(MicrosoftExtensionsVersion)" />
     <!-- Expert mode compiles the scripts of the AI. Used by BIMproxy.Server ONLY (never loaded in Revit, a repository rule test checks it). -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
   </ItemGroup>
 
   <ItemGroup Label="Revit API reference assemblies (compile-time only, never redistributed)">
