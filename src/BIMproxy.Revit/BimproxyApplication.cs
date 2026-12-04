@@ -20,6 +20,7 @@ using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Paging;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
+using BIMproxy.Core.Updates;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Commands.Annotation;
 using BIMproxy.Revit.Commands.Architecture;
@@ -60,6 +61,7 @@ using BIMproxy.Revit.UI.Ribbon;
 using BIMproxy.Revit.UI.Themes;
 using BIMproxy.Revit.UI.ViewModels;
 using BIMproxy.Revit.UI.Views;
+using BIMproxy.Revit.Updates;
 using BIMproxy.Transport.Discovery;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -344,6 +346,10 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<AddinApprovalResponder>();
         services.AddSingleton<IApprovalResponder>(sp => sp.GetRequiredService<AddinApprovalResponder>());
         services.AddSingleton<IRevealController, AddinRevealController>();
+        // Update notice (ADR 0029): off unless the user turned it on; an administrator policy can keep it off.
+        services.AddSingleton(_ => new UpdateNoticeStore(UpdatePolicy.InstalledVersion(), UpdatePolicy.IsTurnedOffByAdministrator()));
+        services.AddSingleton<UpdateCheckService>();
+        services.AddSingleton<IUpdateChecker>(sp => sp.GetRequiredService<UpdateCheckService>());
         services.AddSingleton(sp =>
         {
             IAuditJournal journal = sp.GetRequiredService<IAuditJournal>();
@@ -411,6 +417,8 @@ public sealed partial class BimproxyApplication : IExternalApplication
             _services.GetRequiredService<ApprovalStateMachine>(),
             _services.GetRequiredService<IApprovalResponder>());
         viewModel.AttachReveal(_services.GetRequiredService<IRevealController>());
+        viewModel.AttachUpdates(_services.GetRequiredService<UpdateNoticeStore>(), _services.GetRequiredService<IUpdateChecker>());
+        _services.GetRequiredService<UpdateCheckService>().Start();
         _expandedWindow = new ExpandedWindowController(viewModel, _themeManager, uiDispatcher);
         application.RegisterDockablePane(PaneIds.Main, "BIMproxy", new BimproxyPaneProvider(viewModel, _themeManager));
         PushButton? ribbonButton = CreateRibbon(application);

@@ -10,12 +10,17 @@
   2. Installs the add-in for each detected Revit year (2024-2027) into <AddinsRoot>\<year>\BIMproxy + BIMproxy.addin.
   3. Copies server\ to <DataRoot>\server (user data next to it is never touched).
   4. Registers the MCP server in Claude Desktop and Claude Code.
+  5. With -UpdateNotice on|off, records whether BIMproxy may tell the user about new versions (<DataRoot>\updates.json,
+     docs/adr/0029-update-notice.md). Without it the previous choice is kept; never chosen means off.
   Exit codes: 0 done, 2 Revit is running, 3 nothing to install (no supported Revit), 4 refused inside a packaged app,
   5 installed but no AI client (Claude Desktop, Claude Code) could be configured (the add-in works; install a client
   and run this again), 1 other error. When the window would close at once (right-click > Run with PowerShell) the script
   waits for Enter before closing; -NoPause turns that off.
   The root folders can be overridden (used by the tests, never needed in normal use). -DataRoot must be a folder
   named BIMproxy and -AddinsRoot a folder named Addins.
+.PARAMETER UpdateNotice
+  'on': once a day, the Revit add-in asks GitHub for the number of the latest version and shows a notice when a newer one
+  exists (nothing else is sent, nothing is downloaded). 'off': never. Omitted: the previous choice is kept.
 .PARAMETER LocalAppData
   Folder whose Packages\Claude_* subfolders are searched for private copies of BIMproxy (tests override it).
 .PARAMETER SimulatePackaged
@@ -33,6 +38,7 @@ param(
     [switch]$NoClaudeDesktop,
     [Alias('SkipClaudeCode')][switch]$NoClaudeCode,
     [switch]$SkipProcessCheck,
+    [ValidateSet('', 'on', 'off')][string]$UpdateNotice = '',
     [string]$LocalAppData = $env:LOCALAPPDATA,
     [switch]$SimulatePackaged,
     [switch]$NoPause
@@ -214,6 +220,16 @@ catch {
 # (a locked old file only leaves a folder behind, which the next install removes).
 foreach ($t in $swapped) {
     if (-not (Complete-FolderSwap -Target $t)) { Write-Log "Note: the previous copy $t.old could not be removed (a file is in use). It is harmless; the next install removes it." }
+}
+
+# 5. Update notice: the user's choice, written once the install is done (a failure here never undoes the install).
+if ($UpdateNotice) {
+    try {
+        $notify = if ($UpdateNotice -eq 'on') { 'true' } else { 'false' }
+        [IO.File]::WriteAllText((Join-Path $DataRoot 'updates.json'), "{`n  `"notify`": $notify`n}`n", (New-Object Text.UTF8Encoding($false)))
+        Write-Log "Update notice: $UpdateNotice. / Avis de nouvelle version : $UpdateNotice."
+    }
+    catch { Write-Log "Note: the update notice choice could not be saved ($($_.Exception.GetType().Name)); change it in the BIMproxy settings in Revit." }
 }
 
 Write-Log ''

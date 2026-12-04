@@ -42,6 +42,26 @@ public sealed class RepositoryRulesTests
     }
 
     [Fact]
+    public void Network_code_lives_only_in_the_opt_in_update_check()
+    {
+        // ADR 0029: BIMproxy has no network at run time, except the update notice the user turns on (one fixed GET).
+        string allowed = Path.Combine("src", "BIMproxy.Revit", "Updates", "UpdateCheckService.cs");
+        var pattern = new Regex(
+            @"using\s+System\.Net(\.(Http|Sockets|WebSockets|Mail|NetworkInformation)[\w.]*)?\s*;"
+            + @"|\bSystem\.Net\.(Http|Sockets|WebSockets|Mail|NetworkInformation)\."
+            + @"|\bnew\s+(HttpClient|HttpClientHandler|SocketsHttpHandler|WebClient|TcpClient|UdpClient|TcpListener|Socket|ClientWebSocket|SmtpClient|Ping)\s*\("
+            + @"|\b(WebRequest|HttpWebRequest|Dns)\.");
+
+        string[] offenders = SourceFiles()
+            .Where(f => !f.EndsWith(allowed, StringComparison.OrdinalIgnoreCase))
+            .Where(f => pattern.IsMatch(File.ReadAllText(f)))
+            .ToArray();
+
+        offenders.Should().BeEmpty("only the opt-in update check may use the network (docs/adr/0029-update-notice.md)");
+        File.ReadAllText(Path.Combine(Root, allowed)).Should().Contain("UpdateEndpoint.LatestReleaseApi").And.Contain("AllowAutoRedirect = false");
+    }
+
+    [Fact]
     public void No_empty_catch_blocks()
     {
         string[] offenders = SourceFiles()
@@ -93,7 +113,7 @@ public sealed class RepositoryRulesTests
 
         string[] offenders = SourceFiles()
             .Where(f => !f.EndsWith(allowed, StringComparison.OrdinalIgnoreCase) && !f.EndsWith(modelTextFile, StringComparison.OrdinalIgnoreCase))
-            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"isFiltered\s*:\s*(?!false)"))
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"isFiltered\s*:\s*(?!false\b)"))
             .ToArray();
 
         offenders.Should().BeEmpty("a pre-filtered ModelText bypasses the egress filter; only ExecuteCsharpHandler filters its output itself");
@@ -108,7 +128,7 @@ public sealed class RepositoryRulesTests
             .ToArray();
 
         string[] messages = revitFiles
-            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"Log[A-Z]\w*\([^;]*\.Message"))
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\bLog[A-Z]\w*\([^;]*\.Message\b"))
             .ToArray();
         messages.Should().BeEmpty("log calls pass the exception type, never its message");
 

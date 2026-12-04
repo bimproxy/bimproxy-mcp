@@ -128,7 +128,7 @@ public sealed record CreateSectionRequest : PermanentViewRequest
     public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Gets the section line.</summary>
-    [Description("Section line in project coordinates; the section looks to the left of start->end. Give either 'ids' or 'line'.")]
+    [Description("Section line in project coordinates: the viewer stands on the right of start->end and looks to its left, so only what lies within 'depth' on the LEFT side of the line is shown (for start [0,0] -> end [10,0] that is y between 0 and +depth). To cut through elements, prefer 'ids'. Give either 'ids' or 'line'.")]
     public SectionLine? Line { get; init; }
 
     /// <summary>Gets the depth.</summary>

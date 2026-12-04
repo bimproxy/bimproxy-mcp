@@ -1,6 +1,7 @@
 # Installer BIMproxy
 
-BIMproxy 0.1.0 s'installe par utilisateur, sans droits administrateur et sans accès réseau (installation et usage).
+BIMproxy 0.2.0 s'installe par utilisateur, sans droits administrateur et sans accès réseau (installation et usage),
+sauf l'avis de nouvelle version si vous l'activez (voir plus bas).
 Tous les chemins ci-dessous installent exactement les mêmes fichiers.
 
 Pris en charge : Windows 10/11, Autodesk Revit 2024 à 2027 (seules les versions présentes sur le PC sont installées).
@@ -14,14 +15,14 @@ en anglais).
 
 Téléchargez depuis la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.1.0-setup.exe` : l'installeur (recommandé, chemin 3 ci-dessous).
-- `bimproxy-0.1.0-win-x64.zip` : les mêmes fichiers pour une installation manuelle (chemin 2).
+- `bimproxy-0.2.0-setup.exe` : l'installeur (recommandé, chemin 3 ci-dessous).
+- `bimproxy-0.2.0-win-x64.zip` : les mêmes fichiers pour une installation manuelle (chemin 2).
 - `SHA256SUMS.txt` : le SHA-256 attendu des deux fichiers.
 
 Vérifiez le SHA-256 avant de lancer quoi que ce soit. Dans PowerShell, depuis le dossier de téléchargement :
 
 ```powershell
-Get-FileHash .\bimproxy-0.1.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256
 ```
 
 La valeur doit être celle de `SHA256SUMS.txt`. Si elle diffère, ne lancez pas le fichier : téléchargez-le de nouveau.
@@ -63,7 +64,13 @@ exactement les mêmes fichiers en lançant le même `install.ps1` en arrière-pl
 - Il ne garde que `uninstall.ps1`, `install-lib.ps1`, `restart-claude.ps1`, les fichiers de licence, l'icône et son désinstalleur dans `%LOCALAPPDATA%\BIMproxy\setup\`.
 - Mise à jour : lancez un setup plus récent ; il remplace la version précédente sur place (GUID AppId du setup :
   `11646AB5-67D4-48B7-BC68-729884B6554E`, à ne jamais changer).
-- Installation silencieuse (DSI) : `bimproxy-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES`.
+- Installation silencieuse (DSI) : `bimproxy-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES` (ajoutez
+  `/UPDATENOTICE=on` ou `off` ; sans lui le choix précédent est conservé, jamais choisi signifie désactivé).
+- Avis de nouvelle version : l'écran d'accueil propose la case **Me prévenir quand une nouvelle version sort** (décochée
+  par défaut ; aussi dans les réglages BIMproxy de Revit, section Mises à jour). Activé, le module demande à GitHub une
+  fois par jour le numéro de la dernière version et le menu BIMproxy affiche **BIMproxy X est disponible**. Rien d'autre
+  n'est envoyé et rien n'est téléchargé. La DSI peut le désactiver pour tous : `HKLM\SOFTWARE\Policies\BIMproxy`,
+  `UpdateNotice` (DWORD) = `0`.
 
 ## Après l'installation
 

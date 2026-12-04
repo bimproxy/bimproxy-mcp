@@ -4,7 +4,7 @@
 maquette Revit que vous avez ouverte.** Gratuit et open source (Apache-2.0), Windows uniquement.
 Site : [bimproxy.com](https://bimproxy.com). English: [README.md](README.md).
 
-Version 0.1.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais **non testés** dans cette version
+Version 0.2.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais **non testés** dans cette version
 (voir [Versions prises en charge](#versions-prises-en-charge)).
 
 ## Ce que fait BIMproxy
@@ -30,8 +30,11 @@ votre ordinateur, à côté de Revit, et ne dialogue qu'avec votre client MCP lo
 - **Vous gardez la main sur les modifications.** Chaque outil a un niveau de risque ; les changements importants ou
   irréversibles demandent votre accord ; essai à blanc, lots atomiques, annulation en un clic et journal d'audit local
   infalsifiable pour chaque écriture.
-- **100 % local.** Aucune télémétrie, aucune recherche de mise à jour, aucun accès réseau sortant à l'exécution. La
-  seule sortie est la réponse à votre client MCP local ; ce que ce client en fait dépend du client.
+- **100 % local.** Aucune télémétrie, aucun accès réseau sortant à l'exécution. La seule sortie est la réponse à votre
+  client MCP local ; ce que ce client en fait dépend du client. Une seule exception, uniquement si vous l'activez
+  (installation ou réglages) : une fois par jour, le module demande à GitHub le numéro de la dernière version, pour vous
+  prévenir quand une nouvelle sort. Rien d'autre n'est envoyé et rien n'est téléchargé. Voir
+  [docs/adr/0029-update-notice.md](docs/adr/0029-update-notice.md) (en anglais).
 - **Mode expert désactivé par défaut.** Des scripts C# libres et des réponses aux dialogues de Revit existent, mais
   seulement si vous les activez dans les réglages, et chaque script vous est présenté pour accord sauf choix contraire.
   Voir [docs/adr/0027-expert-mode.md](docs/adr/0027-expert-mode.md) et [docs/threat-model.md](docs/threat-model.md)
@@ -41,11 +44,11 @@ votre ordinateur, à côté de Revit, et ne dialogue qu'avec votre client MCP lo
 
 Téléchargez depuis la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.1.0-setup.exe` : l'installeur (recommandé). Par utilisateur, sans droits administrateur.
-- `bimproxy-0.1.0-win-x64.zip` : les mêmes fichiers avec `install.ps1` et `uninstall.ps1` pour une installation
+- `bimproxy-0.2.0-setup.exe` : l'installeur (recommandé). Par utilisateur, sans droits administrateur.
+- `bimproxy-0.2.0-win-x64.zip` : les mêmes fichiers avec `install.ps1` et `uninstall.ps1` pour une installation
   manuelle.
 - `SHA256SUMS.txt` : le SHA-256 des deux fichiers. Vérifiez-le avant de lancer quoi que ce soit :
-  `Get-FileHash .\bimproxy-0.1.0-setup.exe -Algorithm SHA256`.
+  `Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256`.
 
 **L'installeur n'est pas encore signé.** Windows SmartScreen peut avertir d'un éditeur inconnu : cliquez sur
 « Informations complémentaires », puis « Exécuter quand même », après avoir vérifié le SHA-256. Revit demande aussi une

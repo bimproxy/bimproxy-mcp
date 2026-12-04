@@ -6,6 +6,8 @@
   Closes Revit 2027 ONLY if it is safe: no document open other than unmodified working copies of the test models
   of THIS worktree, and Revit is not owned by another worktree. Never forces Revit to close.
   Exit code 3 when it is not safe (report it; never work around it).
+  Exit code 4 when Revit closed but its journal shows that BIMproxy failed in that session (for example an exception
+  in OnShutdown, which Revit reports with the dialog "Revit cannot run the external application BIMproxy").
 #>
 param(
     [int]$TimeoutSeconds = 120
@@ -44,6 +46,7 @@ elseif ($code -ne 0) {
     exit 3
 }
 
+$startedAt = $revit[0].StartTime
 Write-Host 'Closing Revit...'
 # Revit ignores a close request that arrives while it is busy (just after a save, for example): ask again every
 # 15 s until the timeout. Still never forced.
@@ -60,3 +63,16 @@ if (-not $exited) {
 }
 Write-Host 'Revit closed.'
 Clear-RevitLock
+
+# A failure of BIMproxy in Revit (at start, while running or while closing) is written to the journal of that session.
+$journals = Join-Path $env:LOCALAPPDATA 'Autodesk\Revit\Autodesk Revit 2027\Journals'
+$journal = Get-ChildItem $journals -Filter 'journal.*.txt' -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -ge $startedAt } | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($journal) {
+    $failures = @(Select-String -Path $journal.FullName -Pattern 'External_Tool_Failure|^'' +at BIMproxy\.' -ErrorAction SilentlyContinue)
+    if ($failures.Count -gt 0) {
+        Write-Warning "BIMproxy failed in this Revit session (see $($journal.FullName)):"
+        $failures | Select-Object -First 8 | ForEach-Object { Write-Warning ('  ' + $_.Line.Trim()) }
+        exit 4
+    }
+}

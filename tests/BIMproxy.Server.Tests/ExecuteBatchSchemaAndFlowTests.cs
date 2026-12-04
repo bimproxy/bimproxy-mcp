@@ -113,7 +113,8 @@ public sealed class ExecuteBatchSchemaAndFlowTests : IAsyncLifetime
         // 1. First call triggers confirmation -> elicitation accepts -> replayed with confirm: true and same key.
         CallToolResult first = await client.CallToolAsync(ExecuteBatchTool.Name, args, cancellationToken: TestContext.Current.CancellationToken);
         first.IsError.Should().NotBe(true);
-        prompt.Should().NotBeNull().And.Contain("Execute batch of 2 operation(s)");
+        // The server process shows the prompt in the language of Windows (French or English).
+        prompt.Should().NotBeNull().And.Contain(IsFrenchWindows() ? "1 création(s), 0 modification(s), 1 suppression(s)" : "Execute batch of 2 operation(s)");
         revit.Calls.Should().HaveCount(2);
         revit.Calls.Last().Arguments.GetProperty("confirm").GetBoolean().Should().BeTrue();
         revit.Calls.Last().Arguments.GetProperty("idempotencyKey").GetString().Should().Be("batch-idem-1");
@@ -223,4 +224,7 @@ public sealed class ExecuteBatchSchemaAndFlowTests : IAsyncLifetime
 
         return McpClient.CreateAsync(transport, options, cancellationToken: TestContext.Current.CancellationToken);
     }
+
+    private static bool IsFrenchWindows() =>
+        string.Equals(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "fr", StringComparison.OrdinalIgnoreCase);
 }

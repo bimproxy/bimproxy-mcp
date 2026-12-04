@@ -146,6 +146,7 @@ public sealed class PackagingTests : IDisposable
         File.Exists(Path.Combine(data, "server", "BIMproxy.Server.exe")).Should().BeTrue();
         File.ReadAllText(Path.Combine(data, "settings.json")).Should().Be("{}");
         File.ReadAllText(config).Should().Contain("bimproxy").And.Contain("other");
+        File.Exists(Path.Combine(data, "updates.json")).Should().BeFalse("no update notice choice was given: nothing is written, it stays off");
 
         (int uninstallExit, string uninstallOutput) = RunScript(Path.Combine(package, "uninstall.ps1"), common);
 
@@ -155,6 +156,30 @@ public sealed class PackagingTests : IDisposable
         Directory.Exists(Path.Combine(data, "server")).Should().BeFalse();
         File.Exists(Path.Combine(data, "settings.json")).Should().BeTrue("user data is kept");
         File.ReadAllText(config).Should().NotContain("bimproxy").And.Contain("other");
+    }
+
+    [Fact]
+    public void Install_records_the_update_notice_choice_only_when_one_is_given()
+    {
+        string package = BuildFakePackage();
+        string data = Path.Combine(_temp, "data", "BIMproxy");
+        string updates = Path.Combine(data, "updates.json");
+        string common = $"-AddinsRoot '{Path.Combine(_temp, "Addins")}' -DataRoot '{data}' -NoClaudeCode -NoClaudeDesktop -SkipProcessCheck -Years 2027";
+
+        (int onExit, string onOutput) = RunScript(Path.Combine(package, "install.ps1"), common + " -UpdateNotice on");
+        onExit.Should().Be(0, onOutput);
+        BIMproxy.Core.Updates.UpdateNoticeState.Load(updates).Notify.Should().BeTrue();
+
+        (int keepExit, string keepOutput) = RunScript(Path.Combine(package, "install.ps1"), common);
+        keepExit.Should().Be(0, keepOutput);
+        BIMproxy.Core.Updates.UpdateNoticeState.Load(updates).Notify.Should().BeTrue("without -UpdateNotice the previous choice is kept");
+
+        (int offExit, string offOutput) = RunScript(Path.Combine(package, "install.ps1"), common + " -UpdateNotice off");
+        offExit.Should().Be(0, offOutput);
+        BIMproxy.Core.Updates.UpdateNoticeState.Load(updates).Notify.Should().BeFalse();
+
+        (int badExit, _) = RunScript(Path.Combine(package, "install.ps1"), common + " -UpdateNotice maybe");
+        badExit.Should().NotBe(0, "only on or off is accepted");
     }
 
     [Fact]
@@ -269,9 +294,10 @@ public sealed class PackagingTests : IDisposable
         File.WriteAllText(config, """{ "mcpServers": { "other": { "command": "o" } } }""");
         try
         {
-            (int exit, string output) = RunProcess(setup, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /BIMPROXYTESTROOT=\"{root}\"");
+            (int exit, string output) = RunProcess(setup, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATENOTICE=on /BIMPROXYTESTROOT=\"{root}\"");
 
             exit.Should().Be(0, output);
+            BIMproxy.Core.Updates.UpdateNoticeState.Load(Path.Combine(root, "BIMproxy", "updates.json")).Notify.Should().BeTrue("/UPDATENOTICE=on reaches install.ps1");
             File.Exists(Path.Combine(root, "Addins", "2027", "BIMproxy.addin")).Should().BeTrue();
             File.Exists(Path.Combine(root, "Addins", "2027", "BIMproxy", "BIMproxy.Revit.Loader.dll")).Should().BeTrue();
             File.Exists(Path.Combine(root, "BIMproxy", "server", "BIMproxy.Server.exe")).Should().BeTrue();
