@@ -957,6 +957,53 @@
               </Grid>
             </StackPanel>
           </Border>
+          <!-- Updates section (ADR 0029): off unless the user turns it on -->
+          <TextBlock Text="{Binding SettingsUpdatesSection}"
+                     Style="{StaticResource Bn.Text.SectionHeader}"
+                     Margin="{StaticResource Bn.Margin.Bottom8}" />
+          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
+            <StackPanel>
+              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
+                  <TextBlock Text="{Binding SettingsUpdatesLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
+                  <TextBlock Text="{Binding SettingsUpdatesDescription}"
+                             Style="{StaticResource Bn.Text.Secondary}"
+                             TextWrapping="Wrap"
+                             Margin="{StaticResource Bn.Margin.Top4}" />
+                </StackPanel>
+                <ToggleButton Grid.Column="1"
+                              Style="{StaticResource Bn.Switch}"
+                              VerticalAlignment="Center"
+                              IsEnabled="{Binding CanChangeUpdateNotice}"
+                              IsChecked="{Binding UpdateNoticeEnabled, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding SettingsUpdatesLabel}" />
+              </Grid>
+              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
+              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{Binding UpdateStatusText}"
+                           Style="{StaticResource Bn.Text.Body}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource Bn.Margin.Right12}" />
+                <Button Grid.Column="1"
+                        Style="{StaticResource Bn.Button.Link}"
+                        VerticalAlignment="Center"
+                        Content="{Binding UpdateActionLabel}"
+                        Command="{Binding UpdateActionCommand}"
+                        Visibility="{Binding HasUpdateAction, Converter={StaticResource BoolToVis}}"
+                        AutomationProperties.Name="{Binding UpdateActionLabel}" />
+              </Grid>
+            </StackPanel>
+          </Border>
           <!-- Advanced settings: collapsed by default -->
           <Expander Style="{StaticResource Bn.Expander}"
                     Header="{Binding SettingsAdvancedSection}"

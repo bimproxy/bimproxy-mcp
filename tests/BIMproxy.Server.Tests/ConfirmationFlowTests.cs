@@ -75,7 +75,15 @@ public sealed class ConfirmationFlowTests : IAsyncLifetime
 
         result.IsError.Should().NotBe(true);
         observedPrompt.Should().NotBeNull();
-        observedPrompt.Should().Contain("Delete 1 element(s)").And.Contain("Not automatically reversible");
+        // The server process shows the prompt in the language of Windows (French or English).
+        if (string.Equals(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "fr", StringComparison.OrdinalIgnoreCase))
+        {
+            observedPrompt.Should().Contain("1 suppression(s)").And.Contain("Pas annulable automatiquement");
+        }
+        else
+        {
+            observedPrompt.Should().Contain("Delete 1 element(s)").And.Contain("Not automatically reversible");
+        }
 
         ToolCallParams[] calls = revit.Calls.ToArray();
         calls.Should().HaveCount(2);

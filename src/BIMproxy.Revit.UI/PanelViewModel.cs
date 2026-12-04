@@ -744,7 +744,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         _recent.HasUnreadError);
 
     /// <summary>Gets the ribbon tooltip (state label).</summary>
-    public string RibbonTooltip => "BIMproxy · " + HeadlineStateLabel;
+    public string RibbonTooltip => "BIMproxy · " + HeadlineStateLabel + RibbonUpdateLine;
 
     /// <summary>Acknowledges unread errors when the user opens or focuses the BIMproxy window.</summary>
     public void AcknowledgeErrors()
@@ -907,6 +907,10 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         DisposeCircuitBreaker();
         DisposeApprovals();
         DisposeReveal();
+        if (_updates is not null)
+        {
+            _updates.Changed -= OnUpdatesChanged;
+        }
     }
 
     private void OpenPage(ExpandedPage page)

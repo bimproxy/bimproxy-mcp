@@ -3,7 +3,7 @@
 **An MCP server and Revit add-in that give AI assistants such as Claude safe, anonymized access to the Revit model you
 have open.** Free and open source (Apache-2.0), Windows only. Website: [bimproxy.com](https://bimproxy.com).
 
-Version 0.1.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but **not tested** in this release
+Version 0.2.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but **not tested** in this release
 (see [Support](#support)).
 
 ## What it does
@@ -25,8 +25,10 @@ when you ask for it, change it. BIMproxy runs on your computer next to Revit and
   See [docs/data-transparency.md](docs/data-transparency.md).
 - **You stay in control of changes.** Every tool has a risk level; large or irreversible changes ask for your approval;
   dry run, atomic batches, one-click undo, and a local tamper-evident audit journal for every write.
-- **Local only.** No telemetry, no update check, no outbound network at run time. The only output is the answer to your
-  local MCP client; what that client does with it is decided by the client.
+- **Local only.** No telemetry, no outbound network at run time. The only output is the answer to your local MCP
+  client; what that client does with it is decided by the client. One exception, only if you turn it on (setup or
+  settings): once a day the add-in asks GitHub for the number of the latest version, to tell you when a new one is out.
+  Nothing else is sent and nothing is downloaded. See [docs/adr/0029-update-notice.md](docs/adr/0029-update-notice.md).
 - **Expert mode is off by default.** Free C# scripts and answers to Revit dialogs exist, but only if you turn them on
   in the settings, and each script is shown for your approval unless you choose otherwise.
   See [docs/adr/0027-expert-mode.md](docs/adr/0027-expert-mode.md) and [docs/threat-model.md](docs/threat-model.md).
@@ -35,10 +37,10 @@ when you ask for it, change it. BIMproxy runs on your computer next to Revit and
 
 Download from the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.1.0-setup.exe`: the installer (recommended). Per user, no administrator rights.
-- `bimproxy-0.1.0-win-x64.zip`: the same files with `install.ps1` and `uninstall.ps1` for a manual install.
+- `bimproxy-0.2.0-setup.exe`: the installer (recommended). Per user, no administrator rights.
+- `bimproxy-0.2.0-win-x64.zip`: the same files with `install.ps1` and `uninstall.ps1` for a manual install.
 - `SHA256SUMS.txt`: the SHA-256 of both files. Check it before you run anything:
-  `Get-FileHash .\bimproxy-0.1.0-setup.exe -Algorithm SHA256`.
+  `Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256`.
 
 **The installer is not code-signed yet.** Windows SmartScreen may warn about an unknown publisher: click
 "More info", then "Run anyway", after checking the SHA-256. Revit also asks once whether to always load the add-in:

@@ -503,6 +503,22 @@
   <data name="Menu_Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Menu_About" xml:space="preserve"><value>About</value></data>
   <data name="Menu_AboutLine" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="Settings_UpdatesSection" xml:space="preserve"><value>Updates</value></data>
+  <data name="Settings_UpdatesLabel" xml:space="preserve"><value>Tell me when a new version is out</value></data>
+  <data name="Settings_UpdatesDescription" xml:space="preserve"><value>Once a day, BIMproxy asks GitHub for the number of the latest version. Nothing else is sent, and nothing is installed without you.</value></data>
+  <data name="Settings_UpdatesManaged" xml:space="preserve"><value>Turned off by your administrator.</value></data>
+  <data name="Update_Installed" xml:space="preserve"><value>Version {0} installed</value></data>
+  <data name="Update_StatusNotChecked" xml:space="preserve"><value>Not checked yet</value></data>
+  <data name="Update_StatusChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="Update_StatusUpToDate" xml:space="preserve"><value>Up to date · checked on {0}</value></data>
+  <data name="Update_StatusUnavailable" xml:space="preserve"><value>GitHub could not be reached. BIMproxy will try again later.</value></data>
+  <data name="Update_StatusAvailable" xml:space="preserve"><value>Version {0} is available</value></data>
+  <data name="Update_CheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="Update_Download" xml:space="preserve"><value>See what&apos;s new</value></data>
+  <data name="Update_RibbonLine" xml:space="preserve"><value>Version {0} is available</value></data>
+  <data name="Menu_UpdateTitle" xml:space="preserve"><value>BIMproxy {0} is available</value></data>
+  <data name="Menu_UpdateLine" xml:space="preserve"><value>See what&apos;s new and download</value></data>
+  <data name="Menu_UpdateLater" xml:space="preserve"><value>Later</value></data>
   <data name="Overlay_Done" xml:space="preserve"><value>BIMproxy is done</value></data>
   <data name="Overlay_Failed" xml:space="preserve"><value>BIMproxy could not finish</value></data>
   <data name="Overlay_SeeDetails" xml:space="preserve"><value>See details</value></data>

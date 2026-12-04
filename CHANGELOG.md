@@ -5,6 +5,23 @@ versioning: [SemVer](https://semver.org/). The tool reference is in [docs/tools.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+### Added
+- Update notice, off unless you turn it on (setup box or BIMproxy settings): once a day the Revit add-in asks GitHub
+  for the number of the latest version and the BIMproxy menu says when a new one is out. Nothing else is sent, nothing
+  is downloaded. IT can turn it off with the policy value `UpdateNotice` = 0 (ADR 0029).
+- The AI checks its modelling before it answers: it always reads back what it made and runs `qa_check` with
+  `last_write`, and cuts one temporary section with `create_section` when the vertical matters (levels, floors, roofs,
+  stairs, wall tops and bases, openings, structure between levels). Nothing is left in the model.
+
+### Changed
+- The setup and uninstaller logo is the brand blue in the light and the dark mode.
+- On a French Windows, the confirmation BIMproxy shows in Claude before a large change is in French.
+
+### Fixed
+- Opening the uninstaller directly (unins000.exe) no longer asks "Are you sure...?" after everything was removed.
+
 ## [0.1.0] - 2026-12-03
 
 First public release. Free, not code-signed yet. Revit 2027 is tested in Revit; Revit 2024, 2025 and 2026 are built but

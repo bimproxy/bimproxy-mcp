@@ -133,6 +133,10 @@ english.ClaudeDesktop=Claude Desktop
 french.ClaudeDesktop=Claude Desktop
 english.ClaudeCode=Claude Code
 french.ClaudeCode=Claude Code
+english.UpdateNotice=Tell me when a new version is out
+french.UpdateNotice=Me prévenir quand une nouvelle version sort
+english.UpdateNoticeHint=Once a day, BIMproxy asks GitHub for the latest version number. Nothing else is sent.
+french.UpdateNoticeHint=Une fois par jour, BIMproxy demande à GitHub le numéro de la dernière version. Rien d'autre n'est envoyé.
 english.RunningRevit=Revit is open. Close it, then click Retry.
 french.RunningRevit=Revit est ouvert. Fermez-le, puis cliquez sur Réessayer.
 english.ClaudeWillRestart=Claude Desktop will need a restart at the end.
@@ -235,6 +239,8 @@ Source: "assets\small-dark-200.png"; DestDir: "{app}\assets"; Flags: ignoreversi
 var
   WelcomeKicker, WelcomeRevit, WelcomeClients, WelcomeInfo, WelcomeNotice: TNewStaticText;
   RetryButton: TNewButton;
+  UpdateBox: TNewCheckBox;
+  UpdateHint: TNewStaticText;
   StepNumbers, StepTexts: array[1..2] of TNewStaticText;
   GuideLink, LicenceLink, DoneNotice, VersionText: TNewStaticText;
   RestartProgress: TNewProgressBar;
@@ -568,7 +574,7 @@ begin
   Result.OnClick := OnClick;
 end;
 
-// The small grey "Version 0.1.0" at the bottom left of a window, on the line of the buttons.
+// The small grey "Version 0.2.0" at the bottom left of a window, on the line of the buttons.
 function MakeVersionLabel(Form: TSetupForm; ButtonTop, ButtonHeight: Integer): TNewStaticText;
 begin
   Result := TNewStaticText.Create(Form);
@@ -581,6 +587,48 @@ begin
   Result.Caption := CustomMessage('VersionLabel');
   Result.Left := ScaleX(20);
   Result.Top := ButtonTop + (ButtonHeight - Result.Height) div 2;
+end;
+
+// ---- Update notice ------------------------------------------------------------------------------------------------
+
+// An administrator turned the notice off (HKLM or HKCU\SOFTWARE\Policies\BIMproxy, UpdateNotice = 0), as the add-in reads it.
+function UpdateNoticeManagedOff: Boolean;
+var
+  Value: Cardinal;
+begin
+  Result := (RegQueryDWordValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Policies\BIMproxy', 'UpdateNotice', Value) and (Value = 0)) or
+    (RegQueryDWordValue(HKEY_CURRENT_USER, 'SOFTWARE\Policies\BIMproxy', 'UpdateNotice', Value) and (Value = 0));
+end;
+
+// The choice of a previous install (updates.json written by install.ps1 or by the BIMproxy settings in Revit).
+function PreviousUpdateNotice: Boolean;
+var
+  Text: AnsiString;
+begin
+  Result := False;
+  if LoadStringFromFile(DataRootDir + '\updates.json', Text) then
+    Result := Pos('"notify": true', String(Text)) > 0;
+end;
+
+// The argument given to install.ps1. With the welcome screen: the box. Silent: /UPDATENOTICE=on or off, else nothing
+// (the previous choice stays). An administrator policy always wins: nothing is written.
+function UpdateNoticeArg: String;
+var
+  Param: String;
+begin
+  Result := '';
+  if UpdateNoticeManagedOff then
+    Exit;
+  if WizardSilent then
+  begin
+    Param := Lowercase(ExpandConstant('{param:UPDATENOTICE|}'));
+    if (Param = 'on') or (Param = 'off') then
+      Result := ' -UpdateNotice ' + Param;
+  end
+  else if UpdateBox.Checked then
+    Result := ' -UpdateNotice on'
+  else
+    Result := ' -UpdateNotice off';
 end;
 
 // ---- Welcome screen -----------------------------------------------------------------------------------------------
@@ -664,6 +712,23 @@ begin
   Top := Top + ScaleY(28);
   WelcomeClients := MakeLabel(Page, Left, Top, Width, ScaleY(46), 11, False);
   Top := Top + ScaleY(52);
+
+  // The update notice (docs/adr/0029-update-notice.md): unchecked unless the user chose it before; an administrator
+  // policy turns it off and greys the box out.
+  UpdateBox := TNewCheckBox.Create(WizardForm);
+  UpdateBox.Parent := Page;
+  UpdateBox.SetBounds(Left, Top, Width, ScaleY(22));
+  UpdateBox.Font.Name := 'Segoe UI';
+  UpdateBox.Font.Size := 10;
+  UpdateBox.Caption := CustomMessage('UpdateNotice');
+  UpdateBox.Checked := PreviousUpdateNotice and not UpdateNoticeManagedOff;
+  UpdateBox.Enabled := not UpdateNoticeManagedOff;
+  Top := Top + ScaleY(24);
+  UpdateHint := MakeLabel(Page, Left + ScaleX(20), Top, Width - ScaleX(20), ScaleY(32), 9, False);
+  UpdateHint.StyleElements := [];
+  UpdateHint.Font.Color := MutedColor;
+  UpdateHint.Caption := CustomMessage('UpdateNoticeHint');
+  Top := Top + ScaleY(40);
 
   WelcomeInfo := MakeLabel(Page, Left, Top, Width, ScaleY(20), 9, False);
   Top := Top + ScaleY(26);
@@ -925,7 +990,7 @@ begin
     Result := FmtMessage(CustomMessage('ErrOther'), ['extract', DataRootDir + '\logs\install.log']);
     Exit;
   end;
-  Rc := RunScript(Payload + '\install.ps1', Payload, TestArgs(True));
+  Rc := RunScript(Payload + '\install.ps1', Payload, TestArgs(True) + UpdateNoticeArg);
   NoClientFound := (Rc = 5);
   if Rc = 2 then
     Result := CustomMessage('ErrRunning')
@@ -1166,13 +1231,29 @@ end;
 
 function InitializeUninstall: Boolean;
 var
-  Left, Width, ButtonTop, W: Integer;
+  Left, Width, ButtonTop, W, Rc: Integer;
+  RelaunchArgs: String;
 begin
   // /BIMPROXYUI: started from "Uninstall" in Windows (see CurStepChanged), silent for Inno but with our window.
   if UninstallSilent and not HasParam('/BIMPROXYUI') then
   begin
     Result := SilentUninstall;
     Exit;
+  end;
+  // Started any other way (unins000.exe opened directly, or an uninstall entry written by an older setup): Inno would
+  // ask "Are you sure...?" after our window, when everything is already removed. Start again the way "Uninstall" in
+  // Windows does, and stop this run. If that cannot start, our window still works (Inno's question then follows).
+  if not UninstallSilent then
+  begin
+    RelaunchArgs := '';
+    if TestRoot <> '' then
+      RelaunchArgs := ' /BIMPROXYTESTROOT="' + TestRoot + '"';
+    if Exec(ExpandConstant('{uninstallexe}'), '/VERYSILENT /BIMPROXYUI' + RelaunchArgs, '', SW_SHOWNORMAL, ewNoWait, Rc) then
+    begin
+      Result := False;
+      Exit;
+    end;
+    Log('The uninstaller could not start again with its own window (code ' + IntToStr(Rc) + ').');
   end;
   UForm := CreateCustomForm(ScaleX(560), ScaleY(330), False, True);
   try

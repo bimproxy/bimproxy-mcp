@@ -5,8 +5,8 @@ BIMproxy lets an AI assistant (Claude Desktop, Claude Code) work with the Autode
 
 TESTED ON: Revit 2027. Built for Revit 2024, 2025 and 2026 as well, but NOT tested in Revit on those versions.
 
-EASIEST: run bimproxy-0.1.0-setup.exe (same files, same result). The steps below are the manual way.
-Download: https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.1.0-setup.exe, bimproxy-0.1.0-win-x64.zip, SHA256SUMS.txt).
+EASIEST: run bimproxy-0.2.0-setup.exe (same files, same result). The steps below are the manual way.
+Download: https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.2.0-setup.exe, bimproxy-0.2.0-win-x64.zip, SHA256SUMS.txt).
 Check the SHA-256 first: Get-FileHash <file> -Algorithm SHA256, and compare it with SHA256SUMS.txt.
 Windows SmartScreen may warn about an unknown publisher (the setup is not code-signed yet): More info > Run anyway.
 
@@ -14,6 +14,8 @@ INSTALL (per user, no administrator rights, no network access)
   1. Close Revit and quit Claude Desktop.
   2. Right-click install.ps1 > "Run with PowerShell", or run:
        powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+     Add -UpdateNotice on to be told when a new version is out (once a day the add-in asks GitHub for the latest
+     version number; nothing else is sent, nothing is downloaded). Off by default.
      (when you right-click, the window waits for Enter at the end so you can read the messages)
   3. Restart Claude Desktop. Start Revit and click "Always load" once for BIMproxy
      (this is expected: this version is not code-signed yet).
@@ -50,8 +52,8 @@ BIMproxy permet à un assistant IA (Claude Desktop, Claude Code) de travailler a
 
 TESTÉ SUR : Revit 2027. Construit aussi pour Revit 2024, 2025 et 2026, mais NON testé dans Revit sur ces versions.
 
-LE PLUS SIMPLE : lancez bimproxy-0.1.0-setup.exe (mêmes fichiers, même résultat). Les étapes ci-dessous sont la méthode manuelle.
-Téléchargement : https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.1.0-setup.exe, bimproxy-0.1.0-win-x64.zip, SHA256SUMS.txt).
+LE PLUS SIMPLE : lancez bimproxy-0.2.0-setup.exe (mêmes fichiers, même résultat). Les étapes ci-dessous sont la méthode manuelle.
+Téléchargement : https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.2.0-setup.exe, bimproxy-0.2.0-win-x64.zip, SHA256SUMS.txt).
 Vérifiez d'abord le SHA-256 : Get-FileHash <fichier> -Algorithm SHA256, et comparez-le avec SHA256SUMS.txt.
 Windows SmartScreen peut avertir d'un éditeur inconnu (l'installeur n'est pas encore signé) : Informations complémentaires > Exécuter quand même.
 
@@ -59,6 +61,8 @@ INSTALLATION (par utilisateur, sans droits administrateur, sans accès réseau)
   1. Fermez Revit et quittez Claude Desktop.
   2. Clic droit sur install.ps1 > « Exécuter avec PowerShell », ou lancez :
        powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+     Ajoutez -UpdateNotice on pour être prévenu des nouvelles versions (une fois par jour, le module demande à GitHub
+     le numéro de la dernière version ; rien d'autre n'est envoyé, rien n'est téléchargé). Désactivé par défaut.
      (avec le clic droit, la fenêtre attend la touche Entrée à la fin pour que vous puissiez lire les messages)
   3. Redémarrez Claude Desktop. Démarrez Revit et cliquez une fois sur « Toujours charger » pour BIMproxy
      (normal : cette version n'est pas encore signée).

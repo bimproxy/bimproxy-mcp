@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release of the 0.1.x line receives security fixes (currently 0.1.0), and the latest commit of `main`.
+Only the latest release receives security fixes (currently 0.2.0), and the latest commit of `main`.
 Update to the newest 0.1.x release before reporting.
 
 ## Reporting a vulnerability
@@ -32,6 +32,7 @@ Out of scope:
 
 ## Security design
 
-See [docs/threat-model.md](docs/threat-model.md) and the ADRs in [docs/adr](docs/adr). In short: no outbound network,
+See [docs/threat-model.md](docs/threat-model.md) and the ADRs in [docs/adr](docs/adr). In short: no outbound network
+(except the update notice, off unless the user turns it on: one fixed request to GitHub, ADR 0029),
 a per-user named pipe protected by an ACL and a 256-bit session token, strict input validation, model content
 treated as untrusted data, and a tamper-evident local audit journal.

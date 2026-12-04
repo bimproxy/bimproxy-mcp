@@ -25,6 +25,11 @@
     <PackageReference Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
 
+  <!-- The update notice (ADR 0029) is the only network code; .NET Framework needs the HTTP assembly referenced. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\packaging\BIMproxy.addin" Link="BIMproxy.addin" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Naming\Labels\*.json" />

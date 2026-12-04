@@ -3,6 +3,12 @@
 This is a statement of intent, not a promise of dates. Versioning follows [SemVer](https://semver.org/). Revit support
 follows the four most recent Revit versions.
 
+## Released: 0.2.0
+
+- Update notice, off unless the user turns it on (setup or settings); IT can turn it off by policy.
+- The AI checks its modelling before it answers: quality check of the last write and a temporary section.
+- French confirmation prompt in Claude on a French Windows; blue logo in the setup; uninstaller fixes.
+
 ## Released: 0.1.0
 
 - Reading, vision (masked view captures), writing with risk levels, approvals, dry run, atomic batches and undo.

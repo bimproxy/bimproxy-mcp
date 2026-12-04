@@ -1,6 +1,7 @@
 # Installing BIMproxy
 
-BIMproxy 0.1.0 installs per user, with no administrator rights and no network access at install or run time. All the
+BIMproxy 0.2.0 installs per user, with no administrator rights and no network access at install or run time (except
+the update notice, only if you turn it on: see below). All the
 install paths below install exactly the same files.
 
 Supported: Windows 10/11, Autodesk Revit 2024 to 2027 (only the versions found on the PC are installed).
@@ -13,14 +14,14 @@ project, not affiliated with Autodesk (see [TRADEMARKS.md](../TRADEMARKS.md)).
 
 Download from the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.1.0-setup.exe`: the installer (recommended, Path 3 below).
-- `bimproxy-0.1.0-win-x64.zip`: the same files for a manual install (Path 2).
+- `bimproxy-0.2.0-setup.exe`: the installer (recommended, Path 3 below).
+- `bimproxy-0.2.0-win-x64.zip`: the same files for a manual install (Path 2).
 - `SHA256SUMS.txt`: the expected SHA-256 of both files.
 
 Check the SHA-256 before you run anything. In PowerShell, from the download folder:
 
 ```powershell
-Get-FileHash .\bimproxy-0.1.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256
 ```
 
 The value must be the one in `SHA256SUMS.txt`. If it differs, do not run the file: download it again.
@@ -45,7 +46,7 @@ load the add-in (see [After the install](#after-the-install)). Both warnings are
 
 ## Path 2: manual (zip)
 
-1. Download `bimproxy-0.1.0-win-x64.zip` (see above) and compare its SHA-256 with `SHA256SUMS.txt`
+1. Download `bimproxy-0.2.0-win-x64.zip` (see above) and compare its SHA-256 with `SHA256SUMS.txt`
    (`Get-FileHash <file> -Algorithm SHA256`).
 2. Extract it, close Revit, quit Claude Desktop.
 3. Run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`.
@@ -60,7 +61,13 @@ Three calm screens: welcome (what will be installed, found on this PC), installi
 - It keeps only `uninstall.ps1`, `install-lib.ps1`, `restart-claude.ps1`, the licence files, the icon and its uninstaller in `%LOCALAPPDATA%\BIMproxy\setup\`.
 - Upgrade: run a newer setup; it replaces the previous version in place (the setup's AppId GUID is
   `11646AB5-67D4-48B7-BC68-729884B6554E` and must never change).
-- Silent install (IT): `bimproxy-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES`.
+- Silent install (IT): `bimproxy-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES` (add `/UPDATENOTICE=on` or `off`;
+  without it the previous choice is kept, never chosen means off).
+- Update notice: the welcome screen has the box **Tell me when a new version is out** (unchecked by default; also in
+  the BIMproxy settings in Revit, section Updates). When on, the add-in asks GitHub once a day for the number of the
+  latest version and the BIMproxy menu shows **BIMproxy X is available**. Nothing else is sent and nothing is
+  downloaded. IT can turn it off for everyone: `HKLM\SOFTWARE\Policies\BIMproxy`, `UpdateNotice` (DWORD) = `0`.
+  See [adr/0029-update-notice.md](adr/0029-update-notice.md).
 
 ## After the install
 

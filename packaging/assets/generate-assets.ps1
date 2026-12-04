@@ -7,9 +7,8 @@
   src\BIMproxy.Revit.UI\Themes\Icons.xaml): packaging\assets\*.png and BIMproxy.ico. The results are committed;
   run this script again only when the mark or the colours change.
 .DESCRIPTION
-  Uses WPF (Windows PowerShell 5.1, no extra dependency). The mark is black in the light images; the dark images use
-  the accent of the dark UI tokens (Themes\Tokens.Dark.xaml: Bn.Color.Accent, read at run time). The icon keeps its blue
-  (it is shown on light and dark taskbars alike).
+  Uses WPF (Windows PowerShell 5.1, no extra dependency). The mark is the same brand blue in every image and in the
+  icon, on the light and the dark pages alike (#1A82DC: at least 3:1 on both, see $brandBlue).
   Files, one set per appearance (light, dark) and per scale (100, 150, 200 percent):
     wizard-<appearance>-<scale>.png   large image of the welcome and done pages (164x314 at 100 percent)
     small-<appearance>-<scale>.png    small image of the inner pages (55x55 at 100 percent)
@@ -50,11 +49,12 @@ $markGeometry = [System.Windows.Media.Geometry]::Parse($markData)
 $markGeometry.Freeze()
 $bounds = $markGeometry.Bounds
 
+# Brand blue: lighter than the UI accent (#0067C0, 2.8:1 on a dark background) so that the mark keeps at least 3:1 on
+# the light (#F3F3F3) and the dark (#202020) pages and taskbars. One blue everywhere: the setup images and the icon.
+$brandBlue = [System.Windows.Media.ColorConverter]::ConvertFromString('#1A82DC')
 $appearances = @{
-    # The mark of the setup images is black on the light variants; the dark variants keep the light accent of the dark
-    # theme (Bn.Color.Accent in Tokens.Dark.xaml) so that the mark stays visible on a dark background.
-    light = [System.Windows.Media.ColorConverter]::ConvertFromString('#000000')
-    dark  = [System.Windows.Media.ColorConverter]::ConvertFromString((Get-XamlValue (Join-Path $themes 'Tokens.Dark.xaml') 'x:Key="Bn\.Color\.Accent">(#[0-9A-Fa-f]{6})<'))
+    light = $brandBlue
+    dark  = $brandBlue
 }
 $wordColors = @{
     light = [System.Windows.Media.ColorConverter]::ConvertFromString('#5F6368')
@@ -82,23 +82,6 @@ function Save-Png {
     $encoder.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
     $stream = [System.IO.File]::Create($Path)
     try { $encoder.Save($stream) } finally { $stream.Dispose() }
-}
-
-# 32-bit BMP with a premultiplied alpha channel (Inno's TBitmapImage reads BMP only, not PNG).
-function Save-Bmp32 {
-    param($Visual, [int]$Width, [int]$Height, [string]$Path)
-    $bitmap = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $Width, $Height, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
-    $bitmap.Render($Visual)
-    $pixels = New-Object byte[] ($Width * $Height * 4)
-    $bitmap.CopyPixels($pixels, $Width * 4, 0)
-    $stream = New-Object System.IO.MemoryStream
-    $w = New-Object System.IO.BinaryWriter $stream
-    $w.Write([byte[]][char[]]'BM'); $w.Write([uint32](54 + $pixels.Length)); $w.Write([uint32]0); $w.Write([uint32]54)
-    $w.Write([uint32]40); $w.Write([int32]$Width); $w.Write([int32]$Height); $w.Write([uint16]1); $w.Write([uint16]32)
-    $w.Write([uint32]0); $w.Write([uint32]$pixels.Length); $w.Write([int32]2835); $w.Write([int32]2835); $w.Write([uint32]0); $w.Write([uint32]0)
-    for ($y = $Height - 1; $y -ge 0; $y--) { $w.Write($pixels, $y * $Width * 4, $Width * 4) }
-    $w.Flush()
-    [System.IO.File]::WriteAllBytes($Path, $stream.ToArray())
 }
 
 function New-Visual {
@@ -136,8 +119,6 @@ foreach ($appearance in @('light', 'dark')) {
             Add-Mark -Context $c -X (8 * $k) -Y (8 * $k) -Size (39 * $k) -Color $accent
         }
         Save-Png -Visual $smallVisual -Width $small -Height $small -Path (Join-Path $OutputDir "small-$appearance-$percent.png")
-        # The same mark as a BMP with alpha, for the window of the uninstaller.
-        Save-Bmp32 -Visual $smallVisual -Width $small -Height $small -Path (Join-Path $OutputDir "mark-$appearance-$percent.bmp")
     }
 }
 
@@ -145,9 +126,7 @@ foreach ($appearance in @('light', 'dark')) {
 # Frames of 24 px and more draw the vector mark. The 16 and 20 px frames draw a simplified padlock laid out on the
 # pixel grid (2 px strokes on whole pixels, no thin gaps) so that it stays sharp and readable in the taskbar corner,
 # the title bar and the "Installed apps" list.
-# Icon blue: lighter than the UI accent (#0067C0, 2.8:1 on a dark taskbar) so that it keeps at least 3:1 on both the
-# light (#F3F3F3) and the dark (#202020) taskbar.
-$iconColor = [System.Windows.Media.ColorConverter]::ConvertFromString('#1A82DC')
+$iconColor = $brandBlue
 $sizes = @(16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 function New-PadlockFrame {

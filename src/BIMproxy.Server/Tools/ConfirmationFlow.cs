@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -94,7 +95,8 @@ internal sealed class ConfirmationFlow
             return initialResult;
         }
 
-        string safeMessage = _egress.FilterTechnicalText(BuildPromptMessage(promptInfo));
+        bool french = IsFrench(CultureInfo.CurrentUICulture);
+        string safeMessage = _egress.FilterTechnicalText(BuildPromptMessage(promptInfo, CultureInfo.CurrentUICulture));
         var request = new ElicitRequestParams
         {
             Message = safeMessage,
@@ -104,8 +106,8 @@ internal sealed class ConfirmationFlow
                 {
                     ["approve"] = new ElicitRequestParams.BooleanSchema
                     {
-                        Title = "Approve",
-                        Description = "Approve this Revit modification.",
+                        Title = french ? "Approuver" : "Approve",
+                        Description = french ? "Approuver cette modification de la maquette Revit." : "Approve this Revit modification.",
                         Default = false,
                     },
                 },
@@ -213,8 +215,24 @@ internal sealed class ConfirmationFlow
         }
     }
 
-    internal static string BuildPromptMessage(ConfirmationPromptInfo info)
+    /// <summary>
+    /// Builds the confirmation the MCP client shows to the user, in the language of Windows (French or English). The summary
+    /// and the reason come from the tool in English: the French text says the same with the counts only.
+    /// </summary>
+    /// <param name="info">The confirmation details.</param>
+    /// <param name="culture">The user's interface culture; English when null or not French.</param>
+    /// <returns>The message.</returns>
+    internal static string BuildPromptMessage(ConfirmationPromptInfo info, CultureInfo? culture = null)
     {
+        if (IsFrench(culture))
+        {
+            string reversibleFr = info.Reversible
+                ? "Annulable (bouton « Annuler cette action » ou Ctrl+Z dans Revit)."
+                : "Pas annulable automatiquement : Ctrl+Z dans Revit remet les éléments supprimés.";
+            return $"BIMproxy demande votre accord avant de modifier la maquette Revit. Impact : {info.CreateCount} création(s), "
+                + $"{info.ModifyCount} modification(s), {info.DeleteCount} suppression(s). {reversibleFr}";
+        }
+
         string reversibility = info.Reversible
             ? "Reversible (undo available)."
             : "Not automatically reversible (use Ctrl+Z in Revit to restore deletions).";
@@ -222,6 +240,9 @@ internal sealed class ConfirmationFlow
             ? $"{info.Summary} Impact: create {info.CreateCount}, modify {info.ModifyCount}, delete {info.DeleteCount}. {reversibility}"
             : $"{info.Summary} {info.Reason} Impact: create {info.CreateCount}, modify {info.ModifyCount}, delete {info.DeleteCount}. {reversibility}";
     }
+
+    private static bool IsFrench(CultureInfo? culture) =>
+        string.Equals(culture?.TwoLetterISOLanguageName, "fr", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Removes a <c>confirm</c> supplied by the AI, so that only the user (elicitation accepted) can add it back.

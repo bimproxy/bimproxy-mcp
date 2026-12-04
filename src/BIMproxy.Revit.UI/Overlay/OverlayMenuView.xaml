@@ -6,6 +6,9 @@
              xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
              Width="{StaticResource Bn.Width.Overlay}"
              Focusable="False">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+  </UserControl.Resources>
   <Border Style="{StaticResource Bn.Card}"
           CornerRadius="{StaticResource Bn.Radius.Overlay}"
           Padding="0">
@@ -50,6 +53,44 @@
       </Grid>
 
       <Border Height="1" Background="{DynamicResource Bn.Border}" />
+
+      <!-- New version notice (ADR 0029): only when the user asked to be told, until "Later" -->
+      <StackPanel Visibility="{Binding HasUpdateNotice, Converter={StaticResource BoolToVis}}">
+        <Grid Margin="16,10,10,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <controls:VectorIcon Grid.Column="0"
+                               Width="{StaticResource Bn.Size.Icon16}"
+                               Height="{StaticResource Bn.Size.Icon16}"
+                               Margin="{StaticResource Bn.Margin.Right12}"
+                               IconKey="Icon.Refresh"
+                               Tone="Accent"
+                               VerticalAlignment="Top" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right8}">
+            <TextBlock Text="{Binding MenuUpdateTitle}"
+                       Style="{StaticResource Bn.Text.BodyStrong}"
+                       TextWrapping="Wrap" />
+            <Button Style="{StaticResource Bn.Button.Link}"
+                    HorizontalAlignment="Left"
+                    Padding="0"
+                    Margin="{StaticResource Bn.Margin.Top4}"
+                    Content="{Binding MenuUpdateLine}"
+                    Command="{Binding OpenReleaseCommand}"
+                    Click="OnActionClick"
+                    AutomationProperties.Name="{Binding MenuUpdateLine}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Style="{StaticResource Bn.Button.Link}"
+                  VerticalAlignment="Top"
+                  Content="{Binding MenuUpdateLater}"
+                  Command="{Binding DismissUpdateCommand}"
+                  AutomationProperties.Name="{Binding MenuUpdateLater}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource Bn.Border}" />
+      </StackPanel>
 
       <!-- AI access switch -->
       <Grid Margin="16,10,16,10" MinHeight="{StaticResource Bn.Height.CompactRow}">
