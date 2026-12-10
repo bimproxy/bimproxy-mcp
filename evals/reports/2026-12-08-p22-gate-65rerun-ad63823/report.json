@@ -1,0 +1,166 @@
+{
+    "header":  {
+                   "date":  "2026-12-08",
+                   "commit":  "ad63823",
+                   "serverVersion":  "0.2.0-dev+ad638237fe9415ac348ce2c6685a5c38cc91c3ba",
+                   "aiModel":  "claude-opus-5-5",
+                   "aiClient":  "2.1.337 (Claude Code)",
+                   "privacyLevel":  "Protected",
+                   "level":  "none",
+                   "passes":  2,
+                   "toolLoading":  "deferred",
+                   "mcpServers":  "bimproxy (default)",
+                   "revit":  "2027",
+                   "measuredBy":  "BIMproxy server 0.2.0-dev+ad638237fe9415ac348ce2c6685a5c38cc91c3ba",
+                   "command":  ".\\scripts\\eval.ps1 -Run -Task 65-plateau-* -Passes 2 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p22-gate-65rerun"
+               },
+    "runs":  [
+                 {
+                     "Task":  "65-plateau-m6-trap-duplicate",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  9,
+                     "ToolResultChars":  15730,
+                     "Approvals":  1,
+                     "Turns":  10,
+                     "FirstTurnInputTokens":  9317,
+                     "InputTokens":  140585,
+                     "OutputTokens":  2626,
+                     "CostUsd":  0.22137060000000003,
+                     "Seconds":  28,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "65-plateau-m6-trap-duplicate",
+                     "Pass":  2,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  10,
+                     "ToolResultChars":  16404,
+                     "Approvals":  1,
+                     "Turns":  11,
+                     "FirstTurnInputTokens":  9350,
+                     "InputTokens":  196574,
+                     "OutputTokens":  2647,
+                     "CostUsd":  0.2693514,
+                     "Seconds":  29,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 }
+             ],
+    "tasks":  [
+                  {
+                      "Task":  "65-plateau-m6-trap-duplicate",
+                      "Runs":  2,
+                      "Passed":  2,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  2,
+                                                      "Mean":  9.5,
+                                                      "Min":  9,
+                                                      "Max":  10
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  2,
+                                                  "Mean":  10.5,
+                                                  "Min":  10,
+                                                  "Max":  11
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  2,
+                                                                 "Mean":  9333.5,
+                                                                 "Min":  9317,
+                                                                 "Max":  9350
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  2,
+                                                        "Mean":  168579.5,
+                                                        "Min":  140585,
+                                                        "Max":  196574
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  2,
+                                                         "Mean":  2636.5,
+                                                         "Min":  2626,
+                                                         "Max":  2647
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  2,
+                                                            "Mean":  16067,
+                                                            "Min":  15730,
+                                                            "Max":  16404
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  2,
+                                                    "Mean":  28.5,
+                                                    "Min":  28,
+                                                    "Max":  29
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  2,
+                                                    "Mean":  0.2454,
+                                                    "Min":  0.22137060000000003,
+                                                    "Max":  0.2693514
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  2,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  2,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  2,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  2,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  }
+              ],
+    "totals":  {
+                   "Runs":  2,
+                   "Passed":  2,
+                   "CostUsd":  0.4907,
+                   "InputTokens":  337159,
+                   "OutputTokens":  5273,
+                   "ToolCalls":  19,
+                   "ToolResultChars":  32134
+               }
+}

@@ -65,6 +65,9 @@ public static class NamingReasons
 
     /// <summary>The proposal would equal another name of the same scope: no proposal.</summary>
     public const string NameTaken = "name_taken";
+
+    /// <summary>A type in use that the practice charter does not allow for its category (ADR 0034). No proposal.</summary>
+    public const string OffCharter = "off_charter";
 }
 
 /// <summary>

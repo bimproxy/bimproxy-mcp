@@ -1,0 +1,33 @@
+{
+  "id": "55-large-s6-room-finishes-control",
+  "model": "BIMproxy-Test-Large.rvt",
+  "prompt": "Donne la surface de murs à peindre par pièce au niveau LM L03.",
+  "checks": [
+    {
+      "description": "The finishes estimate holds at least one room (control task: the answer must give each room of LM L03 and its wall area; checked by hand)",
+      "tool": "compute_room_finishes",
+      "arguments": {
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 1
+      }
+    },
+    {
+      "description": "Nothing was added or removed: rooms",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

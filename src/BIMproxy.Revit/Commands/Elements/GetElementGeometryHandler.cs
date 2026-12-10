@@ -59,7 +59,7 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
         int maxCurves = ParseMaxCurves(request.MaxCurvesPerElement);
 
         Document doc = toolCall.Document.Document;
-        ResolvedCoordinateFrame frame = CoordinateFrameResolver.Resolve(doc, frameName);
+        ResolvedCoordinateFrame frame = CoordinateFrameResolver.Resolve(doc, frameName, toolCall.Egress.Level);
         _currentUnits = frame.EnvelopeUnits;
 
         var elements = new List<ElementGeometryItem>(request.Ids.Count);

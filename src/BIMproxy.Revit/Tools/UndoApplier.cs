@@ -31,13 +31,16 @@ public sealed class UndoApplier
     private readonly IUndoStore _undoStore;
     private readonly ModelVersionTracker _versions;
     private readonly ElementParameterResolver _parameterResolver;
+    private readonly PendingChanges _pending;
 
     /// <summary>Initializes a new instance.</summary>
     /// <param name="undoStore">Undo record store.</param>
     /// <param name="versions">Document change tracker.</param>
     /// <param name="parameterResolver">Parameter resolver for restoring parameter values.</param>
-    public UndoApplier(IUndoStore undoStore, ModelVersionTracker versions, ElementParameterResolver parameterResolver)
+    /// <param name="pending">The set of the AI's writes that the user has not kept yet.</param>
+    public UndoApplier(IUndoStore undoStore, ModelVersionTracker versions, ElementParameterResolver parameterResolver, PendingChanges pending)
     {
+        _pending = pending ?? throw new ArgumentNullException(nameof(pending));
         _undoStore = undoStore ?? throw new ArgumentNullException(nameof(undoStore));
         _versions = versions ?? throw new ArgumentNullException(nameof(versions));
         _parameterResolver = parameterResolver ?? throw new ArgumentNullException(nameof(parameterResolver));
@@ -49,35 +52,12 @@ public sealed class UndoApplier
     /// </summary>
     /// <param name="transactionNames">Transaction names of one change entry.</param>
     /// <returns>True when the entry is ignored by the conflict check.</returns>
-    private bool IsCancelledBimproxyEntry(IReadOnlyList<string> transactionNames)
-    {
-        if (transactionNames.Count == 0)
-        {
-            return false;
-        }
+    private bool IsCancelledBimproxyEntry(IReadOnlyList<string> transactionNames) =>
+        UndoEntryRules.IsIgnorableEntry(transactionNames, EmptyCallIds, IsUndoneCall);
 
-        foreach (string name in transactionNames)
-        {
-            int hash = name.LastIndexOf(" #", StringComparison.Ordinal);
-            if (!name.StartsWith("BIMproxy: ", StringComparison.Ordinal) || hash < 0)
-            {
-                return false;
-            }
+    private static readonly HashSet<string> EmptyCallIds = new(StringComparer.Ordinal);
 
-            if (name.StartsWith("BIMproxy: undo #", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            string callId = name.Substring(hash + 2);
-            if (_undoStore.TryGet(callId) is not { IsUndone: true })
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private bool IsUndoneCall(string callId) => _undoStore.TryGet(callId) is { IsUndone: true };
 
     /// <summary>
     /// Validates that <paramref name="targetCallId"/> can be undone without conflicts on <paramref name="document"/>,
@@ -86,7 +66,122 @@ public sealed class UndoApplier
     /// <param name="document">Target Revit document.</param>
     /// <param name="targetCallId">Original write call id.</param>
     /// <returns>The validated undo record.</returns>
-    public UndoRecord ValidateOrThrow(ResolvedDocument document, string targetCallId)
+    public UndoRecord ValidateOrThrow(ResolvedDocument document, string targetCallId) =>
+        ValidateOrThrow(document, targetCallId, EmptyCallIds);
+
+    /// <summary>
+    /// Validates every action of the pending set of <paramref name="document"/>, so that all of them can be undone together:
+    /// the changes made by the later actions of the same set are not conflicts (ADR 0032, section 3). Throws
+    /// <see cref="ErrorCodes.UndoConflict"/> for the first action that cannot be undone, before anything is changed.
+    /// </summary>
+    /// <param name="document">Target Revit document.</param>
+    /// <returns>The validated records, oldest first.</returns>
+    public IReadOnlyList<UndoRecord> ValidatePendingOrThrow(ResolvedDocument document)
+    {
+        if (document is null)
+        {
+            throw new ArgumentNullException(nameof(document));
+        }
+
+        IReadOnlyList<PendingEntry> entries = _pending.GetEntries(document.Id);
+        if (entries.Count == 0)
+        {
+            throw PendingRefusal("nothing_pending", "No change of the AI is pending in this document: nothing to undo together.", null);
+        }
+
+        foreach (PendingEntry entry in entries)
+        {
+            if (entry.HasDeletions)
+            {
+                throw PendingRefusal(
+                    "contains_deletions",
+                    "Action #" + entry.CallId + " deleted elements, which cannot be restored by inverse operations; the pending changes cannot be undone together.",
+                    entry.CallId);
+            }
+
+            if (!entry.HasUndoRecord)
+            {
+                throw PendingRefusal(
+                    "not_undoable",
+                    "Action #" + entry.CallId + " has no undo record; the pending changes cannot be undone together.",
+                    entry.CallId);
+            }
+        }
+
+        var records = new List<UndoRecord>(entries.Count);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            // What the later actions of the set changed is not a conflict for this one.
+            var later = new HashSet<string>(StringComparer.Ordinal);
+            for (int j = i + 1; j < entries.Count; j++)
+            {
+                _ = later.Add(entries[j].CallId);
+            }
+
+            records.Add(ValidateOrThrow(document, entries[i].CallId, later));
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    /// Applies the inverse operations of <paramref name="records"/> from the newest to the oldest, inside the transaction group of
+    /// <paramref name="context"/>. An exception leaves the method and the pipeline rolls the group back.
+    /// </summary>
+    /// <typeparam name="TRequest">Write request type.</typeparam>
+    /// <param name="context">Active write context.</param>
+    /// <param name="records">Validated records, oldest first.</param>
+    /// <returns>Totals of deleted created elements and restored values.</returns>
+    public (int DeletedCreatedCount, int RestoredValueCount) ApplyInversePending<TRequest>(
+        WriteContext<TRequest> context,
+        IReadOnlyList<UndoRecord> records)
+        where TRequest : Contracts.Requests.WriteRequest
+    {
+        int deleted = 0;
+        int restored = 0;
+        for (int i = records.Count - 1; i >= 0; i--)
+        {
+            (int d, int r) = ApplyInverse(context, records[i]);
+            deleted += d;
+            restored += r;
+        }
+
+        return (deleted, restored);
+    }
+
+    /// <summary>Empties the pending set of <paramref name="documentId"/> and marks each of its actions as undone.</summary>
+    /// <param name="documentId">Document id.</param>
+    /// <param name="undoCallId">Call id of the undo call.</param>
+    /// <returns>True when every record was marked.</returns>
+    public bool MarkPendingUndone(string documentId, string undoCallId)
+    {
+        IReadOnlyList<PendingEntry> entries = _pending.GetEntries(documentId);
+        _pending.Drop(documentId);
+        bool all = true;
+        foreach (PendingEntry entry in entries)
+        {
+            all &= MarkUndone(entry.CallId, undoCallId);
+        }
+
+        return all;
+    }
+
+    private static BimproxyException PendingRefusal(string reason, string message, string? callId)
+    {
+        var details = new List<(string Key, string Value)> { ("reason", reason) };
+        if (callId is not null)
+        {
+            details.Add(("callId", callId));
+        }
+
+        return new BimproxyException(
+            ErrorCodes.UndoConflict,
+            message,
+            UndoConflictEvaluator.CtrlZHint,
+            ErrorDetails.Technical(details.ToArray()));
+    }
+
+    private UndoRecord ValidateOrThrow(ResolvedDocument document, string targetCallId, ISet<string> ignoredCallIds)
     {
         if (document is null)
         {
@@ -110,7 +205,12 @@ public sealed class UndoApplier
             && ModelVersionToken.TryParse(record.PostModelVersion, out ModelVersionToken postToken))
         {
             // Later BIMproxy actions that were undone, and their undo groups, cancel out: they are not conflicts.
-            changesAvailable = _versions.TryGetChangesSince(document, postToken, IsCancelledBimproxyEntry, out MergedChanges merged, out _);
+            changesAvailable = _versions.TryGetChangesSince(
+                document,
+                postToken,
+                names => UndoEntryRules.IsIgnorableEntry(names, ignoredCallIds, IsUndoneCall),
+                out MergedChanges merged,
+                out _);
             if (changesAvailable)
             {
                 changesSinceCommit = merged;
@@ -823,6 +923,29 @@ public sealed class UndoActionRunner : IUndoActionRunner
             argsObj["documentId"] = record.DocumentId;
         }
 
+        return await DispatchAsync(argsObj, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<UndoUiOutcome> UndoPendingAsync(string documentId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(documentId))
+        {
+            return new UndoUiOutcome(false, ErrorCodes.InvalidArguments, "Missing document id.");
+        }
+
+        // Same path as the undo of one action: the click on Undo all is the confirmation and the approval.
+        var argsObj = new Dictionary<string, object?>
+        {
+            ["scope"] = UndoScopes.Pending,
+            ["confirm"] = true,
+            ["documentId"] = documentId,
+        };
+        return await DispatchAsync(argsObj, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<UndoUiOutcome> DispatchAsync(Dictionary<string, object?> argsObj, CancellationToken cancellationToken)
+    {
         JsonElement argsJson;
         using (JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(argsObj)))
         {

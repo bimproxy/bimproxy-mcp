@@ -297,7 +297,7 @@ public sealed class SheetsAndQualityAcceptanceInRevitTests
     private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
         new() { ["tool"] = tool, ["arguments"] = arguments };
 
-    private static Dictionary<string, object?> P(double x, double y) => new() { ["x"] = x, ["y"] = y };
+    private static double[] P(double x, double y) => [x, y];
 
     private static string Key(string step) => "test-" + step + "-" + Guid.NewGuid().ToString("N");
 

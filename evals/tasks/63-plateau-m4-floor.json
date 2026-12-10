@@ -1,0 +1,76 @@
+{
+  "id": "63-plateau-m4-floor",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "prompt": "Sur le niveau PM L3, crée un plancher qui suit les murs extérieurs, avec une trémie au droit du noyau (le noyau n'est pas plancher).",
+  "checks": [
+    {
+      "description": "One floor more on level PM L3",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "max": [
+            45,
+            30,
+            7.2
+          ],
+          "mode": "intersects",
+          "min": [
+            -5,
+            -5,
+            6.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "parameterFilters": [
+          {
+            "value": 769.579,
+            "op": "ge",
+            "parameter": "HOST_AREA_COMPUTED"
+          },
+          {
+            "value": 779.9,
+            "op": "le",
+            "parameter": "HOST_AREA_COMPUTED"
+          }
+        ],
+        "fields": [],
+        "limit": 1,
+        "boundingBox": {
+          "max": [
+            45,
+            30,
+            7.2
+          ],
+          "mode": "intersects",
+          "min": [
+            -5,
+            -5,
+            6.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    }
+  ]
+}

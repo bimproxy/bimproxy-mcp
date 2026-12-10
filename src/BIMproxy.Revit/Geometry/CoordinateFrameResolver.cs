@@ -4,6 +4,7 @@
 using System;
 using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Model;
+using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
@@ -109,8 +110,12 @@ internal static class CoordinateFrameResolver
     /// <summary>Resolves the internal-to-target transform for <paramref name="document"/> and canonical <paramref name="frame"/>.</summary>
     /// <param name="document">Revit project document.</param>
     /// <param name="frame">Canonical frame identifier from <see cref="ParseFrame"/>.</param>
+    /// <param name="level">
+    /// Privacy level of the call. The <c>shared</c> frame, which carries the real-world position of the building, is refused at the
+    /// Protected and Strict levels, for reads and writes alike. Defaults to Protected, so a caller that forgets the level cannot leak.
+    /// </param>
     /// <returns>The resolved coordinate frame.</returns>
-    public static ResolvedCoordinateFrame Resolve(Document document, string frame)
+    public static ResolvedCoordinateFrame Resolve(Document document, string frame, PrivacyLevel level = PrivacyLevel.Protected)
     {
         if (document is null)
         {
@@ -143,6 +148,14 @@ internal static class CoordinateFrameResolver
 
             case CoordinateFrames.Shared:
                 {
+                    if (level != PrivacyLevel.Open)
+                    {
+                        throw new BimproxyException(
+                            ErrorCodes.WithheldByPrivacy,
+                            "The shared coordinate frame is not available at this privacy level.",
+                            "Use the 'internal' or 'project' frame, or ask the user.");
+                    }
+
                     // ProjectLocation.GetTotalTransform() maps shared coordinates to internal coordinates;
                     // its inverse maps internal coordinates to shared (EastWest, NorthSouth, Elevation) coordinates.
                     Transform sharedToInternal = document.ActiveProjectLocation.GetTotalTransform();

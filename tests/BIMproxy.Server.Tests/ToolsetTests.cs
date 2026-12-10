@@ -94,7 +94,7 @@ public sealed class ToolsetTests : IAsyncLifetime
 
         names.Should().Contain([ListLevelsTool.Name, DescribeCapabilitiesTool.Name, GatewayTools.DescribeToolName, GatewayTools.RunToolName, GatewayTools.RunWriteToolName]);
         names.Should().NotContain(FakeQaToolName);
-        names.Length.Should().BeLessThanOrEqualTo(26, "ADR 0022 keeps the core tool list at 26 tools");
+        names.Length.Should().BeLessThanOrEqualTo(27, "ADR 0022 and ADR 0030 keep the core tool list at 27 tools");
         ToolCatalog.All
             .Where(t => typeof(BIMproxy.Contracts.Requests.WriteRequest).IsAssignableFrom(t.RequestType))
             .Should().OnlyContain(t => t.Description.Length < 900, "ADR 0020 §11 keeps every write tool description under 900 characters");

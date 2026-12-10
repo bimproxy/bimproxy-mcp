@@ -14,6 +14,7 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Documents;
+using BIMproxy.Revit.Commands.Coordination;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Tools;
@@ -66,6 +67,12 @@ public sealed class GetDocumentInfoHandler : RevitToolHandler<GetDocumentInfoReq
 
         // Document.ActiveView: old API. It is null for a document that has no active window.
         View? activeView = doc.ActiveView;
+        bool withhold = !doc.IsFamilyDocument && CoordinationSupport.Withholds(toolCall.Egress.Level);
+        if (withhold)
+        {
+            CoordinationSupport.WarnWithheld(toolCall.Warn);
+        }
+
         return new DocumentInfoResult(
             DocumentFacts.GetKind(doc),
             DocumentFacts.GetSavedInRevitVersion(doc),
@@ -74,7 +81,7 @@ public sealed class GetDocumentInfoHandler : RevitToolHandler<GetDocumentInfoReq
             doc.IsReadOnly,
             doc.IsModified,
             DocumentFacts.GetLengthUnit(doc),
-            doc.IsFamilyDocument ? null : DocumentFacts.GetCoordinates(doc),
+            doc.IsFamilyDocument ? null : DocumentFacts.GetCoordinates(doc, withhold),
             pathClass,
             role,
             !doc.IsFamilyDocument && DocumentSessionRules.CanSave(facts),

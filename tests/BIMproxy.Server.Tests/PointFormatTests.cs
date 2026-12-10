@@ -27,6 +27,18 @@ public sealed class PointFormatTests
     }
 
     [Fact]
+    public void No_listed_input_schema_asks_for_an_x_y_object()
+    {
+        var offenders = new List<string>();
+        foreach (ModelContextProtocol.Protocol.Tool tool in new McpToolCatalog().GetListedTools())
+        {
+            Visit(tool.InputSchema, tool.Name, offenders);
+        }
+
+        offenders.Should().BeEmpty("points are [x, y] arrays in the listed schemas too");
+    }
+
+    [Fact]
     public void Point_properties_are_two_number_arrays_with_their_description()
     {
         JsonElement schema = ToolSchemaBuilder.BuildInputSchema(ToolCatalog.All.Single(d => d.Name == "create_text_note"));
@@ -40,7 +52,7 @@ public sealed class PointFormatTests
 
         JsonElement optional = ToolSchemaBuilder.BuildInputSchema(ToolCatalog.All.Single(d => d.Name == "create_room"))
             .GetProperty("properties").GetProperty("point");
-        optional.GetProperty("type").EnumerateArray().Select(t => t.GetString()).Should().Equal("array", "null");
+        optional.GetProperty("anyOf").EnumerateArray().Select(t => t.GetProperty("type").GetString()).Should().Equal("array", "object");
     }
 
     [Theory]

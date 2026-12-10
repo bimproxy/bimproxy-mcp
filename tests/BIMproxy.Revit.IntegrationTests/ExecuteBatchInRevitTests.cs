@@ -22,7 +22,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// multi-step creation with <c>$&lt;step&gt;.&lt;path&gt;</c> references (level + 4 walls + parameter edit, noting that
 /// door placement <c>place_hosted_instance</c> is covered by its own tests), dry run of the whole batch, rollback of all steps
 /// when step 3 fails (in both Plan and Apply), batch-level confirmation policy, idempotency replay, and single-action
-/// <c>undo_action</c>.
+/// <c>undo_action</c>; and the read prefix of <c>execute_batch</c> (ADR 0030 phase 2) with its single undo.
 /// </summary>
 public sealed class ExecuteBatchInRevitTests
 {
@@ -432,6 +432,109 @@ public sealed class ExecuteBatchInRevitTests
 
             await SaveWorkingCopyAsync(devSession);
         }
+    }
+
+    [Fact]
+    public async Task A_read_prefix_selects_walls_by_a_parameter_filter_and_one_undo_restores_every_comment()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession devSession = await ConnectDevAsync();
+        (long Id, string UniqueId, string Mark)[] walls = await ListTestWallsAsync(devSession);
+        Assert.SkipUnless(walls.Length >= 3, "Requires the test walls of BIMproxy-Test-Building.rvt.");
+        long[] marked = [.. walls.Take(3).Select(w => w.Id)];
+        string marker = "p06-" + Guid.NewGuid().ToString("N")[..8];
+        const string Done = "p06 done";
+
+        await SaveWorkingCopyAsync(devSession);
+        string? markCallId = null;
+        try
+        {
+            // Three walls get a unique comment, so that the read prefix selects exactly them.
+            JsonElement mark = await CallSuccessAsync(client, "set_parameters", new Dictionary<string, object?>
+            {
+                ["changes"] = marked.Select(id => new Dictionary<string, object?> { ["id"] = id, ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = marker }).ToArray(),
+                ["confirm"] = true,
+                ["idempotencyKey"] = NewKey("p06-mark"),
+            });
+            markCallId = mark.GetProperty("data").GetProperty("undo").GetProperty("callId").GetString();
+            (await CountWallsWithCommentAsync(client, marker)).Should().Be(3);
+
+            JsonElement batch = await CallSuccessAsync(client, "execute_batch", new Dictionary<string, object?>
+            {
+                ["read"] = new Dictionary<string, object?>
+                {
+                    ["steps"] = new object[]
+                    {
+                        new Dictionary<string, object?>
+                        {
+                            ["tool"] = "query_elements",
+                            ["arguments"] = new Dictionary<string, object?>
+                            {
+                                ["categories"] = new[] { "OST_Walls" },
+                                ["parameterFilters"] = new object[] { new Dictionary<string, object?> { ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["op"] = "eq", ["value"] = marker } },
+                                ["fields"] = Array.Empty<string>(),
+                            },
+                        },
+                    },
+                },
+                ["operations"] = new object[]
+                {
+                    new Dictionary<string, object?>
+                    {
+                        ["tool"] = "set_parameters",
+                        ["arguments"] = new Dictionary<string, object?>
+                        {
+                            ["changes"] = new Dictionary<string, object?>
+                            {
+                                ["forEach"] = "$read.1.data.items",
+                                ["item"] = new Dictionary<string, object?> { ["id"] = "$item.element.id", ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = Done },
+                            },
+                        },
+                    },
+                },
+                ["confirm"] = true,
+                ["idempotencyKey"] = NewKey("p06-batch"),
+            });
+
+            JsonElement result = batch.GetProperty("data");
+            result.GetProperty("data").GetProperty("read").GetProperty("rows").GetInt32().Should().Be(3);
+            result.GetProperty("data").GetProperty("stepCount").GetInt32().Should().Be(1);
+            (await CountWallsWithCommentAsync(client, Done)).Should().Be(3, "the count read back matches the rows of the read");
+            (await CountWallsWithCommentAsync(client, marker)).Should().Be(0);
+
+            // One undo restores every comment.
+            _ = await CallSuccessAsync(client, "undo_action", new Dictionary<string, object?>
+            {
+                ["callId"] = result.GetProperty("undo").GetProperty("callId").GetString(),
+                ["idempotencyKey"] = NewKey("p06-undo"),
+            });
+            (await CountWallsWithCommentAsync(client, marker)).Should().Be(3);
+            (await CountWallsWithCommentAsync(client, Done)).Should().Be(0);
+        }
+        finally
+        {
+            if (markCallId is not null)
+            {
+                _ = await client.CallToolRoutedAsync(
+                    "undo_action",
+                    new Dictionary<string, object?> { ["callId"] = markCallId, ["idempotencyKey"] = NewKey("p06-unmark") },
+                    cancellationToken: TestContext.Current.CancellationToken);
+            }
+
+            await SaveWorkingCopyAsync(devSession);
+        }
+    }
+
+    private static async Task<int> CountWallsWithCommentAsync(McpClient client, string comment)
+    {
+        JsonElement result = await CallSuccessAsync(client, "query_elements", new Dictionary<string, object?>
+        {
+            ["categories"] = new[] { "OST_Walls" },
+            ["parameterFilters"] = new object[] { new Dictionary<string, object?> { ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["op"] = "eq", ["value"] = comment } },
+            ["fields"] = Array.Empty<string>(),
+            ["limit"] = 1,
+        });
+        return result.GetProperty("data").GetProperty("totalCount").GetInt32();
     }
 
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");

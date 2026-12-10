@@ -44,3 +44,31 @@ public sealed class ItemCountAttribute : Attribute
     /// <summary>Gets the largest accepted number of items.</summary>
     public int Maximum { get; }
 }
+
+/// <summary>
+/// Declares the JSON Schema shape of a request property read as raw JSON (<see cref="System.Text.Json.JsonElement"/>): the
+/// input schema describes <see cref="Shape"/>, with unknown properties refused, so clients send a typed JSON value, never a string.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class SchemaShapeAttribute : Attribute
+{
+    /// <summary>Initializes a new instance.</summary>
+    /// <param name="shape">Contract type whose schema describes the property.</param>
+    public SchemaShapeAttribute(Type shape)
+    {
+        Shape = shape;
+    }
+
+    /// <summary>Gets the contract type whose schema describes the property.</summary>
+    public Type Shape { get; }
+}
+
+/// <summary>
+/// Marks an optional request property of a core tool as accepted and documented by <c>describe_tool</c>, but not listed in
+/// <c>tools/list</c> (ADR 0022 amendment): the listed schema is shorter, the full schema is unchanged and the
+/// server accepts the argument exactly as before. Never put it on a required property.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class DescribeOnlyAttribute : Attribute
+{
+}

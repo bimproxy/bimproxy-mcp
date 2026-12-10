@@ -30,8 +30,17 @@ public sealed record PipeHostOptions
     /// <summary>Gets the hello result sent to authenticated clients.</summary>
     public required HelloResult Hello { get; init; }
 
-    /// <summary>Gets the maximum number of simultaneous connections.</summary>
-    public int MaxConnections { get; init; } = 4;
+    /// <summary>
+    /// Gets the maximum number of simultaneous authenticated connections. When they are all taken, an authenticated newcomer
+    /// closes the connection idle the longest (one with no call in flight) instead of waiting.
+    /// </summary>
+    public int MaxConnections { get; init; } = 16;
+
+    /// <summary>
+    /// Gets the minimum time a connection must have been idle before a newcomer may close it to take its slot. It protects a
+    /// client that has just authenticated and is about to send its first call.
+    /// </summary>
+    public TimeSpan MinIdleBeforeEviction { get; init; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Gets the maximum message size.</summary>
     public int MaxMessageBytes { get; init; } = 16 * 1024 * 1024;
@@ -49,12 +58,22 @@ public sealed record PipeHostOptions
 /// </summary>
 public sealed partial class PipeHost
 {
+    // The OS limit on the instances of one pipe name (NamedPipeServerStream accepts 1..254).
+    private const int MaxPipeInstances = 254;
+
+    // How often a newcomer waiting for a slot checks again for a connection that became idle.
+    private static readonly TimeSpan SlotPollInterval = TimeSpan.FromMilliseconds(100);
+
+    // How long a newcomer waits for the slot of the connection it just closed before it looks for another one.
+    private static readonly TimeSpan EvictedSlotWait = TimeSpan.FromSeconds(2);
+
     private readonly PipeHostOptions _options;
     private readonly IJsonRpcRequestHandler _handler;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<long, JsonRpcConnection> _activeConnections = new();
     private long _nextConnectionKey;
     private int _connections;
+    private int _slotsExhausted;
 
     /// <summary>Initializes a new instance.</summary>
     /// <param name="options">Options.</param>
@@ -125,20 +144,35 @@ public sealed partial class PipeHost
     /// <summary>Accepts and serves connections until cancelled.</summary>
     /// <param name="cancellationToken">Stops the host.</param>
     /// <returns>A task completed when the host stops.</returns>
+    /// <remarks>
+    /// Two bounded pools of <see cref="PipeHostOptions.MaxConnections"/> each: admissions (a peer accepted, authenticating
+    /// or waiting for a slot) and slots (an authenticated connection being served). A peer takes a slot only after it has
+    /// authenticated, so an unauthenticated peer can neither hold a slot nor make the host close another connection. When
+    /// every slot is taken, the authenticated newcomer closes the connection idle the longest, never one with a call in
+    /// flight; when all of them have calls in flight it waits for the first one to free its slot.
+    /// </remarks>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        using var slots = new SemaphoreSlim(_options.MaxConnections, _options.MaxConnections);
+        int maxConnections = _options.MaxConnections;
+        if (maxConnections < 1 || maxConnections * 2 > MaxPipeInstances)
+        {
+            throw new InvalidOperationException("MaxConnections must be between 1 and " + (MaxPipeInstances / 2).ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
+        using var admissions = new SemaphoreSlim(maxConnections, maxConnections);
+        using var slots = new SemaphoreSlim(maxConnections, maxConnections);
         bool firstInstance = true;
         int consecutiveFailures = 0;
         try
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await admissions.WaitAsync(cancellationToken).ConfigureAwait(false);
                 NamedPipeServerStream? created = null;
                 try
                 {
-                    created = PlatformPipes.CreateServer(_options.PipeName, _options.MaxConnections, CurrentUserAcl.ForPipe(), firstInstance);
+                    // Up to maxConnections served plus maxConnections admitted: the OS limit is never what refuses a peer.
+                    created = PlatformPipes.CreateServer(_options.PipeName, maxConnections * 2, CurrentUserAcl.ForPipe(), firstInstance);
                     firstInstance = false;
                     await created.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
                 }
@@ -146,7 +180,7 @@ public sealed partial class PipeHost
                 {
                     // A failed accept must never end the loop (a peer that connects and vanishes, a transient pipe error).
                     created?.Dispose();
-                    slots.Release();
+                    admissions.Release();
                     LogAcceptFailed(_logger, ex.GetType().Name);
                     consecutiveFailures = Math.Min(consecutiveFailures + 1, 10);
                     await Task.Delay(TimeSpan.FromMilliseconds(100 * consecutiveFailures), cancellationToken).ConfigureAwait(false);
@@ -155,29 +189,23 @@ public sealed partial class PipeHost
                 catch
                 {
                     created?.Dispose();
-                    slots.Release();
+                    admissions.Release();
                     throw;
                 }
 
                 NamedPipeServerStream pipe = created;
                 consecutiveFailures = 0;
+                var lease = new SlotLease(admissions, slots);
 
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        await ServeAsync(pipe, cancellationToken).ConfigureAwait(false);
+                        await ServeAsync(pipe, lease, cancellationToken).ConfigureAwait(false);
                     }
                     finally
                     {
-                        try
-                        {
-                            slots.Release();
-                        }
-                        catch (ObjectDisposedException)
-                        {
-                            // Host already stopped and disposed the semaphore.
-                        }
+                        lease.ReleaseAll();
                     }
                 },
                 CancellationToken.None);
@@ -189,10 +217,11 @@ public sealed partial class PipeHost
         }
     }
 
-    private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
+    private async Task ServeAsync(NamedPipeServerStream pipe, SlotLease lease, CancellationToken cancellationToken)
     {
         HelloParams? hello = null;
         string? connectionId = null;
+        bool counted = false;
         try
         {
             hello = await AuthenticateAsync(pipe, cancellationToken).ConfigureAwait(false);
@@ -201,6 +230,8 @@ public sealed partial class PipeHost
                 return;
             }
 
+            await AcquireSlotAsync(lease, cancellationToken).ConfigureAwait(false);
+            counted = true;
             ReportConnections(Interlocked.Increment(ref _connections));
             using var connection = new JsonRpcConnection(pipe, _options.MaxMessageBytes, _handler, _logger, _options.WriteTimeout);
             connectionId = connection.ConnectionId;
@@ -241,13 +272,11 @@ public sealed partial class PipeHost
         }
         finally
         {
-            if (hello is null)
-            {
-                // Authentication failed or the peer vanished: never keep the slot's pipe alive.
-                pipe.Dispose();
-            }
+            // Authentication failed, the peer vanished, the host stopped while the peer waited for a slot, or the connection
+            // ended: never keep the pipe alive once this method leaves (disposing it twice is harmless).
+            pipe.Dispose();
 
-            if (hello is not null)
+            if (hello is not null && counted)
             {
                 if (connectionId is not null)
                 {
@@ -257,6 +286,63 @@ public sealed partial class PipeHost
                 ReportConnections(Interlocked.Decrement(ref _connections));
             }
         }
+    }
+
+    // Takes a slot for an authenticated peer. When all slots are taken: warns once per exhaustion episode, closes the
+    // connection idle the longest (never one with a call in flight) and takes its slot; when none is idle, waits.
+    private async Task AcquireSlotAsync(SlotLease lease, CancellationToken cancellationToken)
+    {
+        if (lease.TryTakeSlot())
+        {
+            Volatile.Write(ref _slotsExhausted, 0);
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _slotsExhausted, 1) == 0)
+        {
+            LogSlotsExhausted(_logger, Volatile.Read(ref _connections), _options.MaxConnections);
+        }
+
+        while (true)
+        {
+            TimeSpan wait = TryEvictLongestIdle() ? EvictedSlotWait : SlotPollInterval;
+            if (await lease.TakeSlotAsync(wait, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+    }
+
+    private bool TryEvictLongestIdle()
+    {
+        JsonRpcConnection? candidate = null;
+        TimeSpan longestIdle = TimeSpan.Zero;
+        foreach (KeyValuePair<long, JsonRpcConnection> entry in _activeConnections)
+        {
+            JsonRpcConnection connection = entry.Value;
+            if (connection.Closed.IsCancellationRequested || connection.HasWorkInFlight)
+            {
+                continue;
+            }
+
+            TimeSpan idle = connection.IdleTime;
+            if (idle >= _options.MinIdleBeforeEviction && (candidate is null || idle > longestIdle))
+            {
+                candidate = connection;
+                longestIdle = idle;
+            }
+        }
+
+        // TryCloseIfIdle checks again under the connection's admission lock: a call that arrived since is never cut.
+        if (candidate is null || !candidate.TryCloseIfIdle(_options.MinIdleBeforeEviction))
+        {
+            return false;
+        }
+
+        long idleMs = (long)longestIdle.TotalMilliseconds;
+        int active = Volatile.Read(ref _connections);
+        LogIdleConnectionEvicted(_logger, candidate.ConnectionId, idleMs, active, _options.MaxConnections);
+        return true;
     }
 
     private async Task<HelloParams?> AuthenticateAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
@@ -377,6 +463,85 @@ public sealed partial class PipeHost
 
     [LoggerMessage(EventId = 1102, Level = LogLevel.Information, Message = "IPC client authenticated: {ClientName} {ClientVersion}")]
     private static partial void LogClientAuthenticated(ILogger logger, string clientName, string clientVersion);
+
+    [LoggerMessage(EventId = 1104, Level = LogLevel.Warning, Message = "IPC connection slots exhausted: {Active} of {Max} in use; a new client takes the slot of the connection idle the longest, or waits while every connection has a call in flight.")]
+    private static partial void LogSlotsExhausted(ILogger logger, int active, int max);
+
+    [LoggerMessage(EventId = 1105, Level = LogLevel.Information, Message = "IPC connection {ConnectionId} closed after {IdleMs} ms idle to make room for a new client ({Active} of {Max} in use).")]
+    private static partial void LogIdleConnectionEvicted(ILogger logger, string connectionId, long idleMs, int active, int max);
+
+    // The admission and the slot one accepted peer holds; each is released exactly once.
+    private sealed class SlotLease
+    {
+        private readonly SemaphoreSlim _admissions;
+        private readonly SemaphoreSlim _slots;
+        private int _admissionHeld = 1;
+        private int _slotHeld;
+
+        public SlotLease(SemaphoreSlim admissions, SemaphoreSlim slots)
+        {
+            _admissions = admissions;
+            _slots = slots;
+        }
+
+        public bool TryTakeSlot()
+        {
+            if (!_slots.Wait(0))
+            {
+                return false;
+            }
+
+            OnSlotTaken();
+            return true;
+        }
+
+        public async Task<bool> TakeSlotAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            if (!await _slots.WaitAsync(timeout, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            OnSlotTaken();
+            return true;
+        }
+
+        public void ReleaseAll()
+        {
+            ReleaseAdmission();
+            if (Interlocked.Exchange(ref _slotHeld, 0) == 1)
+            {
+                Release(_slots);
+            }
+        }
+
+        private static void Release(SemaphoreSlim semaphore)
+        {
+            try
+            {
+                semaphore.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Host already stopped and disposed the semaphore.
+            }
+        }
+
+        // Served from now on: the admission goes back so that the next peer can be accepted.
+        private void OnSlotTaken()
+        {
+            Volatile.Write(ref _slotHeld, 1);
+            ReleaseAdmission();
+        }
+
+        private void ReleaseAdmission()
+        {
+            if (Interlocked.Exchange(ref _admissionHeld, 0) == 1)
+            {
+                Release(_admissions);
+            }
+        }
+    }
 }
 
 /// <summary>Event payload describing an authenticated IPC client connection opening or closing.</summary>

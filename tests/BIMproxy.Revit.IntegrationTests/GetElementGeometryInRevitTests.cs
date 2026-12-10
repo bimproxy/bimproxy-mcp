@@ -200,12 +200,23 @@ public sealed class GetElementGeometryInRevitTests
             ["frame"] = "internal",
             ["detail"] = "location",
         });
-        JsonElement sharedResp = await CallAsync(client, "get_element_geometry", new Dictionary<string, object?>
+
+        // The shared frame carries the real-world position of the building: it is refused below the Open privacy level.
+        var sharedArguments = new Dictionary<string, object?>
         {
             ["ids"] = new[] { wallId, gridAId },
             ["frame"] = "shared",
             ["detail"] = "curves",
-        });
+        };
+        if (projResp.GetProperty("privacy").GetString() != "open")
+        {
+            CallToolResult refused = await client.CallToolRoutedAsync("get_element_geometry", sharedArguments, cancellationToken: TestContext.Current.CancellationToken);
+            refused.IsError.Should().BeTrue();
+            refused.Content.OfType<TextContentBlock>().Single().Text.Should().Contain("withheld_by_privacy");
+            return;
+        }
+
+        JsonElement sharedResp = await CallAsync(client, "get_element_geometry", sharedArguments);
 
         // Envelope and data frame/unit declarations.
         projResp.GetProperty("units").GetProperty("coordinates").GetString().Should().Be("project");

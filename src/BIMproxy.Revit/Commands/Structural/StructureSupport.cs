@@ -10,6 +10,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Geometry.References;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Geometry;
@@ -87,22 +88,11 @@ internal static class StructureSupport
     /// <summary>Returns the intersection of two grid lines at elevation 0 (internal coordinates), or null.</summary>
     /// <param name="a">First line (flat).</param>
     /// <param name="b">Second line (flat).</param>
-    public static XYZ? Intersection(Line a, Line b)
-    {
-        XYZ p = a.GetEndPoint(0);
-        XYZ r = a.GetEndPoint(1) - p;
-        XYZ q = b.GetEndPoint(0);
-        XYZ s = b.GetEndPoint(1) - q;
-        double denominator = (r.X * s.Y) - (r.Y * s.X);
-        if (Math.Abs(denominator) < 1e-9 * r.GetLength() * s.GetLength())
-        {
-            return null;
-        }
+    public static XYZ? Intersection(Line a, Line b) =>
+        PlanGeometry.IntersectSegments(ToPlan(a), ToPlan(b)) is { } hit ? new XYZ(hit.X, hit.Y, 0) : null;
 
-        double t = (((q.X - p.X) * s.Y) - ((q.Y - p.Y) * s.X)) / denominator;
-        double u = (((q.X - p.X) * r.Y) - ((q.Y - p.Y) * r.X)) / denominator;
-        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? p + (r * t) : null;
-    }
+    private static PlanLine ToPlan(Line line) =>
+        new(line.GetEndPoint(0).X, line.GetEndPoint(0).Y, line.GetEndPoint(1).X, line.GetEndPoint(1).Y);
 
     /// <summary>Converts a project point (metres) to internal coordinates at an elevation.</summary>
     /// <param name="document">Document.</param>

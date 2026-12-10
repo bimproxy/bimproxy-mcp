@@ -91,6 +91,15 @@ public sealed record FilesSettings
         return true;
     }
 
+    /// <summary>Folder names generic enough to become the default alias as they are (compared without case).</summary>
+    private static readonly HashSet<string> GenericFolderNames = new(
+        new[]
+        {
+            "exports", "export", "families", "familles", "family", "pdf", "dwg", "ifc", "images", "checkpoints",
+            "sauvegardes", "models", "maquettes", "links", "liens", "documents", "BIMproxy",
+        },
+        StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Derives a valid alias from a folder path: its name with other characters replaced by '-', made unique with a numeric suffix.</summary>
     /// <param name="path">The folder path.</param>
     /// <param name="existing">Aliases already used (compared without case).</param>
@@ -113,16 +122,9 @@ public sealed record FilesSettings
             chars[i] = ok ? c : '-';
         }
 
-        string baseAlias = new string(chars).Trim('-');
-        if (baseAlias.Length == 0)
-        {
-            baseAlias = "folder";
-        }
-
-        if (baseAlias.Length > MaxAliasLength - 3)
-        {
-            baseAlias = baseAlias.Substring(0, MaxAliasLength - 3);
-        }
+        // The name of a folder can be a client or a project name, and the alias reaches the AI: only a generic word is kept.
+        string cleaned = new string(chars).Trim('-');
+        string baseAlias = GenericFolderNames.Contains(cleaned) ? cleaned : "folder";
 
         var used = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
         string candidate = baseAlias;

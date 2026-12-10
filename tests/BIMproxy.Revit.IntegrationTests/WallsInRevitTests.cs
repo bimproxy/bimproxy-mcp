@@ -355,7 +355,7 @@ public sealed class WallsInRevitTests
             ["limit"] = 200,
         });
 
-        // Pick the wall type already used by W-01 so we are guaranteed a Basic WallType.
+        // Pick the wall type already used by W-01, which is guaranteed to be a Basic WallType.
         (long Id, string UniqueId, string Mark)[] existingWalls = await ListTestWallsAsync(devSession);
         long w01Id = existingWalls.Single(w => w.Mark == "W-01").Id;
         JsonElement w01Meta = await CallSuccessAsync(client, "get_element", new Dictionary<string, object?> { ["ids"] = new[] { w01Id } });

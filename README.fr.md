@@ -4,7 +4,7 @@
 maquette Revit que vous avez ouverte.** Gratuit et open source (Apache-2.0), Windows uniquement.
 Site : [bimproxy.com](https://bimproxy.com). English: [README.md](README.md).
 
-Version 0.2.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais **non testés** dans cette version
+Version 0.3.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais **non testés** dans cette version
 (voir [Versions prises en charge](#versions-prises-en-charge)).
 
 ## Ce que fait BIMproxy
@@ -14,10 +14,15 @@ Vous posez une question à votre assistant IA sur la maquette ouverte dans Revit
 pour lire la maquette, la contrôler, capturer des vues et, si vous le demandez, la modifier. BIMproxy s'exécute sur
 votre ordinateur, à côté de Revit, et ne dialogue qu'avec votre client MCP local.
 
-- **153 outils, dont 26 toujours listés.** Éléments, familles, paramètres, matériaux, vues, feuilles, nomenclatures,
-  pièces, MEP, structure, annotation, exports, coordination, analyse et documents. Les 26 outils de base sont toujours
+- **154 outils, dont 27 toujours listés.** Éléments, familles, paramètres, matériaux, vues, feuilles, nomenclatures,
+  pièces, MEP, structure, annotation, exports, coordination, analyse et documents. Les 27 outils de base sont toujours
   visibles par l'IA ; les autres sont trouvés à la demande, ce qui garde sa liste d'outils courte et peu coûteuse.
   Référence : [docs/tools.md](docs/tools.md) (en anglais).
+- **Moins d'étapes, des écritures plus sûres.** L'IA peut lire en un appel ce qui en demandait beaucoup (`read_chain`),
+  modifier en un lot les éléments qu'elle a trouvés, et placer des murs et des pièces « sur la grille B, de la grille 2 à
+  la grille 4 ». Après chaque écriture, un court rapport dit ce qui semble anormal, et la fenêtre Revit affiche
+  « N modif. » avec **Garder** et **Tout annuler**. Une écriture sur un élément emprunté par un autre
+  utilisateur est refusée. Voir [Limites](docs/limits.fr.md) et le [journal des modifications](CHANGELOG.md).
 - **Ressources et prompts** pour les tâches courantes (audit de maquette, jeux de feuilles, contrôle de charte BIM),
   en français et en anglais.
 
@@ -44,15 +49,23 @@ votre ordinateur, à côté de Revit, et ne dialogue qu'avec votre client MCP lo
 
 Téléchargez depuis la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.2.0-setup.exe` : l'installeur (recommandé). Par utilisateur, sans droits administrateur.
-- `bimproxy-0.2.0-win-x64.zip` : les mêmes fichiers avec `install.ps1` et `uninstall.ps1` pour une installation
+- `bimproxy-0.3.0-setup.exe` : l'installeur (recommandé). Par utilisateur, sans droits administrateur.
+- `bimproxy-0.3.0-win-x64.zip` : les mêmes fichiers avec `install.ps1` et `uninstall.ps1` pour une installation
   manuelle.
 - `SHA256SUMS.txt` : le SHA-256 des deux fichiers. Vérifiez-le avant de lancer quoi que ce soit :
-  `Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256`.
+  `Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256`.
 
 **L'installeur n'est pas encore signé.** Windows SmartScreen peut avertir d'un éditeur inconnu : cliquez sur
-« Informations complémentaires », puis « Exécuter quand même », après avoir vérifié le SHA-256. Revit demande aussi une
-fois s'il faut toujours charger le module : cliquez sur « Toujours charger ». Travaillez sur une copie de votre projet.
+« Informations complémentaires », puis « Exécuter quand même », après avoir vérifié le SHA-256. Smart App Control de Windows, s'il est activé, bloque les
+programmes non signés : l'installeur le détecte et s'arrête avec une explication avant de rien modifier. Revit demande
+aussi une fois s'il faut toujours charger le module : cliquez sur « Toujours charger ». Travaillez sur une copie de votre projet.
+
+### Installer avec votre assistant IA
+
+Donnez à votre assistant (par exemple Claude Code) le lien de ce dépôt et demandez-lui d'installer BIMproxy. Il suit les
+instructions pour assistants de la section « Install with your AI assistant » du [README en anglais](README.md) :
+téléchargement de la dernière version, vérification de l'empreinte SHA-256, lecture de `install.ps1`, puis installation
+après vous avoir dit ce qu'il va faire.
 
 Pas à pas, ce qui est modifié sur votre PC, dépannage et désinstallation : [docs/install.fr.md](docs/install.fr.md)
 ([in English](docs/install.md)).
@@ -88,9 +101,12 @@ comme des instructions. Architecture : [docs/architecture.md](docs/architecture.
 
 - [Guide d'installation](docs/install.fr.md) ([English](docs/install.md))
 - [Référence des outils](docs/tools.md) (en anglais)
-- [Ce que voit l'IA](docs/data-transparency.md) et [fichiers et dossiers](docs/files-and-folders.md) (en anglais)
+- [Ce que voit l'IA](docs/data-transparency.md), [ce que chaque outil peut envoyer](docs/data-by-tool.md) et [fichiers et dossiers](docs/files-and-folders.md) (en anglais)
+- [Limites](docs/limits.fr.md) ([English](docs/limits.md))
+- [Guide du cabinet](docs/guide-cabinet.fr.md) ([English](docs/practice-guide.md))
 - [Architecture](docs/architecture.md), [conventions](docs/conventions.md) et [décisions (ADR)](docs/adr) (en anglais)
 - [Feuille de route](ROADMAP.md) et [journal des modifications](CHANGELOG.md) (en anglais)
+- [Le banc de mesure : comment BIMproxy est mesuré, et comment le reproduire](docs/bench.md) (en anglais)
 
 ## Contribuer
 

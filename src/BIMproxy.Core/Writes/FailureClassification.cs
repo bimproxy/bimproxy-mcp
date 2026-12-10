@@ -87,6 +87,36 @@ public sealed class FailureClassifier
         return description + " (elements: " + ids + ")";
     }
 
+    /// <summary>
+    /// Builds the exception for blocking failures, mapping Revit's own refusal of an element borrowed by another user (or out of date)
+    /// to <c>element_owned_by_other</c>, the same error the check before the change raises.
+    /// </summary>
+    /// <param name="blockingFailures">Blocking failures that caused rollback.</param>
+    /// <param name="ownedByOtherFailureIds">Failure definition GUIDs meaning "owned by another user".</param>
+    /// <param name="outOfDateFailureIds">Failure definition GUIDs meaning "out of date, reload latest".</param>
+    /// <returns>The ownership exception when any failure matches (owned by other wins), otherwise the <c>revit_failure</c> exception.</returns>
+    public static BimproxyException CreateBlockingException(
+        IReadOnlyList<RevitFailureRecord> blockingFailures,
+        IReadOnlyCollection<Guid> ownedByOtherFailureIds,
+        IReadOnlyCollection<Guid> outOfDateFailureIds)
+    {
+        if (blockingFailures is null || blockingFailures.Count == 0)
+        {
+            return CreateBlockingException(blockingFailures!);
+        }
+
+        RevitFailureRecord[] owned = blockingFailures.Where(f => ownedByOtherFailureIds.Contains(f.FailureId)).ToArray();
+        if (owned.Length > 0)
+        {
+            return ElementOwnership.CreateException(owned, isOutOfDate: false);
+        }
+
+        RevitFailureRecord[] stale = blockingFailures.Where(f => outOfDateFailureIds.Contains(f.FailureId)).ToArray();
+        return stale.Length > 0
+            ? ElementOwnership.CreateException(stale, isOutOfDate: true)
+            : CreateBlockingException(blockingFailures);
+    }
+
     /// <summary>Builds the structured <see cref="BimproxyException"/> (<c>revit_failure</c>) for one or more blocking failures.</summary>
     /// <param name="blockingFailures">Blocking failures that caused rollback.</param>
     /// <returns>The structured exception; the failure description is stored as <see cref="DataClass.FreeText"/> model text (it may embed element names) so egress filters them.</returns>

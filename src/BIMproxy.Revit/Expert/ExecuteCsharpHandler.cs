@@ -320,7 +320,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             "A script can never change what the user decided in the BIMproxy panel.");
     }
 
-    private sealed record SettingsSnapshot(ExpertSettings Expert, ApprovalModeSettings Approval, FilesSettings Files, WriteThresholds Thresholds, PrivacyLevel Privacy, int PendingApprovals)
+    private sealed record SettingsSnapshot(ExpertSettings Expert, ApprovalModeSettings Approval, FilesSettings Files, WriteThresholds Thresholds, PrivacyLevel Privacy, PrivacyLevel RequestedPrivacy, int PendingApprovals)
     {
         public static SettingsSnapshot Take(ToolHandlerServices services)
         {
@@ -331,6 +331,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
                 current.EffectiveFiles,
                 current.EffectiveThresholds,
                 current.PrivacyLevel,
+                services.Settings.RequestedPrivacyLevel,
                 services.Approvals?.PendingCount ?? 0);
         }
 
@@ -339,7 +340,8 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             && Approval.Equals(other.Approval)
             && Files.Folders.SequenceEqual(other.Files.Folders)
             && Thresholds.Equals(other.Thresholds)
-            && Privacy == other.Privacy;
+            && Privacy == other.Privacy
+            && RequestedPrivacy == other.RequestedPrivacy;
 
         public void Restore(BimproxySettingsStore store)
         {
@@ -348,6 +350,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             _ = store.UpdateFiles(Files);
             _ = store.UpdateThresholds(Thresholds);
             _ = store.RestorePrivacyLevel(Privacy);
+            _ = store.RestoreRequestedPrivacyLevel(RequestedPrivacy);
         }
     }
 

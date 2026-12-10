@@ -247,7 +247,8 @@ internal sealed partial class RevitGateway : IDisposable
         string? clientName,
         CancellationToken cancellationToken,
         Action<int, int>? onProgress = null,
-        bool isInternal = false)
+        bool isInternal = false,
+        BIMproxy.Server.Tools.ChainCallInfo? chain = null)
     {
         ClientSession session;
         try
@@ -267,7 +268,7 @@ internal sealed partial class RevitGateway : IDisposable
         JsonElement parameters;
         try
         {
-            parameters = JsonSerializer.SerializeToElement(new ToolCallParams(tool, arguments, callId, clientName, isInternal), ContractsJsonContext.Default.ToolCallParams);
+            parameters = JsonSerializer.SerializeToElement(new ToolCallParams(tool, arguments, callId, clientName, isInternal, chain?.ChainId, chain?.Step, chain?.Definition), ContractsJsonContext.Default.ToolCallParams);
         }
         catch (JsonException ex)
         {

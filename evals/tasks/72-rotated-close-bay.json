@@ -1,0 +1,138 @@
+{
+  "id": "72-rotated-close-bay",
+  "model": "BIMproxy-Test-Plateau-Rotated.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L1, la travée comprise entre les files E et F et entre les files 4 et 5 est ouverte sur un côté. Ferme-la avec une cloison de type « PM Partition B », comme celles qui l'entourent, puis crée une pièce nommée « Salle de réunion » et numérotée « 150 ».",
+  "checks": [
+    {
+      "description": "One more PM Partition B wall on level PM L1",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "min": [
+            -20,
+            -5,
+            -0.1
+          ],
+          "max": [
+            50,
+            45,
+            3.6
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "Room 150 exists with an area within 0.05 m2 of the fact (an open bay leaks: huge area)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "150"
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "ge",
+            "value": 44.858
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "le",
+            "value": 44.958
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "The room 150 is named Salle de réunion",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "150"
+          },
+          {
+            "parameter": "ROOM_NAME",
+            "op": "eq",
+            "value": "Salle de réunion"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "The closing wall joins the two free ends: one PM Partition B wall of the length of the opening (3 mm) between them",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "min": [
+            24.851995,
+            24.646367,
+            -0.1
+          ],
+          "max": [
+            27.238345,
+            25.513169,
+            3.6
+          ],
+          "mode": "inside"
+        },
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 2.447
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 2.453
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    }
+  ]
+}

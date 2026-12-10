@@ -1,0 +1,75 @@
+{
+  "model": "BIMproxy-Test-Plateau-Rotated.rvt",
+  "generator": "scripts/generate-modelling-model.ps1 -Rotated",
+  "one": 1,
+  "rotationDegrees": 17.3,
+  "wallWidth": 0.1385,
+  "levels": 3,
+  "grids": 11,
+  "level1": {
+    "walls": 19,
+    "partitions": 11,
+    "partitionsByType": {
+      "PM Partition A": {
+        "count": 2,
+        "length": 10.2
+      },
+      "PM Partition B": {
+        "count": 9,
+        "length": 49.08075
+      }
+    },
+    "doors": 0,
+    "rooms": 0
+  },
+  "otherLevels": {
+    "walls": 8
+  },
+  "t70": {
+    "x0": 3.484204,
+    "y0": 13.025372,
+    "x1": 9.785625,
+    "y1": 14.988046,
+    "length": 6.6,
+    "tolerance": 0.002,
+    "wallsAfter": 1
+  },
+  "t71": {
+    "area": 33.997,
+    "areaMin": 33.947,
+    "areaMax": 34.047,
+    "doorsAdded": 1,
+    "sidePartitions": 2,
+    "tolerance": 0.003
+  },
+  "t72": {
+    "x0": 24.875588,
+    "y0": 24.715484,
+    "x1": 27.214752,
+    "y1": 25.444052,
+    "openingLength": 2.45,
+    "tolerance": 0.003,
+    "wallsAfter": 1,
+    "area": 44.908,
+    "areaMin": 44.858,
+    "areaMax": 44.958
+  },
+  "t73": {
+    "wallsOnLine": 4,
+    "wallsExistingBefore": 2,
+    "segmentsOf6": 2,
+    "length": 22.2
+  },
+  "t74": {
+    "rooms": 3,
+    "areaCD": 40.311,
+    "areaDE": 33.997,
+    "areaEF": 40.311,
+    "areaMin": 33.947,
+    "wallsBefore": 19,
+    "maxWallsOnLevel1": 20,
+    "gap": 0.6,
+    "gapWallEndX": 24.679457,
+    "gapWallEndY": 13.342662
+  }
+}

@@ -46,12 +46,37 @@ internal static class CoordinationSupport
     /// <returns>Feet.</returns>
     public static double Feet(double metres) => RevitUnits.ToFeet(metres);
 
+    /// <summary>Tells whether real-world coordinates are withheld at a privacy level (everything but Open).</summary>
+    /// <param name="level">The privacy level of the call.</param>
+    /// <returns>True at the Protected and Strict levels.</returns>
+    public static bool Withholds(PrivacyLevel level) => level != PrivacyLevel.Open;
+
+    /// <summary>Adds the warning that real-world coordinates were withheld (one per response).</summary>
+    /// <param name="warn">The warning sink of the call.</param>
+    public static void WarnWithheld(Action<string, string> warn) =>
+        warn(CoordinationTools.WithheldWarningCode, CoordinationTools.WithheldWarningMessage);
+
     /// <summary>Reads a base point.</summary>
     /// <param name="point">The project base point or the survey point.</param>
+    /// <param name="withhold">True to leave out the shared coordinates, and the internal position of a survey point.</param>
     /// <returns>Its position, shared coordinates and state.</returns>
-    public static CoordinatePoint ReadPoint(BasePoint point)
+    public static CoordinatePoint ReadPoint(BasePoint point, bool withhold = false)
     {
         // BasePoint.Position, SharedPosition (2019.2), Clipped (2021.1) and Element.Pinned exist in every supported version.
+        if (withhold)
+        {
+            // The internal position of the survey point is the offset of the site when it sits on the shared origin.
+            XYZ own = point.Position;
+            return new CoordinatePoint(
+                point.IsShared ? null : [Metres(own.X), Metres(own.Y), Metres(own.Z)],
+                null,
+                null,
+                null,
+                point.Clipped,
+                point.Pinned,
+                RevitElements.ToRef(point));
+        }
+
         XYZ position = point.Position;
         XYZ shared = point.SharedPosition;
         return new CoordinatePoint(
@@ -110,15 +135,16 @@ public sealed class GetCoordinatesHandler : RevitToolHandler<GetCoordinatesReque
     protected override GetCoordinatesResult Execute(ToolCall<GetCoordinatesRequest> toolCall)
     {
         Document document = toolCall.Document.Document;
+        bool withhold = CoordinationSupport.Withholds(toolCall.Egress.Level);
         ProjectLocation active = document.ActiveProjectLocation;
         var locations = new List<ProjectLocationInfo>();
         foreach (ProjectLocation location in document.ProjectLocations)
         {
-            locations.Add(ReadLocation(location, location.Id == active.Id));
+            locations.Add(ReadLocation(location, location.Id == active.Id, withhold));
         }
 
         locations.Sort(static (a, b) => a.Element.Id.CompareTo(b.Element.Id));
-        ProjectLocationInfo activeInfo = locations.Find(l => l.IsActive) ?? ReadLocation(active, true);
+        ProjectLocationInfo activeInfo = locations.Find(l => l.IsActive) ?? ReadLocation(active, true, withhold);
 
         var links = new List<CoordinateLinkInfo>();
         foreach ((RevitLinkInstance instance, RevitLinkType? type, LinkedFileStatus _) in LinkReader.ReadRevitLinks(document))
@@ -132,9 +158,14 @@ public sealed class GetCoordinatesHandler : RevitToolHandler<GetCoordinatesReque
 
         links.Sort(static (a, b) => a.Instance.Id.CompareTo(b.Instance.Id));
 
+        if (withhold)
+        {
+            CoordinationSupport.WarnWithheld(toolCall.Warn);
+        }
+
         return new GetCoordinatesResult(
-            CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document)),
-            CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document)),
+            CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document), withhold),
+            CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document), withhold),
             CoordinationSupport.AngleToTrueNorth(document),
             activeInfo,
             locations,
@@ -153,16 +184,16 @@ public sealed class GetCoordinatesHandler : RevitToolHandler<GetCoordinatesReque
         };
     }
 
-    private ProjectLocationInfo ReadLocation(ProjectLocation location, bool isActive)
+    private ProjectLocationInfo ReadLocation(ProjectLocation location, bool isActive, bool withhold)
     {
         using ProjectPosition position = location.GetProjectPosition(XYZ.Zero);
         return new ProjectLocationInfo(
             RevitElements.ToRef(location),
             _text.Create(location.Name, DataClass.Technical),
             isActive,
-            CoordinationSupport.Metres(position.EastWest),
-            CoordinationSupport.Metres(position.NorthSouth),
-            CoordinationSupport.Metres(position.Elevation),
+            withhold ? null : CoordinationSupport.Metres(position.EastWest),
+            withhold ? null : CoordinationSupport.Metres(position.NorthSouth),
+            withhold ? null : CoordinationSupport.Metres(position.Elevation),
             Quantities.RoundNumber(UnitUtils.ConvertFromInternalUnits(position.Angle, UnitTypeId.Degrees)));
     }
 

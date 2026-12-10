@@ -7,7 +7,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
 using BIMproxy.Contracts.Responses;
-using BIMproxy.Contracts.Tools.Annotation;
+using BIMproxy.Contracts.Tools.Geometry;
 
 namespace BIMproxy.Contracts.Tools.Structural;
 
@@ -69,12 +69,12 @@ public sealed record CreateColumnResult(ElementRef Type, ModelText TypeName, IRe
 public sealed record CreateBeamRequest : WriteRequest
 {
     /// <summary>Gets the start point.</summary>
-    [Description("Start point [x, y] in project coordinates (metres). Pass 'start' and 'end', or 'alongGridId' and 'betweenGridIds'.")]
-    public PlanPoint? Start { get; init; }
+    [Description("Start point [x, y] in project coordinates (metres), or " + PointReferenceText.Forms + " Pass 'start' and 'end', or 'alongGridId' and 'betweenGridIds'.")]
+    public PlanPointInput? Start { get; init; }
 
     /// <summary>Gets the end point.</summary>
-    [Description("End point [x, y] in project coordinates (metres).")]
-    public PlanPoint? End { get; init; }
+    [Description("End point [x, y] in project coordinates (metres), or a reference as 'start'.")]
+    public PlanPointInput? End { get; init; }
 
     /// <summary>Gets the grid the beam runs along.</summary>
     [Description("Grid the beam runs along (from list_grids), between its intersections with the two 'betweenGridIds'.")]
@@ -132,8 +132,8 @@ public sealed record PlaceInstanceRequest : WriteRequest
     public required long TypeId { get; init; }
 
     /// <summary>Gets the position.</summary>
-    [Description("Position [x, y] in project coordinates (metres).")]
-    public required PlanPoint Point { get; init; }
+    [Description("Position [x, y] in project coordinates (metres), or " + PointReferenceText.Forms)]
+    public required PlanPointInput Point { get; init; }
 
     /// <summary>Gets the level id.</summary>
     [Description("64-bit ElementId of the level (from list_levels).")]

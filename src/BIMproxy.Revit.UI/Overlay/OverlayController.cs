@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Input;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using BIMproxy.Core.Activity;
@@ -20,7 +22,7 @@ namespace BIMproxy.Revit.UI.Overlay;
 /// <summary>What the overlay shows right now (read by the Debug integration tests).</summary>
 /// <param name="MenuOpen">Whether the menu flyout is open.</param>
 /// <param name="PillVisible">Whether the pill window is on screen.</param>
-/// <param name="PillKind">Kind of the pill model (working, done, failed) or empty.</param>
+/// <param name="PillKind">Kind of the pill model (working, pending, attention) or empty.</param>
 /// <param name="PillLabel">Label of the pill model or empty.</param>
 /// <param name="ApprovalCards">Number of approval cards on screen.</param>
 public sealed record OverlayState(bool MenuOpen, bool PillVisible, string PillKind, string PillLabel, int ApprovalCards);
@@ -47,6 +49,8 @@ public sealed class OverlayController : IDisposable
     private readonly OverlayAnchorReader _anchor;
     private readonly IntPtr _mainWindow;
     private readonly OverlayScheduler _queue = new(() => DateTimeOffset.UtcNow);
+    private IPendingPillSource? _pendingSource;
+    private PendingPillCoordinator? _pending;
     private readonly OverlayViewModel _stackModel = new();
     private readonly DispatcherTimer _timer;
 
@@ -111,6 +115,30 @@ public sealed class OverlayController : IDisposable
         _anchor.Request();
     }
 
+    /// <summary>
+    /// Hands the pending-changes engine to the pill (next to <c>AttachUndo</c>): without it the pill never shows the Pending
+    /// and Attention states of a set. Call it once, on the Revit main thread.
+    /// </summary>
+    /// <param name="source">The pending-changes engine.</param>
+    public void AttachPending(IPendingPillSource source)
+    {
+        if (_disposed || _pendingSource is not null)
+        {
+            return;
+        }
+
+        _pendingSource = source ?? throw new ArgumentNullException(nameof(source));
+        _pending = new PendingPillCoordinator(source, _queue);
+        _pending.SetActiveDocument(_anchor.ActiveDocumentId);
+        source.Changed += OnPendingChanged;
+        if (_started)
+        {
+            _anchor.Request();
+        }
+
+        Kick();
+    }
+
     /// <summary>Asks Revit for a new anchor reading (a view was activated, for example).</summary>
     public void RefreshAnchor()
     {
@@ -160,6 +188,11 @@ public sealed class OverlayController : IDisposable
             _themeManager.ReducedMotionChanged -= OnReducedMotionChanged;
         }
 
+        if (_pendingSource is not null)
+        {
+            _pendingSource.Changed -= OnPendingChanged;
+        }
+
         if (_stackView is not null)
         {
             _stackView.HoverChanged -= OnStackHoverChanged;
@@ -206,7 +239,26 @@ public sealed class OverlayController : IDisposable
         }
     }
 
-    private void OnAnchorUpdated(object? sender, EventArgs e) => Reposition();
+    // The set of a document changed (any thread): the pill follows it on the main thread, for the active document only.
+    private void OnPendingChanged(object? sender, string documentId) =>
+        _dispatcher.BeginInvokeSafe(() =>
+        {
+            if (!_disposed && _pending is not null && _pending.OnChanged(documentId))
+            {
+                Kick();
+            }
+        });
+
+    private void OnAnchorUpdated(object? sender, EventArgs e)
+    {
+        // The anchor reading ran on the main thread inside a Revit API context and also read the active document id.
+        if (_pending is not null && _pending.SetActiveDocument(_anchor.ActiveDocumentId))
+        {
+            Kick();
+        }
+
+        Reposition();
+    }
 
     private void OnReducedMotionChanged(object? sender, bool reduced) => _stackModel.IsReducedMotion = reduced;
 
@@ -267,8 +319,8 @@ public sealed class OverlayController : IDisposable
 
     private void UpdateStack(IReadOnlyList<PendingApproval> approvals)
     {
-        OverlayPill? pill = _viewModel.ShowPill ? _queue.Current : null;
-        string pillKey = pill is null ? string.Empty : DescribeKey(pill);
+        OverlayPill? pill = _queue.Current;
+        string pillKey = pill is null ? string.Empty : DescribeKey(pill) + (_viewModel.IsLiveViewOn ? "|live" : string.Empty);
         if (!string.Equals(pillKey, _pillKey, StringComparison.Ordinal))
         {
             _pillKey = pillKey;
@@ -307,51 +359,61 @@ public sealed class OverlayController : IDisposable
     }
 
     private static string DescribeKey(OverlayPill pill) =>
-        string.Join("|", pill.Kind, pill.CallId, pill.ProgressCurrent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
+        string.Join(
+            "|",
+            pill.Kind,
+            pill.CallId,
+            pill.Reason,
+            pill.IsUndoingAll,
+            pill.ElementCount.ToString(CultureInfo.InvariantCulture),
+            pill.ProgressCurrent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
 
     private void ApplyPill(OverlayPill? pill)
     {
-        if (pill is null)
-        {
-            _stackModel.HasPill = false;
-            _stackModel.PillActionLabel = string.Empty;
-            _stackModel.PillActionCommand = null;
-            _stackModel.NotifyContentChanged();
-            return;
-        }
-
-        PillPlan plan = FeedbackRules.PlanPill(pill.Kind, pill.ErrorCode);
-
-        _stackModel.PillKind = pill.Kind;
-        if (plan.IconKey is not null)
-        {
-            _stackModel.PillIconKey = plan.IconKey;
-        }
-
-        _stackModel.PillTone = plan.Tone;
-        _stackModel.PillProgress = pill.Kind == OverlayPillKind.Working
-            ? FeedbackRules.ProgressFraction(pill.ProgressCurrent, pill.ProgressTotal)
-            : -1.0;
-        _stackModel.PillLabel = UiStrings.Get(plan.LabelKey);
-        _stackModel.PillActionLabel = UiStrings.Get(FeedbackRules.SeeDetailsKey);
-
-        string callId = pill.CallId;
-        if (plan.Action == PillAction.Activity)
-        {
-            _stackModel.PillActionCommand = new RelayCommand(() => _viewModel.OpenExpandedPage(ExpandedPage.Activity));
-        }
-        else
-        {
-            _stackModel.PillActionCommand = new RelayCommand(() =>
+        string callId = pill?.CallId ?? string.Empty;
+        ICommand? showElements = _pending is not null && _viewModel.IsLiveViewOn
+            ? new RelayCommand(() => _ = ShowPendingElementsAsync())
+            : null;
+        var actions = new PillActions(
+            Keep: new RelayCommand(KeepPending),
+            UndoAll: new RelayCommand(() => _ = UndoAllPendingAsync()),
+            Details: new RelayCommand(() =>
             {
                 _queue.Dismiss();
                 _viewModel.OpenCallDetails(callId);
                 Kick();
-            });
+            }),
+            ShowElements: showElements,
+            Workshared: _anchor.ActiveDocumentIsWorkshared);
+        PillPresenter.Apply(_stackModel, pill, actions);
+    }
+
+    private void KeepPending()
+    {
+        _pending?.Keep();
+        Kick();
+    }
+
+    private async Task UndoAllPendingAsync()
+    {
+        if (_pending is null)
+        {
+            return;
         }
 
-        _stackModel.HasPill = true;
-        _stackModel.NotifyContentChanged();
+        // The pill is Working, with no button, as soon as the call starts: a second click is not possible.
+        Task running = _pending.UndoAllAsync(CancellationToken.None);
+        Kick();
+        await running.ConfigureAwait(true);
+        Kick();
+    }
+
+    private async Task ShowPendingElementsAsync()
+    {
+        if (_pending?.Current is { } set)
+        {
+            _ = await _viewModel.HighlightPendingAsync(set.DocumentId, set.UniqueIds).ConfigureAwait(true);
+        }
     }
 
     private OverlayApprovalItem BuildApprovalCard(PendingApproval pending)

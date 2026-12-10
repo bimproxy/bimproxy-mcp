@@ -18,6 +18,7 @@ using BIMproxy.Core.Expert;
 using BIMproxy.Core.Idempotency;
 using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Paging;
+using BIMproxy.Core.Presentation;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Updates;
@@ -174,11 +175,13 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<ParameterCatalog>();
         services.AddSingleton<ParameterReader>();
         services.AddSingleton<ElementParameterResolver>();
+        services.AddSingleton<BIMproxy.Core.Rules.IFirmRulesLocator, BIMproxy.Core.Rules.NoFirmRulesLocator>();
         services.AddSingleton<BIMproxy.Revit.Rules.ProjectRulesProvider>();
         services.AddSingleton<ElementQueryExecutor>();
         services.AddSingleton<LiveViewController>();
         services.AddSingleton<ILiveViewHighlighter>(sp => sp.GetRequiredService<LiveViewController>());
         services.AddSingleton<WriteSafetyState>();
+        services.AddSingleton<BIMproxy.Revit.Verification.WriteCheckService>();
         services.AddSingleton<ToolHandlerServices>();
         services.AddSingleton<IRevitToolHandler, ListDocumentsHandler>();
         services.AddSingleton<IRevitToolHandler, GetDocumentInfoHandler>();
@@ -323,6 +326,13 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<ModifyLevelHandler>(services);
         AddWriteHandler<DeleteLevelHandler>(services);
         AddWriteHandler<CreateGridHandler>(services);
+        services.AddSingleton<PendingChanges>();
+        services.AddSingleton<IPendingChanges>(sp => sp.GetRequiredService<PendingChanges>());
+        services.AddSingleton(sp => new PendingChangesRecorder(
+            sp.GetRequiredService<PendingChanges>(),
+            sp.GetRequiredService<ModelVersionTracker>(),
+            sp.GetRequiredService<IUndoStore>(),
+            revit));
         services.AddSingleton<UndoApplier>();
         AddWriteHandler<UndoActionHandler>(services);
         AddWriteHandler<CreateWallHandler>(services);
@@ -333,12 +343,16 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<ExpertSession>();
         services.AddSingleton<DialogAnswerService>();
         services.AddSingleton<ExpertSettingsAuditor>();
+        services.AddSingleton<PrivacyLevelAuditor>();
         AddWriteHandler<ExecuteCsharpHandler>(services);
         services.AddSingleton<IRevitToolHandler, SetDialogAnswersHandler>();
         services.AddSingleton<BatchRunner>();
         services.AddSingleton<IRevitToolHandler, ExecuteBatchHandler>();
         services.AddSingleton<ToolDispatcher>();
         services.AddSingleton<IUndoActionRunner, UndoActionRunner>();
+        services.AddSingleton<IPendingPillSource>(sp => new PendingPillSource(
+            sp.GetRequiredService<IPendingChanges>(),
+            sp.GetRequiredService<IUndoActionRunner>()));
         services.AddSingleton<CircuitBreakerMonitor>();
         services.AddSingleton<IpcRequestHandler>();
         services.AddSingleton<AddinHost>();
@@ -381,6 +395,9 @@ public sealed partial class BimproxyApplication : IExternalApplication
         _liveView = _services.GetRequiredService<LiveViewController>();
         _liveView.Register();
         ILogger<BimproxyApplication> startupLogger = _services.GetRequiredService<ILogger<BimproxyApplication>>();
+
+        // Catches of the egress tripwire (a field without data class) reach the local log: field path and alias, never the value.
+        EgressFilter.UseTripwireLogger(_services.GetRequiredService<ILogger<EgressFilter>>());
         if (migration.Status == LegacyMigrationStatus.Failed)
         {
             LogMigrationFailed(startupLogger, string.Join(", ", migration.Problems));
@@ -396,6 +413,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
 
         // The audit journal records every change of the expert settings; "trust until Revit closes" ends with the session it was given in.
         _ = _services.GetRequiredService<ExpertSettingsAuditor>();
+        _ = _services.GetRequiredService<PrivacyLevelAuditor>();
         BimproxySettingsStore expertSettingsStore = _services.GetRequiredService<BimproxySettingsStore>();
         if (expertSettingsStore.Current.EffectiveExpert.Mode == ExpertMode.TrustUntilRevitCloses)
         {
@@ -431,6 +449,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
         // the same process, so no reference between the loader and this assembly is needed.
         _anchorReader = _services.GetRequiredService<OverlayAnchorReader>();
         _overlay = _services.GetRequiredService<OverlayController>();
+        _overlay.AttachPending(_services.GetRequiredService<IPendingPillSource>());
         _overlay.Start();
         AppDomain.CurrentDomain.SetData(OverlayController.ToggleMenuKey, (Action)_overlay.ToggleMenu);
         application.ViewActivated += OnViewActivated;

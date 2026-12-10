@@ -46,7 +46,31 @@ function Get-RevitProcess {
 # Revit is shared by every worktree on this machine: one at a time owns it (lock file).
 $script:RevitLock = Join-Path $env:LOCALAPPDATA 'BIMproxy\dev\revit.lock'
 
+# A long run (eval.ps1) holds Revit from its first task to its last: the lock file alone is dropped whenever Revit is
+# closed between two tasks, which let another worktree take Revit in between. The hold file says "<worktree>|<pid of the
+# holding PowerShell>"; a hold whose process is gone is stale and removed.
+$script:RevitHold = Join-Path $env:LOCALAPPDATA 'BIMproxy\dev\revit.hold'
+
+function Get-RevitHoldOwner {
+    if (-not (Test-Path $RevitHold)) { return $null }
+    $parts = @((Get-Content $RevitHold -Raw).Trim().Split('|'))
+    $holderPid = 0
+    if ($parts.Count -ne 2 -or -not [int]::TryParse($parts[1], [ref]$holderPid) -or -not (Get-Process -Id $holderPid -ErrorAction SilentlyContinue)) {
+        Remove-Item $RevitHold -Force
+        return $null
+    }
+    return $parts[0]
+}
+
+# Worktree written in the lock file by the one that started Revit; $null when there is no lock file.
+function Get-RevitLockFileOwner {
+    if (-not (Test-Path $RevitLock)) { return $null }
+    return (Get-Content $RevitLock -Raw).Trim()
+}
+
 function Get-RevitLockOwner {
+    $holder = Get-RevitHoldOwner
+    if ($holder) { return $holder }
     if (-not (Test-Path $RevitLock)) { return $null }
     $owner = (Get-Content $RevitLock -Raw).Trim()
     # A lock without a running Revit is stale.
@@ -66,6 +90,18 @@ function Wait-RevitLock {
     }
     New-Item -ItemType Directory -Path (Split-Path $RevitLock) -Force | Out-Null
     Set-Content -Path $RevitLock -Value $RepoRoot -Encoding ASCII
+}
+
+function Enter-RevitHold {
+    param([int]$TimeoutMinutes = 90)
+    Wait-RevitLock -TimeoutMinutes $TimeoutMinutes
+    Set-Content -Path $RevitHold -Value "$RepoRoot|$PID" -Encoding ASCII
+}
+
+function Exit-RevitHold {
+    if (-not (Test-Path $RevitHold)) { return }
+    $parts = @((Get-Content $RevitHold -Raw).Trim().Split('|'))
+    if ($parts.Count -eq 2 -and $parts[0] -eq $RepoRoot -and $parts[1] -eq [string]$PID) { Remove-Item $RevitHold -Force }
 }
 
 function Clear-RevitLock {

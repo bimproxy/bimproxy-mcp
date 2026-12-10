@@ -15,12 +15,17 @@ namespace BIMproxy.Core.Writes;
 /// <param name="Deleted">Elements deleted during the call, sorted by id.</param>
 /// <param name="Changes">Net value changes, sorted by (elementId, field) and capped at <see cref="WriteChangeLog.MaxChanges"/>.</param>
 /// <param name="TotalChanges">Total number of net value changes before capping.</param>
+/// <param name="InternalCreated">
+/// Internal elements (<see cref="InternalElementRules"/>) Revit created during the call. Never shown or counted; only the undo
+/// record keeps them, so that undo behaves as before the filter.
+/// </param>
 public sealed record WriteChangeSnapshot(
     IReadOnlyList<ElementRef> Created,
     IReadOnlyList<ElementRef> Modified,
     IReadOnlyList<DeletedElement> Deleted,
     IReadOnlyList<ValueChange> Changes,
-    int TotalChanges);
+    int TotalChanges,
+    IReadOnlyList<ElementRef>? InternalCreated = null);
 
 /// <summary>
 /// Pure accumulator of created/modified/deleted elements and before/after value changes for one write call
@@ -33,6 +38,9 @@ public sealed class WriteChangeLog
 
     private readonly Dictionary<long, ElementState> _elements = new();
     private readonly Dictionary<ChangeKey, ChangeEntry> _changes = new();
+    private readonly Dictionary<long, ElementRef> _internalCreated = new();
+    private readonly HashSet<long> _internalIds = new();
+    private readonly HashSet<long> _explicit = new();
     private readonly int _maxChanges;
 
     /// <summary>Initializes a new instance.</summary>
@@ -56,6 +64,12 @@ public sealed class WriteChangeLog
             throw new ArgumentNullException(nameof(element));
         }
 
+        MarkExplicit(element.Id);
+        RecordCreatedCore(element);
+    }
+
+    private void RecordCreatedCore(ElementRef element)
+    {
         if (!_elements.TryGetValue(element.Id, out ElementState existing))
         {
             _elements[element.Id] = new ElementState(ElementLifecycle.Created, element);
@@ -79,6 +93,12 @@ public sealed class WriteChangeLog
             throw new ArgumentNullException(nameof(element));
         }
 
+        MarkExplicit(element.Id);
+        RecordModifiedCore(element);
+    }
+
+    private void RecordModifiedCore(ElementRef element)
+    {
         if (!_elements.TryGetValue(element.Id, out ElementState existing))
         {
             _elements[element.Id] = new ElementState(ElementLifecycle.Modified, element);
@@ -135,17 +155,104 @@ public sealed class WriteChangeLog
 
         foreach (ElementRef element in added)
         {
-            RecordCreated(element);
+            RecordCreatedCore(element);
         }
 
         foreach (ElementRef element in modified)
         {
-            RecordModified(element);
+            RecordModifiedCore(element);
         }
 
         foreach (long id in deleted)
         {
             RecordDeleted(id);
+        }
+    }
+
+    /// <summary>
+    /// Applies one batch of Revit <c>DocumentChanged</c> additions, modifications and deletions, keeping the internal elements
+    /// (<see cref="InternalElementRules"/>) out of what is shown and counted. An internal element is dropped from the modified
+    /// and deleted lists and held apart when created; one that a handler recorded on purpose is a normal element.
+    /// </summary>
+    /// <param name="added">Elements added in the committed transaction.</param>
+    /// <param name="modified">Elements modified in the committed transaction.</param>
+    /// <param name="deleted">64-bit ids of elements deleted in the committed transaction.</param>
+    /// <param name="internalIds">Ids among <paramref name="added"/> and <paramref name="modified"/> that are internal data.</param>
+    public void ApplyDocumentChanges(
+        IEnumerable<ElementRef> added,
+        IEnumerable<ElementRef> modified,
+        IEnumerable<long> deleted,
+        ISet<long> internalIds)
+    {
+        if (added is null)
+        {
+            throw new ArgumentNullException(nameof(added));
+        }
+
+        if (modified is null)
+        {
+            throw new ArgumentNullException(nameof(modified));
+        }
+
+        if (deleted is null)
+        {
+            throw new ArgumentNullException(nameof(deleted));
+        }
+
+        if (internalIds is null)
+        {
+            throw new ArgumentNullException(nameof(internalIds));
+        }
+
+        foreach (ElementRef element in added)
+        {
+            if (internalIds.Contains(element.Id) && !_explicit.Contains(element.Id))
+            {
+                _ = _internalIds.Add(element.Id);
+                _internalCreated[element.Id] = element;
+            }
+            else
+            {
+                RecordCreatedCore(element);
+            }
+        }
+
+        foreach (ElementRef element in modified)
+        {
+            if (internalIds.Contains(element.Id) && !_explicit.Contains(element.Id))
+            {
+                _ = _internalIds.Add(element.Id);
+            }
+            else
+            {
+                RecordModifiedCore(element);
+            }
+        }
+
+        foreach (long id in deleted)
+        {
+            // A deleted element can no longer be read: it is internal when this call already saw it as internal.
+            if (_internalIds.Contains(id))
+            {
+                _ = _internalCreated.Remove(id);
+                continue;
+            }
+
+            RecordDeleted(id);
+        }
+    }
+
+    private void MarkExplicit(long id)
+    {
+        _ = _explicit.Add(id);
+        if (_internalIds.Remove(id))
+        {
+            // A handler named it after the change feed saw it: it is a normal element.
+            if (_internalCreated.TryGetValue(id, out ElementRef? created))
+            {
+                _ = _internalCreated.Remove(id);
+                RecordCreatedCore(created);
+            }
         }
     }
 
@@ -225,7 +332,10 @@ public sealed class WriteChangeLog
             ? orderedChanges.GetRange(0, _maxChanges)
             : orderedChanges;
 
-        return new WriteChangeSnapshot(created, modified, deleted, cappedChanges, totalChanges);
+        var internalCreated = new List<ElementRef>(_internalCreated.Values);
+        internalCreated.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+
+        return new WriteChangeSnapshot(created, modified, deleted, cappedChanges, totalChanges, internalCreated);
     }
 
     private void RemoveChangesForElement(long elementId)

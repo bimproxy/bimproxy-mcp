@@ -80,7 +80,7 @@ public sealed class ListExportSettingsHandler : RevitToolHandler<ListExportSetti
         bool nwc = OptionalFunctionalityUtils.IsNavisworksExporterAvailable();
 
         List<ExportFolderInfo> folders = Services.Settings.Current.EffectiveFiles.Folders
-            .Select(f => new ExportFolderInfo(f.Alias, f.Write))
+            .Select(f => new ExportFolderInfo(_text.Create(f.Alias, DataClass.Technical), f.Write))
             .ToList();
         return new ExportSettingsResult(
             ExportFormats.All,
@@ -137,7 +137,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         }
 
         var folders = new AllowedFolders(Services.Settings.Current.EffectiveFiles);
-        string target = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: true);
+        string target = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: true, toolCall.Egress);
 
         var problems = new List<ExportProblem>();
         string baseName = arguments.FileName ?? ExportNaming.Sanitize(document.Title, "export");
@@ -203,7 +203,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         {
             if (folders.ToRelative(file.FullPath) is { } relative)
             {
-                files.Add(new ExportedFile(relative.Alias, _text.Create(relative.RelativePath, DataClass.FilePath), file.SizeBytes));
+                files.Add(new ExportedFile(_text.Create(relative.Alias, DataClass.Technical), _text.Create(relative.RelativePath, DataClass.FilePath), file.SizeBytes));
             }
         }
 

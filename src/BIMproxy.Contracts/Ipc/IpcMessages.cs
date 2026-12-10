@@ -113,7 +113,24 @@ public sealed record HelloResult(int ProtocolVersion, string HostKind, string Ho
 /// Optional and backward compatible: true when the server issues the call itself (a check the user never asked for).
 /// The add-in keeps it in the audit journal but never shows it. Absent means false; no protocol version change.
 /// </param>
-public sealed record ToolCallParams(string Tool, JsonElement Arguments, string CallId, string? ClientName, bool Internal = false);
+/// <param name="ChainId">
+/// Optional and backward compatible: identifier of the <c>read_chain</c> call this inner call belongs to (ADR 0030), kept in
+/// the audit journal. Absent for every other call; no protocol version change.
+/// </param>
+/// <param name="ChainStep">Optional: 1-based step of the chain this inner call runs; set with <paramref name="ChainId"/>.</param>
+/// <param name="ChainDefinition">
+/// Optional: the chain definition as the AI sent it (steps and return clause, never results), JSON; sent with the first
+/// inner call of a chain only, so the journal holds it once.
+/// </param>
+public sealed record ToolCallParams(
+    string Tool,
+    JsonElement Arguments,
+    string CallId,
+    string? ClientName,
+    bool Internal = false,
+    string? ChainId = null,
+    int? ChainStep = null,
+    string? ChainDefinition = null);
 
 /// <summary>Result of <see cref="IpcProtocol.ToolsCallMethod"/>: the exact MCP content returned to the AI.</summary>
 /// <param name="Content">Content blocks, passed through unchanged by the server.</param>

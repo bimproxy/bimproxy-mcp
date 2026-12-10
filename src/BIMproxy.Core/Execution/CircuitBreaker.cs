@@ -449,6 +449,22 @@ public sealed class CircuitBreaker
     }
 
     /// <summary>
+    /// Refuses while the circuit is open, without counting anything: for the inner calls of <c>read_chain</c>, where the
+    /// <c>read_chain</c> call itself was counted once by <see cref="EvaluateBeforeCall"/> (ADR 0030).
+    /// </summary>
+    /// <returns>The decision: allowed, or refused with the active trip.</returns>
+    public CircuitBreakerDecision CheckOpen()
+    {
+        DateTimeOffset now = _utcNow();
+        lock (_gate)
+        {
+            return IsOpenUnlocked(now) && _openUntilUtc is { } openUntil && _currentTrip is not null
+                ? CircuitBreakerDecision.Refused(_currentTrip, openUntil - now, justTripped: false)
+                : CircuitBreakerDecision.Allowed;
+        }
+    }
+
+    /// <summary>
     /// Records the outcome of an executed tool call. A success resets the consecutive failure counter for
     /// <paramref name="tool"/>; reaching the configured failure limit opens the circuit and returns the trip event.
     /// </summary>

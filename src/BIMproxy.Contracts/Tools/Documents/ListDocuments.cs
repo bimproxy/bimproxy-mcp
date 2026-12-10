@@ -22,10 +22,11 @@ public sealed record ListDocumentsRequest
 {
     /// <summary>Gets a value indicating whether documents of loaded Revit links are listed too.</summary>
     [Description("Also list documents of loaded Revit links (read-only, not targetable). Default false.")]
+    [DescribeOnly]
     public bool IncludeLinked { get; init; }
 
     /// <summary>Gets the maximum number of items to return.</summary>
-    [Description("Page size, 1-500 (default 100).")]
+    [Description("Page size (default 100).")]
     [ValueRange(1, 500)]
     public int? Limit { get; init; }
 

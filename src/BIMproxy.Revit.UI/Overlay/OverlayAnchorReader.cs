@@ -4,6 +4,7 @@
 using System;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
+using BIMproxy.Core.Documents;
 using BIMproxy.Core.Presentation;
 
 namespace BIMproxy.Revit.UI.Overlay;
@@ -84,6 +85,12 @@ public sealed class OverlayAnchorReader : IExternalEventHandler, IDisposable
     /// <summary>Gets when the oldest reading request still waiting for Revit was made, or null when none is pending.</summary>
     public DateTimeOffset? PendingSince { get; private set; }
 
+    /// <summary>Gets the id of the active document as of the last reading, or null when no document is open.</summary>
+    public string? ActiveDocumentId { get; private set; }
+
+    /// <summary>Gets a value indicating whether the active document is workshared, as of the last reading.</summary>
+    public bool ActiveDocumentIsWorkshared { get; private set; }
+
     /// <summary>Asks Revit for a new reading as soon as it is idle.</summary>
     public void Request()
     {
@@ -107,6 +114,7 @@ public sealed class OverlayAnchorReader : IExternalEventHandler, IDisposable
         }
 
         Latest = Read(app);
+        ReadActiveDocument(app);
         LatestReadAt = DateTimeOffset.UtcNow;
         PendingSince = null;
         Updated?.Invoke(this, EventArgs.Empty);
@@ -157,6 +165,32 @@ public sealed class OverlayAnchorReader : IExternalEventHandler, IDisposable
             return Latest;
         }
     }
+
+    // The active document, on the Revit main thread (this runs in an ExternalEvent): its id is what the pending set is keyed by.
+#pragma warning disable CA1031 // Cosmetic: any Revit failure leaves the previous reading.
+    private void ReadActiveDocument(UIApplication app)
+    {
+        try
+        {
+            // UIApplication.ActiveUIDocument, UIDocument.Document: since Revit 2011 or earlier.
+            Document? document = app.ActiveUIDocument?.Document;
+            if (document is null || document.IsLinked)
+            {
+                ActiveDocumentId = null;
+                ActiveDocumentIsWorkshared = false;
+                return;
+            }
+
+            // Document.CreationGUID: since Revit 2016. PathName, Title, IsWorkshared: since Revit 2008 or earlier.
+            ActiveDocumentId = DocumentIds.Compute(document.CreationGUID, document.PathName, document.Title);
+            ActiveDocumentIsWorkshared = document.IsWorkshared;
+        }
+        catch (Exception)
+        {
+            // Keep the previous reading.
+        }
+    }
+#pragma warning restore CA1031
 
     private static Rectangle? ReadActiveViewRectangle(UIApplication app)
     {

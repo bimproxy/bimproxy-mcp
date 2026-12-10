@@ -332,6 +332,9 @@ public sealed partial class ToolDispatcher
             DurationMs = clock.ElapsedMilliseconds,
             PrivacyLevel = outcome?.PrivacyLevel ?? ErrorFilter().LevelName,
             ProjectKey = outcome?.ProjectKey ?? _active.Current,
+            ChainId = string.IsNullOrEmpty(call.ChainId) ? null : call.ChainId,
+            ChainStep = string.IsNullOrEmpty(call.ChainId) ? null : call.ChainStep,
+            ChainDefinitionJson = string.IsNullOrEmpty(call.ChainId) || string.IsNullOrEmpty(call.ChainDefinition) ? null : call.ChainDefinition,
         });
 
         ActivityState state = errorCode switch

@@ -13,7 +13,7 @@ namespace BIMproxy.Contracts.Tools.Elements;
 public sealed record GetParametersRequest : PagedDocumentRequest
 {
     /// <summary>Gets the 64-bit ElementId of the element to inspect.</summary>
-    [Description("ElementId of the element. Required.")]
+    [Description("ElementId of the element.")]
     public required long Id { get; init; }
 
     /// <summary>Gets an optional list of parameter identifiers or display names to read.</summary>
@@ -22,6 +22,7 @@ public sealed record GetParametersRequest : PagedDocumentRequest
 
     /// <summary>Gets a value indicating whether to also include parameters from the element's type.</summary>
     [Description("Also read the type's parameters ('isInstance': false). Default false.")]
+    [DescribeOnly]
     public bool IncludeType { get; init; }
 }
 
@@ -51,7 +52,7 @@ public static class GetParametersTool
             new("document.title", DataClass.FilePath),
             new("data.items[].parameter.name", DataClass.Technical),
             new("data.items[].value", DataClass.FreeText),
-            new("data.items[].displayValue", DataClass.Technical),
+            new("data.items[].displayValue", DataClass.FreeText),
         ],
         typicalResponseSize: "about 180 bytes per parameter");
 }

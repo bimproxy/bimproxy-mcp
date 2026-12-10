@@ -241,8 +241,8 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass both 'start' and 'end'.", "Points are in project coordinates, metres.");
             }
 
-            start = StructureSupport.ToInternal(document, request.Start, level.Elevation);
-            end = StructureSupport.ToInternal(document, request.End, level.Elevation);
+            start = StructureSupport.ToInternal(document, request.Start.X, request.Start.Y, level.Elevation);
+            end = StructureSupport.ToInternal(document, request.End.X, request.End.Y, level.Elevation);
         }
         else
         {
@@ -381,7 +381,7 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
         }
 
         double rotation = StructureSupport.Rotation(request.RotationDegrees);
-        XYZ point = StructureSupport.ToInternal(document, request.Point, level.Elevation);
+        XYZ point = StructureSupport.ToInternal(document, request.Point.X, request.Point.Y, level.Elevation);
 
         if (request.Face is not null && request.HostId is null)
         {

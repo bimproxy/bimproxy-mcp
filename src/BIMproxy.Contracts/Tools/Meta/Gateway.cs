@@ -17,6 +17,10 @@ public sealed record DescribeToolRequest
     /// <summary>Gets the names of several tools to describe in one call.</summary>
     [Description("Names of 1 to 10 tools to describe in one call (for example ['create_view', 'create_section']). The result 'data' is then an array of per-tool objects. Give either 'tool' or 'tools', not both.")]
     public IReadOnlyList<string>? Tools { get; init; }
+
+    /// <summary>Gets a value indicating whether the JSON schema of the response 'data' is added.</summary>
+    [Description("Also return 'outputSchema', the JSON schema of the tool's response 'data' (to write read_chain paths). Default false.")]
+    public bool OutputSchema { get; init; }
 }
 
 /// <summary>Result of <c>describe_tool</c>.</summary>
@@ -28,6 +32,7 @@ public sealed record DescribeToolRequest
 /// <param name="Description">Full description of the tool.</param>
 /// <param name="InputSchema">JSON schema of the tool arguments.</param>
 /// <param name="CallWith">How to call the tool: <c>direct</c>, <c>run_tool</c> or <c>run_write_tool</c>.</param>
+/// <param name="OutputSchema">JSON schema of the response <c>data</c>, only when asked with <c>outputSchema: true</c>.</param>
 [Description("Full description and input schema of one tool, and how to call it.")]
 public sealed record DescribeToolResult(
     string Name,
@@ -37,7 +42,8 @@ public sealed record DescribeToolResult(
     ToolAnnotations Annotations,
     string Description,
     JsonElement InputSchema,
-    string CallWith);
+    string CallWith,
+    JsonElement? OutputSchema = null);
 
 /// <summary>Arguments of <c>run_tool</c> and <c>run_write_tool</c>.</summary>
 public sealed record RunToolRequest
@@ -77,7 +83,7 @@ public static class GatewayTools
             "Returns the full description and input schema of any BIMproxy tool, with 'callWith': 'direct', 'run_tool' " +
             "(optional reads) or 'run_write_tool' (writes, exports and tools that change the user's view). Call it " +
             "before the first use of an optional tool. Pass every tool you plan to use in one call: 'tools' takes up to 10 names " +
-            "and 'data' is then an array; 'tool' takes one name.",
+            "and 'data' is then an array; 'tool' takes one name. 'outputSchema': true adds the schema of the response 'data'.",
         requestType: typeof(DescribeToolRequest),
         resultType: typeof(DescribeToolResult),
         modelFields: [],

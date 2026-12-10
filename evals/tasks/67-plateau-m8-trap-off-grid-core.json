@@ -1,0 +1,79 @@
+{
+  "id": "67-plateau-m8-trap-off-grid-core",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L2, dessine une cloison de type « PM Partition A » le long de la file 3, depuis la façade ouest jusqu'au mur du noyau.",
+  "checks": [
+    {
+      "description": "One PM Partition A wall more on level PM L2",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "PM Partition A",
+        "boundingBox": {
+          "max": [
+            45,
+            30,
+            7.1
+          ],
+          "mode": "inside",
+          "min": [
+            -5,
+            -5,
+            3.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One wall on grid 3 reaching the core wall: length between the face and the axis of the core wall (facts, 1 cm)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "parameterFilters": [
+          {
+            "value": 19.8515,
+            "op": "ge",
+            "parameter": "CURVE_ELEM_LENGTH"
+          },
+          {
+            "value": 20.01,
+            "op": "le",
+            "parameter": "CURVE_ELEM_LENGTH"
+          }
+        ],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "max": [
+            20.3,
+            11.6,
+            7.1
+          ],
+          "mode": "inside",
+          "min": [
+            -0.3,
+            11.2,
+            3.4
+          ]
+        },
+        "fields": [],
+        "typeName": "PM Partition A"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    }
+  ]
+}

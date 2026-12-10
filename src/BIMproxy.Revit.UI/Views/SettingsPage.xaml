@@ -1,0 +1,312 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             xmlns:local="clr-namespace:BIMproxy.Revit.UI.Views"
+             Background="{DynamicResource Bn.Bg}"
+             Focusable="False"
+             KeyDown="OnPageKeyDown">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+  </UserControl.Resources>
+
+  <Grid>
+    <!-- Main list: grouped rows, one line each (docs/ui-design.md §4) -->
+    <ScrollViewer x:Name="MainScroll"
+                  VerticalScrollBarVisibility="Auto"
+                  Focusable="False"
+                  Visibility="{Binding IsSettingsMain, Converter={StaticResource BoolToVis}}">
+      <StackPanel Margin="{StaticResource Bn.Padding.Page}"
+                  Width="{StaticResource Bn.Width.Content}"
+                  HorizontalAlignment="Left">
+        <TextBlock Text="{Binding SettingsTitle}"
+                   Style="{StaticResource Bn.Text.PageTitle}"
+                   controls:Heading.Level="1" />
+
+        <!-- Privacy: the level of anonymization, three choices with what each one does -->
+        <local:PrivacySettingsSection x:Name="PrivacyGroup" />
+
+        <!-- Approval (off by default) and the row that opens the safety limits -->
+        <controls:SettingsGroup x:Name="ApprovalGroup"
+                                Header="{Binding SettingsApprovalSection}"
+                                Footer="{Binding SettingsApprovalEnabledDescription}">
+          <StackPanel>
+            <controls:SettingRow Label="{Binding SettingsApprovalEnabledLabel}" ShowSeparator="False">
+              <ToggleButton Style="{StaticResource Bn.Switch}"
+                            IsChecked="{Binding ApprovalModeEnabled, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding SettingsApprovalEnabledLabel}"
+                            AutomationProperties.HelpText="{Binding SettingsApprovalEnabledDescription}" />
+            </controls:SettingRow>
+            <StackPanel Visibility="{Binding ApprovalModeEnabled, Converter={StaticResource BoolToVis}}">
+              <controls:SettingRow Label="{Binding SettingsApprovalWriteLabel}"
+                                   ToolTip="{Binding SettingsApprovalWriteDescription}">
+                <ToggleButton Style="{StaticResource Bn.Switch}"
+                              IsChecked="{Binding ApprovalModeWrite, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding SettingsApprovalWriteLabel}"
+                              AutomationProperties.HelpText="{Binding SettingsApprovalWriteDescription}" />
+              </controls:SettingRow>
+              <controls:SettingRow Label="{Binding SettingsApprovalDestructiveLabel}"
+                                   Description="{Binding SettingsApprovalDestructiveDescription}">
+                <ToggleButton Style="{StaticResource Bn.Switch}"
+                              IsChecked="{Binding ApprovalModeDestructive, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding SettingsApprovalDestructiveLabel}"
+                              AutomationProperties.HelpText="{Binding SettingsApprovalDestructiveDescription}" />
+              </controls:SettingRow>
+              <controls:SettingRow Label="{Binding SettingsApprovalScriptLabel}"
+                                   Description="{Binding SettingsApprovalScriptDescription}">
+                <ToggleButton Style="{StaticResource Bn.Switch}"
+                              IsChecked="{Binding ApprovalModeScript, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding SettingsApprovalScriptLabel}"
+                              AutomationProperties.HelpText="{Binding SettingsApprovalScriptDescription}" />
+              </controls:SettingRow>
+            </StackPanel>
+            <controls:NavRow x:Name="SafetyLimitsRow"
+                             Label="{Binding SettingsSafetyLimitsTitle}"
+                             Value="{Binding SettingsSafetyLimitsSummary}"
+                             Command="{Binding OpenSafetyLimitsCommand}" />
+          </StackPanel>
+        </controls:SettingsGroup>
+
+        <!-- Folders the AI tools may read family files from or write exports to -->
+        <controls:SettingsGroup Header="{Binding SettingsFoldersSection}"
+                                Footer="{Binding SettingsFoldersDescription}">
+          <StackPanel>
+            <TextBlock Text="{Binding SettingsFoldersEmpty}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       Margin="{StaticResource Bn.Padding.Row}"
+                       Visibility="{Binding HasNoFolders, Converter={StaticResource BoolToVis}}" />
+            <ItemsControl ItemsSource="{Binding Folders}" Focusable="False" AlternationCount="100000">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel>
+                    <Border x:Name="Sep"
+                            Height="1"
+                            Background="{DynamicResource Bn.Border}"
+                            Margin="{StaticResource Bn.Margin.RowSeparatorText}" />
+                    <Border MinHeight="{StaticResource Bn.Height.GroupedRowTwoLine}"
+                            Padding="{StaticResource Bn.Padding.Row}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right16}">
+                          <TextBlock Text="{Binding Alias}" Style="{StaticResource Bn.Text.Body}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Path}"
+                                     Style="{StaticResource Bn.Text.Secondary}"
+                                     TextTrimming="CharacterEllipsis"
+                                     ToolTip="{Binding Path}"
+                                     Margin="{StaticResource Bn.Margin.Top2}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding DataContext.SettingsFolderWriteShort, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                   Style="{StaticResource Bn.Text.Secondary}"
+                                   VerticalAlignment="Center"
+                                   Margin="{StaticResource Bn.Margin.Right8}" />
+                        <ToggleButton Grid.Column="2"
+                                      Style="{StaticResource Bn.Switch}"
+                                      VerticalAlignment="Center"
+                                      Margin="{StaticResource Bn.Margin.Right8}"
+                                      IsChecked="{Binding Write, Mode=OneWay}"
+                                      Command="{Binding ToggleWriteCommand}"
+                                      AutomationProperties.Name="{Binding WriteAutomationName}" />
+                        <Button Grid.Column="3"
+                                Style="{StaticResource Bn.Button.Icon}"
+                                VerticalAlignment="Center"
+                                Command="{Binding RemoveCommand}"
+                                ToolTip="{Binding RemoveAutomationName}"
+                                AutomationProperties.Name="{Binding RemoveAutomationName}">
+                          <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
+                                               Height="{StaticResource Bn.Size.Icon16}"
+                                               IconKey="Icon.Cross"
+                                               Tone="Neutral" />
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Path=(ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
+                      <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <controls:NavRow Label="{Binding SettingsFolderAddLabel}"
+                             IsAction="True"
+                             ShowChevron="False"
+                             Command="{Binding AddFolderCommand}" />
+          </StackPanel>
+        </controls:SettingsGroup>
+        <TextBlock Text="{Binding FoldersValidationError}"
+                   Style="{StaticResource Bn.Text.Secondary}"
+                   Foreground="{DynamicResource Bn.Err}"
+                   TextWrapping="Wrap"
+                   Margin="{StaticResource Bn.Margin.GroupFooter}"
+                   AutomationProperties.LiveSetting="Polite"
+                   Visibility="{Binding HasFoldersValidationError, Converter={StaticResource BoolToVis}}" />
+
+        <!-- Display -->
+        <controls:SettingsGroup Header="{Binding SettingsDisplaySection}">
+          <controls:SettingRow Label="{Binding SettingsLiveViewLabel}"
+                               ShowSeparator="False"
+                               ToolTip="{Binding SettingsLiveViewDescription}">
+            <ToggleButton Style="{StaticResource Bn.Switch}"
+                          IsChecked="{Binding LiveViewEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsLiveViewLabel}"
+                          AutomationProperties.HelpText="{Binding SettingsLiveViewDescription}" />
+          </controls:SettingRow>
+        </controls:SettingsGroup>
+
+        <!-- Updates (ADR 0029): off unless the user turns it on; the explanation under the group says what is sent -->
+        <controls:SettingsGroup Header="{Binding SettingsUpdatesSection}"
+                                Footer="{Binding SettingsUpdatesFooter}">
+          <StackPanel>
+            <controls:SettingRow x:Name="UpdateNoticeRow"
+                                 Label="{Binding SettingsUpdatesLabel}"
+                                 Description="{Binding SettingsUpdatesLockedLine}"
+                                 IsLocked="{Binding IsUpdateNoticeLocked}"
+                                 ShowSeparator="False">
+              <ToggleButton Style="{StaticResource Bn.Switch}"
+                            IsEnabled="{Binding CanChangeUpdateNotice}"
+                            IsChecked="{Binding UpdateNoticeEnabled, Mode=TwoWay}"
+                            ToolTip="{Binding SettingsUpdatesLockedLine}"
+                            ToolTipService.ShowOnDisabled="True"
+                            ToolTipService.IsEnabled="{Binding IsUpdateNoticeLocked}"
+                            AutomationProperties.Name="{Binding SettingsUpdatesLabel}"
+                            AutomationProperties.HelpText="{Binding SettingsUpdatesLockedLine}" />
+            </controls:SettingRow>
+            <controls:SettingRow Label="{Binding UpdateStatusText}">
+              <Button Style="{StaticResource Bn.Button.Link}"
+                      Content="{Binding UpdateActionLabel}"
+                      Command="{Binding UpdateActionCommand}"
+                      Visibility="{Binding HasUpdateAction, Converter={StaticResource BoolToVis}}"
+                      AutomationProperties.Name="{Binding UpdateActionLabel}" />
+            </controls:SettingRow>
+          </StackPanel>
+        </controls:SettingsGroup>
+
+        <!-- Expert mode (ADR 0027): one row that shows the script mode in force and opens its own page -->
+        <controls:SettingsGroup Margin="{StaticResource Bn.Margin.Top24}">
+          <controls:NavRow x:Name="ExpertRow"
+                           Label="{Binding SettingsExpertSection}"
+                           Value="{Binding SettingsExpertRowValue}"
+                           ValueTone="{Binding SettingsExpertRowTone}"
+                           ShowSeparator="False"
+                           Command="{Binding OpenExpertCommand}" />
+        </controls:SettingsGroup>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Sub-page: safety limits (thresholds, safety stop for loops) -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  Focusable="False"
+                  Visibility="{Binding IsSettingsSafetyLimits, Converter={StaticResource BoolToVis}}">
+      <StackPanel Margin="{StaticResource Bn.Padding.Page}"
+                  Width="{StaticResource Bn.Width.Content}"
+                  HorizontalAlignment="Left">
+        <Button x:Name="SafetyBack"
+                Style="{StaticResource Bn.Button.Back}"
+                Content="{Binding NavSettings}"
+                Command="{Binding SettingsBackCommand}"
+                AutomationProperties.Name="{Binding SettingsBackAutomation}" />
+        <TextBlock Text="{Binding SettingsSafetyLimitsTitle}"
+                   Style="{StaticResource Bn.Text.PageTitle}"
+                   Margin="{StaticResource Bn.Margin.Top8}"
+                   controls:Heading.Level="1" />
+
+        <controls:SettingsGroup Header="{Binding SettingsThresholdsSection}"
+                                Footer="{Binding SettingsThresholdsFooter}">
+          <StackPanel>
+            <controls:SettingRow Label="{Binding SettingsMaxDeleteLabel}"
+                                 ShowSeparator="False"
+                                 ToolTip="{Binding SettingsMaxDeleteDescription}">
+              <TextBox Style="{StaticResource Bn.NumberInput}"
+                       Text="{Binding MaxDeleteThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                       controls:NumberField.IsInvalid="{Binding HasThresholdsValidationError}"
+                       AutomationProperties.Name="{Binding SettingsMaxDeleteLabel}"
+                       AutomationProperties.HelpText="{Binding SettingsMaxDeleteDescription}" />
+            </controls:SettingRow>
+            <controls:SettingRow Label="{Binding SettingsMaxModifyLabel}"
+                                 ToolTip="{Binding SettingsMaxModifyDescription}">
+              <TextBox Style="{StaticResource Bn.NumberInput}"
+                       Text="{Binding MaxModifyThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                       controls:NumberField.IsInvalid="{Binding HasThresholdsValidationError}"
+                       AutomationProperties.Name="{Binding SettingsMaxModifyLabel}"
+                       AutomationProperties.HelpText="{Binding SettingsMaxModifyDescription}" />
+            </controls:SettingRow>
+          </StackPanel>
+        </controls:SettingsGroup>
+        <TextBlock Text="{Binding ThresholdsValidationError}"
+                   Style="{StaticResource Bn.Text.Secondary}"
+                   Foreground="{DynamicResource Bn.Err}"
+                   TextWrapping="Wrap"
+                   Margin="{StaticResource Bn.Margin.GroupFooter}"
+                   AutomationProperties.LiveSetting="Polite"
+                   Visibility="{Binding HasThresholdsValidationError, Converter={StaticResource BoolToVis}}" />
+
+        <controls:SettingsGroup Header="{Binding SettingsCircuitBreakerSection}"
+                                Footer="{Binding SettingsCircuitBreakerFooter}">
+          <StackPanel>
+            <controls:SettingRow Label="{Binding SettingsCircuitIdenticalLabel}"
+                                 ShowSeparator="False"
+                                 ToolTip="{Binding SettingsCircuitIdenticalDescription}">
+              <TextBox Style="{StaticResource Bn.NumberInput}"
+                       Text="{Binding CircuitMaxIdenticalText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                       controls:NumberField.IsInvalid="{Binding HasCircuitBreakerValidationError}"
+                       AutomationProperties.Name="{Binding SettingsCircuitIdenticalLabel}"
+                       AutomationProperties.HelpText="{Binding SettingsCircuitIdenticalDescription}" />
+            </controls:SettingRow>
+            <controls:SettingRow Label="{Binding SettingsCircuitFailuresLabel}"
+                                 ToolTip="{Binding SettingsCircuitFailuresDescription}">
+              <TextBox Style="{StaticResource Bn.NumberInput}"
+                       Text="{Binding CircuitMaxFailuresText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                       controls:NumberField.IsInvalid="{Binding HasCircuitBreakerValidationError}"
+                       AutomationProperties.Name="{Binding SettingsCircuitFailuresLabel}"
+                       AutomationProperties.HelpText="{Binding SettingsCircuitFailuresDescription}" />
+            </controls:SettingRow>
+            <controls:SettingRow Label="{Binding SettingsCircuitRateLabel}"
+                                 ToolTip="{Binding SettingsCircuitRateDescription}">
+              <TextBox Style="{StaticResource Bn.NumberInput}"
+                       Text="{Binding CircuitMaxCallsPerMinuteText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                       controls:NumberField.IsInvalid="{Binding HasCircuitBreakerValidationError}"
+                       AutomationProperties.Name="{Binding SettingsCircuitRateLabel}"
+                       AutomationProperties.HelpText="{Binding SettingsCircuitRateDescription}" />
+            </controls:SettingRow>
+          </StackPanel>
+        </controls:SettingsGroup>
+        <TextBlock Text="{Binding CircuitBreakerValidationError}"
+                   Style="{StaticResource Bn.Text.Secondary}"
+                   Foreground="{DynamicResource Bn.Err}"
+                   TextWrapping="Wrap"
+                   Margin="{StaticResource Bn.Margin.GroupFooter}"
+                   AutomationProperties.LiveSetting="Polite"
+                   Visibility="{Binding HasCircuitBreakerValidationError, Converter={StaticResource BoolToVis}}" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Sub-page: expert mode (ADR 0027), off by default -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  Focusable="False"
+                  Visibility="{Binding IsSettingsExpert, Converter={StaticResource BoolToVis}}">
+      <StackPanel Margin="{StaticResource Bn.Padding.Page}"
+                  Width="{StaticResource Bn.Width.Content}"
+                  HorizontalAlignment="Left">
+        <Button x:Name="ExpertBack"
+                Style="{StaticResource Bn.Button.Back}"
+                Content="{Binding NavSettings}"
+                Command="{Binding SettingsBackCommand}"
+                AutomationProperties.Name="{Binding SettingsBackAutomation}" />
+        <TextBlock Text="{Binding SettingsExpertSection}"
+                   Style="{StaticResource Bn.Text.PageTitle}"
+                   Margin="{StaticResource Bn.Margin.Top8}"
+                   controls:Heading.Level="1" />
+        <local:ExpertSettingsSection />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

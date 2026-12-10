@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "bimproxy.rules.schema.json",
   "title": "BIMproxy project rules",
-  "description": "Optional project rules read by BIMproxy (ADR 0023). Version 1.",
+  "description": "Optional project rules read by BIMproxy (ADR 0023, ADR 0034). Versions 1 and 2; version 2 adds the practice charter (allowedTypes, allowedViewTemplates).",
   "type": "object",
   "additionalProperties": false,
   "required": ["version"],
   "properties": {
     "$schema": { "type": "string" },
-    "version": { "const": 1 },
+    "version": { "enum": [1, 2], "description": "2 is needed for allowedTypes and allowedViewTemplates." },
     "naming": {
       "type": "array",
       "items": {
@@ -37,6 +37,32 @@
         }
       }
     },
-    "guidance": { "type": "string", "maxLength": 4000 }
+    "guidance": { "type": "string", "maxLength": 4000 },
+    "allowedTypes": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "Version 2. The types a category allows. A category with no entry is not restricted.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category"],
+        "anyOf": [{ "required": ["names"] }, { "required": ["pattern"] }],
+        "properties": {
+          "category": { "type": "string", "description": "Built-in id (OST_Walls) or name." },
+          "names": { "type": "array", "maxItems": 200, "items": { "type": "string", "minLength": 1, "maxLength": 256 }, "description": "Type names allowed (case-insensitive)." },
+          "pattern": { "type": "string", "minLength": 1, "maxLength": 512, "description": "Regular expression the whole type name may match instead (.NET syntax)." }
+        }
+      }
+    },
+    "allowedViewTemplates": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Version 2. The view templates the practice allows.",
+      "anyOf": [{ "required": ["names"] }, { "required": ["pattern"] }],
+      "properties": {
+        "names": { "type": "array", "maxItems": 200, "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
+        "pattern": { "type": "string", "minLength": 1, "maxLength": 512 }
+      }
+    }
   }
 }

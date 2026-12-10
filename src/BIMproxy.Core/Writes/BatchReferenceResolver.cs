@@ -14,6 +14,7 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Core.References;
 
 namespace BIMproxy.Core.Writes;
 
@@ -515,82 +516,8 @@ public static class BatchReferenceResolver
                 ("reference", rawReference));
         }
 
-        List<PathSegment> segments = ParsePathSegments(currentStep, toolName, rawReference, rawPath);
+        List<ReferenceSegment> segments = ReferencePath.Parse(rawReference, rawPath, allowWildcard: false, Errors(currentStep, toolName));
         return new ParsedReference(rawReference, targetStep, segments);
-    }
-
-    private static List<PathSegment> ParsePathSegments(
-        int currentStep,
-        string toolName,
-        string rawReference,
-        string rawPath)
-    {
-        var segments = new List<PathSegment>();
-        int pos = 0;
-        while (pos < rawPath.Length)
-        {
-            char c = rawPath[pos];
-            if (c == '.')
-            {
-                pos++;
-                int start = pos;
-                while (pos < rawPath.Length && rawPath[pos] != '.' && rawPath[pos] != '[')
-                {
-                    pos++;
-                }
-
-                string name = rawPath.Substring(start, pos - start);
-                if (name.Length == 0)
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(CultureInfo.InvariantCulture, "Empty property name in reference '{0}'.", rawReference),
-                        "Use '$<step>.<path>' such as '$1.created[0].id'.",
-                        ("reference", rawReference));
-                }
-
-                segments.Add(PathSegment.ForProperty(name));
-            }
-            else if (c == '[')
-            {
-                int close = rawPath.IndexOf(']', pos + 1);
-                if (close < 0)
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(CultureInfo.InvariantCulture, "Unclosed array index in reference '{0}'.", rawReference),
-                        "Use non-negative integer array indices such as '$1.created[0].id'.",
-                        ("reference", rawReference));
-                }
-
-                string indexText = rawPath.Substring(pos + 1, close - pos - 1);
-                if (!int.TryParse(indexText, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(CultureInfo.InvariantCulture, "Invalid array index '{0}' in reference '{1}'.", indexText, rawReference),
-                        "Use a non-negative integer array index such as '[0]'.",
-                        ("reference", rawReference));
-                }
-
-                segments.Add(PathSegment.ForIndex(index));
-                pos = close + 1;
-            }
-            else
-            {
-                throw StepInvalidArguments(
-                    currentStep,
-                    toolName,
-                    string.Format(CultureInfo.InvariantCulture, "Unexpected character in reference '{0}'.", rawReference),
-                    "Use '$<step>.<path>' such as '$1.created[0].id'.",
-                    ("reference", rawReference));
-            }
-        }
-
-        return segments;
     }
 
     private static JsonElement EvaluatePath(
@@ -599,97 +526,19 @@ public static class BatchReferenceResolver
         ParsedReference reference,
         IReadOnlyList<JsonElement> priorStepResults)
     {
-        int zeroBasedStep = reference.TargetStep - 1;
-        if (zeroBasedStep < 0 || zeroBasedStep >= priorStepResults.Count)
-        {
-            throw StepInvalidArguments(
-                currentStep,
-                toolName,
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Reference '{0}' could not be resolved because step {1} has no available result.",
-                    reference.RawReference,
-                    reference.TargetStep),
-                "Reference only earlier steps that have already produced a result.",
-                ("reference", reference.RawReference));
-        }
-
-        JsonElement current = priorStepResults[zeroBasedStep];
-        foreach (PathSegment segment in reference.Segments)
-        {
-            if (segment.IsIndex)
-            {
-                if (current.ValueKind != JsonValueKind.Array)
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Reference '{0}' failed: cannot apply array index [{1}] to a JSON {2}.",
-                            reference.RawReference,
-                            segment.Index,
-                            current.ValueKind),
-                        "Inspect the earlier step's result shape (for example '$1.created[0].id' or '$2.data.walls[0].element.id').",
-                        ("reference", reference.RawReference));
-                }
-
-                int length = current.GetArrayLength();
-                if (segment.Index < 0 || segment.Index >= length)
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Reference '{0}' failed: array index [{1}] is out of range (length {2}).",
-                            reference.RawReference,
-                            segment.Index,
-                            length),
-                        "Check how many items the earlier step creates or returns before indexing them.",
-                        ("reference", reference.RawReference));
-                }
-
-                current = current[segment.Index];
-            }
-            else
-            {
-                if (current.ValueKind != JsonValueKind.Object)
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Reference '{0}' failed: cannot access property '{1}' on a JSON {2}.",
-                            reference.RawReference,
-                            segment.PropertyName,
-                            current.ValueKind),
-                        "Check the path into the earlier step's WriteResult (for example '$1.created[0].id' or '$1.data.level.element.id').",
-                        ("reference", reference.RawReference));
-                }
-
-                if (!current.TryGetProperty(segment.PropertyName!, out JsonElement next))
-                {
-                    throw StepInvalidArguments(
-                        currentStep,
-                        toolName,
-                        string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Reference '{0}' failed: property '{1}' does not exist on step {2} result.",
-                            reference.RawReference,
-                            segment.PropertyName,
-                            reference.TargetStep),
-                        "Use fields of the earlier step's WriteResult: created, modified, deleted, summary, or data.<toolField>.",
-                        ("reference", reference.RawReference));
-                }
-
-                current = next;
-            }
-        }
-
-        return current;
+        ReferenceErrors errors = Errors(currentStep, toolName);
+        JsonElement root = ReferencePath.StepRoot(reference.RawReference, reference.TargetStep, priorStepResults, errors);
+        return ReferencePath.EvaluateSingle(reference.RawReference, reference.TargetStep, reference.Segments, root, errors);
     }
+
+    private static ReferenceErrors Errors(int currentStep, string toolName) => new(
+        (reason, hint, rawReference) => StepInvalidArguments(currentStep, toolName, reason, hint, ("reference", rawReference)),
+        Syntax: "Use '$<step>.<path>' such as '$1.created[0].id'.",
+        IndexSyntax: "Use non-negative integer array indices such as '$1.created[0].id'.",
+        IndexValue: "Use a non-negative integer array index such as '[0]'.",
+        ArrayShape: "Inspect the earlier step's result shape (for example '$1.created[0].id' or '$2.data.walls[0].element.id').",
+        PropertyShape: "Check the path into the earlier step's WriteResult (for example '$1.created[0].id' or '$1.data.level.element.id').",
+        MissingProperty: "Use fields of the earlier step's WriteResult: created, modified, deleted, summary, or data.<toolField>.");
 
     private static string FormatForStringInterpolation(int currentStep, string toolName, string rawReference, JsonElement value) =>
         value.ValueKind switch
@@ -740,25 +589,5 @@ public static class BatchReferenceResolver
             ErrorDetails.Technical(details.ToArray()));
     }
 
-    private readonly struct PathSegment
-    {
-        private PathSegment(string? propertyName, int index, bool isIndex)
-        {
-            PropertyName = propertyName;
-            Index = index;
-            IsIndex = isIndex;
-        }
-
-        public string? PropertyName { get; }
-
-        public int Index { get; }
-
-        public bool IsIndex { get; }
-
-        public static PathSegment ForProperty(string name) => new(name, -1, isIndex: false);
-
-        public static PathSegment ForIndex(int index) => new(null, index, isIndex: true);
-    }
-
-    private sealed record ParsedReference(string RawReference, int TargetStep, IReadOnlyList<PathSegment> Segments);
+    private sealed record ParsedReference(string RawReference, int TargetStep, IReadOnlyList<ReferenceSegment> Segments);
 }

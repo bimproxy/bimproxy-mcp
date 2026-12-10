@@ -30,27 +30,6 @@ public sealed record CompactActionItem(
     UiTone Tone,
     string AccessibleName);
 
-/// <summary>Display item for one row of the Expanded window's "Activity" live feed.</summary>
-/// <param name="CallId">Call identifier.</param>
-/// <param name="Tool">Raw tool name.</param>
-/// <param name="PlainLabel">Plain-language action label.</param>
-/// <param name="StateLabel">Localized state label.</param>
-/// <param name="IconKey">Vector icon resource key.</param>
-/// <param name="Tone">Semantic colour tone.</param>
-/// <param name="TimeText">Local start time.</param>
-/// <param name="DurationText">Formatted duration, or empty while running.</param>
-/// <param name="ErrorCode">Optional error code.</param>
-public sealed record ActivityFeedItem(
-    string CallId,
-    string Tool,
-    string PlainLabel,
-    string StateLabel,
-    string IconKey,
-    UiTone Tone,
-    string TimeText,
-    string DurationText,
-    string? ErrorCode);
-
 /// <summary>
 /// Flat virtualized item in the Expanded window's History list: either a day separator header
 /// or a selectable audited tool call with its preformatted detail fields.
@@ -131,6 +110,9 @@ public sealed class HistoryListItem
 
     /// <summary>Gets the short local time shown on the right of the row.</summary>
     public string TimeText { get; }
+
+    /// <summary>Gets the text a screen reader says for this row: the day, or the action, its state and its time.</summary>
+    public string AccessibleName => IsDayHeader ? DayHeaderText : PlainLabel + ", " + StateLabel + ", " + TimeText;
 
     /// <summary>Gets the full local timestamp shown in the detail header.</summary>
     public string TimestampText { get; }
@@ -236,9 +218,14 @@ public sealed class HistoryListItem
             presentation = presentation with { IconKey = FeedbackRules.InfoIconKey, Tone = FeedbackRules.InfoTone, IsAssertive = false };
         }
 
-        // The past label ("Parameters changed") claims a change: only a completed call earns it. Any other call is
-        // named by what was attempted ("Changing parameters"), and its state says what happened.
-        string plainLabel = state == UiState.Completed ? UiStrings.ToolPastLabel(entry.Tool) : UiStrings.ToolActiveLabel(entry.Tool);
+        // The past label ("Parameters changed") claims a change: only a completed call earns it. Any other finished
+        // call says it was not done; the in-progress label ("Changing parameters") never appears in History.
+        string plainLabel = HistoryLabelRules.PlainLabel(
+            state,
+            errorKind is ErrorKind.Failed or ErrorKind.Handshake,
+            UiStrings.ToolPastLabel(entry.Tool),
+            UiStrings.Get(HistoryLabelRules.NotDoneFormatKey),
+            UiStrings.Get(HistoryLabelRules.FailedFormatKey));
         string durationText = HistoryPresenter.FormatDuration(entry.DurationMs, CultureInfo.CurrentCulture);
         string stateLabel = state == UiState.Completed
             ? UiStrings.StateLabel(state) + " · " + durationText

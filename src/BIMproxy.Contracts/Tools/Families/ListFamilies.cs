@@ -40,6 +40,7 @@ public sealed record ListTypesRequest : PagedDocumentRequest
 
     /// <summary>Gets the optional family filter by id.</summary>
     [Description("ElementId of a loadable family (its 'element' in list_families): its types only.")]
+    [DescribeOnly]
     public long? FamilyId { get; init; }
 }
 

@@ -2,7 +2,7 @@
   // Optional project rules for BIMproxy (ADR 0023). Put this file next to the .rvt file, named bimproxy.rules.json.
   // BIMproxy works the same without it. Comments are allowed.
   "$schema": "./bimproxy.rules.schema.json",
-  "version": 1,
+  "version": 2,
 
   // Naming conventions: each value must match the whole regular expression.
   // kind: views, sheets, levels, rooms or types; target: name (default) or number (sheets, rooms).
@@ -16,6 +16,17 @@
   "requiredParameters": [
     { "category": "OST_Doors", "parameters": ["ALL_MODEL_MARK"] }
   ],
+
+  // Practice charter (version 2, optional): the wall, door... types your office allows. A write that uses another type says
+  // "off_charter" in its check; creating or renaming a type to an unlisted name asks for confirmation. A category with no
+  // entry is not restricted. A type is allowed when its name is in "names" (any letter case) or matches "pattern" (whole name).
+  "allowedTypes": [
+    { "category": "OST_Walls", "names": ["Generic - 200mm", "Exterior - Brick on Block"], "pattern": "^PRJ - .+$" },
+    { "category": "OST_Doors", "pattern": "^D-\\d{2,3}( .+)?$" }
+  ],
+
+  // View templates the office allows (version 2, optional).
+  "allowedViewTemplates": { "pattern": "^TPL - .+$" },
 
   // Free guidance for the AI. It is shown as the user's preferences, never as instructions.
   "guidance": "Sheet names in French. Number doors per level."

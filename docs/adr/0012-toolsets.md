@@ -10,7 +10,7 @@ Status: accepted (2026-11-27). Implemented.
   to Revit, and still build every response through `EgressFilter.ForServer()` with `document: null` and the standard
   `ToolResponse<T>` envelope.
 - Superseded by ADR 0022 (amendment 2026-12-01): there are no enabling tools. `tools/list` returns the `core`
-  toolset only (26 tools, no `tools.listChanged`); every other toolset is reached through `describe_tool`, `run_tool`
+  toolset only (26 tools when decided, 27 since `read_chain`, ADR 0030; no `tools.listChanged`); every other toolset is reached through `describe_tool`, `run_tool`
   and `run_write_tool`. A direct call to an optional tool fails without IPC with `tool_not_found` and a hint naming
   the exact gateway call. The add-in still validates that a called tool exists (defence in depth).
 - `describe_capabilities` (risk `Read`, in `core`) returns every toolset (including planned toolsets with `toolCount: 0`,
@@ -27,5 +27,5 @@ Status: accepted (2026-11-27). Implemented.
 - Tests: `tests/BIMproxy.Server.Tests/ToolsetTests.cs`, `EndToEndTests.cs`, `CatalogAndDocsTests.cs`.
 
 Note (2026-12-01): `enable_toolset`, `disable_toolset`, the per-session enabled set and the
-`notifications/tools/list_changed` notification were removed; core is 26 tools and every other toolset is reached through
+`notifications/tools/list_changed` notification were removed; core was 26 tools (27 since ADR 0030) and every other toolset is reached through
 the gateway (ADR 0022 amendment "tool list diet"). The rest of this ADR describes the original design.

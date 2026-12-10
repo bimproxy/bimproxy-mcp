@@ -55,6 +55,7 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     private readonly IWriteContextHost? _host;
     private readonly bool? _dryRunOverride;
     private readonly List<UndoOperation> _undoOperations = new();
+    private readonly HashSet<long> _checkedForOwnership = new();
     private Action<IReadOnlyList<long>, IReadOnlyList<long>, IReadOnlyList<long>>? _activeStepDocumentChangesSink;
     private bool _inApply;
     private bool _inTransaction;
@@ -159,8 +160,16 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     /// <param name="parameterKey">Stable key (built-in parameter name, shared GUID, or display name).</param>
     /// <param name="isTypeParameter">True when the parameter belongs to an element type.</param>
     /// <returns>The undo operation, or null when nothing can be captured.</returns>
-    public UndoOperation? CaptureUndoParameter(Element element, Parameter parameter, string parameterKey, bool isTypeParameter) =>
-        CaptureParameter(element, parameter, parameterKey, isTypeParameter);
+    public UndoOperation? CaptureUndoParameter(Element element, Parameter parameter, string parameterKey, bool isTypeParameter)
+    {
+        if (element is null)
+        {
+            throw new ArgumentNullException(nameof(element));
+        }
+
+        EnsureEditable(element);
+        return CaptureParameter(element, parameter, parameterKey, isTypeParameter);
+    }
 
     /// <summary>Captures the current value of <paramref name="parameter"/> so <c>undo_action</c> can restore it later.</summary>
     /// <param name="element">Owning element (instance or element type).</param>
@@ -178,6 +187,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
         {
             throw new ArgumentNullException(nameof(parameter));
         }
+
+        EnsureEditable(element);
 
         UndoOperation? op = CaptureParameter(element, parameter, parameterKey, isTypeParameter);
         if (op is not null)
@@ -251,6 +262,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             throw new ArgumentNullException(nameof(element));
         }
 
+        EnsureEditable(element);
+
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(element.Id),
             element.UniqueId,
@@ -268,6 +281,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             throw new ArgumentNullException(nameof(level));
         }
 
+        EnsureEditable(level);
+
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(level.Id),
             level.UniqueId,
@@ -284,6 +299,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
         {
             throw new ArgumentNullException(nameof(element));
         }
+
+        EnsureEditable(element);
 
         if (element.Location is LocationCurve { Curve: Line line })
         {
@@ -307,6 +324,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             throw new ArgumentNullException(nameof(element));
         }
 
+        EnsureEditable(element);
+
         if (element.Location is LocationPoint lp)
         {
             XYZ p = lp.Point;
@@ -327,6 +346,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             throw new ArgumentNullException(nameof(element));
         }
 
+        EnsureEditable(element);
+
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(element.Id),
             element.UniqueId,
@@ -344,6 +365,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             throw new ArgumentNullException(nameof(wall));
         }
 
+        EnsureEditable(wall);
+
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(wall.Id),
             wall.UniqueId,
@@ -358,6 +381,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
         {
             throw new ArgumentNullException(nameof(view));
         }
+
+        EnsureEditable(view);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(view.Id),
@@ -376,12 +401,85 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             throw new ArgumentNullException(nameof(view));
         }
 
+        EnsureEditable(view);
+
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(view.Id),
             view.UniqueId,
             UndoOperationKind.SetViewScale,
             ValueKind: UndoValueKind.WholeNumber,
             IntValue: view.Scale));
+    }
+
+    /// <summary>
+    /// Refuses the call with <c>element_owned_by_other</c> when one of the elements is borrowed by another user (or has a newer change
+    /// in central) in a workshared model. Does nothing, and makes no worksharing call, in a document that is not workshared. Each element is
+    /// checked once per call. BIMproxy never checks out, synchronizes, reloads or relinquishes anything.
+    /// </summary>
+    /// <param name="elements">Elements about to change.</param>
+    public void EnsureEditable(params Element[] elements)
+    {
+        if (elements is null)
+        {
+            throw new ArgumentNullException(nameof(elements));
+        }
+
+        Document doc = _call.Document.Document;
+        if (!doc.IsWorkshared || WorksharingCheck.IsDisabled)
+        {
+            return;
+        }
+
+        var ids = new List<ElementId>(elements.Length);
+        foreach (Element element in elements)
+        {
+            if (element is not null)
+            {
+                ids.Add(element.Id);
+            }
+        }
+
+        EnsureEditable(ids);
+    }
+
+    /// <summary>Same check as the check on elements, from element ids.</summary>
+    /// <param name="elementIds">Ids of the elements about to change.</param>
+    public void EnsureEditable(IEnumerable<ElementId> elementIds)
+    {
+        if (elementIds is null)
+        {
+            throw new ArgumentNullException(nameof(elementIds));
+        }
+
+        Document doc = _call.Document.Document;
+        if (!doc.IsWorkshared || WorksharingCheck.IsDisabled)
+        {
+            return;
+        }
+
+        var statuses = new List<ElementEditStatus>();
+        var fresh = new List<long>();
+        foreach (ElementId id in elementIds)
+        {
+            long value = RevitElements.ToInt64(id);
+            if (_checkedForOwnership.Add(value))
+            {
+                fresh.Add(value);
+                statuses.Add(WorksharingCheck.Read(doc, id));
+            }
+        }
+
+        OwnershipRefusal? refusal = ElementOwnership.Decide(statuses);
+        if (refusal is not null)
+        {
+            // Forget the ids so a later call of the same context is refused again rather than waved through.
+            foreach (long value in fresh)
+            {
+                _ = _checkedForOwnership.Remove(value);
+            }
+
+            throw ElementOwnership.CreateException(refusal);
+        }
     }
 
     /// <summary>Adds a non-blocking warning to the response envelope.</summary>
@@ -634,7 +732,10 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
 
                 if (failureHandler.BlockingFailures.Count > 0)
                 {
-                    throw FailureClassifier.CreateBlockingException(failureHandler.BlockingFailures);
+                    throw FailureClassifier.CreateBlockingException(
+                        failureHandler.BlockingFailures,
+                        WorksharingCheck.OwnedByOtherFailureIds,
+                        WorksharingCheck.OutOfDateFailureIds);
                 }
 
                 if (commitStatus != TransactionStatus.Committed)
@@ -697,12 +798,19 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     internal void ApplyDocumentChanges(IReadOnlyList<long> addedIds, IReadOnlyList<long> modifiedIds, IReadOnlyList<long> deletedIds)
     {
         Document document = Document.Document;
+
+        // Elements Revit touches on its own (no category, plain data class) are kept out of what is shown and counted.
+        var internalIds = new HashSet<long>();
         var addedRefs = new List<ElementRef>(addedIds.Count);
         foreach (long id in addedIds)
         {
             if (document.GetElement(new ElementId(id)) is { } element)
             {
                 addedRefs.Add(RevitElements.ToRef(element));
+                if (IsInternalElement(element))
+                {
+                    _ = internalIds.Add(id);
+                }
             }
         }
 
@@ -712,12 +820,19 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             if (document.GetElement(new ElementId(id)) is { } element)
             {
                 modifiedRefs.Add(RevitElements.ToRef(element));
+                if (IsInternalElement(element))
+                {
+                    _ = internalIds.Add(id);
+                }
             }
         }
 
-        ChangeLog.ApplyDocumentChanges(addedRefs, modifiedRefs, deletedIds);
+        ChangeLog.ApplyDocumentChanges(addedRefs, modifiedRefs, deletedIds, internalIds);
         _activeStepDocumentChangesSink?.Invoke(addedIds, modifiedIds, deletedIds);
     }
+
+    private static bool IsInternalElement(Element element) =>
+        InternalElementRules.IsInternal(element.Category is not null, element.GetType().Name);
 
     T IWriteContextHost.RunTransaction<T>(string name, Action<Transaction> stepConfigure, Func<T> body)
     {
@@ -745,4 +860,58 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
 
     void IWriteContextHost.SetActiveStepDocumentChangesSink(Action<IReadOnlyList<long>, IReadOnlyList<long>, IReadOnlyList<long>>? sink) =>
         _activeStepDocumentChangesSink = sink;
+}
+
+/// <summary>Reads the worksharing status of elements (Revit side of <see cref="ElementOwnership"/>).</summary>
+internal static class WorksharingCheck
+{
+    private static long _statusReads;
+
+#if DEBUG
+    /// <summary>Set only by the Debug dev method (never by product code): turns the pre-check off to compare a write with and without it.</summary>
+    internal static volatile bool Disabled;
+
+    /// <summary>Gets a value indicating whether the pre-check is switched off (Debug builds only).</summary>
+    internal static bool IsDisabled => Disabled;
+#else
+    /// <summary>Gets a value indicating whether the pre-check is switched off: never in a Release build (the switch does not exist there).</summary>
+    internal static bool IsDisabled => false;
+#endif
+
+    /// <summary>Revit failure definitions meaning "borrowed by another user" (BuiltInFailures.EditingFailures: since Revit 2012).</summary>
+    internal static readonly IReadOnlyCollection<Guid> OwnedByOtherFailureIds = [BuiltInFailures.EditingFailures.OwnedByOther.Guid];
+
+    /// <summary>Revit failure definitions meaning "reload latest first" (BuiltInFailures.EditingFailures: since Revit 2012).</summary>
+    internal static readonly IReadOnlyCollection<Guid> OutOfDateFailureIds =
+    [
+        BuiltInFailures.EditingFailures.OwnElementsOutOfDate.Guid,
+        BuiltInFailures.EditingFailures.OutOfDateElements.Guid,
+    ];
+
+    /// <summary>Gets how many element statuses were read since the add-in started (stays 0 in a document that is not workshared).</summary>
+    internal static long StatusReads => Interlocked.Read(ref _statusReads);
+
+    internal static ElementEditStatus Read(Document doc, ElementId id)
+    {
+        _ = Interlocked.Increment(ref _statusReads);
+
+        // WorksharingUtils.GetCheckoutStatus(Document, ElementId, out string) and GetModelUpdatesStatus: since Revit 2012.
+        // Both read a locally cached value (see their remarks), so they cost no round trip to central.
+        CheckoutStatus checkout = WorksharingUtils.GetCheckoutStatus(doc, id, out string owner);
+        ModelUpdatesStatus updates = WorksharingUtils.GetModelUpdatesStatus(doc, id);
+
+        OwnershipKind kind = checkout switch
+        {
+            CheckoutStatus.OwnedByOtherUser => OwnershipKind.OwnedByOtherUser,
+            CheckoutStatus.OwnedByCurrentUser => OwnershipKind.OwnedByCurrentUser,
+            _ => OwnershipKind.NotOwned,
+        };
+        CentralUpdateKind update = updates switch
+        {
+            ModelUpdatesStatus.UpdatedInCentral => CentralUpdateKind.UpdatedInCentral,
+            ModelUpdatesStatus.DeletedInCentral => CentralUpdateKind.DeletedInCentral,
+            _ => CentralUpdateKind.Current,
+        };
+        return new ElementEditStatus(RevitElements.ToInt64(id), kind, string.IsNullOrWhiteSpace(owner) ? null : owner, update);
+    }
 }

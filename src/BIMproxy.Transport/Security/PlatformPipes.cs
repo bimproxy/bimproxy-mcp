@@ -12,7 +12,7 @@ internal static class PlatformPipes
     /// Explicit kernel buffer size (in and out) for server named pipes.
     /// Zero-sized buffers force synchronous kernel rendezvous on Windows NPFS, where a write IRP cannot complete
     /// until the peer reads every byte; 64 KiB absorbs pipelined frames and typical responses while keeping
-    /// worst-case kernel pool usage small (4 connections x 2 directions x 64 KiB = 512 KiB).
+    /// worst-case kernel pool usage small (32 instances x 2 directions x 64 KiB = 4 MiB with the default 16 connections).
     /// </summary>
     internal const int PipeBufferSize = 64 * 1024;
 

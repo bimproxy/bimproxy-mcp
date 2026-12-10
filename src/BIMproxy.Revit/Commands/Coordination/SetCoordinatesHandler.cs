@@ -115,10 +115,16 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
                 break;
         }
 
+        bool withhold = CoordinationSupport.Withholds(context.Egress.Level);
+        if (withhold)
+        {
+            CoordinationSupport.WarnWithheld(context.Warn);
+        }
+
         return new SetCoordinatesResult(
             args.Operation,
-            CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document)),
-            CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document)),
+            CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document), withhold),
+            CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document), withhold),
             CoordinationSupport.AngleToTrueNorth(document));
     }
 
@@ -147,7 +153,12 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
         }
 
         context.RecordModified(point);
-        context.RecordChange(point.Id, field, ParameterData.FromDouble(CoordinationSupport.Metres(before)), ParameterData.FromDouble(CoordinationSupport.Metres(after)));
+
+        // The before and after values of a shared coordinate are real-world coordinates: not echoed below the Open level.
+        if (!CoordinationSupport.Withholds(context.Egress.Level))
+        {
+            context.RecordChange(point.Id, field, ParameterData.FromDouble(CoordinationSupport.Metres(before)), ParameterData.FromDouble(CoordinationSupport.Metres(after)));
+        }
     }
 
     private static void Move(WriteContext<SetCoordinatesRequest> context, Prepared prepared)
@@ -193,6 +204,13 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
             // ElementTransformUtils.MoveElement: since Revit 2012 (a base point moves like any element).
             ElementTransformUtils.MoveElement(context.Document.Document, point.Id, delta);
             context.RecordModified(point);
+
+            // The internal position of the survey point is the offset of the site: not echoed below the Open level.
+            if (point.IsShared && CoordinationSupport.Withholds(context.Egress.Level))
+            {
+                return;
+            }
+
             XYZ now = point.Position;
             context.RecordChange(point.Id, "position.x", ParameterData.FromDouble(CoordinationSupport.Metres(before.X)), ParameterData.FromDouble(CoordinationSupport.Metres(now.X)));
             context.RecordChange(point.Id, "position.y", ParameterData.FromDouble(CoordinationSupport.Metres(before.Y)), ParameterData.FromDouble(CoordinationSupport.Metres(now.Y)));

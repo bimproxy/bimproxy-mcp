@@ -426,6 +426,68 @@ public static class UndoConflictEvaluator
     }
 }
 
+/// <summary>
+/// Pure rule that tells the change entries of BIMproxy itself from the changes of the user, for the conflict check of an undo
+/// (ADR 0032, section 3). A transaction group of BIMproxy is named <c>BIMproxy: &lt;tool&gt; #&lt;callId&gt;</c>.
+/// </summary>
+public static class UndoEntryRules
+{
+    /// <summary>Name prefix of the transaction group of an undo by call id.</summary>
+    public const string UndoPrefix = "BIMproxy: undo #";
+
+    /// <summary>Name prefix of the transaction group of an undo of the whole pending set.</summary>
+    public const string UndoPendingPrefix = "BIMproxy: undo pending #";
+
+    /// <summary>Returns true for the name of a BIMproxy undo group, in both forms.</summary>
+    /// <param name="transactionName">Transaction group name.</param>
+    /// <returns>True for an undo group.</returns>
+    public static bool IsUndoGroupName(string transactionName) =>
+        transactionName.StartsWith(UndoPrefix, StringComparison.Ordinal)
+        || transactionName.StartsWith(UndoPendingPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Returns true when every transaction of a change entry is a BIMproxy undo group, a BIMproxy action that was undone, or a
+    /// BIMproxy action whose call id is in <paramref name="ignoredCallIds"/> (the later entries of the same pending set).
+    /// Anything else, including an entry without a name, is a change of the user.
+    /// </summary>
+    /// <param name="transactionNames">Transaction names of one change entry.</param>
+    /// <param name="ignoredCallIds">Call ids whose changes do not count; may be empty.</param>
+    /// <param name="isUndone">Tells whether the action of a call id was undone.</param>
+    /// <returns>True when the entry is ignored by the conflict check.</returns>
+    public static bool IsIgnorableEntry(
+        IReadOnlyList<string> transactionNames,
+        ISet<string> ignoredCallIds,
+        Func<string, bool> isUndone)
+    {
+        if (transactionNames.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (string name in transactionNames)
+        {
+            int hash = name.LastIndexOf(" #", StringComparison.Ordinal);
+            if (!name.StartsWith("BIMproxy: ", StringComparison.Ordinal) || hash < 0)
+            {
+                return false;
+            }
+
+            if (IsUndoGroupName(name))
+            {
+                continue;
+            }
+
+            string callId = name.Substring(hash + 2);
+            if (!ignoredCallIds.Contains(callId) && !isUndone(callId))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
 /// <summary>Persistence abstraction for per-call <see cref="UndoRecord"/> entries.</summary>
 public interface IUndoStore
 {
@@ -526,4 +588,10 @@ public interface IUndoActionRunner
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Outcome of the undo operation.</returns>
     Task<UndoUiOutcome> UndoAsync(string callId, CancellationToken cancellationToken);
+
+    /// <summary>Undoes every pending write of the AI on <paramref name="documentId"/> together (<c>undo_action</c> with <c>scope: "pending"</c>).</summary>
+    /// <param name="documentId">Document id of the pending set.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Outcome of the undo operation.</returns>
+    Task<UndoUiOutcome> UndoPendingAsync(string documentId, CancellationToken cancellationToken);
 }

@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Privacy;
 
 namespace BIMproxy.Core.Settings;
 
@@ -33,20 +34,54 @@ public sealed class AllowedFolders
     /// <summary>Gets the aliases of all allowed folders.</summary>
     public IReadOnlyList<string> Aliases => _settings.Folders.Select(f => f.Alias).ToArray();
 
+    /// <summary>
+    /// Finds an allowed folder from the alias of a request: the single lookup of every handler. The alias is looked up as sent
+    /// (case-insensitive) first; failing that, as the AI received it, after <see cref="AliasRehydrator.RehydrateText(string, EgressFilter)"/>
+    /// (an alias that contained a known value of the model was sent with that value replaced by its alias).
+    /// </summary>
+    /// <param name="alias">Folder alias of the request.</param>
+    /// <param name="egress">Egress filter of the call, or null to look the alias up as sent only.</param>
+    /// <returns>The folder; use its own <see cref="AllowedFolder.Alias"/> to echo it, never the string of the request.</returns>
+    /// <exception cref="BimproxyException"><see cref="ErrorCodes.FolderNotAllowed"/> when no folder matches.</exception>
+    public AllowedFolder Find(string? alias, EgressFilter? egress)
+    {
+        AllowedFolder? folder = ByAlias(alias);
+        if (folder is null && egress is not null && !string.IsNullOrEmpty(alias))
+        {
+            string? rehydrated = null;
+            try
+            {
+                rehydrated = AliasRehydrator.RehydrateText(alias!, egress);
+            }
+            catch (BimproxyException ex) when (ex.Code == ErrorCodes.UnknownAlias)
+            {
+                // An alias-shaped token this project never issued: no folder, refused below like any unknown alias.
+                rehydrated = null;
+            }
+
+            if (rehydrated is not null && !string.Equals(rehydrated, alias, StringComparison.Ordinal))
+            {
+                folder = ByAlias(rehydrated);
+            }
+        }
+
+        return folder ?? throw Refused(
+            "This folder alias is not allowed.",
+            _settings.Folders.Count == 0
+                ? "No folder is allowed yet: the user adds folders in the BIMproxy settings (Folders), then you use their alias."
+                : "Use one of the allowed aliases: " + string.Join(", ", Aliases) + ".");
+    }
+
     /// <summary>Resolves an alias and a relative path to a full path below the allowed folder.</summary>
-    /// <param name="alias">Folder alias chosen by the user in settings (case-insensitive).</param>
+    /// <param name="alias">Folder alias of the request (case-insensitive).</param>
     /// <param name="relativePath">Relative path below the folder; null or empty for the folder itself.</param>
     /// <param name="requireWrite">True when the tool writes: the folder must allow writing.</param>
+    /// <param name="egress">Egress filter of the call: lets the alias be recognized in the form the AI received it (see <see cref="Find"/>).</param>
     /// <returns>The full path.</returns>
     /// <exception cref="BimproxyException"><see cref="ErrorCodes.FolderNotAllowed"/> when the alias is unknown, the folder is read-only, or the path is not relative and inside the folder.</exception>
-    public string Resolve(string? alias, string? relativePath, bool requireWrite)
+    public string Resolve(string? alias, string? relativePath, bool requireWrite, EgressFilter? egress = null)
     {
-        AllowedFolder folder = _settings.Folders.FirstOrDefault(f => string.Equals(f.Alias, alias, StringComparison.OrdinalIgnoreCase))
-            ?? throw Refused(
-                "This folder alias is not allowed.",
-                _settings.Folders.Count == 0
-                    ? "No folder is allowed yet: the user adds folders in the BIMproxy settings (Folders), then you use their alias."
-                    : "Use one of the allowed aliases: " + string.Join(", ", Aliases) + ".");
+        AllowedFolder folder = Find(alias, egress);
 
         if (requireWrite && !folder.Write)
         {
@@ -89,6 +124,44 @@ public sealed class AllowedFolders
 
         RefuseReparsePoints(root, full);
         return full;
+    }
+
+    /// <summary>
+    /// Resolves the folder and the relative path of a request that names an existing file, for a path the AI received as
+    /// text (a known value of the model inside a path was sent replaced by its alias). The folder goes through
+    /// <see cref="Find"/>; the path is tried as sent, then, if no such file exists, after
+    /// <see cref="AliasRehydrator.RehydrateText(string, EgressFilter)"/>.
+    /// </summary>
+    /// <param name="alias">Folder alias of the request.</param>
+    /// <param name="relativePath">Relative path of the file, as sent.</param>
+    /// <param name="egress">Egress filter of the call.</param>
+    /// <returns>The full path; the one for the path as sent when neither form exists, so the caller reports its own error.</returns>
+    /// <exception cref="BimproxyException"><see cref="ErrorCodes.FolderNotAllowed"/> when the alias or the path is refused.</exception>
+    public string ResolveFile(string? alias, string? relativePath, EgressFilter? egress)
+    {
+        string asSent = Resolve(alias, relativePath, requireWrite: false, egress);
+        if (File.Exists(asSent) || egress is null || string.IsNullOrEmpty(relativePath))
+        {
+            return asSent;
+        }
+
+        string rehydrated;
+        try
+        {
+            rehydrated = AliasRehydrator.RehydrateText(relativePath!, egress);
+        }
+        catch (BimproxyException ex) when (ex.Code == ErrorCodes.UnknownAlias)
+        {
+            return asSent;
+        }
+
+        if (string.Equals(rehydrated, relativePath, StringComparison.Ordinal))
+        {
+            return asSent;
+        }
+
+        string full = Resolve(alias, rehydrated, requireWrite: false, egress);
+        return File.Exists(full) ? full : asSent;
     }
 
     /// <summary>Gives the alias and the relative path of a full path, for responses (never the full path).</summary>
@@ -158,6 +231,9 @@ public sealed class AllowedFolders
             }
         }
     }
+
+    private AllowedFolder? ByAlias(string? alias) =>
+        _settings.Folders.FirstOrDefault(f => string.Equals(f.Alias, alias, StringComparison.OrdinalIgnoreCase));
 
     private static BimproxyException Refused(string message, string hint) =>
         new(ErrorCodes.FolderNotAllowed, message, hint);

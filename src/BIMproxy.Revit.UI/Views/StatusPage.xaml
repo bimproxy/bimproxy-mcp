@@ -1,0 +1,193 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Views.StatusPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             Background="{DynamicResource Bn.Bg}"
+             Focusable="False">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+    <controls:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+  </UserControl.Resources>
+
+  <!-- Status: what needs the user, what the AI does now, what protects the model, what just happened (docs/ui-design.md §3) -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="{StaticResource Bn.Padding.Page}"
+                Width="{StaticResource Bn.Width.Content}"
+                HorizontalAlignment="Left">
+      <TextBlock Text="{Binding StatusTitle}"
+                 Style="{StaticResource Bn.Text.PageTitle}"
+                 controls:Heading.Level="1" />
+
+      <!-- Safety stop: the AI is paused until the user resumes -->
+      <Border Style="{StaticResource Bn.WarnCard}"
+              Margin="{StaticResource Bn.Margin.Top16}"
+              Visibility="{Binding IsCircuitOpen, Converter={StaticResource BoolToVis}}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <controls:VectorIcon Grid.Column="0"
+                               Width="{StaticResource Bn.Size.Icon20}"
+                               Height="{StaticResource Bn.Size.Icon20}"
+                               Margin="{StaticResource Bn.Margin.Right12}"
+                               IconKey="Icon.WarningTriangle"
+                               Tone="Warn"
+                               VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
+            <TextBlock Text="{Binding CircuitOpenTitle}"
+                       Style="{StaticResource Bn.Text.BodyStrong}"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding CircuitOpenSummary}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       Margin="{StaticResource Bn.Margin.Top4}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Content="{Binding CircuitRearmLabel}"
+                  Style="{StaticResource Bn.Button.Primary}"
+                  VerticalAlignment="Center"
+                  Command="{Binding RearmCircuitCommand}"
+                  AutomationProperties.Name="{Binding CircuitRearmLabel}" />
+        </Grid>
+      </Border>
+
+      <!-- Needs you: an approval or a Revit dialog waits for the user -->
+      <StackPanel Visibility="{Binding HasNeedsYou, Converter={StaticResource BoolToVis}}">
+        <TextBlock Text="{Binding SectionNeedsYou}"
+                   Style="{StaticResource Bn.Text.SectionHeader}"
+                   Margin="{StaticResource Bn.Margin.GroupTitle}"
+                   controls:Heading.Level="2" />
+        <controls:ApprovalCard Title="{Binding NeedsYouTitle}"
+                               Summary="{Binding NeedsYouSummary}"
+                               Meta="{Binding NeedsYouMeta}"
+                               HasDecisionButtons="{Binding NeedsYouHasDecisionButtons}"
+                               DetailsLabel="{Binding ApprovalDetailsLabel}"
+                               DeclineLabel="{Binding ApprovalDeclineLabel}"
+                               ApproveLabel="{Binding ApprovalApproveLabel}"
+                               Code="{Binding NeedsYouCode}"
+                               ShowCodeLabel="{Binding ApprovalShowCodeLabel}"
+                               HideCodeLabel="{Binding ApprovalHideCodeLabel}"
+                               DeclineCommand="{Binding RefusePendingCommand}"
+                               ApproveCommand="{Binding ApprovePendingCommand}" />
+      </StackPanel>
+
+      <!-- Now: the action in progress, with its Stop button -->
+      <StackPanel Visibility="{Binding IsWorkingVisible, Converter={StaticResource BoolToVis}}">
+        <TextBlock Text="{Binding SectionNow}"
+                   Style="{StaticResource Bn.Text.SectionHeader}"
+                   Margin="{StaticResource Bn.Margin.GroupTitle}"
+                   controls:Heading.Level="2" />
+        <controls:CurrentActionCard StateLabel="{Binding CurrentStateLabel}"
+                                    TargetLabel="{Binding CurrentTargetLabel}"
+                                    ElapsedLabel="{Binding CurrentElapsedLabel}"
+                                    IconKey="{Binding CurrentIconKey}"
+                                    Tone="{Binding CurrentTone}"
+                                    HasProgress="{Binding CurrentHasProgress}"
+                                    ProgressCurrent="{Binding CurrentProgressCurrent}"
+                                    ProgressTotal="{Binding CurrentProgressTotal}"
+                                    ProgressLabel="{Binding CurrentProgressLabel}"
+                                    CanCancel="{Binding CanCancelCurrentAction}"
+                                    CancelCommand="{Binding CancelCurrentActionCommand}"
+                                    CancelLabel="{Binding CancelActionLabel}"
+                                    CancelAutomationName="{Binding CancelActionAutomation}"
+                                    IsReducedMotion="{Binding IsReducedMotion}" />
+      </StackPanel>
+
+      <!-- Connection: which AI client, and the state of its session. The switch is in the rail. -->
+      <controls:SettingsGroup Header="{Binding StatusConnectionSection}">
+        <StackPanel>
+          <controls:SettingRow Label="{Binding StatusClientLabel}" ShowSeparator="False">
+            <TextBlock Text="{Binding ClientNameLabel}" Style="{StaticResource Bn.Text.Secondary}" />
+          </controls:SettingRow>
+          <controls:SettingRow Label="{Binding StatusConnectionLabel}">
+            <controls:StateBadge IconKey="{Binding ConnectionIconKey}"
+                                 Label="{Binding ConnectionStateLabel}"
+                                 Tone="{Binding ConnectionTone}" />
+          </controls:SettingRow>
+        </StackPanel>
+      </controls:SettingsGroup>
+
+      <!-- Protection: what is in force now; each row opens the page where it is changed -->
+      <controls:SettingsGroup Header="{Binding StatusProtectionSection}">
+        <StackPanel>
+          <controls:NavRow Label="{Binding SettingsPrivacySection}"
+                           Value="{Binding StatusPrivacyValue}"
+                           ValueIconKey="{Binding StatusPrivacyIconKey}"
+                           ValueTone="{Binding StatusPrivacyTone}"
+                           ShowSeparator="False"
+                           Command="{Binding OpenSettingsCommand}" />
+          <controls:NavRow Label="{Binding SettingsApprovalSection}"
+                           Value="{Binding StatusApprovalValue}"
+                           Command="{Binding OpenSettingsCommand}" />
+          <controls:SettingRow Label="{Binding StatusAuditModeLabel}">
+            <TextBlock Text="{Binding AuditJournalMode}" Style="{StaticResource Bn.Text.Secondary}" />
+          </controls:SettingRow>
+          <controls:NavRow Label="{Binding SettingsExpertSection}"
+                           Value="{Binding StatusExpertValue}"
+                           ValueTone="{Binding StatusExpertTone}"
+                           Command="{Binding OpenExpertSettingsCommand}"
+                           Visibility="{Binding StatusExpertVisible, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+      </controls:SettingsGroup>
+
+      <!-- Recent: the last actions; a row opens its details in History -->
+      <controls:SettingsGroup Header="{Binding SectionRecent}">
+        <StackPanel>
+          <TextBlock Text="{Binding ActivityEmptyText}"
+                     Style="{StaticResource Bn.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     Margin="{StaticResource Bn.Padding.Row}"
+                     Visibility="{Binding HasRecentItems, Converter={StaticResource InverseBoolToVis}}" />
+          <StackPanel Visibility="{Binding HasRecentItems, Converter={StaticResource BoolToVis}}">
+            <ItemsControl ItemsSource="{Binding RecentItems}"
+                          Focusable="False"
+                          AlternationCount="100"
+                          AutomationProperties.Name="{x:Static controls:AutomationText.LiveActivity}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel>
+                    <Border x:Name="Separator"
+                            Height="1"
+                            Background="{DynamicResource Bn.Border}"
+                            Margin="{StaticResource Bn.Margin.RowSeparator}" />
+                    <controls:ActionRow IconKey="{Binding IconKey}"
+                                        Tone="{Binding Tone}"
+                                        PrimaryText="{Binding PrimaryText}"
+                                        SecondaryText="{Binding SecondaryText}"
+                                        TimeText="{Binding TimeText}"
+                                        AccessibleName="{Binding AccessibleName}"
+                                        Command="{Binding DataContext.OpenCallInHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding CallId}" />
+                  </StackPanel>
+                  <DataTemplate.Triggers>
+                    <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                      <Setter TargetName="Separator" Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <controls:NavRow Label="{Binding SeeAllLabel}"
+                             Command="{Binding OpenHistoryCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </controls:SettingsGroup>
+
+      <!-- Environment -->
+      <controls:SettingsGroup Header="{Binding StatusEnvironmentSection}">
+        <StackPanel>
+          <controls:SettingRow Label="{Binding StatusRevitVersionLabel}" ShowSeparator="False">
+            <TextBlock Text="{Binding RevitVersion}" Style="{StaticResource Bn.Text.Secondary}" />
+          </controls:SettingRow>
+          <controls:SettingRow Label="{Binding StatusBimproxyVersionLabel}">
+            <TextBlock Text="{Binding BimproxyVersion}" Style="{StaticResource Bn.Text.Secondary}" />
+          </controls:SettingRow>
+        </StackPanel>
+      </controls:SettingsGroup>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

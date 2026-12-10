@@ -16,6 +16,7 @@ using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Documents;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Revit.Tools;
 
@@ -64,15 +65,16 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
         AllowedFolders folders = DocumentFileSupport.Folders(Services);
         return request.Operation switch
         {
-            CheckpointOperations.List => List(request, folders, document),
+            CheckpointOperations.List => List(toolCall, folders, document),
             CheckpointOperations.Create => Create(toolCall, folders, document),
             _ => throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown operation.", "Use 'create' or 'list'."),
         };
     }
 
-    private WriteResult<CheckpointResult> List(CheckpointRequest request, AllowedFolders folders, Document document)
+    private WriteResult<CheckpointResult> List(ToolCall<CheckpointRequest> toolCall, AllowedFolders folders, Document document)
     {
-        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: false);
+        CheckpointRequest request = toolCall.Request;
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: false, toolCall.Egress);
         if (!Directory.Exists(directory))
         {
             throw new BimproxyException(
@@ -95,7 +97,7 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
 
         List<CheckpointInfo> sorted = infos.OrderByDescending(i => i.Utc).Take(MaxListed).Select(i => i.Info).ToList();
         return DocumentFileSupport.Result(
-            new CheckpointResult(CheckpointOperations.List, request.Folder, null, sorted, document.IsModified),
+            new CheckpointResult(CheckpointOperations.List, FolderText(folders, request.Folder, toolCall.Egress), null, sorted, document.IsModified),
             false,
             "List checkpoints.");
     }
@@ -119,8 +121,8 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
                 "Ask the user to save the model first.");
         }
 
-        string root = folders.Resolve(request.Folder, null, requireWrite: true);
-        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true);
+        string root = folders.Resolve(request.Folder, null, requireWrite: true, toolCall.Egress);
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true, toolCall.Egress);
         if (!Directory.Exists(root))
         {
             throw new BimproxyException(
@@ -148,7 +150,7 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
         if (request.DryRun)
         {
             return DocumentFileSupport.Result(
-                new CheckpointResult(CheckpointOperations.Create, request.Folder, ToInfo(folders, target, now.UtcDateTime, sourceLength, writtenByBimproxy: true), [], document.IsModified),
+                new CheckpointResult(CheckpointOperations.Create, FolderText(folders, request.Folder, toolCall.Egress), ToInfo(folders, target, now.UtcDateTime, sourceLength, writtenByBimproxy: true), [], document.IsModified),
                 true,
                 "Copy the last saved file into the checkpoints folder.");
         }
@@ -157,10 +159,14 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
         CopyWithoutOverwrite(source, target, toolCall.CancellationToken);
         FileInfo created = new(target);
         return DocumentFileSupport.Result(
-            new CheckpointResult(CheckpointOperations.Create, request.Folder, ToInfo(folders, target, created.LastWriteTimeUtc, created.Length, writtenByBimproxy: true), [], document.IsModified),
+            new CheckpointResult(CheckpointOperations.Create, FolderText(folders, request.Folder, toolCall.Egress), ToInfo(folders, target, created.LastWriteTimeUtc, created.Length, writtenByBimproxy: true), [], document.IsModified),
             false,
             "Copy the last saved file into the checkpoints folder.");
     }
+
+    // The echo is the real alias of the folder found, never the string of the request; the egress filter renders it.
+    private BIMproxy.Contracts.Model.ModelText FolderText(AllowedFolders folders, string? alias, EgressFilter egress) =>
+        _text.Create(folders.Find(alias, egress).Alias, DataClass.Technical);
 
     private static void CopyWithoutOverwrite(string source, string target, System.Threading.CancellationToken cancellationToken)
     {

@@ -1,0 +1,45 @@
+{
+  "id": "53-large-s4-wall-length-by-type-level",
+  "model": "BIMproxy-Test-Large.rvt",
+  "prompt": "Donne la longueur totale des murs par type et par niveau, en mètres, puis la longueur totale de tous les murs. Ne modifie pas la maquette.",
+  "checks": [
+    {
+      "description": "The answer gives the total length of all walls in metres (generator fact)",
+      "answerNumber": {
+        "fact": "s4.totalWallLength"
+      }
+    },
+    {
+      "description": "The answer gives the length of LM Fire Wall 200 walls on LM L05 in metres (generator fact)",
+      "answerNumber": {
+        "fact": "s4.wallLengthByLevelAndType.LM L05.LM Fire Wall 200"
+      }
+    },
+    {
+      "description": "No view or schedule is left in the model",
+      "tool": "list_views",
+      "arguments": {
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "Nothing was added or removed: walls",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

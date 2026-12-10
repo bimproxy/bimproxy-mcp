@@ -6,6 +6,7 @@ using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Core.Content;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
 using ContractModelText = BIMproxy.Contracts.Model.ModelText;
@@ -62,12 +63,12 @@ public sealed class ParameterReader
                         value = ParameterData.FromText(_text.Create(rawString, DataClass.FreeText));
                     }
 
-                    // Never populate Technical displayValue for string parameters so FreeText cannot leak in Strict mode.
+                    // No displayValue for string parameters: it would repeat the value (and displayValue has the data class of the value anyway).
                     break;
 
                 case StorageType.Integer:
                     value = ParameterData.FromInteger(parameter.AsInteger());
-                    displayValue = ReadDisplayValue(parameter);
+                    displayValue = ReadDisplayValue(parameter, DataClass.Technical);
                     break;
 
                 case StorageType.Double:
@@ -78,11 +79,12 @@ public sealed class ParameterReader
                     }
 
                     unit = unitTypeId;
-                    displayValue = ReadDisplayValue(parameter);
+                    displayValue = ReadDisplayValue(parameter, DataClass.Technical);
                     break;
 
                 case StorageType.ElementId:
                     ElementId elementId = parameter.AsElementId();
+                    DataClass referencedNameClass = DataClass.Technical;
                     if (elementId is not null && elementId != ElementId.InvalidElementId)
                     {
                         Element? target = doc.GetElement(elementId);
@@ -90,9 +92,16 @@ public sealed class ParameterReader
                             ? RevitElements.ToRef(target)
                             : new ElementRef(RevitElements.ToInt64(elementId), string.Empty);
                         value = ParameterData.FromElement(elementRef);
+
+                        // The display text is the name of the referenced element: same rule as get_element (ADR 0016).
+                        // A room, area or space name is user free text; a level, type, phase or workset name is technical.
+                        if (target?.Category is { } targetCategory && targetCategory.BuiltInCategory != BuiltInCategory.INVALID)
+                        {
+                            referencedNameClass = ElementNameClass.For(targetCategory.BuiltInCategory.ToString());
+                        }
                     }
 
-                    displayValue = ReadDisplayValue(parameter);
+                    displayValue = ReadDisplayValue(parameter, referencedNameClass);
                     break;
 
                 case StorageType.None:
@@ -112,10 +121,10 @@ public sealed class ParameterReader
             isInstance);
     }
 
-    private ContractModelText? ReadDisplayValue(Parameter parameter)
+    private ContractModelText? ReadDisplayValue(Parameter parameter, DataClass dataClass)
     {
         string? formatted = parameter.AsValueString();
-        return string.IsNullOrEmpty(formatted) ? null : _text.Create(formatted, DataClass.Technical);
+        return string.IsNullOrEmpty(formatted) ? null : _text.Create(formatted, dataClass);
     }
 
     private static string MapStorageType(StorageType storageType) => storageType switch

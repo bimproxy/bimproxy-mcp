@@ -30,6 +30,7 @@ public sealed record ListCategoriesRequest : PagedDocumentRequest
     /// <summary>Gets the optional category kind filter.</summary>
     [Description("'model', 'annotation', 'analytical' or 'internal'. Default: all but internal.")]
     [AllowedStringValues(CategoryKinds.Model, CategoryKinds.Annotation, CategoryKinds.Analytical, CategoryKinds.Internal)]
+    [DescribeOnly]
     public string? Kind { get; init; }
 
     /// <summary>Gets an optional category id or display name to resolve (e.g. 'OST_Walls', 'Walls', 'Murs').</summary>
@@ -38,6 +39,7 @@ public sealed record ListCategoriesRequest : PagedDocumentRequest
 
     /// <summary>Gets a value indicating whether to check if each returned category contains at least one non-type element.</summary>
     [Description("Add 'hasElements' per category (one count each: keep limit modest on large models). Default false.")]
+    [DescribeOnly]
     public bool IncludeCounts { get; init; }
 }
 

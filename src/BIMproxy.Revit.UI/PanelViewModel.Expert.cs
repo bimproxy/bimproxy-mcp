@@ -95,6 +95,12 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the description of the programs permission.</summary>
     public string SettingsExpertProgramsDescription => UiStrings.Get("Settings_ExpertProgramsDescription");
 
+    /// <summary>Gets the title of the group of the two script permissions.</summary>
+    public string SettingsExpertPermissionsSection => UiStrings.Get("Settings_ExpertPermissionsSection");
+
+    /// <summary>Gets the title of the group of the answers to Revit dialogs.</summary>
+    public string SettingsExpertDialogsSection => UiStrings.Get("Settings_ExpertDialogsSection");
+
     /// <summary>Gets the label of the dialog answers choice.</summary>
     public string SettingsExpertDialogsLabel => UiStrings.Get("Settings_ExpertDialogsLabel");
 
@@ -330,7 +336,7 @@ public sealed partial class PanelViewModel
 
     private void AddExpertRule()
     {
-        _expertRules.Add(new ExpertRuleRow(string.Empty, DialogButtons.Names[0], OnExpertRuleChanged, RemoveExpertRule));
+        _expertRules.Add(new ExpertRuleRow(string.Empty, RuleAnswers.Default, OnExpertRuleChanged, RemoveExpertRule));
         OnPropertyChanged(nameof(ExpertHasNoRules));
     }
 
@@ -413,5 +419,6 @@ public sealed partial class PanelViewModel
         OnPropertyChanged(nameof(ExpertHasNoRules));
         OnPropertyChanged(nameof(ExpertAllowFilesAndNetwork));
         OnPropertyChanged(nameof(ExpertAllowPrograms));
+        NotifySettingsSummaries();
     }
 }

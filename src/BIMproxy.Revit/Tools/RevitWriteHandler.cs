@@ -18,6 +18,8 @@ using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Execution;
+using BIMproxy.Revit.Geometry;
+using BIMproxy.Revit.Verification;
 
 namespace BIMproxy.Revit.Tools;
 
@@ -116,7 +118,8 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             plan.DeleteCount,
             ToSensitiveKinds(plan.DeletedKinds),
             plan.Summary,
-            plan.AlwaysConfirm);
+            plan.AlwaysConfirm,
+            plan.OffCharterTypeName);
 
         WriteThresholds thresholds = Services.Settings.Current.EffectiveThresholds;
         ApprovalModeSettings approvalMode = Services.Settings.Current.EffectiveApprovalMode;
@@ -458,6 +461,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     {
         // Step 2: Rehydrate aliases.
         context.Request = RehydrateHook(context);
+        context.Request = PointReferenceResolver.Resolve(context.Request, RequestTypeInfo, context.Document.Document, context.Egress, context);
 
         // Step 3: Check modelVersion concurrency token.
         CheckModelVersion(context);
@@ -489,6 +493,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
 
         TData data;
         WriteChangeSnapshot snapshot;
+        WriteCheck? check;
         bool committed = false;
 
         using (WriteTrackingScope tracking = Services.Versions.BeginWriteScope(context.Document.Id, context.ApplyDocumentChanges))
@@ -524,6 +529,9 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             }
 
             snapshot = context.ChangeLog.Snapshot();
+
+            // The check reads the state this call produces, before the group is rolled back (dry run) or kept (ADR 0031).
+            check = ComputeCheck(context, snapshot);
 
             if (context.IsDryRun || context.CommittedTransactionCount == 0)
             {
@@ -577,6 +585,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
                 }
             }
 
+            Services.Pending?.OnWriteCommitted(context.Document, context.CallId, Descriptor.Name, snapshot);
             RecordCumulative(context, plan, snapshot);
             IReadOnlyList<ElementRef> highlighted = LiveViewSelector.SelectForWrite(
                 snapshot.Created,
@@ -585,17 +594,24 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             toolCall.RecordLiveViewHighlight(highlighted);
         }
 
+        // Only the response is cut (ADR 0031 section 7): undo, live view, change log and cumulative thresholds read the snapshot.
+        CutLists cut = WriteResultLimits.Cut(snapshot.Created, snapshot.Modified, snapshot.Deleted);
         return new WriteResult<TData>(
             data,
             context.IsDryRun,
             plan.Summary,
-            snapshot.Created,
-            snapshot.Modified,
-            snapshot.Deleted,
+            cut.Created,
+            cut.Modified,
+            cut.Deleted,
             snapshot.Changes,
             snapshot.TotalChanges,
             undo,
-            EffectiveRisk: effectiveRisk);
+            EffectiveRisk: effectiveRisk,
+            Check: check,
+            CreatedTotal: cut.CreatedTotal,
+            ModifiedTotal: cut.ModifiedTotal,
+            DeletedTotal: cut.DeletedTotal,
+            Resolved: PointReferenceResolver.ResolvedOf(context));
     }
 
     private WriteResult<TData> ExecuteWithoutGroup(
@@ -607,6 +623,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     {
         TData data;
         WriteChangeSnapshot snapshot;
+        WriteCheck? check;
         using (WriteTrackingScope tracking = Services.Versions.BeginWriteScope(context.Document.Id, context.ApplyDocumentChanges))
         {
             context.BeginApply();
@@ -641,6 +658,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             }
 
             snapshot = context.ChangeLog.Snapshot();
+            check = ComputeCheck(context, snapshot);
             if (!context.IsDryRun)
             {
                 tracking.Commit(groupName);
@@ -654,17 +672,45 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             RecordCumulative(context, plan, snapshot);
         }
 
+        // Only the response is cut (ADR 0031 section 7): undo, live view, change log and cumulative thresholds read the snapshot.
+        CutLists cut = WriteResultLimits.Cut(snapshot.Created, snapshot.Modified, snapshot.Deleted);
         return new WriteResult<TData>(
             data,
             context.IsDryRun,
             plan.Summary,
-            snapshot.Created,
-            snapshot.Modified,
-            snapshot.Deleted,
+            cut.Created,
+            cut.Modified,
+            cut.Deleted,
             snapshot.Changes,
             snapshot.TotalChanges,
             undo,
-            EffectiveRisk: effectiveRisk);
+            EffectiveRisk: effectiveRisk,
+            Check: check,
+            CreatedTotal: cut.CreatedTotal,
+            ModifiedTotal: cut.ModifiedTotal,
+            DeletedTotal: cut.DeletedTotal,
+            Resolved: PointReferenceResolver.ResolvedOf(context));
+    }
+
+    /// <summary>
+    /// Computes the check of this call (ADR 0031), the one place where it is done: after <see cref="Apply"/> succeeded and the
+    /// change snapshot was taken, before the group is rolled back or assimilated (observed in Revit 2027 that joins and room areas are
+    /// current there, and the same before a rollback). It reads only, ignores cancellation (the time budget bounds it) and never
+    /// throws: a failure gives a report with <c>probe_failed</c>, and the write goes on exactly as without it. Steps of a batch get
+    /// none (the batch gets one on its own snapshot); a call that changed nothing and raised no warning gets none.
+    /// </summary>
+    /// <param name="context">Write context.</param>
+    /// <param name="snapshot">Change snapshot of the call.</param>
+    /// <returns>The check, or null.</returns>
+    private WriteCheck? ComputeCheck(WriteContext<TRequest> context, WriteChangeSnapshot snapshot)
+    {
+        WriteCheckService? checks = Services.Checks;
+        if (checks is null || !WriteCheckGuard.Applies(context.IsInBatch, context.CommittedTransactionCount, context.RaisedFailures.Count))
+        {
+            return null;
+        }
+
+        return WriteCheckGuard.Run(() => checks.Compute(context.Document.Document, snapshot, context.RaisedFailures));
     }
 
     /// <summary>Reason reported when the undo record of a committed call could not be stored.</summary>
@@ -740,15 +786,22 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
 
     private void SaveUndoRecord(WriteContext<TRequest> context, WriteChangeSnapshot snapshot, bool keepDeletions)
     {
-        if (snapshot.Created.Count == 0 && context.UndoOperations.Count == 0 && (!keepDeletions || snapshot.Deleted.Count == 0))
+        if (snapshot.Created.Count == 0 && (snapshot.InternalCreated?.Count ?? 0) == 0 && context.UndoOperations.Count == 0 && (!keepDeletions || snapshot.Deleted.Count == 0))
         {
             return;
         }
 
-        var created = new UndoCreatedElement[snapshot.Created.Count];
+        // The internal elements Revit created stay in the record (the filter only hides what is shown and counted).
+        IReadOnlyList<ElementRef> internalCreated = snapshot.InternalCreated ?? [];
+        var created = new UndoCreatedElement[snapshot.Created.Count + internalCreated.Count];
         for (int i = 0; i < snapshot.Created.Count; i++)
         {
             created[i] = new UndoCreatedElement(snapshot.Created[i].Id, snapshot.Created[i].UniqueId);
+        }
+
+        for (int i = 0; i < internalCreated.Count; i++)
+        {
+            created[snapshot.Created.Count + i] = new UndoCreatedElement(internalCreated[i].Id, internalCreated[i].UniqueId);
         }
 
         var deleted = new long[keepDeletions ? snapshot.Deleted.Count : 0];
@@ -865,6 +918,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             hostContext.DialogWatch);
 
         stepContext.Request = RehydrateHook(stepContext);
+        stepContext.Request = PointReferenceResolver.Resolve(stepContext.Request, RequestTypeInfo, stepContext.Document.Document, stepContext.Egress, stepContext);
         return new PreparedBatchStep(this, stepContext, hostContext);
     }
 

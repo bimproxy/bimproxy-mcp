@@ -38,3 +38,27 @@ Every BIMproxy write transaction installs `BimproxyFailureHandler : IFailuresPre
 | `BuiltInFailures.InaccurateFailures.InaccurateRefPlane` | Slightly off axis | Reference plane slightly off axis; non-fatal, reported to AI. |
 | `BuiltInFailures.InaccurateFailures.InaccurateCurveBasedFamily` | Slightly off axis | Curve-based family slightly off axis; non-fatal, reported to AI. |
 | `BuiltInFailures.InaccurateFailures.InaccurateBeamOrBrace` | Slightly off axis | Structural beam or brace slightly off axis; non-fatal, reported to AI. |
+
+## Worksharing: elements borrowed by another user (`element_owned_by_other`)
+
+In a workshared model a write on an element that another user has borrowed (or that has a newer change in the central model)
+is refused, never half done. Two layers give the same error:
+
+1. **Check before the change.** `WriteContext.EnsureEditable` is called by every `RecordUndo*` method (and `CaptureUndoParameter`),
+   on the element about to change, once per element and per call. It reads `WorksharingUtils.GetCheckoutStatus` and
+   `GetModelUpdatesStatus` (both cached locally by Revit: no round trip to central) and asks the pure rule
+   `ElementOwnership.Decide`. In a document that is not workshared it returns at once and makes no worksharing call.
+2. **Revit's own refusal.** The local status can be out of date. When Revit itself posts `BuiltInFailures.EditingFailures.OwnedByOther`
+   (owned by another user) or `OwnElementsOutOfDate` / `OutOfDateElements` (reload latest first), the blocking failure is mapped by
+   `FailureClassifier.CreateBlockingException` to the same error, with the element ids Revit gives and no owner name.
+
+Error `element_owned_by_other`: `details.reason` (`owned_by_other` or `out_of_date`), `details.elementIds` (20 at most),
+`details.elementCount`, `details.owner` (the first owner by element id, a `Person` text: an alias at the Protected and Strict levels)
+and `details.otherOwnerCount` when there are several. The pipeline rolls the transaction group back as for any error: the model is as
+before and no undo record is saved. Hint: ask the owner to synchronize and relinquish (or reload latest in Revit), then retry.
+
+BIMproxy never calls `SynchronizeWithCentral`, `ReloadLatest`, `RelinquishOwnership` or `CheckoutElements` (a test greps the product
+sources; only the Debug fixture methods do). Borrowing: Revit itself borrows an element when a transaction changes it; if a dry run
+or a rolled-back write leaves elements borrowed by the current user, BIMproxy does not relinquish them.
+
+Write paths that reach an element without a `RecordUndo*` call (most deletions and type changes) are covered only by layer 2.

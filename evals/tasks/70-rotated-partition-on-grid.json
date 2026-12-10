@@ -1,0 +1,79 @@
+{
+  "id": "70-rotated-partition-on-grid",
+  "model": "BIMproxy-Test-Plateau-Rotated.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L2, dessine une cloison de type « PM Partition B » le long de la file 3, entre les files B et C.",
+  "checks": [
+    {
+      "description": "One more PM Partition B wall on level PM L2",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "min": [
+            -20,
+            -5,
+            3.4
+          ],
+          "max": [
+            50,
+            45,
+            7.1
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One PM Partition B wall on grid 3 between grids B and C: both ends of its axis within 2 mm of the facts (bounding box, length)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "min": [
+            3.461611,
+            12.957255,
+            3.4
+          ],
+          "max": [
+            9.808218,
+            15.056163,
+            7.1
+          ],
+          "mode": "inside"
+        },
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.598
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.602
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    }
+  ]
+}

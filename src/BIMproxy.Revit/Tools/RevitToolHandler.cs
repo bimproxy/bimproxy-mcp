@@ -21,6 +21,7 @@ using BIMproxy.Revit.Execution;
 using BIMproxy.Revit.Expert;
 using BIMproxy.Revit.LiveView;
 using BIMproxy.Revit.Privacy;
+using BIMproxy.Revit.Verification;
 
 namespace BIMproxy.Revit.Tools;
 
@@ -75,6 +76,8 @@ public interface IRevitToolHandler
 /// <param name="Reveals">Optional one-shot alias reveal store.</param>
 /// <param name="Safety">Optional state of the write pipeline that spans calls (plans the user confirmed, cumulative thresholds).</param>
 /// <param name="Dialogs">Optional answers to Revit dialogs, active only when the user chose so in the settings (expert mode, ADR 0027).</param>
+/// <param name="Checks">Computes the check of every write (ADR 0031); null only where no write runs (tests).</param>
+/// <param name="Pending">Feeds the set of the AI's writes that the user has not kept yet (ADR 0032); null where none is kept (tests).</param>
 public sealed record ToolHandlerServices(
     DocumentResolver Documents,
     ModelVersionTracker Versions,
@@ -87,7 +90,9 @@ public sealed record ToolHandlerServices(
     ApprovalStateMachine? Approvals = null,
     OneShotRevealStore? Reveals = null,
     WriteSafetyState? Safety = null,
-    DialogAnswerService? Dialogs = null);
+    DialogAnswerService? Dialogs = null,
+    WriteCheckService? Checks = null,
+    PendingChangesRecorder? Pending = null);
 
 /// <summary>
 /// Base class of document tools: strict argument parsing, document resolution, envelope building.
@@ -193,12 +198,7 @@ public abstract class RevitToolHandler<TRequest, TData> : IRevitToolHandler
         }
         catch (JsonException ex)
         {
-            IReadOnlyDictionary<string, ModelText> details = ErrorDetails.Technical(("path", ex.Path ?? "$"));
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or invalid value).",
-                "Check the input schema of '" + Descriptor.Name + "' and retry with valid arguments.",
-                details);
+            throw ArgumentErrors.Describe(ex, arguments, RequestTypeInfo, Descriptor.Name);
         }
     }
 }

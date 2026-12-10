@@ -110,7 +110,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
             case MaterialOperations.SetAppearance:
                 {
                     AllowedFolders folders = Folders();
-                    AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders));
+                    AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders), context.Egress);
                     return new WritePlan(plan.Shared ? 1 : 0, 1, 0, DeletedElementKinds.None, plan.Shared ? "Edit a copy of the shared appearance asset of one material." : "Edit the appearance asset of one material.");
                 }
 
@@ -303,7 +303,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
     private ManageMaterialsResult ApplyAppearance(WriteContext<ManageMaterialsRequest> context, Document document, ManageMaterialsRequest request)
     {
         AllowedFolders folders = Folders();
-        AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders));
+        AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders), context.Egress);
         int changed = context.Transaction("BIMproxy: set material appearance", () =>
             MaterialAppearanceEditor.Apply(context, document, plan, folders, _text));
 

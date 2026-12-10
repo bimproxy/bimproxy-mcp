@@ -17,9 +17,11 @@ using BIMproxy.Core.Errors;
 using BIMproxy.Core.Naming;
 using BIMproxy.Core.Paging;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Core.Rules;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Naming;
+using BIMproxy.Revit.Rules;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Qa;
@@ -35,18 +37,21 @@ public sealed class CheckNamingHandler : RevitToolHandler<CheckNamingRequest, Ch
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
     private readonly CategoryCatalog _categories;
+    private readonly ProjectRulesProvider _rules;
 
     /// <summary>Initializes a new instance.</summary>
     /// <param name="services">Shared handler services.</param>
     /// <param name="paginator">Paginator.</param>
     /// <param name="text">Model text factory.</param>
     /// <param name="categories">Category catalog.</param>
-    public CheckNamingHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
+    /// <param name="rules">Project rules provider (the practice charter of the model, if any).</param>
+    public CheckNamingHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories, ProjectRulesProvider rules)
         : base(services)
     {
         _paginator = paginator ?? throw new ArgumentNullException(nameof(paginator));
         _text = text ?? throw new ArgumentNullException(nameof(text));
         _categories = categories ?? throw new ArgumentNullException(nameof(categories));
+        _rules = rules ?? throw new ArgumentNullException(nameof(rules));
     }
 
     /// <inheritdoc />
@@ -106,6 +111,9 @@ public sealed class CheckNamingHandler : RevitToolHandler<CheckNamingRequest, Ch
             }
         }
 
+        // Types of a restricted category that the charter does not allow (ADR 0034); kept only when an instance uses them.
+        var offCharter = new Dictionary<long, (string Group, string Name)>();
+        PracticeCharter? charter = PracticeCharter.From(_rules.Get(document)?.Rules);
         if (kinds.Contains(NamingKinds.Types))
         {
             using var types = new FilteredElementCollector(document);
@@ -125,6 +133,10 @@ public sealed class CheckNamingHandler : RevitToolHandler<CheckNamingRequest, Ch
                     ? "family:" + RevitElements.ToInt64(family.Id)
                     : "category:" + category.BuiltInCategory;
                 Add(groups, refs, NamingKinds.Types, category.BuiltInCategory.ToString(), type, scope);
+                if (charter is not null && !charter.IsTypeAllowed(category.BuiltInCategory.ToString(), category.Name, type.Name))
+                {
+                    offCharter[RevitElements.ToInt64(type.Id)] = (category.BuiltInCategory.ToString(), type.Name);
+                }
             }
         }
 
@@ -152,6 +164,11 @@ public sealed class CheckNamingHandler : RevitToolHandler<CheckNamingRequest, Ch
             outliers.AddRange(analysis.Outliers.Select(o => (entry.Key.Kind, entry.Key.Group, o)));
         }
 
+        if (offCharter.Count > 0)
+        {
+            AddOffCharter(document, offCharter, outliers);
+        }
+
         List<(int Kind, string Group, NameOutlier Outlier)> ordered = outliers
             .OrderBy(o => o.Kind)
             .ThenBy(o => o.Group, StringComparer.Ordinal)
@@ -165,6 +182,26 @@ public sealed class CheckNamingHandler : RevitToolHandler<CheckNamingRequest, Ch
             o.Outlier.Reasons,
             o.Outlier.Proposal is null ? null : _text.Create(o.Outlier.Proposal, DataClass.Technical)));
         return new CheckNamingResult(window.Offset == 0 ? summaries : [], page.Items, page.TotalCount, page.NextCursor, truncated);
+    }
+
+    private static void AddOffCharter(Document document, Dictionary<long, (string Group, string Name)> offCharter, List<(int Kind, string Group, NameOutlier Outlier)> outliers)
+    {
+        using var instances = new FilteredElementCollector(document);
+        var used = new HashSet<long>(instances.WhereElementIsNotElementType().Select(e => RevitElements.ToInt64(e.GetTypeId())));
+        int typesKind = NamingKinds.All.ToList().IndexOf(NamingKinds.Types);
+        foreach (KeyValuePair<long, (string Group, string Name)> entry in offCharter.Where(e => used.Contains(e.Key)))
+        {
+            int existing = outliers.FindIndex(o => o.Kind == typesKind && o.Outlier.Id == entry.Key);
+            if (existing >= 0)
+            {
+                (int kind, string group, NameOutlier outlier) = outliers[existing];
+                outliers[existing] = (kind, group, outlier with { Reasons = [.. outlier.Reasons, NamingReasons.OffCharter] });
+            }
+            else
+            {
+                outliers.Add((typesKind, entry.Value.Group, new NameOutlier(entry.Key, entry.Value.Name, [NamingReasons.OffCharter], null)));
+            }
+        }
     }
 
     private static void Add(

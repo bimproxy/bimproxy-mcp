@@ -145,7 +145,7 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
     {
         PageWindow window = _paginator.GetWindow(toolCall.Request);
         AllowedFolders folders = FamilyFileSupport.Folders(Services);
-        string root = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: false);
+        string root = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: false, toolCall.Egress);
         if (!Directory.Exists(root))
         {
             throw new BimproxyException(
@@ -181,7 +181,7 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
 
         entries.Sort((a, b) => string.CompareOrdinal(a.Path.RelativePath, b.Path.RelativePath));
         return Paginator.Paginate(entries, window, e => new FamilyFileInfo(
-            e.Path.Alias,
+            _text.Create(e.Path.Alias, DataClass.Technical),
             _text.Create(e.Path.RelativePath, DataClass.Technical),
             _text.Create(e.Name, DataClass.Technical),
             e.Size,
@@ -335,7 +335,7 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
     private Prepared Prepare(WriteContext<LoadFamilyRequest> context)
     {
         LoadFamilyRequest request = context.Request;
-        string full = FamilyFileSupport.Folders(Services).Resolve(request.Folder, request.Path, requireWrite: false);
+        string full = FamilyFileSupport.Folders(Services).ResolveFile(request.Folder, request.Path, context.Egress);
         if (!full.EndsWith(FamilyFileSupport.Extension, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
         {
             throw new BimproxyException(

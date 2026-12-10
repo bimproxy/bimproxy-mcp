@@ -60,15 +60,20 @@ public sealed record UndoAvailability(bool Available, string? Reason = null, str
 /// <param name="Data">Tool-specific result data.</param>
 /// <param name="DryRun">True when the call ran as a dry run and was rolled back.</param>
 /// <param name="Summary">One-line technical summary of the change (never contains model text).</param>
-/// <param name="Created">Elements created by this call, ordered by id.</param>
-/// <param name="Modified">Elements modified by this call, ordered by id.</param>
-/// <param name="Deleted">Elements deleted by this call, ordered by id.</param>
+/// <param name="Created">Elements created by this call, ordered by id; the first <see cref="WriteResult.MaxListed"/> when cut.</param>
+/// <param name="Modified">Elements modified by this call, ordered by id; the first <see cref="WriteResult.MaxListed"/> when cut.</param>
+/// <param name="Deleted">Elements deleted by this call, ordered by id; the first <see cref="WriteResult.MaxListed"/> when cut.</param>
 /// <param name="Changes">Before/after value changes, capped at 200 entries.</param>
 /// <param name="TotalChanges">Total number of net value changes recorded before capping at 200.</param>
 /// <param name="Undo">Whether this action can be undone via <c>undo_action</c>.</param>
 /// <param name="Replayed">True when this response was replayed from the idempotency store; null otherwise.</param>
 /// <param name="EffectiveRisk">Effective risk level when upgraded by policy (for example <c>destructive</c>); null when unchanged.</param>
-[Description("Standard result of a write tool: tool data, dry-run flag, touched elements, value changes and undo availability.")]
+/// <param name="Check">Verification of what the write touched (ADR 0031); null when no rule applied.</param>
+/// <param name="CreatedTotal">Number of elements created, present only when <paramref name="Created"/> was cut.</param>
+/// <param name="ModifiedTotal">Number of elements modified, present only when <paramref name="Modified"/> was cut.</param>
+/// <param name="DeletedTotal">Number of elements deleted, present only when <paramref name="Deleted"/> was cut.</param>
+/// <param name="Resolved">Geometric references of the request (ADR 0033), in order, with the point used; absent when the request had none.</param>
+[Description("Standard result of a write tool: tool data, dry-run flag, touched elements (lists cut at 100, with their total; get_changes_since gives the rest), value changes, undo availability and check.")]
 public sealed record WriteResult<TData>(
     TData Data,
     bool DryRun,
@@ -80,7 +85,30 @@ public sealed record WriteResult<TData>(
     int TotalChanges,
     UndoAvailability Undo,
     bool? Replayed = null,
-    string? EffectiveRisk = null);
+    string? EffectiveRisk = null,
+    WriteCheck? Check = null,
+    int? CreatedTotal = null,
+    int? ModifiedTotal = null,
+    int? DeletedTotal = null,
+    IReadOnlyList<ResolvedReference>? Resolved = null);
+
+/// <summary>One geometric reference of a request and the point it was resolved to (ADR 0033).</summary>
+/// <param name="Reference">The reference as sent, as JSON text (grid names are model text).</param>
+/// <param name="X">X in metres (project frame).</param>
+/// <param name="Y">Y in metres (project frame).</param>
+[Description("A reference of the request and the point [x, y] (m) it resolved to.")]
+public sealed record ResolvedReference(ModelText Reference, double X, double Y)
+{
+    /// <summary>Maximum number of entries listed in a response.</summary>
+    public const int MaxListed = 20;
+}
+
+/// <summary>Limits of the write response.</summary>
+public static class WriteResult
+{
+    /// <summary>Maximum entries of each of <c>created</c>, <c>modified</c> and <c>deleted</c> in a response (the existing cap on <c>changes</c> is 200).</summary>
+    public const int MaxListed = 100;
+}
 
 /// <summary>Common untrusted model-field declarations shared by every write tool response.</summary>
 public static class WriteModelFields
@@ -91,6 +119,8 @@ public static class WriteModelFields
         new("document.title", DataClass.FilePath),
         new("data.changes[].before", DataClass.FreeText),
         new("data.changes[].after", DataClass.FreeText),
+        new("data.check.issues[].items[].detail", DataClass.FreeText),
+        new("data.resolved[].reference", DataClass.Technical),
     ];
 
     /// <summary>Combines <see cref="Base"/> with additional tool-specific model fields.</summary>

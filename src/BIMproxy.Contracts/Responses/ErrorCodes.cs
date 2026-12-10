@@ -90,6 +90,10 @@ public static class ErrorCodes
     [Description("A text written by the AI contains an alias that BIMproxy never issued.")]
     public const string UnknownAlias = "unknown_alias";
 
+    /// <summary>A grid or element named by a geometric reference does not exist, two grids do not intersect, or a snap found nothing.</summary>
+    [Description("A grid or element named by a point reference does not exist, two grids do not intersect, or a snap found nothing; the detail lists grid names.")]
+    public const string ReferenceNotFound = "reference_not_found";
+
     /// <summary>AI access is turned off in the BIMproxy panel in Revit.</summary>
     [Description("AI access is turned off in the BIMproxy panel in Revit.")]
     public const string AiAccessOff = "ai_access_off";
@@ -105,6 +109,10 @@ public static class ErrorCodes
     /// <summary>The image could not be checked for sensitive text (local OCR unavailable), so it was not sent.</summary>
     [Description("The image could not be checked for sensitive text (local OCR unavailable), so it was not sent.")]
     public const string CaptureBlocked = "capture_blocked";
+
+    /// <summary>The request asks for a value that is withheld at the current privacy level.</summary>
+    [Description("The request asks for a value that is withheld at the current privacy level.")]
+    public const string WithheldByPrivacy = "withheld_by_privacy";
 
     /// <summary>The operation requires explicit user confirmation before executing.</summary>
     [Description("The operation requires explicit user confirmation before executing.")]
@@ -157,4 +165,16 @@ public static class ErrorCodes
     /// <summary>The AI may not register dialog answers: the user did not choose "As the AI decides" in the BIMproxy settings.</summary>
     [Description("The AI may not register dialog answers: the user did not choose \"As the AI decides\" in the BIMproxy settings.")]
     public const string DialogAnswersOff = "dialog_answers_off";
+
+    /// <summary>The model changed (or another document answered) between two inner calls of read_chain: nothing is returned, run the chain again.</summary>
+    [Description("The model changed (or another document answered) between two inner calls of read_chain: nothing is returned, run the chain again.")]
+    public const string ModelChangedDuringChain = "model_changed_during_chain";
+
+    /// <summary>A forEach of execute_batch went over zero rows: the read prefix found nothing, and nothing was changed.</summary>
+    [Description("A forEach of execute_batch went over zero rows: the read prefix found nothing, and nothing was changed.")]
+    public const string ChainNoRows = "chain_no_rows";
+
+    /// <summary>An element is borrowed by another user (or has a newer change in the central model) in a workshared model: nothing was changed.</summary>
+    [Description("An element is borrowed by another user (or has a newer change in the central model) in a workshared model: nothing was changed.")]
+    public const string ElementOwnedByOther = "element_owned_by_other";
 }

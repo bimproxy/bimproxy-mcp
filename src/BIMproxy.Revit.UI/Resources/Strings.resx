@@ -18,49 +18,45 @@
   <data name="State_RequestReceived" xml:space="preserve"><value>Request received</value></data>
   <data name="State_Queued" xml:space="preserve"><value>Waiting for Revit</value></data>
   <data name="State_Reading" xml:space="preserve"><value>Reading the model</value></data>
-  <data name="State_Modifying" xml:space="preserve"><value>Modifying</value></data>
-  <data name="State_Regenerating" xml:space="preserve"><value>Regenerating</value></data>
+  <data name="State_Modifying" xml:space="preserve"><value>Modifying the model</value></data>
+  <data name="State_Regenerating" xml:space="preserve"><value>Regenerating the model</value></data>
   <data name="State_Capturing" xml:space="preserve"><value>Capturing a view</value></data>
-  <data name="State_ConfirmationNeeded" xml:space="preserve"><value>Needs your approval</value></data>
+  <data name="State_ConfirmationNeeded" xml:space="preserve"><value>Needs your permission</value></data>
   <data name="State_Completed" xml:space="preserve"><value>Completed</value></data>
   <data name="State_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="State_Error" xml:space="preserve"><value>Error</value></data>
   <data name="Privacy_Protected" xml:space="preserve"><value>Protected</value></data>
-  <data name="Privacy_Tooltip_Protected" xml:space="preserve"><value>Privacy: Protected — sensitive values are replaced by aliases. Click to view settings.</value></data>
-  <data name="Privacy_Tooltip_Strict" xml:space="preserve"><value>Privacy: Strict — free text is masked, sheet images are refused, and the names of views, levels and types stay visible. Click to view settings.</value></data>
-  <data name="Privacy_Tooltip_Open" xml:space="preserve"><value>Privacy: Open — anonymization is off. Click to view settings.</value></data>
+  <data name="Privacy_Tooltip_Protected" xml:space="preserve"><value>Privacy: Protected. Names, addresses, files and personal data are replaced by aliases. Click to open the settings.</value></data>
+  <data name="Privacy_Tooltip_Strict" xml:space="preserve"><value>Privacy: Strict. Free text is masked and sheet images are refused. Names of views, levels and types stay visible. Click to open the settings.</value></data>
+  <data name="Privacy_Tooltip_Open" xml:space="preserve"><value>Privacy: Open. Nothing is masked or replaced: real names go to your AI provider. Click to open the settings.</value></data>
   <data name="Access_Title" xml:space="preserve"><value>AI access</value></data>
-  <data name="Access_OffSubtitle" xml:space="preserve"><value>Paused · all AI calls are refused</value></data>
+  <data name="Access_OffSubtitle" xml:space="preserve"><value>Off · every AI request is refused</value></data>
   <data name="Access_DefaultClient" xml:space="preserve"><value>AI assistant</value></data>
   <data name="Access_NoClient" xml:space="preserve"><value>No AI client</value></data>
-  <data name="Access_SwitchAutomation" xml:space="preserve"><value>Toggle AI access</value></data>
+  <data name="Access_SwitchAutomation" xml:space="preserve"><value>Turn AI access on or off</value></data>
   <data name="Section_Now" xml:space="preserve"><value>Now</value></data>
   <data name="Section_NeedsYou" xml:space="preserve"><value>Needs you</value></data>
   <data name="Section_Recent" xml:space="preserve"><value>Recent</value></data>
   <data name="Compact_SeeAll" xml:space="preserve"><value>See all</value></data>
-  <data name="Compact_ExpandTooltip" xml:space="preserve"><value>Open BIMproxy: history, settings and status (Ctrl+E)</value></data>
+  <data name="Compact_ExpandTooltip" xml:space="preserve"><value>Open BIMproxy: status, history and settings (Ctrl+E)</value></data>
   <data name="Compact_ExpandAutomation" xml:space="preserve"><value>Open BIMproxy</value></data>
   <data name="Compact_NoRecent" xml:space="preserve"><value>No AI activity yet.</value></data>
   <data name="NeedsYou_CloseDialog" xml:space="preserve"><value>Close the dialog in Revit</value></data>
-  <data name="NeedsYou_CloseDialogTitle" xml:space="preserve"><value>Revit dialog open</value></data>
+  <data name="NeedsYou_CloseDialogTitle" xml:space="preserve"><value>A Revit dialog is open</value></data>
   <data name="Approval_Details" xml:space="preserve"><value>Details</value></data>
   <data name="Approval_Decline" xml:space="preserve"><value>Refuse</value></data>
   <data name="Approval_Approve" xml:space="preserve"><value>Allow</value></data>
   <data name="Toast_AccessOff" xml:space="preserve"><value>AI access turned off</value></data>
-  <data name="Nav_Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="Nav_History" xml:space="preserve"><value>History</value></data>
-  <data name="Nav_Approvals" xml:space="preserve"><value>Approvals</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Nav_Status" xml:space="preserve"><value>Status</value></data>
-  <data name="Activity_Title" xml:space="preserve"><value>Activity</value></data>
-  <data name="Activity_Subtitle" xml:space="preserve"><value>Live requests between the AI client and Revit</value></data>
-  <data name="Activity_Empty" xml:space="preserve"><value>No activity yet. Ask your AI a question about the model: its actions appear here as they happen.</value></data>
+  <data name="Activity_Empty" xml:space="preserve"><value>No activity yet. Ask your AI about the model and its actions appear here.</value></data>
   <data name="History_Title" xml:space="preserve"><value>History</value></data>
   <data name="History_SearchPlaceholder" xml:space="preserve"><value>Filter by tool or error code</value></data>
-  <data name="History_SearchAutomation" xml:space="preserve"><value>Search history by tool or error code</value></data>
+  <data name="History_SearchAutomation" xml:space="preserve"><value>Filter the history by tool or error code</value></data>
   <data name="History_Refresh" xml:space="preserve"><value>Refresh</value></data>
-  <data name="History_Empty" xml:space="preserve"><value>No recorded calls match your filter.</value></data>
-  <data name="History_SelectPrompt" xml:space="preserve"><value>Select a call to inspect its request and raw response.</value></data>
+  <data name="History_Empty" xml:space="preserve"><value>No action matches your filter.</value></data>
+  <data name="History_SelectPrompt" xml:space="preserve"><value>Select an action to see its request and raw response.</value></data>
   <data name="History_TabRequest" xml:space="preserve"><value>Request</value></data>
   <data name="History_TabRawResponse" xml:space="preserve"><value>Raw response</value></data>
   <data name="History_DayToday" xml:space="preserve"><value>Today</value></data>
@@ -70,28 +66,18 @@
   <data name="History_MetaDuration" xml:space="preserve"><value>Duration</value></data>
   <data name="History_MetaError" xml:space="preserve"><value>Error code</value></data>
   <data name="History_MetaApproval" xml:space="preserve"><value>Decision</value></data>
-  <data name="Approvals_Title" xml:space="preserve"><value>Approvals</value></data>
-  <data name="Approvals_Subtitle" xml:space="preserve"><value>Pending write confirmations and blocking Revit actions</value></data>
-  <data name="Approvals_EmptyTitle" xml:space="preserve"><value>Nothing waiting for you</value></data>
-  <data name="Approvals_EmptyBody" xml:space="preserve"><value>Write approvals and actions that require your confirmation will appear here.</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>Settings</value></data>
   <data name="Settings_PrivacySection" xml:space="preserve"><value>Privacy</value></data>
-  <data name="Settings_PrivacyLabel" xml:space="preserve"><value>Anonymization</value></data>
-  <data name="Settings_WindowSection" xml:space="preserve"><value>Window</value></data>
-  <data name="Settings_AdvancedSection" xml:space="preserve"><value>Advanced settings</value></data>
+  <data name="Settings_PrivacyLabel" xml:space="preserve"><value>Privacy level</value></data>
   <data name="Settings_FoldersSection" xml:space="preserve"><value>Folders for the AI</value></data>
   <data name="Settings_FoldersDescription" xml:space="preserve"><value>The AI only sees a folder&apos;s name, never its path. Exports and family loading use these folders.</value></data>
   <data name="Settings_FoldersEmpty" xml:space="preserve"><value>No folder yet.</value></data>
-  <data name="Settings_FolderWriteLabel" xml:space="preserve"><value>Write allowed</value></data>
   <data name="Settings_FolderAddLabel" xml:space="preserve"><value>Add a folder…</value></data>
-  <data name="Settings_FolderRemoveLabel" xml:space="preserve"><value>Remove</value></data>
   <data name="Settings_FoldersInvalid" xml:space="preserve"><value>This folder cannot be used. Writing is not allowed in a drive root, Windows, Program Files, ProgramData or BIMproxy&apos;s data folder.</value></data>
   <data name="Settings_FolderBrowseTitle" xml:space="preserve"><value>Choose a folder</value></data>
   <data name="Settings_FolderBrowseFileName" xml:space="preserve"><value>Select this folder</value></data>
   <data name="Settings_LiveViewLabel" xml:space="preserve"><value>Show the AI&apos;s actions in the view</value></data>
-  <data name="Settings_LiveViewDescription" xml:space="preserve"><value>Highlights in the view the elements the AI reads or changes.</value></data>
-  <data name="Settings_NotificationsLabel" xml:space="preserve"><value>Notifications</value></data>
-  <data name="Settings_NotificationsDescription" xml:space="preserve"><value>Short notices, for example when AI access is turned off.</value></data>
+  <data name="Settings_LiveViewDescription" xml:space="preserve"><value>Highlights the elements the AI reads or changes.</value></data>
   <data name="Status_Title" xml:space="preserve"><value>Status</value></data>
   <data name="Status_ConnectionSection" xml:space="preserve"><value>Connection</value></data>
   <data name="Status_ConnectionLabel" xml:space="preserve"><value>Session</value></data>
@@ -100,8 +86,8 @@
   <data name="Status_RevitVersionLabel" xml:space="preserve"><value>Revit version</value></data>
   <data name="Status_BimproxyVersionLabel" xml:space="preserve"><value>BIMproxy version</value></data>
   <data name="Status_AuditModeLabel" xml:space="preserve"><value>Audit journal</value></data>
-  <data name="Status_AuditSqlite" xml:space="preserve"><value>SQLite (hash-chained)</value></data>
-  <data name="Status_AuditInMemory" xml:space="preserve"><value>In-memory (fallback)</value></data>
+  <data name="Status_AuditSqlite" xml:space="preserve"><value>On disk, tamper-evident</value></data>
+  <data name="Status_AuditInMemory" xml:space="preserve"><value>Memory only, not saved</value></data>
   <data name="ToolPast_list_levels" xml:space="preserve"><value>Listed levels</value></data>
   <data name="ToolPast_list_grids" xml:space="preserve"><value>Listed grids</value></data>
   <data name="ToolPast_list_phases" xml:space="preserve"><value>Listed phases</value></data>
@@ -110,18 +96,20 @@
   <data name="ToolPast_list_sheets" xml:space="preserve"><value>Listed sheets</value></data>
   <data name="ToolPast_list_categories" xml:space="preserve"><value>Listed categories</value></data>
   <data name="ToolPast_list_links" xml:space="preserve"><value>Listed links</value></data>
-  <data name="ToolPast_get_element" xml:space="preserve"><value>Read element</value></data>
+  <data name="ToolPast_get_element" xml:space="preserve"><value>Read an element</value></data>
   <data name="ToolPast_get_parameters" xml:space="preserve"><value>Read parameters</value></data>
-  <data name="ToolPast_get_selection" xml:space="preserve"><value>Read selection</value></data>
-  <data name="ToolPast_set_selection" xml:space="preserve"><value>Updated selection</value></data>
+  <data name="ToolPast_get_selection" xml:space="preserve"><value>Read the selection</value></data>
+  <data name="ToolPast_set_selection" xml:space="preserve"><value>Updated the selection</value></data>
   <data name="ToolPast_get_changes_since" xml:space="preserve"><value>Checked model changes</value></data>
-  <data name="ToolPast_describe_capabilities" xml:space="preserve"><value>Checked capabilities</value></data>
+  <data name="ToolPast_describe_capabilities" xml:space="preserve"><value>Checked available tools</value></data>
   <data name="ToolPast_describe_tool" xml:space="preserve"><value>Read a tool description</value></data>
   <data name="ToolActive_describe_tool" xml:space="preserve"><value>Reading a tool description</value></data>
   <data name="ToolPast_run_tool" xml:space="preserve"><value>Ran an additional tool</value></data>
   <data name="ToolActive_run_tool" xml:space="preserve"><value>Running an additional tool</value></data>
   <data name="ToolPast_run_write_tool" xml:space="preserve"><value>Ran an additional change</value></data>
   <data name="ToolActive_run_write_tool" xml:space="preserve"><value>Running an additional change</value></data>
+  <data name="ToolPast_read_chain" xml:space="preserve"><value>Ran a chain of reads</value></data>
+  <data name="ToolActive_read_chain" xml:space="preserve"><value>Running a chain of reads</value></data>
   <data name="ToolPast_create_sheet" xml:space="preserve"><value>Created a sheet</value></data>
   <data name="ToolActive_create_sheet" xml:space="preserve"><value>Creating a sheet</value></data>
   <data name="ToolPast_place_view_on_sheet" xml:space="preserve"><value>Placed a view on a sheet</value></data>
@@ -168,14 +156,14 @@
   <data name="ToolActive_list_rebar" xml:space="preserve"><value>Listing rebar</value></data>
   <data name="ToolPast_list_structural_loads" xml:space="preserve"><value>Listed structural loads</value></data>
   <data name="ToolActive_list_structural_loads" xml:space="preserve"><value>Listing structural loads</value></data>
-  <data name="ToolPast_structural_loads" xml:space="preserve"><value>Structural loads processed</value></data>
-  <data name="ToolActive_structural_loads" xml:space="preserve"><value>Processing structural loads</value></data>
-  <data name="ToolPast_analyze_structural_connections" xml:space="preserve"><value>Structural connections analyzed</value></data>
+  <data name="ToolPast_structural_loads" xml:space="preserve"><value>Managed structural loads</value></data>
+  <data name="ToolActive_structural_loads" xml:space="preserve"><value>Managing structural loads</value></data>
+  <data name="ToolPast_analyze_structural_connections" xml:space="preserve"><value>Analyzed structural connections</value></data>
   <data name="ToolActive_analyze_structural_connections" xml:space="preserve"><value>Analyzing structural connections</value></data>
   <data name="ToolPast_create_line_based" xml:space="preserve"><value>Placed line-based elements</value></data>
   <data name="ToolActive_create_line_based" xml:space="preserve"><value>Placing line-based elements</value></data>
-  <data name="ToolPast_create_direct_shape" xml:space="preserve"><value>Created a DirectShape</value></data>
-  <data name="ToolActive_create_direct_shape" xml:space="preserve"><value>Creating a DirectShape</value></data>
+  <data name="ToolPast_create_direct_shape" xml:space="preserve"><value>Created a generic shape</value></data>
+  <data name="ToolActive_create_direct_shape" xml:space="preserve"><value>Creating a generic shape</value></data>
   <data name="ToolPast_list_view_filters" xml:space="preserve"><value>Listed view filters</value></data>
   <data name="ToolActive_list_view_filters" xml:space="preserve"><value>Listing view filters</value></data>
   <data name="ToolPast_create_view_filter" xml:space="preserve"><value>Created a view filter</value></data>
@@ -214,8 +202,8 @@
   <data name="ToolActive_manage_global_parameters" xml:space="preserve"><value>Managing global parameters</value></data>
   <data name="ToolPast_find_clashes" xml:space="preserve"><value>Searched clashes</value></data>
   <data name="ToolActive_find_clashes" xml:space="preserve"><value>Searching clashes</value></data>
-  <data name="ToolPast_find_elements_in_volume" xml:space="preserve"><value>Searched a volume</value></data>
-  <data name="ToolActive_find_elements_in_volume" xml:space="preserve"><value>Searching a volume</value></data>
+  <data name="ToolPast_find_elements_in_volume" xml:space="preserve"><value>Searched elements in a volume</value></data>
+  <data name="ToolActive_find_elements_in_volume" xml:space="preserve"><value>Searching elements in a volume</value></data>
   <data name="ToolPast_measure" xml:space="preserve"><value>Measured</value></data>
   <data name="ToolActive_measure" xml:space="preserve"><value>Measuring</value></data>
   <data name="ToolPast_model_statistics" xml:space="preserve"><value>Computed model statistics</value></data>
@@ -228,8 +216,8 @@
   <data name="ToolActive_preview_change_impact" xml:space="preserve"><value>Previewing change impact</value></data>
   <data name="ToolPast_find_duplicates" xml:space="preserve"><value>Searched duplicates</value></data>
   <data name="ToolActive_find_duplicates" xml:space="preserve"><value>Searching duplicates</value></data>
-  <data name="ToolPast_get_room_boundaries" xml:space="preserve"><value>Boundaries read</value></data>
-  <data name="ToolActive_get_room_boundaries" xml:space="preserve"><value>Reading boundaries</value></data>
+  <data name="ToolPast_get_room_boundaries" xml:space="preserve"><value>Read room boundaries</value></data>
+  <data name="ToolActive_get_room_boundaries" xml:space="preserve"><value>Reading room boundaries</value></data>
   <data name="ToolPast_compute_room_finishes" xml:space="preserve"><value>Estimated room finishes</value></data>
   <data name="ToolActive_compute_room_finishes" xml:space="preserve"><value>Estimating room finishes</value></data>
   <data name="ToolPast_create_rooms_in_closed_areas" xml:space="preserve"><value>Created rooms in closed areas</value></data>
@@ -256,23 +244,23 @@
   <data name="ToolActive_manage_selections" xml:space="preserve"><value>Managing saved selections</value></data>
   <data name="ToolPast_manage_groups" xml:space="preserve"><value>Managed groups</value></data>
   <data name="ToolActive_manage_groups" xml:space="preserve"><value>Managing groups</value></data>
-  <data name="ToolPast_create_mep_curve" xml:space="preserve"><value>MEP curves created</value></data>
-  <data name="ToolActive_create_mep_curve" xml:space="preserve"><value>Creating MEP curves</value></data>
-  <data name="ToolPast_connect_mep" xml:space="preserve"><value>MEP elements connected</value></data>
+  <data name="ToolPast_create_mep_curve" xml:space="preserve"><value>Created MEP elements</value></data>
+  <data name="ToolActive_create_mep_curve" xml:space="preserve"><value>Creating MEP elements</value></data>
+  <data name="ToolPast_connect_mep" xml:space="preserve"><value>Connected MEP elements</value></data>
   <data name="ToolActive_connect_mep" xml:space="preserve"><value>Connecting MEP elements</value></data>
-  <data name="ToolPast_place_mep_family" xml:space="preserve"><value>MEP family placed</value></data>
+  <data name="ToolPast_place_mep_family" xml:space="preserve"><value>Placed an MEP family</value></data>
   <data name="ToolActive_place_mep_family" xml:space="preserve"><value>Placing an MEP family</value></data>
-  <data name="ToolPast_set_system_classification" xml:space="preserve"><value>MEP systems changed</value></data>
+  <data name="ToolPast_set_system_classification" xml:space="preserve"><value>Changed MEP systems</value></data>
   <data name="ToolActive_set_system_classification" xml:space="preserve"><value>Changing MEP systems</value></data>
-  <data name="ToolPast_list_mep_systems" xml:space="preserve"><value>MEP systems listed</value></data>
+  <data name="ToolPast_list_mep_systems" xml:space="preserve"><value>Listed MEP systems</value></data>
   <data name="ToolActive_list_mep_systems" xml:space="preserve"><value>Listing MEP systems</value></data>
-  <data name="ToolPast_analyze_mep_network" xml:space="preserve"><value>MEP network analyzed</value></data>
+  <data name="ToolPast_analyze_mep_network" xml:space="preserve"><value>Analyzed an MEP network</value></data>
   <data name="ToolActive_analyze_mep_network" xml:space="preserve"><value>Analyzing an MEP network</value></data>
-  <data name="ToolPast_find_mep_issues" xml:space="preserve"><value>MEP issues searched</value></data>
+  <data name="ToolPast_find_mep_issues" xml:space="preserve"><value>Searched MEP issues</value></data>
   <data name="ToolActive_find_mep_issues" xml:space="preserve"><value>Searching MEP issues</value></data>
-  <data name="ToolPast_get_connectors" xml:space="preserve"><value>Connectors read</value></data>
+  <data name="ToolPast_get_connectors" xml:space="preserve"><value>Read connectors</value></data>
   <data name="ToolActive_get_connectors" xml:space="preserve"><value>Reading connectors</value></data>
-  <data name="ToolPast_get_panel_schedule" xml:space="preserve"><value>Panel schedule read</value></data>
+  <data name="ToolPast_get_panel_schedule" xml:space="preserve"><value>Read a panel schedule</value></data>
   <data name="ToolActive_get_panel_schedule" xml:space="preserve"><value>Reading a panel schedule</value></data>
   <data name="ToolPast_set_view_properties" xml:space="preserve"><value>Set view properties</value></data>
   <data name="ToolActive_set_view_properties" xml:space="preserve"><value>Setting view properties</value></data>
@@ -294,7 +282,7 @@
   <data name="ToolActive_export" xml:space="preserve"><value>Exporting to files</value></data>
   <data name="ToolPast_manage_links" xml:space="preserve"><value>Changed links</value></data>
   <data name="ToolActive_manage_links" xml:space="preserve"><value>Changing links</value></data>
-  <data name="ToolPast_get_coordinates" xml:space="preserve"><value>Coordinates read</value></data>
+  <data name="ToolPast_get_coordinates" xml:space="preserve"><value>Read coordinates</value></data>
   <data name="ToolActive_get_coordinates" xml:space="preserve"><value>Reading coordinates</value></data>
   <data name="ToolPast_set_coordinates" xml:space="preserve"><value>Changed coordinates</value></data>
   <data name="ToolActive_set_coordinates" xml:space="preserve"><value>Changing coordinates</value></data>
@@ -340,12 +328,12 @@
   <data name="ToolActive_list_sheets" xml:space="preserve"><value>Listing sheets</value></data>
   <data name="ToolActive_list_categories" xml:space="preserve"><value>Listing categories</value></data>
   <data name="ToolActive_list_links" xml:space="preserve"><value>Listing links</value></data>
-  <data name="ToolActive_get_element" xml:space="preserve"><value>Reading element</value></data>
+  <data name="ToolActive_get_element" xml:space="preserve"><value>Reading an element</value></data>
   <data name="ToolActive_get_parameters" xml:space="preserve"><value>Reading parameters</value></data>
-  <data name="ToolActive_get_selection" xml:space="preserve"><value>Reading selection</value></data>
-  <data name="ToolActive_set_selection" xml:space="preserve"><value>Updating selection</value></data>
+  <data name="ToolActive_get_selection" xml:space="preserve"><value>Reading the selection</value></data>
+  <data name="ToolActive_set_selection" xml:space="preserve"><value>Updating the selection</value></data>
   <data name="ToolActive_get_changes_since" xml:space="preserve"><value>Checking model changes</value></data>
-  <data name="ToolActive_describe_capabilities" xml:space="preserve"><value>Checking capabilities</value></data>
+  <data name="ToolActive_describe_capabilities" xml:space="preserve"><value>Checking available tools</value></data>
   <data name="ToolPast_query_elements" xml:space="preserve"><value>Searched elements</value></data>
   <data name="ToolActive_query_elements" xml:space="preserve"><value>Searching elements</value></data>
   <data name="ToolPast_get_element_geometry" xml:space="preserve"><value>Read geometry</value></data>
@@ -359,10 +347,22 @@
   <data name="ToolPast_get_model_overview" xml:space="preserve"><value>Read model overview</value></data>
   <data name="ToolActive_get_model_overview" xml:space="preserve"><value>Reading model overview</value></data>
   <data name="History_TabAiView" xml:space="preserve"><value>What the AI sees</value></data>
-  <data name="Settings_PrivacyDescription" xml:space="preserve"><value>Before anything is sent to the AI, project and client names, people, addresses, file names and personal data (e-mails, phones, IBANs) are replaced by aliases such as PROJECT_1. Technical data stays readable.</value></data>
+  <data name="Settings_PrivacyDescription" xml:space="preserve"><value>Chooses what BIMproxy replaces by aliases (such as PROJECT_1) before anything is sent to the AI.</value></data>
+  <data name="Privacy_Strict" xml:space="preserve"><value>Strict</value></data>
+  <data name="Privacy_Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Settings_PrivacyLineProtected" xml:space="preserve"><value>Recommended. Names, addresses, files and personal data are replaced by aliases.</value></data>
+  <data name="Settings_PrivacyLineStrict" xml:space="preserve"><value>Also masks free text and refuses sheet images. Names of views, levels and types stay visible.</value></data>
+  <data name="Settings_PrivacyLineOpen" xml:space="preserve"><value>Nothing is masked or replaced. Real names, people and files go to your AI provider.</value></data>
+  <data name="Settings_PrivacyInUse" xml:space="preserve"><value>In use: {0}.</value></data>
+  <data name="Settings_PrivacyPending" xml:space="preserve"><value>{0} from the next Revit start.</value></data>
+  <data name="Settings_PrivacyOpenTitle" xml:space="preserve"><value>Send real names to the AI?</value></data>
+  <data name="Settings_PrivacyOpenBody" xml:space="preserve"><value>With Open, nothing is masked or replaced: real project names, people, addresses and files go to your AI provider as they are. Choose it only if your client and your provider allow it.</value></data>
+  <data name="Settings_PrivacyOpenConfirm" xml:space="preserve"><value>Choose Open</value></data>
+  <data name="Settings_PrivacyOpenCancel" xml:space="preserve"><value>Keep protection</value></data>
+  <data name="Settings_PrivacySaveFailed" xml:space="preserve"><value>The level could not be saved. Nothing changed.</value></data>
   <data name="AiView_Summary" xml:space="preserve"><value>{0} values replaced or masked, {1} sent as is. Real values are shown here only, on this computer.</value></data>
   <data name="AiView_Nothing" xml:space="preserve"><value>Nothing was replaced in this response: {0} values sent as is.</value></data>
-  <data name="AiView_NoTable" xml:space="preserve"><value>Real values are not available for this call.</value></data>
+  <data name="AiView_NoTable" xml:space="preserve"><value>Real values are not available for this action.</value></data>
   <data name="AiView_Truncated" xml:space="preserve"><value>Only the first 500 values are shown.</value></data>
   <data name="AiView_Masked" xml:space="preserve"><value>Masked, never sent</value></data>
   <data name="AiView_Unknown" xml:space="preserve"><value>Unknown alias</value></data>
@@ -378,9 +378,10 @@
   <data name="Error_cancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="Error_limit_exceeded" xml:space="preserve"><value>Response too large</value></data>
   <data name="Error_unknown_alias" xml:space="preserve"><value>Unknown alias</value></data>
+  <data name="Error_reference_not_found" xml:space="preserve"><value>Grid or element not found</value></data>
   <data name="Error_wrong_document_kind" xml:space="preserve"><value>Document type not supported</value></data>
   <data name="Error_tool_not_found" xml:space="preserve"><value>Unknown tool</value></data>
-  <data name="Error_internal_error" xml:space="preserve"><value>BIMproxy hit an unexpected problem</value></data>
+  <data name="Error_internal_error" xml:space="preserve"><value>BIMproxy ran into an unexpected problem</value></data>
   <data name="Error_ambiguous_name" xml:space="preserve"><value>The name matches several items: the AI will choose one</value></data>
   <data name="Error_changes_unavailable" xml:space="preserve"><value>The change history is too old: the AI will read the model again</value></data>
   <data name="Error_idempotency_conflict" xml:space="preserve"><value>The same request was sent twice with different content: the AI will try again</value></data>
@@ -397,7 +398,7 @@
   <data name="ToolActive_create_section" xml:space="preserve"><value>Creating a section</value></data>
   <data name="ToolPast_create_3d_view_with_section_box" xml:space="preserve"><value>Created a 3D view</value></data>
   <data name="ToolActive_create_3d_view_with_section_box" xml:space="preserve"><value>Creating a 3D view</value></data>
-  <data name="AiView_Images" xml:space="preserve"><value>{0} image(s) sent: text hidden before sending, sensitive areas covered.</value></data>
+  <data name="AiView_Images" xml:space="preserve"><value>{0} image(s) sent: text masked before sending, sensitive areas covered.</value></data>
   <data name="ToolPast_list_families" xml:space="preserve"><value>Listed families</value></data>
   <data name="ToolActive_list_families" xml:space="preserve"><value>Listing families</value></data>
   <data name="ToolPast_list_types" xml:space="preserve"><value>Listed types</value></data>
@@ -408,18 +409,18 @@
   <data name="ToolActive_set_parameters" xml:space="preserve"><value>Updating parameters</value></data>
   <data name="ToolPast_apply_parameter_table" xml:space="preserve"><value>Applied a parameter table</value></data>
   <data name="ToolActive_apply_parameter_table" xml:space="preserve"><value>Applying a parameter table</value></data>
-  <data name="Settings_ThresholdsSection" xml:space="preserve"><value>Safety thresholds</value></data>
-  <data name="Settings_MaxDeleteLabel" xml:space="preserve"><value>Confirm deletions above</value></data>
-  <data name="Settings_MaxDeleteDescription" xml:space="preserve"><value>Ask before deleting more elements than this.</value></data>
-  <data name="Settings_MaxModifyLabel" xml:space="preserve"><value>Confirm modifications above</value></data>
-  <data name="Settings_MaxModifyDescription" xml:space="preserve"><value>Ask before changing more elements than this.</value></data>
+  <data name="Settings_ThresholdsSection" xml:space="preserve"><value>Large changes</value></data>
+  <data name="Settings_MaxDeleteLabel" xml:space="preserve"><value>Ask me before deleting more than</value></data>
+  <data name="Settings_MaxDeleteDescription" xml:space="preserve"><value>The AI must ask you before deleting more elements than this.</value></data>
+  <data name="Settings_MaxModifyLabel" xml:space="preserve"><value>Ask me before changing more than</value></data>
+  <data name="Settings_MaxModifyDescription" xml:space="preserve"><value>The AI must ask you before changing more elements than this.</value></data>
   <data name="Settings_ThresholdsInvalid" xml:space="preserve"><value>Enter positive whole numbers (1 or greater).</value></data>
-  <data name="Error_confirmation_required" xml:space="preserve"><value>Confirmation required</value></data>
-  <data name="Error_confirmation_declined" xml:space="preserve"><value>Confirmation declined</value></data>
+  <data name="Error_confirmation_required" xml:space="preserve"><value>Needs your permission</value></data>
+  <data name="Error_confirmation_declined" xml:space="preserve"><value>Permission refused</value></data>
   <data name="Error_revit_failure" xml:space="preserve"><value>Revit rejected the change</value></data>
   <data name="Error_undo_conflict" xml:space="preserve"><value>This action can no longer be undone from BIMproxy.</value></data>
-  <data name="Error_circuit_open" xml:space="preserve"><value>The AI was paused for safety: press Resume in BIMproxy</value></data>
-  <data name="Error_stale_model_version" xml:space="preserve"><value>Model changed since last read</value></data>
+  <data name="Error_circuit_open" xml:space="preserve"><value>The AI was paused for safety: click Resume in BIMproxy</value></data>
+  <data name="Error_stale_model_version" xml:space="preserve"><value>The model changed since the AI last read it</value></data>
   <data name="ToolPast_undo_action" xml:space="preserve"><value>Undid an action</value></data>
   <data name="ToolActive_undo_action" xml:space="preserve"><value>Undoing an action</value></data>
   <data name="ToolPast_create_level" xml:space="preserve"><value>Created a level</value></data>
@@ -449,8 +450,8 @@
   <data name="ToolActive_duplicate_view" xml:space="preserve"><value>Duplicating a view</value></data>
   <data name="ToolPast_apply_view_template" xml:space="preserve"><value>Updated a view template</value></data>
   <data name="ToolActive_apply_view_template" xml:space="preserve"><value>Updating a view template</value></data>
-  <data name="ToolPast_execute_batch" xml:space="preserve"><value>Executed a batch of changes</value></data>
-  <data name="ToolActive_execute_batch" xml:space="preserve"><value>Executing a batch of changes</value></data>
+  <data name="ToolPast_execute_batch" xml:space="preserve"><value>Ran a batch of changes</value></data>
+  <data name="ToolActive_execute_batch" xml:space="preserve"><value>Running a batch of changes</value></data>
   <data name="CircuitBreaker_OpenTitle" xml:space="preserve"><value>The AI was paused for safety</value></data>
   <data name="CircuitBreaker_ReasonIdentical" xml:space="preserve"><value>{0} identical requests to {1} in 60 s</value></data>
   <data name="CircuitBreaker_ReasonFailures" xml:space="preserve"><value>{0} failures in a row on {1}</value></data>
@@ -458,60 +459,59 @@
   <data name="CircuitBreaker_ResumesIn" xml:space="preserve"><value>Resumes in {0} s</value></data>
   <data name="CircuitBreaker_RearmButton" xml:space="preserve"><value>Resume</value></data>
   <data name="CircuitBreaker_RearmedToast" xml:space="preserve"><value>The AI can work again</value></data>
-  <data name="Settings_CircuitBreakerSection" xml:space="preserve"><value>Safety stop for loops</value></data>
-  <data name="Settings_CircuitIdenticalLabel" xml:space="preserve"><value>Identical calls limit (in 60 s)</value></data>
-  <data name="Settings_CircuitIdenticalDescription" xml:space="preserve"><value>Stop the AI after this many identical calls in 60 s.</value></data>
-  <data name="Settings_CircuitFailuresLabel" xml:space="preserve"><value>Consecutive failures limit</value></data>
-  <data name="Settings_CircuitFailuresDescription" xml:space="preserve"><value>Stop the AI after this many failures in a row.</value></data>
-  <data name="Settings_CircuitRateLabel" xml:space="preserve"><value>Maximum calls per minute</value></data>
-  <data name="Settings_CircuitRateDescription" xml:space="preserve"><value>Stop the AI above this many calls in 60 s.</value></data>
-  <data name="Settings_CircuitBreakerInvalid" xml:space="preserve"><value>Enter whole numbers (identical calls: 2 or greater; failures and calls per minute: 1 or greater).</value></data>
+  <data name="Settings_CircuitBreakerSection" xml:space="preserve"><value>If the AI loops</value></data>
+  <data name="Settings_CircuitIdenticalLabel" xml:space="preserve"><value>Identical requests in 60 s</value></data>
+  <data name="Settings_CircuitIdenticalDescription" xml:space="preserve"><value>The AI is paused after this many identical requests in 60 s.</value></data>
+  <data name="Settings_CircuitFailuresLabel" xml:space="preserve"><value>Failures in a row</value></data>
+  <data name="Settings_CircuitFailuresDescription" xml:space="preserve"><value>The AI is paused after this many failures in a row.</value></data>
+  <data name="Settings_CircuitRateLabel" xml:space="preserve"><value>Requests per minute</value></data>
+  <data name="Settings_CircuitRateDescription" xml:space="preserve"><value>The AI is paused above this many requests in 60 s.</value></data>
+  <data name="Settings_CircuitBreakerInvalid" xml:space="preserve"><value>Enter whole numbers (identical requests: 2 or more; failures and requests per minute: 1 or more).</value></data>
   <data name="Action_Cancel" xml:space="preserve"><value>Cancel</value></data>
-  <data name="Action_CancelAutomation" xml:space="preserve"><value>Cancel current write action</value></data>
+  <data name="Action_CancelAutomation" xml:space="preserve"><value>Cancel the change in progress</value></data>
   <data name="Approval_CardTitle" xml:space="preserve"><value>Your permission is needed · {0}</value></data>
-  <data name="Approval_Reversible" xml:space="preserve"><value>Reversible (undo available)</value></data>
+  <data name="Approval_Reversible" xml:space="preserve"><value>Can be undone from BIMproxy</value></data>
   <data name="Approval_NotReversible" xml:space="preserve"><value>Cannot be undone from BIMproxy.</value></data>
   <data name="Approval_ExpiresIn" xml:space="preserve"><value>Expires in {0} s</value></data>
-  <data name="Approval_RiskWrite" xml:space="preserve"><value>Write</value></data>
-  <data name="Approval_RiskDestructive" xml:space="preserve"><value>Destructive</value></data>
+  <data name="Approval_RiskWrite" xml:space="preserve"><value>Change</value></data>
+  <data name="Approval_RiskDestructive" xml:space="preserve"><value>Deletion or large change</value></data>
   <data name="Approval_RiskScript" xml:space="preserve"><value>Script</value></data>
   <data name="Approval_ScriptMeta" xml:space="preserve"><value>Script · Undo with Ctrl+Z in Revit if it changed the model</value></data>
   <data name="Approval_ApprovedToast" xml:space="preserve"><value>Allowed</value></data>
   <data name="Approval_RefusedToast" xml:space="preserve"><value>Refused</value></data>
-  <data name="Settings_ApprovalSection" xml:space="preserve"><value>Approval</value></data>
-  <data name="Settings_ApprovalEnabledLabel" xml:space="preserve"><value>Ask for my permission in the BIMproxy window</value></data>
-  <data name="Settings_ApprovalEnabledDescription" xml:space="preserve"><value>Changes wait for your approval in BIMproxy. Off by default.</value></data>
-  <data name="Settings_ApprovalWriteLabel" xml:space="preserve"><value>Write operations</value></data>
-  <data name="Settings_ApprovalWriteDescription" xml:space="preserve"><value>Creating or modifying elements, parameters, levels, grids, walls or views.</value></data>
-  <data name="Settings_ApprovalDestructiveLabel" xml:space="preserve"><value>Destructive operations</value></data>
-  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Deleting elements or modifying more elements than the safety threshold.</value></data>
-  <data name="Settings_ApprovalScriptLabel" xml:space="preserve"><value>Script operations</value></data>
-  <data name="Settings_ApprovalScriptDescription" xml:space="preserve"><value>Arbitrary script execution (when scripts are enabled).</value></data>
-  <data name="AiView_RevealButton" xml:space="preserve"><value>Send in clear for this request</value></data>
-  <data name="AiView_RevealPending" xml:space="preserve"><value>Will be sent in clear once</value></data>
-  <data name="AiView_RevealAutomation" xml:space="preserve"><value>Send {0} in clear for the next response</value></data>
-  <data name="AiView_RevealArmedToast" xml:space="preserve"><value>{0} will be sent in clear for the next response only</value></data>
-  <data name="AiView_RevealNoSessionToast" xml:space="preserve"><value>Connect an AI client before sending a value in clear</value></data>
-  <data name="ToolPast_reveal" xml:space="preserve"><value>Allowed one-off reveal</value></data>
-  <data name="ToolActive_reveal" xml:space="preserve"><value>Allowing one-off reveal</value></data>
+  <data name="Settings_ApprovalSection" xml:space="preserve"><value>Your permission</value></data>
+  <data name="Settings_ApprovalEnabledLabel" xml:space="preserve"><value>Ask for my permission before changes</value></data>
+  <data name="Settings_ApprovalEnabledDescription" xml:space="preserve"><value>When on, each change waits for your permission in BIMproxy. Off by default.</value></data>
+  <data name="Settings_ApprovalWriteLabel" xml:space="preserve"><value>Create and modify</value></data>
+  <data name="Settings_ApprovalWriteDescription" xml:space="preserve"><value>Elements, parameters, levels, grids, walls and views.</value></data>
+  <data name="Settings_ApprovalDestructiveLabel" xml:space="preserve"><value>Deletions and large changes</value></data>
+  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Deleting elements, or changing more than the safety limits.</value></data>
+  <data name="Settings_ApprovalScriptLabel" xml:space="preserve"><value>Scripts</value></data>
+  <data name="Settings_ApprovalScriptDescription" xml:space="preserve"><value>Scripts written by the AI. Only when scripts are on.</value></data>
+  <data name="AiView_RevealButton" xml:space="preserve"><value>Send as is, once</value></data>
+  <data name="AiView_RevealPending" xml:space="preserve"><value>Will be sent as is, once</value></data>
+  <data name="AiView_RevealAutomation" xml:space="preserve"><value>Send {0} as is in the next response only</value></data>
+  <data name="AiView_RevealArmedToast" xml:space="preserve"><value>{0} will be sent as is, in the next response only</value></data>
+  <data name="AiView_RevealNoSessionToast" xml:space="preserve"><value>Connect an AI client before sending a value as is</value></data>
+  <data name="ToolPast_reveal" xml:space="preserve"><value>Allowed one real value to be sent</value></data>
+  <data name="ToolActive_reveal" xml:space="preserve"><value>Allowing one real value to be sent</value></data>
+  <data name="History_FailedFormat" xml:space="preserve"><value>Failed: {0}</value></data>
+  <data name="History_NotDoneFormat" xml:space="preserve"><value>Not done: {0}</value></data>
   <data name="State_AiAdjusted" xml:space="preserve"><value>Request adjusted by the AI</value></data>
-  <data name="Menu_StatePaused" xml:space="preserve"><value>Access paused</value></data>
+  <data name="Menu_StatePaused" xml:space="preserve"><value>Access off</value></data>
   <data name="Menu_StateConnected" xml:space="preserve"><value>Connected · access on</value></data>
-  <data name="Menu_StateWaiting" xml:space="preserve"><value>Ready, waiting for the AI</value></data>
+  <data name="Menu_StateWaiting" xml:space="preserve"><value>Waiting for the AI</value></data>
   <data name="Menu_Access" xml:space="preserve"><value>AI access</value></data>
-  <data name="Menu_Activity" xml:space="preserve"><value>Activity and history</value></data>
-  <data name="Menu_Settings" xml:space="preserve"><value>Settings</value></data>
-  <data name="Menu_About" xml:space="preserve"><value>About</value></data>
   <data name="Menu_AboutLine" xml:space="preserve"><value>Version {0}</value></data>
   <data name="Settings_UpdatesSection" xml:space="preserve"><value>Updates</value></data>
   <data name="Settings_UpdatesLabel" xml:space="preserve"><value>Tell me when a new version is out</value></data>
-  <data name="Settings_UpdatesDescription" xml:space="preserve"><value>Once a day, BIMproxy asks GitHub for the number of the latest version. Nothing else is sent, and nothing is installed without you.</value></data>
+  <data name="Settings_UpdatesDescription" xml:space="preserve"><value>When on, BIMproxy asks GitHub once a day for the latest version number. Nothing else is sent, and nothing is installed.</value></data>
   <data name="Settings_UpdatesManaged" xml:space="preserve"><value>Turned off by your administrator.</value></data>
-  <data name="Update_Installed" xml:space="preserve"><value>Version {0} installed</value></data>
+  <data name="Update_Installed" xml:space="preserve"><value>Installed version: {0}</value></data>
   <data name="Update_StatusNotChecked" xml:space="preserve"><value>Not checked yet</value></data>
   <data name="Update_StatusChecking" xml:space="preserve"><value>Checking…</value></data>
   <data name="Update_StatusUpToDate" xml:space="preserve"><value>Up to date · checked on {0}</value></data>
-  <data name="Update_StatusUnavailable" xml:space="preserve"><value>GitHub could not be reached. BIMproxy will try again later.</value></data>
+  <data name="Update_StatusUnavailable" xml:space="preserve"><value>Couldn't reach GitHub. BIMproxy will try again later.</value></data>
   <data name="Update_StatusAvailable" xml:space="preserve"><value>Version {0} is available</value></data>
   <data name="Update_CheckNow" xml:space="preserve"><value>Check now</value></data>
   <data name="Update_Download" xml:space="preserve"><value>See what&apos;s new</value></data>
@@ -519,30 +519,41 @@
   <data name="Menu_UpdateTitle" xml:space="preserve"><value>BIMproxy {0} is available</value></data>
   <data name="Menu_UpdateLine" xml:space="preserve"><value>See what&apos;s new and download</value></data>
   <data name="Menu_UpdateLater" xml:space="preserve"><value>Later</value></data>
-  <data name="Overlay_Done" xml:space="preserve"><value>BIMproxy is done</value></data>
-  <data name="Overlay_Failed" xml:space="preserve"><value>BIMproxy could not finish</value></data>
+  <data name="Overlay_Failed" xml:space="preserve"><value>Couldn't finish</value></data>
   <data name="Overlay_SeeDetails" xml:space="preserve"><value>See details</value></data>
   <data name="Overlay_Working" xml:space="preserve"><value>BIMproxy is working…</value></data>
+  <data name="Overlay_Pending_One" xml:space="preserve"><value>1 AI change</value></data>
+  <data name="Overlay_Pending_Many" xml:space="preserve"><value>{0} AI changes</value></data>
+  <data name="Overlay_Keep" xml:space="preserve"><value>Keep</value></data>
+  <data name="Overlay_UndoAll" xml:space="preserve"><value>Undo all</value></data>
+  <data name="Overlay_UndoingAll" xml:space="preserve"><value>Undoing…</value></data>
+  <data name="Overlay_Keep_Tip" xml:space="preserve"><value>The changes stay in the model.</value></data>
+  <data name="Overlay_UndoAll_Tip" xml:space="preserve"><value>The model goes back to how it was. Ctrl+Y brings the changes back.</value></data>
+  <data name="Overlay_Pending_Show_Tip" xml:space="preserve"><value>Show these elements in the view.</value></data>
+  <data name="Overlay_Blocked" xml:space="preserve"><value>Undo with Ctrl+Z</value></data>
+  <data name="Overlay_UndoRefused" xml:space="preserve"><value>Changed since — nothing undone</value></data>
+  <data name="Overlay_Pending_Shared_Tip" xml:space="preserve"><value>Synchronizing publishes these changes.</value></data>
+  <data name="Overlay_Blocked_Tip" xml:space="preserve"><value>These changes cannot be undone together. Use Ctrl+Z in Revit.</value></data>
+  <data name="Overlay_UndoRefused_Tip" xml:space="preserve"><value>Nothing was undone: an element changed since.</value></data>
   <data name="Reason_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="Reason_Refused" xml:space="preserve"><value>Refused</value></data>
   <data name="Reason_RetriedByAi" xml:space="preserve"><value>Retried by the AI</value></data>
   <data name="History_UndoNote" xml:space="preserve"><value>Revit&apos;s own Undo (Ctrl+Z) still works if needed.</value></data>
   <data name="State_Info" xml:space="preserve"><value>Information</value></data>
-  <data name="Rail_Title" xml:space="preserve"><value>AI connection</value></data>
+  <data name="Rail_Title" xml:space="preserve"><value>AI access</value></data>
   <data name="Rail_Connected" xml:space="preserve"><value>Connected</value></data>
-  <data name="Rail_Waiting" xml:space="preserve"><value>Ready, waiting for the AI</value></data>
+  <data name="Rail_Waiting" xml:space="preserve"><value>Waiting for the AI</value></data>
   <data name="Rail_Off" xml:space="preserve"><value>Off</value></data>
   <data name="Overlay_Allow" xml:space="preserve"><value>Allow</value></data>
   <data name="Overlay_Refuse" xml:space="preserve"><value>Refuse</value></data>
   <data name="Overlay_RequestedBy" xml:space="preserve"><value>Requested by {0}</value></data>
   <data name="Overlay_MoreApprovals" xml:space="preserve"><value>+{0} more</value></data>
-  <data name="Settings_PillLabel" xml:space="preserve"><value>Show the bubble</value></data>
-  <data name="Settings_PillDescription" xml:space="preserve"><value>A bubble at the top right shows that the AI is working or done.</value></data>
   <data name="Error_revit_unavailable" xml:space="preserve"><value>Revit cannot be reached: check that Revit is open and BIMproxy is loaded</value></data>
   <data name="Error_revit_instance_ambiguous" xml:space="preserve"><value>Several Revit windows are open</value></data>
   <data name="Error_document_read_only" xml:space="preserve"><value>The model is read-only</value></data>
   <data name="Error_document_synchronizing" xml:space="preserve"><value>The model is synchronizing</value></data>
   <data name="Error_capture_blocked" xml:space="preserve"><value>The image was not sent: it could not be checked for private text</value></data>
+  <data name="Error_withheld_by_privacy" xml:space="preserve"><value>The real-world position was not sent: this privacy level keeps it private</value></data>
   <data name="Error_folder_not_allowed" xml:space="preserve"><value>This folder is not allowed: add it in the BIMproxy settings</value></data>
   <data name="Impact_Separator" xml:space="preserve"><value>, </value></data>
   <data name="Impact_LastSeparator" xml:space="preserve"><value> and </value></data>
@@ -559,21 +570,21 @@
   <data name="Impact_Next_Deleted_One" xml:space="preserve"><value>{0} deleted</value></data>
   <data name="Impact_Next_Deleted_Many" xml:space="preserve"><value>{0} deleted</value></data>
   <data name="Settings_ExpertSection" xml:space="preserve"><value>Expert mode</value></data>
-  <data name="Settings_ExpertIntro" xml:space="preserve"><value>The AI can run its own C# scripts and answer Revit dialogs. Everything is off by default, and only you can change it.</value></data>
+  <data name="Settings_ExpertIntro" xml:space="preserve"><value>The AI can run its own C# scripts and answer Revit dialogs. Everything is off by default. Only you can change these settings.</value></data>
   <data name="Settings_ExpertModeLabel" xml:space="preserve"><value>Scripts</value></data>
-  <data name="Settings_ExpertModeDescription" xml:space="preserve"><value>Ask each time: you read the script, then press Allow. Every script stays in the history.</value></data>
+  <data name="Settings_ExpertModeDescription" xml:space="preserve"><value>Ask each time: you read the script, then click Allow. Every script stays in the history.</value></data>
   <data name="Settings_ExpertModeOff" xml:space="preserve"><value>Off</value></data>
   <data name="Settings_ExpertModeAsk" xml:space="preserve"><value>Ask each time</value></data>
   <data name="Settings_ExpertModeTrust" xml:space="preserve"><value>Trust until Revit closes</value></data>
   <data name="Settings_ExpertWarningTitle" xml:space="preserve"><value>Turn on scripts?</value></data>
-  <data name="Settings_ExpertWarningBody" xml:space="preserve"><value>A script can read and change everything in the model, not only what the other BIMproxy tools allow. A script sees the real project names, people and file names, and it can send them to the AI: anonymization does not protect you from a script. A script that changes the model can be undone in one step (Ctrl+Z). Turn scripts on only if you accept this.</value></data>
+  <data name="Settings_ExpertWarningBody" xml:space="preserve"><value>A script can read and change anything in the model, not only what BIMproxy's other tools allow. It sees the real project names, people and file names, and can send them to the AI: anonymization does not protect you from a script. Ctrl+Z in Revit undoes a script's changes in one step. Turn scripts on only if you accept this.</value></data>
   <data name="Settings_ExpertWarningConfirm" xml:space="preserve"><value>Turn on</value></data>
   <data name="Settings_ExpertWarningCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Settings_ExpertWarningTrustTitle" xml:space="preserve"><value>Trust scripts until Revit closes?</value></data>
-  <data name="Settings_ExpertWarningTrustBody" xml:space="preserve"><value>Scripts will run without asking you, and without you reading them first. A script can read the real project names and send them to the AI. Each script is still listed in the activity feed and the history. This ends when Revit closes.</value></data>
+  <data name="Settings_ExpertWarningTrustBody" xml:space="preserve"><value>Scripts will run without asking you and without you reading them first. A script can read the real project names and send them to the AI. Each script still appears in the history. This ends when Revit closes.</value></data>
   <data name="Settings_ExpertWarningTrustConfirm" xml:space="preserve"><value>Trust scripts</value></data>
   <data name="Settings_ExpertWarningFilesTitle" xml:space="preserve"><value>Give scripts full access to your files and the network?</value></data>
-  <data name="Settings_ExpertWarningFilesBody" xml:space="preserve"><value>This is in practice full trust. A script could read or change any file you can, install programs (for example by writing to your Startup folder), change the settings of BIMproxy and send data over the network. Turn it on only for scripts you trust.</value></data>
+  <data name="Settings_ExpertWarningFilesBody" xml:space="preserve"><value>This is in practice full trust. A script could read or change any file you can, install programs (for example by writing to your Startup folder), change BIMproxy's settings and send data over the network. Turn it on only for scripts you trust.</value></data>
   <data name="Settings_ExpertWarningFilesConfirm" xml:space="preserve"><value>Allow full access</value></data>
   <data name="Settings_ExpertWarningProgramsTitle" xml:space="preserve"><value>Give scripts full trust?</value></data>
   <data name="Settings_ExpertWarningProgramsBody" xml:space="preserve"><value>Every check is turned off. A script can do anything you can do on this computer, including starting programs, changing BIMproxy itself and reading your files. BIMproxy gives no guarantee at all for such a script.</value></data>
@@ -581,19 +592,18 @@
   <data name="Settings_ExpertFilesLabel" xml:space="preserve"><value>Allow scripts full access to my files and the network (can install programs)</value></data>
   <data name="Settings_ExpertFilesDescription" xml:space="preserve"><value>Off by default. A script can read and write any file you can, use the network, and use the Revit functions that save, export, import or open files. That includes installing programs, so this is in practice full trust. The other checks stay on.</value></data>
   <data name="Settings_ExpertProgramsLabel" xml:space="preserve"><value>Allow scripts to start programs (full trust, no checks)</value></data>
-  <data name="Settings_ExpertProgramsDescription" xml:space="preserve"><value>Off by default. Turns EVERY check off: the script can do anything you can do on this computer, including changing BIMproxy itself and reading your files. BIMproxy gives no guarantee at all for such a script. Turn it on only for code you trust.</value></data>
+  <data name="Settings_ExpertProgramsDescription" xml:space="preserve"><value>Off by default. Turns all checks off: the script can do anything you can do on this computer, including changing BIMproxy itself and reading your files. BIMproxy gives no guarantee at all for such a script. Turn it on only for code you trust.</value></data>
   <data name="Settings_ExpertDialogsLabel" xml:space="preserve"><value>Answer Revit dialogs</value></data>
   <data name="Settings_ExpertDialogsDescription" xml:space="preserve"><value>Every automatic answer is written to the history.</value></data>
   <data name="Settings_ExpertDialogsNever" xml:space="preserve"><value>Never</value></data>
   <data name="Settings_ExpertDialogsRules" xml:space="preserve"><value>With my rules</value></data>
   <data name="Settings_ExpertDialogsAi" xml:space="preserve"><value>As the AI decides</value></data>
   <data name="Settings_ExpertRulesTitle" xml:space="preserve"><value>Dialog rules</value></data>
-  <data name="Settings_ExpertRulesHelp" xml:space="preserve"><value>A rule matches the Revit dialog id or a part of the dialog text; * stands for any characters. The first matching rule wins.</value></data>
+  <data name="Settings_ExpertRulesHelp" xml:space="preserve"><value>A rule applies to a Revit dialog when its identifier or part of its text matches. The * character stands for any text. The first rule that matches wins.</value></data>
   <data name="Settings_ExpertRulesEmpty" xml:space="preserve"><value>No rule yet.</value></data>
   <data name="Settings_ExpertRuleAdd" xml:space="preserve"><value>Add a rule</value></data>
   <data name="Settings_ExpertRuleRemove" xml:space="preserve"><value>Remove</value></data>
-  <data name="Settings_ExpertRulePatternHeader" xml:space="preserve"><value>Dialog id or text</value></data>
-  <data name="Settings_ExpertRuleButtonTooltip" xml:space="preserve"><value>Click to choose the next button</value></data>
+  <data name="Settings_ExpertRulePatternHeader" xml:space="preserve"><value>Identifier or text</value></data>
   <data name="Settings_ExpertButton_ok" xml:space="preserve"><value>OK</value></data>
   <data name="Settings_ExpertButton_cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Settings_ExpertButton_yes" xml:space="preserve"><value>Yes</value></data>
@@ -606,37 +616,60 @@
   <data name="Settings_ExpertButton_command_link_2" xml:space="preserve"><value>Second option</value></data>
   <data name="Settings_ExpertButton_command_link_3" xml:space="preserve"><value>Third option</value></data>
   <data name="Settings_ExpertButton_command_link_4" xml:space="preserve"><value>Fourth option</value></data>
-  <data name="Error_expert_mode_off" xml:space="preserve"><value>Scripts are off: to allow them, turn them on in Settings, Expert mode</value></data>
+  <data name="Error_expert_mode_off" xml:space="preserve"><value>Scripts are off: turn them on in Settings, Expert mode</value></data>
   <data name="Error_user_refused" xml:space="preserve"><value>You refused the script</value></data>
-  <data name="Error_script_compile_failed" xml:space="preserve"><value>The script did not compile</value></data>
+  <data name="Error_script_compile_failed" xml:space="preserve"><value>The script has an error and could not run</value></data>
   <data name="Error_script_refused" xml:space="preserve"><value>The script uses something that is not allowed: the AI can rewrite it</value></data>
-  <data name="Error_script_failed" xml:space="preserve"><value>The script failed and was rolled back</value></data>
-  <data name="Error_script_timeout" xml:space="preserve"><value>The script took too long and was rolled back</value></data>
-  <data name="Error_dialog_answers_off" xml:space="preserve"><value>Answering dialogs is not allowed: change it in Settings, Expert mode</value></data>
+  <data name="Error_script_failed" xml:space="preserve"><value>The script failed and its changes were undone</value></data>
+  <data name="Error_script_timeout" xml:space="preserve"><value>The script took too long and its changes were undone</value></data>
+  <data name="Error_dialog_answers_off" xml:space="preserve"><value>The AI may not answer Revit dialogs: change this in Settings, Expert mode</value></data>
+  <data name="Error_model_changed_during_chain" xml:space="preserve"><value>Model changed during a chain of reads</value></data>
+  <data name="Error_chain_no_rows" xml:space="preserve"><value>The read found nothing to change; nothing was changed</value></data>
+  <data name="Error_element_owned_by_other" xml:space="preserve"><value>An element is borrowed by another user; nothing was changed</value></data>
   <data name="ToolPast_execute_csharp" xml:space="preserve"><value>Ran a script</value></data>
   <data name="ToolActive_execute_csharp" xml:space="preserve"><value>Running a script</value></data>
   <data name="ToolPast_set_dialog_answers" xml:space="preserve"><value>Prepared dialog answers</value></data>
   <data name="ToolActive_set_dialog_answers" xml:space="preserve"><value>Preparing dialog answers</value></data>
   <data name="ToolPast_dialog_answer" xml:space="preserve"><value>Answered a Revit dialog</value></data>
   <data name="ToolActive_dialog_answer" xml:space="preserve"><value>Answering a Revit dialog</value></data>
-  <data name="ToolPast_expert_settings" xml:space="preserve"><value>Expert settings changed</value></data>
+  <data name="ToolPast_expert_settings" xml:space="preserve"><value>Changed the expert settings</value></data>
   <data name="ToolActive_expert_settings" xml:space="preserve"><value>Changing the expert settings</value></data>
+  <data name="ToolPast_privacy_level" xml:space="preserve"><value>Changed the privacy level</value></data>
+  <data name="ToolActive_privacy_level" xml:space="preserve"><value>Changing the privacy level</value></data>
   <data name="ScriptApproval_Note_files_and_network" xml:space="preserve"><value>This script has full access to your files and the network, and could install programs. You allowed this in the settings.</value></data>
-  <data name="ScriptApproval_Note_programs" xml:space="preserve"><value>FULL TRUST: no check was made on this script. It can do anything you can do on this computer, and BIMproxy gives no guarantee.</value></data>
+  <data name="ScriptApproval_Note_programs" xml:space="preserve"><value>Full trust: no check was made on this script. It can do anything you can do on this computer, and BIMproxy gives no guarantee.</value></data>
   <data name="ScriptApproval_PrivacyWarning" xml:space="preserve"><value>This script reads the real project names and can send them to the AI.</value></data>
   <data name="Overlay_ShowCode" xml:space="preserve"><value>Show the code</value></data>
   <data name="Overlay_HideCode" xml:space="preserve"><value>Hide the code</value></data>
   <data name="Overlay_CodeLines_One" xml:space="preserve"><value>{0} line of code</value></data>
   <data name="Overlay_CodeLines_Many" xml:space="preserve"><value>{0} lines of code</value></data>
-  <data name="Automation_ExpandedView" xml:space="preserve"><value>BIMproxy expanded view</value></data>
+  <data name="Automation_ExpandedView" xml:space="preserve"><value>BIMproxy window</value></data>
   <data name="Automation_ExpertSettings" xml:space="preserve"><value>Expert mode settings</value></data>
-  <data name="Automation_LiveActivity" xml:space="preserve"><value>Live AI activity</value></data>
-  <data name="Automation_HistoryCalls" xml:space="preserve"><value>History calls</value></data>
+  <data name="Automation_HistoryCalls" xml:space="preserve"><value>List of actions</value></data>
   <data name="Automation_ImagesSent" xml:space="preserve"><value>Images sent to the AI</value></data>
   <data name="Automation_AiSees" xml:space="preserve"><value>What the AI sees</value></data>
   <data name="Automation_RequestJson" xml:space="preserve"><value>Request JSON</value></data>
   <data name="Automation_ResponseJson" xml:space="preserve"><value>Raw response JSON</value></data>
   <data name="Automation_Selected" xml:space="preserve"><value>Selected</value></data>
-  <data name="ScriptApproval_Note_aliases_in_constants" xml:space="preserve"><value>Aliases such as PROJECT_1 in a constant position (const, attribute, case label) are not restored to real values.</value></data>
-  <data name="Settings_ExpertSigningFailed" xml:space="preserve"><value>Scripts could not be turned on: BIMproxy could not sign its settings (the key file is not writable). They stay off. Close Revit, check that the BIMproxy settings folder is writable, then try again.</value></data>
+  <data name="ScriptApproval_Note_aliases_in_constants" xml:space="preserve"><value>Aliases such as PROJECT_1 inside constants (const, attributes, case labels) are not replaced by real values.</value></data>
+  <data name="Settings_ExpertSigningFailed" xml:space="preserve"><value>Scripts could not be turned on: BIMproxy could not protect its settings file (the key file is read-only). They stay off. Close Revit, make sure BIMproxy's settings folder is writable, then try again.</value></data>
+  <data name="Settings_DisplaySection" xml:space="preserve"><value>Display</value></data>
+  <data name="Settings_SafetyLimitsTitle" xml:space="preserve"><value>Safety limits</value></data>
+  <data name="Settings_SafetyLimitsSummary" xml:space="preserve"><value>{0} deletions · {1} changes</value></data>
+  <data name="Settings_ThresholdsFooter" xml:space="preserve"><value>Above these numbers of elements, the AI must ask you first.</value></data>
+  <data name="Settings_CircuitBreakerFooter" xml:space="preserve"><value>When a limit is reached, BIMproxy pauses the AI. You can resume at any time.</value></data>
+  <data name="Settings_BackAutomation" xml:space="preserve"><value>Back to Settings</value></data>
+  <data name="Settings_FolderWriteShort" xml:space="preserve"><value>Write</value></data>
+  <data name="Settings_FolderWriteAutomation" xml:space="preserve"><value>Allow writing in {0}</value></data>
+  <data name="Settings_FolderRemoveAutomation" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="Status_ProtectionSection" xml:space="preserve"><value>Protection</value></data>
+  <data name="Status_ExpertTrust" xml:space="preserve"><value>Trust until Revit closes</value></data>
+  <data name="Status_ApprovalOn" xml:space="preserve"><value>Required</value></data>
+  <data name="Status_ApprovalOff" xml:space="preserve"><value>Not required</value></data>
+  <data name="Menu_PrivacyAutomation" xml:space="preserve"><value>Privacy: {0}. Open the settings</value></data>
+  <data name="Automation_LiveActivity" xml:space="preserve"><value>Live AI activity</value></data>
+  <data name="Settings_ExpertPermissionsSection" xml:space="preserve"><value>Script permissions</value></data>
+  <data name="Settings_ExpertDialogsSection" xml:space="preserve"><value>Revit dialogs</value></data>
+  <data name="Settings_ExpertRuleAnswerAutomation" xml:space="preserve"><value>Answer for this rule</value></data>
+  <data name="Automation_ScriptCode" xml:space="preserve"><value>Script code</value></data>
 </root>

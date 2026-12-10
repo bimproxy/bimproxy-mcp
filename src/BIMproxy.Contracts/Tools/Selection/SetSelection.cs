@@ -12,7 +12,7 @@ namespace BIMproxy.Contracts.Tools.Selection;
 public sealed record SetSelectionRequest : DocumentRequest
 {
     /// <summary>Gets the 64-bit ElementIds to select (0-1000). Pass an empty list to clear the selection.</summary>
-    [Description("0 to 1000 ElementIds to select in the active UI document; [] clears. Required.")]
+    [Description("ElementIds to select in the active UI document; [] clears.")]
     [ItemCount(0, 1000)]
     public required IReadOnlyList<long> Ids { get; init; }
 }

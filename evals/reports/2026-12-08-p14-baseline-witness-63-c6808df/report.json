@@ -1,0 +1,134 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "c6808df",
+    "serverVersion": "0.2.0-dev+c6808dfe905f5b5e8742dc6c64ce3f35c0a959fc",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 1,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 63-plateau-* -Passes 1 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p14-baseline-witness-63"
+  },
+  "runs": [
+    {
+      "Task": "63-plateau-m4-floor",
+      "Pass": 1,
+      "Passed": false,
+      "Failed": [
+        "One floor more on level PM L3 (before 0, after 0)",
+        "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range) (before 0, after 0)"
+      ],
+      "ToolCalls": 7,
+      "ToolResultChars": 42120,
+      "Approvals": 0,
+      "Turns": 8,
+      "FirstTurnInputTokens": 9309,
+      "InputTokens": 104499,
+      "OutputTokens": 2092,
+      "CostUsd": 0.2915282,
+      "Seconds": 28,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "63-plateau-m4-floor",
+      "Runs": 1,
+      "Passed": 0,
+      "Failed": [
+        "One floor more on level PM L3 (before 0, after 0)",
+        "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range) (before 0, after 0)"
+      ],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 7.0,
+          "Min": 7.0,
+          "Max": 7.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 8.0,
+          "Min": 8.0,
+          "Max": 8.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9309.0,
+          "Min": 9309.0,
+          "Max": 9309.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 104499.0,
+          "Min": 104499.0,
+          "Max": 104499.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 2092.0,
+          "Min": 2092.0,
+          "Max": 2092.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 42120.0,
+          "Min": 42120.0,
+          "Max": 42120.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 28.0,
+          "Min": 28.0,
+          "Max": 28.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.2915,
+          "Min": 0.2915282,
+          "Max": 0.2915282
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 1,
+    "Passed": 0,
+    "CostUsd": 0.2915,
+    "InputTokens": 104499.0,
+    "OutputTokens": 2092.0,
+    "ToolCalls": 7.0,
+    "ToolResultChars": 42120.0
+  }
+}

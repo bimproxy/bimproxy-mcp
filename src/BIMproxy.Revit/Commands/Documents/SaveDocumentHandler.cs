@@ -142,8 +142,8 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
 
         string fileName = DocumentSessionRules.NormalizeModelFileName(request.FileName);
         AllowedFolders folders = DocumentFileSupport.Folders(Services);
-        string root = folders.Resolve(request.Folder, null, requireWrite: true);
-        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true);
+        string root = folders.Resolve(request.Folder, null, requireWrite: true, toolCall.Egress);
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true, toolCall.Egress);
         if (!Directory.Exists(root))
         {
             throw new BimproxyException(
@@ -153,7 +153,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
         }
 
         string relativeTarget = string.IsNullOrWhiteSpace(request.Subfolder) ? fileName : request.Subfolder!.Trim().TrimEnd('/', '\\') + "/" + fileName;
-        string target = folders.Resolve(request.Folder, relativeTarget, requireWrite: true);
+        string target = folders.Resolve(request.Folder, relativeTarget, requireWrite: true, toolCall.Egress);
         if (DocumentFileSupport.SamePath(target, document.PathName))
         {
             throw new BimproxyException(
@@ -190,7 +190,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
         if (request.DryRun)
         {
             return DocumentFileSupport.Result(
-                new SaveDocumentResult(SaveModes.SaveAs, false, toolCall.Document.Id, request.Folder, _text.Create(relativePath, DataClass.Technical), null, exists),
+                new SaveDocumentResult(SaveModes.SaveAs, false, toolCall.Document.Id, _text.Create(folders.Find(request.Folder, toolCall.Egress).Alias, DataClass.Technical), _text.Create(relativePath, DataClass.Technical), null, exists),
                 true,
                 Summary);
         }
@@ -226,7 +226,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
             "document_moved",
             "The open document now points to the new file and its documentId changed with the path: use the returned documentId from now on. Undo records and modelVersion tokens of earlier calls on the old documentId no longer apply.");
         return DocumentFileSupport.Result(
-            new SaveDocumentResult(SaveModes.SaveAs, true, DocumentResolver.GetId(document), request.Folder, _text.Create(relativePath, DataClass.Technical), SizeOf(target), exists),
+            new SaveDocumentResult(SaveModes.SaveAs, true, DocumentResolver.GetId(document), _text.Create(folders.Find(request.Folder, toolCall.Egress).Alias, DataClass.Technical), _text.Create(relativePath, DataClass.Technical), SizeOf(target), exists),
             false,
             Summary);
     }

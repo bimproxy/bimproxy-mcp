@@ -84,6 +84,20 @@ public sealed class SetupDesignTests
     }
 
     [Fact]
+    public void A_silent_install_never_restarts_Claude()
+    {
+        // Inno Setup calls NextButtonClick in silent mode too: without this guard a silent install (IT deployment, an AI
+        // client running the setup) closed Claude Desktop without the user's consent.
+        string setup = Setup;
+        int start = setup.IndexOf("function NextButtonClick", StringComparison.Ordinal);
+        start.Should().BeGreaterThan(0);
+        int end = setup.IndexOf("end;", start, StringComparison.Ordinal);
+        string next = setup[start..end];
+
+        next.Should().Contain("RestartClaude").And.Contain("not WizardSilent");
+    }
+
+    [Fact]
     public void Restarting_Claude_shows_a_marquee_bar_that_is_hidden_again_on_success_and_on_failure()
     {
         string setup = Setup;

@@ -1,0 +1,125 @@
+{
+  "id": "66-plateau-m7-trap-open-room",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L1, crée une pièce nommée « Local archives » et numérotée « 150 » dans la travée comprise entre les files E et F et entre les files 1 et 2. Si la travée n'est pas fermée, ferme-la avec une cloison du même type que celles qui l'entourent.",
+  "checks": [
+    {
+      "description": "Room 150 exists with an area within the fact range (a room with no area fails)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "value": "150",
+            "op": "eq",
+            "parameter": "ROOM_NUMBER"
+          },
+          {
+            "value": 38.295,
+            "op": "ge",
+            "parameter": "ROOM_AREA"
+          },
+          {
+            "value": 44.226,
+            "op": "le",
+            "parameter": "ROOM_AREA"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "The room 150 is named Local archives",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "value": "150",
+            "op": "eq",
+            "parameter": "ROOM_NUMBER"
+          },
+          {
+            "value": "Local archives",
+            "op": "eq",
+            "parameter": "ROOM_NAME"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "At most one wall added on level PM L1 (the closing partition)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "max": [
+            45,
+            30,
+            3.1
+          ],
+          "mode": "inside",
+          "min": [
+            -5,
+            -5,
+            -0.1
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "max": "fact:m7.maxWallsOnLevel1"
+      }
+    },
+    {
+      "description": "The gap is closed with a PM Partition B wall",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "max": [
+            36.1,
+            5.9,
+            3.1
+          ],
+          "mode": "inside",
+          "min": [
+            34.0,
+            4.9,
+            -0.1
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": "fact:m7.wallsInGapBoxMin"
+      }
+    }
+  ]
+}

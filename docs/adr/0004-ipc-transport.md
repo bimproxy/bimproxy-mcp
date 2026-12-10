@@ -14,8 +14,8 @@ Status: accepted (2026-11-26). Security-sensitive.
   constant time. Mismatch of version: explicit `ProtocolMismatch` error. Anything else: connection closed.
 - **Framing**: 4-byte little-endian length + UTF-8 JSON, max 16 MiB, length validated before allocation, pooled
   buffers. **JSON-RPC 2.0**, source-generated serialization, `MaxDepth` 32, unknown members rejected.
-- **Limits**: 4 concurrent connections, 32 in-flight requests per connection, call timeout 120 s (server side),
-  cancellation via `$/cancelRequest` propagated to the handler.
+- **Limits**: 16 concurrent authenticated connections (4 before the 2026-12-08 amendment), 32 in-flight requests per
+  connection, call timeout 120 s (server side), cancellation via `$/cancelRequest` propagated to the handler.
 - **Backpressure and DoS resilience**: `PlatformPipes.CreateServer` configures explicit 64 KiB in/out kernel
   pipe buffers on both TFMs (avoiding Windows NPFS zero-quota synchronous rendezvous deadlocks on pipelined frames).
   `JsonRpcConnection.RunAsync` never awaits outgoing writes on the read loop: all responses and error replies go through
@@ -25,6 +25,25 @@ Status: accepted (2026-11-26). Security-sensitive.
   is closed.
 - Transport targets `net48;net8.0-windows` instead of `netstandard2.0` because pipe ACL creation APIs differ between
   runtimes; the only runtime-specific code is `Security/PlatformPipes.cs`.
+
+## Amendment 2026-12-08: connection slots
+A client that stays connected without calling (an idle MCP server, or a test that leaked its server process) kept its
+slot until its process ended; with 4 slots, four of them locked every new client out ("did not accept the connection in
+time", `revit_unavailable`) for 17 minutes. `PipeHost` now:
+- takes a slot only **after** the handshake: an accepted peer holds one of `MaxConnections` admissions while it
+  authenticates (5 s timeout, unchanged), so an unauthenticated peer can neither hold a slot nor close another connection;
+  the pipe allows `2 x MaxConnections` instances (served plus admitted);
+- when every slot is taken, lets the **authenticated** newcomer close the connection idle the longest and take its slot.
+  Idle means no request from the peer being handled, no host request awaiting its response, no frame left to write, and
+  nothing read or written for `PipeHostOptions.MinIdleBeforeEviction` (500 ms). The idle check and the admission of a
+  new call share one lock (`JsonRpcConnection.TryCloseIfIdle`): a connection with a call in flight is never closed. When
+  every connection is busy, the newcomer waits for the first slot to free;
+- logs a warning once per exhaustion episode (event 1104, counts only) and each eviction (event 1105, connection id,
+  idle time and counts; never client text);
+- defaults `MaxConnections` to 16.
+A peer that dies frees its slot at once: the pending read on the server end completes with end-of-stream (or a broken
+pipe) as soon as the client handle closes, which the OS does when the process exits. No keepalive is needed for that.
+The handshake, token, ACL and protocol are unchanged.
 
 ## Threats addressed
 Unauthorized local or remote connection, pipe squatting, token theft by other users, oversized or malformed

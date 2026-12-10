@@ -19,15 +19,17 @@ using BIMproxy.Revit.UI.Views;
 namespace BIMproxy.Revit.UI.Diagnostics;
 
 /// <summary>One PNG screenshot produced by <see cref="PanelCaptureService"/>.</summary>
-/// <param name="View">View name (compact, activity, history, approvals, settings, status, menu, pill-working, pill-done, pill-failed, approval, expert-settings, script-approval).</param>
+/// <param name="View">View name (compact, status, history, the settings views, menu, the pill-* views, approval, expert-settings, script-approval).</param>
 /// <param name="Theme">Theme name (light or dark).</param>
-/// <param name="Scale">DPI scale factor (1 or 2).</param>
+/// <param name="Language">Language of the texts (en or fr).</param>
+/// <param name="Scale">Display scale in percent (100 or 150).</param>
 /// <param name="Path">Absolute PNG file path.</param>
 /// <param name="PixelWidth">Output pixel width.</param>
 /// <param name="PixelHeight">Output pixel height.</param>
 public sealed record CapturedPanelImage(
     string View,
     string Theme,
+    string Language,
     int Scale,
     string Path,
     int PixelWidth,
@@ -35,7 +37,7 @@ public sealed record CapturedPanelImage(
 
 /// <summary>
 /// Renders the BIMproxy compact panel and each expanded page off-screen with <see cref="RenderTargetBitmap"/>
-/// at 1x (96 DPI) and 2x (192 DPI) into PNG files. Used only by the Debug-only <c>bimproxy/dev/capturePanel</c> RPC.
+/// at 100 % (96 DPI) and 150 % (144 DPI), in English or French, into PNG files. Used only by the Debug-only <c>bimproxy/dev/capturePanel</c> RPC.
 /// </summary>
 public static class PanelCaptureService
 {
@@ -58,23 +60,28 @@ public static class PanelCaptureService
     /// <summary>Gets the names of every view the capture can produce (what <c>view = all</c> renders).</summary>
     public static IReadOnlyList<string> ViewNames => AllViews;
 
-    private static readonly string[] OverlayViews = ["menu", "pill-working", "pill-done", "pill-failed", "approval", "expert-settings", "script-approval"];
+    private static readonly string[] OverlayViews = ["menu", "pill-working", "pill-pending", "pill-pending-one", "pill-attention-failed", "pill-attention-blocked", "pill-attention-refused", "approval", "expert-settings", "script-approval"];
 
-    private static readonly string[] AllViews = ["compact", "activity", "history", "approvals", "settings", "status", .. OverlayViews];
+    // The Settings page, its states and its sub-pages. Each one is drawn at the full height of its content.
+    private static readonly string[] SettingsViews = ["settings", "settings-privacy-open", "settings-safety", "settings-expert", "settings-expert-warning"];
 
-    /// <summary>Renders the requested view(s) in the requested theme at 1x and 2x DPI into <paramref name="outputDirectory"/>.</summary>
+    private static readonly string[] AllViews = ["compact", "status", "history", .. SettingsViews, .. OverlayViews];
+
+    /// <summary>Renders the requested view(s) in the requested theme and language at 100 % and 150 % into <paramref name="outputDirectory"/>.</summary>
     /// <param name="viewModel">Live BIMproxy view model (carries the current session activity and history).</param>
     /// <param name="dispatcher">WPF UI dispatcher.</param>
     /// <param name="theme">Theme name: <c>light</c> or <c>dark</c>.</param>
-    /// <param name="view">View name: <c>compact</c>, <c>activity</c>, <c>history</c>, <c>approvals</c>, <c>settings</c>, <c>status</c>, or <c>all</c>.</param>
+    /// <param name="view">One of <see cref="ViewNames"/> (<c>compact</c>, <c>status</c>, <c>history</c>, <c>settings</c>, ...), or <c>all</c>.</param>
     /// <param name="outputDirectory">Existing or creatable absolute directory path.</param>
+    /// <param name="language">Language of the texts, <c>en</c> or <c>fr</c>; null keeps the language of Revit. It applies to the capture only.</param>
     /// <returns>The captured PNG descriptors.</returns>
     public static IReadOnlyList<CapturedPanelImage> Capture(
         PanelViewModel viewModel,
         Dispatcher dispatcher,
         string theme,
         string view,
-        string outputDirectory)
+        string outputDirectory,
+        string? language = null)
     {
         if (viewModel is null)
         {
@@ -92,22 +99,64 @@ public static class PanelCaptureService
         }
 
         BimproxyTheme mode = ParseTheme(theme, out string themeKey);
+        CultureInfo? culture = ParseLanguage(language, out string languageKey);
         string[] views = ResolveViews(view);
         Directory.CreateDirectory(outputDirectory);
 
-        return dispatcher.Invoke(() => RenderOnUiThread(viewModel, mode, themeKey, views, outputDirectory));
+        return dispatcher.Invoke(() =>
+        {
+            // The language applies to the capture only: the culture of the UI thread is put back afterwards.
+            CultureInfo previousUi = CultureInfo.CurrentUICulture;
+            CultureInfo previous = CultureInfo.CurrentCulture;
+            if (culture is not null)
+            {
+                CultureInfo.CurrentUICulture = culture;
+                CultureInfo.CurrentCulture = culture;
+            }
+
+            try
+            {
+                return RenderOnUiThread(viewModel, mode, themeKey, languageKey, views, outputDirectory);
+            }
+            finally
+            {
+                CultureInfo.CurrentUICulture = previousUi;
+                CultureInfo.CurrentCulture = previous;
+            }
+        });
+    }
+
+    private static CultureInfo? ParseLanguage(string? language, out string languageKey)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            languageKey = string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "fr", StringComparison.Ordinal) ? "fr" : "en";
+            return null;
+        }
+
+        string key = language!.Trim().ToLowerInvariant();
+        if (string.Equals(key, "en", StringComparison.Ordinal) || string.Equals(key, "fr", StringComparison.Ordinal))
+        {
+            languageKey = key;
+            return CultureInfo.GetCultureInfo(key);
+        }
+
+        throw new ArgumentException("Unknown language; expected 'en' or 'fr'.", nameof(language));
     }
 
     private static List<CapturedPanelImage> RenderOnUiThread(
         PanelViewModel viewModel,
         BimproxyTheme mode,
         string themeKey,
+        string languageKey,
         string[] views,
         string outputDirectory)
     {
         viewModel.PrepareForCapture();
         ExpandedPage previousPage = viewModel.SelectedPage;
+        SettingsSubPage previousSubPage = viewModel.SettingsSubPage;
         var results = new List<CapturedPanelImage>(views.Length * 2);
+        Action? restoreState = null;
 
         try
         {
@@ -117,6 +166,8 @@ public static class PanelCaptureService
                 FrameworkElement visual;
                 double width;
                 double height;
+                restoreState?.Invoke();
+                restoreState = null;
 
                 if (Array.IndexOf(OverlayViews, viewKey) >= 0)
                 {
@@ -141,34 +192,43 @@ public static class PanelCaptureService
                 else
                 {
                     viewModel.SelectedPage = ParseExpandedPage(viewKey);
+                    restoreState = PrepareSettingsState(viewKey, viewModel);
                     visual = new ExpandedView { DataContext = viewModel };
                     width = ExpandedWidth;
                     height = ExpandedHeight;
                 }
 
                 ThemeManager.ApplyToElement(visual, mode);
-                visual.Width = width;
-                visual.Height = height;
-                visual.Measure(new Size(width, height));
-                visual.Arrange(new Rect(0, 0, width, height));
-                visual.UpdateLayout();
+                Layout(visual, width, height);
+                if (Array.IndexOf(SettingsViews, viewKey) >= 0 || string.Equals(viewKey, "status", StringComparison.Ordinal))
+                {
+                    // Status and the settings views show all their content: the capture grows by what the page would scroll.
+                    double hidden = HiddenScrollHeight(visual);
+                    if (hidden > 0)
+                    {
+                        height = Math.Ceiling(height + hidden);
+                        Layout(visual, width, height);
+                    }
+                }
 
-                int[] scales = [1, 2];
+                int[] scales = [100, 150];
                 for (int s = 0; s < scales.Length; s++)
                 {
                     int scale = scales[s];
-                    double dpi = 96.0 * scale;
-                    int pixelWidth = (int)Math.Round(width * scale);
-                    int pixelHeight = (int)Math.Round(height * scale);
+                    double factor = scale / 100.0;
+                    double dpi = 96.0 * factor;
+                    int pixelWidth = (int)Math.Round(width * factor);
+                    int pixelHeight = (int)Math.Round(height * factor);
 
                     var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, dpi, dpi, PixelFormats.Pbgra32);
                     bitmap.Render(visual);
 
                     string fileName = string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0}-{1}-{2}x.png",
+                        "{0}-{1}-{2}-{3}.png",
                         viewKey,
                         themeKey,
+                        languageKey,
                         scale);
                     string filePath = Path.Combine(outputDirectory, fileName);
 
@@ -179,16 +239,111 @@ public static class PanelCaptureService
                         encoder.Save(stream);
                     }
 
-                    results.Add(new CapturedPanelImage(viewKey, themeKey, scale, filePath, pixelWidth, pixelHeight));
+                    results.Add(new CapturedPanelImage(viewKey, themeKey, languageKey, scale, filePath, pixelWidth, pixelHeight));
                 }
             }
         }
         finally
         {
+            restoreState?.Invoke();
             viewModel.SelectedPage = previousPage;
+            RestoreSubPage(viewModel, previousSubPage);
         }
 
         return results;
+    }
+
+    private static void Layout(FrameworkElement visual, double width, double height)
+    {
+        visual.Width = width;
+        visual.Height = height;
+        visual.Measure(new Size(width, height));
+        visual.Arrange(new Rect(0, 0, width, height));
+        visual.UpdateLayout();
+    }
+
+    // The largest height a visible scroll area of the visual hides below its viewport.
+    private static double HiddenScrollHeight(DependencyObject root)
+    {
+        double hidden = 0;
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            // Visibility, not IsVisible: a visual drawn off-screen has no presentation source, so IsVisible is false for all of it.
+            if (child is UIElement element && element.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            if (child is System.Windows.Controls.ScrollViewer scroll)
+            {
+                hidden = Math.Max(hidden, scroll.ExtentHeight - scroll.ViewportHeight);
+            }
+
+            hidden = Math.Max(hidden, HiddenScrollHeight(child));
+        }
+
+        return hidden;
+    }
+
+    // Shows the sub-page or the confirmation card a settings view is about. Nothing is saved: a confirmation card is
+    // only opened (never confirmed), and only from the default state; the returned action closes it again.
+    private static Action? PrepareSettingsState(string viewKey, PanelViewModel viewModel)
+    {
+        switch (viewKey)
+        {
+            case "settings":
+                viewModel.SettingsBackCommand.Execute(null);
+                return null;
+            case "settings-privacy-open":
+                viewModel.SettingsBackCommand.Execute(null);
+                if (viewModel.IsPrivacyOpen || viewModel.PrivacyOpenConfirmationVisible)
+                {
+                    return null;
+                }
+
+                viewModel.SetPrivacyLevelCommand.Execute("open");
+                return () => viewModel.CancelPrivacyOpenCommand.Execute(null);
+            case "settings-safety":
+                viewModel.OpenSafetyLimitsCommand.Execute(null);
+                return null;
+            case "settings-expert":
+                viewModel.OpenExpertCommand.Execute(null);
+                return null;
+            case "settings-expert-warning":
+                viewModel.OpenExpertCommand.Execute(null);
+                if (!viewModel.IsExpertOff || viewModel.ExpertWarningVisible)
+                {
+                    return null;
+                }
+
+                viewModel.SetExpertModeCommand.Execute("ask");
+                return () => viewModel.CancelExpertCommand.Execute(null);
+            default:
+                return null;
+        }
+    }
+
+    private static void RestoreSubPage(PanelViewModel viewModel, SettingsSubPage subPage)
+    {
+        if (viewModel.SelectedPage != ExpandedPage.Settings)
+        {
+            return;
+        }
+
+        switch (subPage)
+        {
+            case SettingsSubPage.SafetyLimits:
+                viewModel.OpenSafetyLimitsCommand.Execute(null);
+                break;
+            case SettingsSubPage.Expert:
+                viewModel.OpenExpertCommand.Execute(null);
+                break;
+            default:
+                viewModel.SettingsBackCommand.Execute(null);
+                break;
+        }
     }
 
     // The overlay views are drawn over a plain backdrop so the card edges and the shadowless hairline are visible in the PNG.
@@ -211,29 +366,25 @@ public static class PanelCaptureService
             switch (viewKey)
             {
                 case "pill-working":
-                    sample.PillKind = OverlayPillKind.Working;
-                    sample.PillLabel = UiStrings.Get(FeedbackRules.WorkingLabelKey);
-                    sample.PillActionLabel = UiStrings.Get(FeedbackRules.SeeDetailsKey);
-                    sample.PillActionCommand = noop;
-                    sample.HasPill = true;
+                    ApplySamplePill(sample, new OverlayPill(OverlayPillKind.Working, "sample", "create_wall", null, null, null, false), noop);
                     break;
-                case "pill-done":
-                    sample.PillKind = OverlayPillKind.Done;
-                    sample.PillLabel = UiStrings.Get(FeedbackRules.DoneLabelKey);
-                    sample.PillIconKey = "Icon.Check";
-                    sample.PillTone = UiTone.Ok;
-                    sample.PillActionLabel = UiStrings.Get(FeedbackRules.SeeDetailsKey);
-                    sample.PillActionCommand = noop;
-                    sample.HasPill = true;
+                case "pill-pending":
+                    ApplySamplePill(sample, new OverlayPill(OverlayPillKind.Pending, string.Empty, string.Empty, null, null, null, false) { ElementCount = 12 }, noop);
                     break;
-                case "pill-failed":
-                    sample.PillKind = OverlayPillKind.Failed;
-                    sample.PillLabel = UiStrings.Get(FeedbackRules.FailedLabelKey);
-                    sample.PillIconKey = "Icon.WarningTriangle";
-                    sample.PillTone = UiTone.Err;
-                    sample.PillActionLabel = UiStrings.Get(FeedbackRules.SeeDetailsKey);
-                    sample.PillActionCommand = noop;
-                    sample.HasPill = true;
+                case "pill-pending-one":
+                    ApplySamplePill(sample, new OverlayPill(OverlayPillKind.Pending, string.Empty, string.Empty, null, null, null, false) { ElementCount = 1 }, noop);
+                    break;
+                case "pill-attention-failed":
+                    ApplySamplePill(
+                        sample,
+                        new OverlayPill(OverlayPillKind.Attention, "sample", "create_wall", BIMproxy.Contracts.Responses.ErrorCodes.RevitFailure, null, null, false) { Reason = OverlayAttentionReason.Failed },
+                        noop);
+                    break;
+                case "pill-attention-blocked":
+                    ApplySamplePill(sample, new OverlayPill(OverlayPillKind.Attention, string.Empty, string.Empty, null, null, null, false) { ElementCount = 12, Reason = OverlayAttentionReason.Blocked }, noop);
+                    break;
+                case "pill-attention-refused":
+                    ApplySamplePill(sample, new OverlayPill(OverlayPillKind.Attention, string.Empty, string.Empty, null, null, null, false) { ElementCount = 12, Reason = OverlayAttentionReason.UndoRefused }, noop);
                     break;
                 case "script-approval":
                     sample.Approvals.Add(new OverlayApprovalItem(
@@ -273,6 +424,10 @@ public static class PanelCaptureService
         backdrop.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Bn.Bg");
         return backdrop;
     }
+
+    // The same presenter as the real pill, so the capture shows exactly what the user sees.
+    private static void ApplySamplePill(OverlayViewModel sample, OverlayPill pill, RelayCommand noop) =>
+        PillPresenter.Apply(sample, pill, new PillActions(noop, noop, noop, noop, Workshared: false));
 
     private const string SampleCode = """
         var views = new FilteredElementCollector(ctx.Document)
@@ -333,16 +488,13 @@ public static class PanelCaptureService
             }
         }
 
-        throw new ArgumentException("Unknown view; expected 'compact', 'activity', 'history', 'approvals', 'settings', 'status', 'menu', 'pill-working', 'pill-done', 'pill-failed', 'approval', 'expert-settings', 'script-approval', or 'all'.", nameof(view));
+        throw new ArgumentException("Unknown view; expected 'all' or one of: " + string.Join(", ", AllViews) + ".", nameof(view));
     }
 
     private static ExpandedPage ParseExpandedPage(string viewKey) => viewKey switch
     {
-        "activity" => ExpandedPage.Activity,
         "history" => ExpandedPage.History,
-        "approvals" => ExpandedPage.Approvals,
-        "settings" => ExpandedPage.Settings,
-        "status" => ExpandedPage.Status,
-        _ => ExpandedPage.History,
+        _ when viewKey.StartsWith("settings", StringComparison.Ordinal) => ExpandedPage.Settings,
+        _ => ExpandedPage.Status,
     };
 }

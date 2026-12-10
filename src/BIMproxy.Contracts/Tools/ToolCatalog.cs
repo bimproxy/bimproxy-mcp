@@ -55,6 +55,7 @@ public static class ToolCatalog
         GatewayTools.DescribeTool,
         GatewayTools.RunTool,
         GatewayTools.RunWriteTool,
+        ReadChainTool.Descriptor,
         GetChangesSinceTool.Descriptor,
         ListCategoriesTool.Descriptor,
         ListFamiliesTool.Descriptor,

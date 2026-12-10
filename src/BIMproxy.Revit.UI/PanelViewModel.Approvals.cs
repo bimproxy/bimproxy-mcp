@@ -252,6 +252,7 @@ public sealed partial class PanelViewModel
         OnPropertyChanged(nameof(NeedsYouHasDecisionButtons));
         OnPropertyChanged(nameof(ApprovalsCount));
         OnPropertyChanged(nameof(HasApprovalsBadge));
+        OnPropertyChanged(nameof(NavStatusAutomation));
         RaiseApprovalCommandsCanExecute();
         NotifyHeadlineAndRibbon();
     }

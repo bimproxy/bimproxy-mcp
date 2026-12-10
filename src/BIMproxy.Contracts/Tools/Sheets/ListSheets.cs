@@ -90,10 +90,10 @@ public static class ListSheetsTool
             new("data.items[].titleBlock.type", DataClass.Technical),
             new("data.items[].titleBlock.titleBlockParameters[].parameter.name", DataClass.Technical),
             new("data.items[].titleBlock.titleBlockParameters[].value", DataClass.FreeText),
-            new("data.items[].titleBlock.titleBlockParameters[].displayValue", DataClass.Technical),
+            new("data.items[].titleBlock.titleBlockParameters[].displayValue", DataClass.FreeText),
             new("data.items[].titleBlock.sheetParameters[].parameter.name", DataClass.Technical),
             new("data.items[].titleBlock.sheetParameters[].value", DataClass.FreeText),
-            new("data.items[].titleBlock.sheetParameters[].displayValue", DataClass.Technical),
+            new("data.items[].titleBlock.sheetParameters[].displayValue", DataClass.FreeText),
         ],
         typicalResponseSize: "about 150 bytes per sheet, about 6 KB per sheet with includeTitleBlock");
 }

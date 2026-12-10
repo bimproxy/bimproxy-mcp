@@ -526,6 +526,69 @@ public sealed class PackagingTests : IDisposable
     }
 
     [Fact]
+    public void Install_exits_6_and_changes_nothing_when_Smart_App_Control_is_on()
+    {
+        string package = BuildFakePackage();
+        string addins = Path.Combine(_temp, "Addins");
+        string data = Path.Combine(_temp, "data", "BIMproxy");
+        string config = Path.Combine(_temp, "claude_desktop_config.json");
+        File.WriteAllText(config, "{}");
+
+        (int exit, string output) = RunScript(Path.Combine(package, "install.ps1"), $"-AddinsRoot '{addins}' -DataRoot '{data}' -NoClaudeCode -SkipProcessCheck -ClaudeConfigPaths '{config}' -Years 2027 -SmartAppControlState on");
+
+        exit.Should().Be(6, output);
+        output.Should().Contain("Smart App Control is on").And.Contain("not code-signed yet").And.Contain("Nothing was changed")
+            .And.Contain("Smart App Control est active").And.Contain("Rien n'a ete modifie")
+            .And.Contain("lowers a Windows protection").And.Contain("abaisse une protection");
+        output.Should().NotContain("Next steps");
+        Directory.Exists(addins).Should().BeFalse("nothing is installed");
+        Directory.Exists(Path.Combine(data, "server")).Should().BeFalse();
+        File.ReadAllText(config).Should().Be("{}", "the AI client configuration is untouched");
+    }
+
+    [Fact]
+    public void Install_goes_on_with_a_note_when_Smart_App_Control_is_in_evaluation()
+    {
+        string package = BuildFakePackage();
+        string addins = Path.Combine(_temp, "Addins");
+        string config = Path.Combine(_temp, "claude_desktop_config.json");
+        File.WriteAllText(config, "{}");
+
+        (int exit, string output) = RunScript(Path.Combine(package, "install.ps1"), $"-AddinsRoot '{addins}' -DataRoot '{Path.Combine(_temp, "data", "BIMproxy")}' -NoClaudeCode -SkipProcessCheck -ClaudeConfigPaths '{config}' -Years 2027 -SmartAppControlState evaluation");
+
+        exit.Should().Be(0, output);
+        output.Should().Contain("evaluation mode").And.Contain("mode evaluation").And.Contain("blocked until a signed version");
+        File.Exists(Path.Combine(addins, "2027", "BIMproxy", "BIMproxy.Revit.Loader.dll")).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("off")]
+    [InlineData("absent")]
+    public void Install_goes_on_silently_when_Smart_App_Control_is_off_or_unknown(string state)
+    {
+        string package = BuildFakePackage();
+        string config = Path.Combine(_temp, "claude_desktop_config.json");
+        File.WriteAllText(config, "{}");
+
+        (int exit, string output) = RunScript(Path.Combine(package, "install.ps1"), $"-AddinsRoot '{Path.Combine(_temp, "Addins")}' -DataRoot '{Path.Combine(_temp, "data", "BIMproxy")}' -NoClaudeCode -SkipProcessCheck -ClaudeConfigPaths '{config}' -Years 2027 -SmartAppControlState {state}");
+
+        exit.Should().Be(0, output);
+        output.Should().NotContain("Smart App Control");
+    }
+
+    [Fact]
+    public void Smart_App_Control_state_reads_the_registry_words_and_never_throws()
+    {
+        (int exit, string output) = RunLib("Write-Output (Get-SmartAppControlState -Override 'on'); Write-Output (Get-SmartAppControlState); Write-Output 'done'");
+
+        exit.Should().Be(0, output);
+        string[] lines = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        lines[0].Should().Be("on");
+        lines[1].Should().BeOneOf("on", "evaluation", "off", "absent");
+        lines[2].Should().Be("done");
+    }
+
+    [Fact]
     public void Install_asked_for_no_client_at_all_is_not_an_error()
     {
         string package = BuildFakePackage();
@@ -788,6 +851,12 @@ public sealed class PackagingTests : IDisposable
     private static (int ExitCode, string Output) RunScript(string script, string arguments)
     {
         string quoted = arguments.Replace('\'', '"');
+        if (string.Equals(Path.GetFileName(script), "install.ps1", StringComparison.OrdinalIgnoreCase) && !quoted.Contains("-SmartAppControlState", StringComparison.Ordinal))
+        {
+            // The real registry value of the machine running the tests must never decide a test.
+            quoted += " -SmartAppControlState absent";
+        }
+
         ProcessStartInfo info = new("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" {quoted}")
         {
             RedirectStandardOutput = true,

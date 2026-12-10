@@ -1,0 +1,14 @@
+{
+  "header": {
+    "date": "2026-01-10",
+    "commit": "aaaaaaa",
+    "aiModel": "model-a",
+    "level": "none",
+    "passes": 1,
+    "command": ".\\scripts\\eval.ps1 -Run -Task 20-count-doors -Label old"
+  },
+  "runs": [
+    { "Task": "20-count-doors", "Pass": 1, "Passed": true, "CostUsd": 0.0483 }
+  ],
+  "totals": { "Runs": 1, "Passed": 1, "CostUsd": 0.0483 }
+}

@@ -9,28 +9,23 @@ using System.Text.Json.Serialization;
 
 namespace BIMproxy.Core.Presentation;
 
-/// <summary>Navigation pages of the expanded BIMproxy window.</summary>
+/// <summary>Pages of the BIMproxy window.</summary>
 public enum ExpandedPage
 {
-    /// <summary>Live activity feed.</summary>
-    Activity,
+    /// <summary>What needs the user, the action in progress, the connection, the protections in force, the last actions.</summary>
+    Status,
 
     /// <summary>Audit journal history (master-detail).</summary>
     History,
 
-    /// <summary>Pending user approvals.</summary>
-    Approvals,
-
-    /// <summary>Settings (privacy read-only, window notifications).</summary>
+    /// <summary>Settings and their sub-pages.</summary>
     Settings,
-
-    /// <summary>Connection, versions, audit mode, AI access switch.</summary>
-    Status,
 }
 
 /// <summary>
 /// Persisted per-user UI preferences stored in <c>%LOCALAPPDATA%\BIMproxy\ui.json</c>:
-/// expanded window size/position, mode, selected page, toast notifications switch and the floating pill switch.
+/// expanded window size/position, mode and selected page. An older file still loads: a page that no longer exists opens Status, and the
+/// former <c>showPill</c> and notifications values are read and ignored (notifications are always shown).
 /// </summary>
 public sealed record UiPreferences(
     double? WindowLeft,
@@ -39,8 +34,7 @@ public sealed record UiPreferences(
     double WindowHeight,
     bool IsExpanded,
     ExpandedPage SelectedPage,
-    bool NotificationsEnabled,
-    bool ShowPill = true)
+    bool NotificationsEnabled)
 {
     /// <summary>Minimum width of the expanded window (docs/ui-design.md §5).</summary>
     public const double MinWindowWidth = 900;
@@ -64,9 +58,8 @@ public sealed record UiPreferences(
         WindowWidth: DefaultWindowWidth,
         WindowHeight: DefaultWindowHeight,
         IsExpanded: false,
-        SelectedPage: ExpandedPage.History,
-        NotificationsEnabled: true,
-        ShowPill: true);
+        SelectedPage: ExpandedPage.Status,
+        NotificationsEnabled: true);
 
     /// <summary>Gets the default path (<c>%LOCALAPPDATA%\BIMproxy\ui.json</c>).</summary>
     public static string DefaultPath { get; } = Path.Combine(
@@ -130,9 +123,13 @@ public sealed record UiPreferences(
         double height = IsFinite(dto.WindowHeight) ? Math.Max(MinWindowHeight, dto.WindowHeight!.Value) : DefaultWindowHeight;
         double? left = IsFinite(dto.WindowLeft) ? dto.WindowLeft : null;
         double? top = IsFinite(dto.WindowTop) ? dto.WindowTop : null;
-        ExpandedPage page = Enum.TryParse(dto.SelectedPage, ignoreCase: true, out ExpandedPage parsed)
+        // A page of an older version (Activity, Approvals), an unknown name or a number: the window opens on Status.
+        ExpandedPage page = dto.SelectedPage is { Length: > 0 } name
+            && char.IsLetter(name[0])
+            && Enum.TryParse(name, ignoreCase: true, out ExpandedPage parsed)
+            && Enum.IsDefined(typeof(ExpandedPage), parsed)
             ? parsed
-            : ExpandedPage.History;
+            : ExpandedPage.Status;
 
         return new UiPreferences(
             left,
@@ -141,8 +138,7 @@ public sealed record UiPreferences(
             height,
             dto.IsExpanded ?? false,
             page,
-            dto.NotificationsEnabled ?? true,
-            dto.ShowPill ?? true);
+            dto.NotificationsEnabled ?? true);
     }
 
     /// <summary>Serializes preferences to JSON.</summary>
@@ -156,8 +152,7 @@ public sealed record UiPreferences(
             Math.Max(MinWindowHeight, WindowHeight),
             IsExpanded,
             SelectedPage.ToString(),
-            NotificationsEnabled,
-            ShowPill);
+            NotificationsEnabled);
         return JsonSerializer.Serialize(dto, UiPreferencesJsonContext.Default.UiPreferencesDto);
     }
 
@@ -199,8 +194,7 @@ internal sealed record UiPreferencesDto(
     double? WindowHeight,
     bool? IsExpanded,
     string? SelectedPage,
-    bool? NotificationsEnabled,
-    bool? ShowPill);
+    bool? NotificationsEnabled);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

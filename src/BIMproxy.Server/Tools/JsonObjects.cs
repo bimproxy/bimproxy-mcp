@@ -92,6 +92,25 @@ internal static class JsonObjects
             }
         });
 
+    /// <summary>Copies an object without <paramref name="name"/>, then adds the property with a string value.</summary>
+    /// <param name="source">The source object.</param>
+    /// <param name="name">Property to set.</param>
+    /// <param name="value">Its value.</param>
+    /// <returns>The copy.</returns>
+    public static JsonElement SetString(JsonElement source, string name, string value) =>
+        Build(writer =>
+        {
+            foreach (JsonProperty property in source.EnumerateObject())
+            {
+                if (!string.Equals(property.Name, name, StringComparison.Ordinal))
+                {
+                    property.WriteTo(writer);
+                }
+            }
+
+            writer.WriteString(name, value);
+        });
+
     /// <summary>Copies an object without <paramref name="name"/>, then adds the property with an integer value.</summary>
     /// <param name="source">The source object.</param>
     /// <param name="name">Property to set.</param>

@@ -43,6 +43,21 @@ internal static class Program
             return 0;
         }
 
+        if (args.Length is 1 or 2 && string.Equals(args[0], "--print-data-markdown", StringComparison.Ordinal))
+        {
+            string markdown = DataDocsGenerator.Generate(new McpToolCatalog());
+            if (args.Length == 2)
+            {
+                File.WriteAllText(args[1], markdown, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            }
+            else
+            {
+                Console.Out.Write(markdown);
+            }
+
+            return 0;
+        }
+
         // Accent folding needs the platform's Unicode data: a process without it would let accented personal data through.
         if (!PrivacySelfCheck.Run())
         {

@@ -10,6 +10,21 @@ namespace BIMproxy.Core;
 /// </summary>
 public sealed record BimproxyLimits
 {
+    /// <summary>Most steps of one <c>read_chain</c> call (ADR 0030 §6). A fixed constant, not a setting or a policy.</summary>
+    public const int MaxChainSteps = 10;
+
+    /// <summary>
+    /// Most inner tool calls of one <c>read_chain</c> call, pages and <c>ids</c> splits included (ADR 0030 §6). A fixed
+    /// constant, not a setting or a policy.
+    /// </summary>
+    public const int MaxChainInnerCalls = 100;
+
+    /// <summary>
+    /// Most items one <c>read_chain</c> step may handle: values reached by a <c>[*]</c> reference, ids of a step, rows
+    /// of a <c>return</c> source or join (ADR 0030 §6). A fixed constant, not a setting or a policy.
+    /// </summary>
+    public const int MaxChainItemsPerStep = 20_000;
+
     /// <summary>Gets the default limits.</summary>
     public static BimproxyLimits Default { get; } = new();
 

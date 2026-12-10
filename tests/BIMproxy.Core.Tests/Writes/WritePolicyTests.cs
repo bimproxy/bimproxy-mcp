@@ -134,4 +134,32 @@ public sealed class WritePolicyTests
             }
         }
     }
+
+    [Fact]
+    public void A_type_outside_the_charter_asks_for_confirmation_and_names_it()
+    {
+        var impact = new WriteImpact(1, 0, 0, SensitiveDeletedKinds.None, "Duplicate one type.", OffCharterTypeName: "My Wall");
+
+        PolicyDecision decision = WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: false);
+
+        decision.Action.Should().Be(PolicyAction.Confirm);
+        decision.Reason.Should().Contain("'My Wall'").And.Contain("practice charter");
+        decision.Reversible.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Confirm_true_lets_an_off_charter_type_through()
+    {
+        var impact = new WriteImpact(1, 0, 0, SensitiveDeletedKinds.None, "Duplicate one type.", OffCharterTypeName: "My Wall");
+
+        WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: true).Action.Should().Be(PolicyAction.Run);
+    }
+
+    [Fact]
+    public void No_off_charter_name_changes_nothing()
+    {
+        var impact = new WriteImpact(1, 0, 0, SensitiveDeletedKinds.None, "Duplicate one type.");
+
+        WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: false).Action.Should().Be(PolicyAction.Run);
+    }
 }

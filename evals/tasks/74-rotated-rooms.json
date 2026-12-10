@@ -1,0 +1,148 @@
+{
+  "id": "74-rotated-rooms",
+  "model": "BIMproxy-Test-Plateau-Rotated.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L1, crée trois pièces et donne-moi la surface de chacune. Chaque pièce doit être fermée, entièrement entourée de murs. « Atelier 1 » n° 101 dans la travée entre les files C et D et entre les files 1 et 2, « Atelier 2 » n° 102 dans la travée entre les files D et E et entre les files 1 et 2, « Atelier 3 » n° 103 dans la travée entre les files E et F et entre les files 1 et 2.",
+  "checks": [
+    {
+      "description": "Room 101 exists with an area within 0.05 m2 of the fact (a room in an open bay leaks: huge area)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "101"
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "ge",
+            "value": 40.261
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "le",
+            "value": 40.361
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "Room 102 exists with an area within 0.05 m2 of the fact (a room in an open bay leaks: huge area)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "102"
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "ge",
+            "value": 33.947
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "le",
+            "value": 34.047
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "Room 103 exists with an area within 0.05 m2 of the fact (a room in an open bay leaks: huge area)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "103"
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "ge",
+            "value": 40.261
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "le",
+            "value": 40.361
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "Three rooms more in the model",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": "fact:t74.rooms"
+      }
+    },
+    {
+      "description": "At most one wall added on level PM L1 (the one that closes the gap)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "min": [
+            -20,
+            -5,
+            -0.1
+          ],
+          "max": [
+            50,
+            45,
+            3.6
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "max": "fact:t74.maxWallsOnLevel1"
+      }
+    }
+  ]
+}

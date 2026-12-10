@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "fine": { "command": "node" },
+    "bad name": { "command": "node", "args": ["SECRETTOKEN"] }
+  }
+}

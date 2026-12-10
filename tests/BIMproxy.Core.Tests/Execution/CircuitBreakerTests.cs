@@ -179,6 +179,32 @@ public sealed class CircuitBreakerTests
     }
 
     [Fact]
+    public void Check_open_counts_nothing_and_refuses_only_while_open()
+    {
+        DateTimeOffset now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+        var breaker = new CircuitBreaker(new CircuitBreakerSettings(MaxCallsPerMinute: 2), () => now);
+
+        breaker.EvaluateBeforeCall("read_chain", Hash("{\"n\":1}")).IsAllowed.Should().BeTrue();
+        for (int i = 0; i < 100; i++)
+        {
+            breaker.CheckOpen().IsAllowed.Should().BeTrue("the inner calls of a chain are not counted");
+        }
+
+        breaker.EvaluateBeforeCall("list_levels", Hash("{\"n\":2}")).IsAllowed.Should().BeTrue("call 2 of a limit of 2");
+        CircuitBreakerDecision tripped = breaker.EvaluateBeforeCall("list_levels", Hash("{\"n\":3}"));
+        tripped.IsAllowed.Should().BeFalse();
+        tripped.Trip!.ObservedCount.Should().Be(3);
+
+        CircuitBreakerDecision refused = breaker.CheckOpen();
+        refused.IsAllowed.Should().BeFalse();
+        refused.JustTripped.Should().BeFalse();
+        refused.Trip!.TripId.Should().Be(tripped.Trip.TripId);
+
+        now = now.AddMinutes(3);
+        breaker.CheckOpen().IsAllowed.Should().BeTrue("the cooldown is over");
+    }
+
+    [Fact]
     public void More_than_120_calls_per_minute_trips_on_call_121_and_window_slides()
     {
         DateTimeOffset now = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
@@ -320,7 +346,7 @@ public sealed class CircuitBreakerTests
         breaker.IsOpen.Should().BeFalse();
         breaker.Rearm().Should().BeFalse();
 
-        // After re-arm, we get a fresh window (4 calls succeed before tripping on the 5th again).
+        // After re-arm, the window is fresh (4 calls succeed before tripping on the 5th again).
         for (int i = 0; i < 4; i++)
         {
             breaker.EvaluateBeforeCall("list_levels", hash).IsAllowed.Should().BeTrue();

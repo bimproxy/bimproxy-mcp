@@ -205,6 +205,8 @@ english.ErrRunning=Revit is still running.%n%nClose Revit, then run this setup a
 french.ErrRunning=Revit est encore ouvert.%n%nFermez Revit, puis relancez cette installation.
 english.ErrNoRevit=No supported Autodesk Revit (2024 to 2027) was found on this PC, so there is nothing to install.
 french.ErrNoRevit=Aucun Autodesk Revit pris en charge (2024 à 2027) n'a été trouvé sur ce PC : rien à installer.
+english.ErrSmartAppControl=Windows Smart App Control is on. It blocks programs that are not code-signed, and this version of BIMproxy is not code-signed yet, so it cannot run on this PC. Nothing was changed.%n%nOptions: wait for a signed version of BIMproxy, or turn Smart App Control off in Windows Security (App and browser control > Smart App Control settings). Turning it off lowers a Windows protection: it is your choice.
+french.ErrSmartAppControl=Smart App Control est activé dans Windows. Il bloque les programmes non signés, et cette version de BIMproxy n'est pas encore signée : elle ne peut pas fonctionner sur ce PC. Rien n'a été modifié.%n%nOptions : attendre une version signée de BIMproxy, ou désactiver Smart App Control dans Sécurité Windows (Contrôle des applications et du navigateur > Paramètres de Smart App Control). Le désactiver abaisse une protection de Windows : c'est votre choix.
 english.ErrOther=The installation failed (code %1).%n%nSee the log: %2
 french.ErrOther=L'installation a échoué (code %1).%n%nVoir le journal : %2
 english.ErrUninstallRunning=Revit is still running.%n%nClose Revit, then uninstall again.
@@ -321,6 +323,8 @@ begin
   begin
     Result := ' -AddinsRoot "' + TestRoot + '\Addins" -DataRoot "' + TestRoot + '\BIMproxy"' +
       ' -ClaudeConfigPaths "' + TestRoot + '\claude_desktop_config.json" -NoClaudeCode -SkipProcessCheck -LocalAppData "' + TestRoot + '"';
+    if Install then
+      Result := Result + ' -SmartAppControlState absent';
     if TestNoClaude then
       Result := Result + ' -NoClaudeDesktop';
     if Install then
@@ -574,7 +578,7 @@ begin
   Result.OnClick := OnClick;
 end;
 
-// The small grey "Version 0.2.0" at the bottom left of a window, on the line of the buttons.
+// The small grey "Version 0.3.0" at the bottom left of a window, on the line of the buttons.
 function MakeVersionLabel(Form: TSetupForm; ButtonTop, ButtonHeight: Integer): TNewStaticText;
 begin
   Result := TNewStaticText.Create(Form);
@@ -958,7 +962,9 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = wpFinished) and ClaudeOffered and not LaterChosen then
+  // Silent installs (IT deployment, scripts, an AI client installing BIMproxy) never restart Claude: only the click on
+  // the done page is the user's consent. Inno Setup calls this function in silent mode too.
+  if (CurPageID = wpFinished) and ClaudeOffered and not LaterChosen and not WizardSilent then
     Result := RestartClaude;
   if (CurPageID = wpFinished) and Result then
     Finishing := True;
@@ -996,6 +1002,9 @@ begin
     Result := CustomMessage('ErrRunning')
   else if Rc = 3 then
     Result := CustomMessage('ErrNoRevit')
+  else if Rc = 6 then
+    // install.ps1 exit code 6: Smart App Control is on and blocks this unsigned version. Nothing was changed.
+    Result := CustomMessage('ErrSmartAppControl')
   else if (Rc <> 0) and (Rc <> 5) then
   begin
     // install.ps1 rolls back its own changes. On a first install, also run the uninstall script with the same

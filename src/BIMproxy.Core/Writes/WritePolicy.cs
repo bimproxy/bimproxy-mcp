@@ -47,13 +47,15 @@ public enum PolicyAction
 /// <param name="DeletedKinds">Sensitive element kinds among the deletions.</param>
 /// <param name="Summary">One-line technical summary (never contains model text).</param>
 /// <param name="AlwaysConfirm">True for operations that always require confirmation (level deletion, purge, save, close, sync).</param>
+/// <param name="OffCharterTypeName">Name of a type this write would create that the practice charter does not allow (ADR 0034); null otherwise. Asks for confirmation.</param>
 public sealed record WriteImpact(
     int CreateCount,
     int ModifyCount,
     int DeleteCount,
     SensitiveDeletedKinds DeletedKinds,
     string Summary,
-    bool AlwaysConfirm = false);
+    bool AlwaysConfirm = false,
+    string? OffCharterTypeName = null);
 
 /// <summary>Result of evaluating <see cref="WritePolicy.Decide"/>.</summary>
 /// <param name="Action">Run, Confirm or Refuse.</param>
@@ -154,6 +156,14 @@ public static class WritePolicy
         if (impact.AlwaysConfirm)
         {
             return "This operation always requires user confirmation.";
+        }
+
+        if (impact.OffCharterTypeName is not null)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "The type name '{0}' is not listed in the practice charter (get_project_rules). Confirm to create it anyway.",
+                impact.OffCharterTypeName);
         }
 
         if (impact.DeletedKinds != SensitiveDeletedKinds.None)

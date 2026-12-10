@@ -15,6 +15,7 @@ using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Contracts.Tools.Expert;
 using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core;
+using BIMproxy.Core.Errors;
 using BIMproxy.Core.Execution;
 using BIMproxy.Core.Idempotency;
 using BIMproxy.Core.Privacy;
@@ -43,6 +44,8 @@ internal sealed class ToolCallBridge
     private readonly ServerApprovalWaiter _approvalWaiter;
     private readonly CursorBinder _cursors;
     private readonly ExpertScriptService? _expert;
+    private readonly ReadChainRunner _chains;
+    private readonly BatchReadPrefix _batchReads;
 
     // A call without idempotencyKey is remembered for its timeout plus this margin: a retry after a timeout replays.
     private static readonly TimeSpan AutoKeyMargin = TimeSpan.FromMinutes(1);
@@ -74,6 +77,8 @@ internal sealed class ToolCallBridge
         _approvalWaiter = approvalWaiter ?? new ServerApprovalWaiter();
         _cursors = cursors ?? new CursorBinder();
         _expert = expert;
+        _chains = new ReadChainRunner(catalog, egress, limits);
+        _batchReads = new BatchReadPrefix(catalog, _chains, limits);
     }
 
     public async Task<CallToolResult> CallAsync(
@@ -109,30 +114,152 @@ internal sealed class ToolCallBridge
             return ToMcp(refusal);
         }
 
-        if (descriptor!.ExecutesInServer)
+        if (string.Equals(descriptor!.Name, ReadChainTool.Name, StringComparison.Ordinal))
+        {
+            // ADR 0030: every inner call goes through the same checks and path as a gateway call (CallChainStepAsync).
+            ToolCallResult chain = await _chains.RunAsync(
+                jsonArgs,
+                callId,
+                (inner, ct) => CallChainStepAsync(inner, session, clientName, ct),
+                reportProgressAsync,
+                cancellationToken).ConfigureAwait(false);
+            chain = ApplyResponseCap(name, chain, callId, isWrite: false, ChainTooLargeHint);
+            await RecordOutcomeAndNotifyAsync(name, chain.IsError, cancellationToken).ConfigureAwait(false);
+            return ToMcp(chain);
+        }
+
+        if (descriptor.ExecutesInServer)
         {
             ServerToolExecutionResult execution = await _serverTools.ExecuteAsync(descriptor, jsonArgs, callId, cancellationToken).ConfigureAwait(false);
             await RecordOutcomeAndNotifyAsync(name, execution.Result.IsError, cancellationToken).ConfigureAwait(false);
             return ToMcp(execution.Result);
         }
 
+        if (string.Equals(descriptor.Name, ExecuteBatchTool.Name, StringComparison.Ordinal))
+        {
+            if (BatchReadPrefix.HasRead(jsonArgs))
+            {
+                return await CallBatchWithReadAsync(descriptor, jsonArgs, argumentsHash, callId, session, clientName, elicitAsync, reportProgressAsync, cancellationToken).ConfigureAwait(false);
+            }
+
+            try
+            {
+                BatchReadPrefix.CheckWithoutRead(jsonArgs);
+            }
+            catch (BimproxyException ex)
+            {
+                await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken).ConfigureAwait(false);
+                return ToMcp(_egress.Failure(ex, callId));
+            }
+        }
+
         return await CallRevitToolAsync(descriptor, jsonArgs, argumentsHash, callId, session, clientName, elicitAsync, reportProgressAsync, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
+    /// <c>execute_batch</c> with a read prefix (ADR 0030 phase 2): the path of any write, with the read and the expansion run
+    /// inside the idempotency coordinator, so the key derives from the arguments as the AI sent them and a retry replays the
+    /// stored result without reading again. The inner reads take the path of <c>read_chain</c> (refused while the circuit is
+    /// open, never counted): the batch counts once. Revit receives an ordinary batch; a confirmation the server replays
+    /// itself replays that batch without reading again. Progress continues through the read, then the write.
+    /// </summary>
+    private async Task<CallToolResult> CallBatchWithReadAsync(
+        ToolDescriptor descriptor,
+        JsonElement jsonArgs,
+        string argumentsHash,
+        string callId,
+        ToolsetSessionState session,
+        string? clientName,
+        Func<ElicitRequestParams, CancellationToken, ValueTask<ElicitResult>>? elicitAsync,
+        Func<int, int, CancellationToken, ValueTask>? reportProgressAsync,
+        CancellationToken cancellationToken)
+    {
+        int readCalls = 0;
+        Func<int, int, CancellationToken, ValueTask>? writeProgress = reportProgressAsync is null
+            ? null
+            : (done, total, ct) => reportProgressAsync(readCalls + done, readCalls + total, ct);
+
+        async Task<(PreparedBatch? Batch, ToolCallResult? Error)> PrepareAsync(JsonElement arguments, CancellationToken ct)
+        {
+            (PreparedBatch? batch, ToolCallResult? error) = await _batchReads.PrepareAsync(
+                arguments,
+                callId,
+                (inner, innerToken) => CallChainStepAsync(inner, session, clientName, innerToken),
+                reportProgressAsync,
+                ex => _egress.Failure(ex, callId),
+                ct).ConfigureAwait(false);
+            readCalls = batch?.Summary.InnerCalls ?? 0;
+            return (batch, error);
+        }
+
+        return await CallRevitToolAsync(descriptor, jsonArgs, argumentsHash, callId, session, clientName, elicitAsync, writeProgress, cancellationToken, prepare: PrepareAsync).ConfigureAwait(false);
+    }
+
+    private const string ChainTooLargeHint =
+        "Return less: add 'limit', 'select' fewer fields, or group and count instead of listing rows.";
+
+    /// <summary>
+    /// One inner call of <c>read_chain</c>: the path of a gateway call (depth, bound cursors, page budget, the add-in's egress
+    /// filter, journal and history under the inner tool name), with the chain id and step sent to the add-in for the journal.
+    /// The circuit breaker refuses it while open but does not count it: the <c>read_chain</c> call counts once, and the chain
+    /// keeps its own caps (ADR 0030). The client's progress is reported by the runner.
+    /// </summary>
+    private async Task<ToolCallResult> CallChainStepAsync(ChainInnerCall inner, ToolsetSessionState session, string? clientName, CancellationToken cancellationToken)
+    {
+        string callId = Guid.NewGuid().ToString("N");
+        string name = inner.Descriptor.Name;
+        (ToolDescriptor? descriptor, ToolCallResult? refusal, string argumentsHash) =
+            await CheckCallAllowedAsync(name, inner.Arguments, viaGateway: true, callId, cancellationToken, chainStep: true).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        CallToolResult result = await CallRevitToolAsync(
+            descriptor!,
+            inner.Arguments,
+            argumentsHash,
+            callId,
+            session,
+            clientName,
+            elicitAsync: null,
+            reportProgressAsync: null,
+            cancellationToken,
+            new ChainCallInfo(inner.ChainId, inner.Step, inner.ChainDefinition)).ConfigureAwait(false);
+        return FromMcp(result);
+    }
+
+    /// <summary>The text of an MCP result as the IPC result the runner reads (inner chain calls return text only).</summary>
+    private static ToolCallResult FromMcp(CallToolResult result)
+    {
+        var blocks = new List<Contracts.Ipc.ContentBlock>();
+        foreach (ModelContextProtocol.Protocol.ContentBlock block in result.Content)
+        {
+            if (block is TextContentBlock { Text: { } text })
+            {
+                blocks.Add(Contracts.Ipc.ContentBlock.FromText(text));
+            }
+        }
+
+        return new ToolCallResult(blocks, result.IsError == true);
+    }
+
+    /// <summary>
     /// The checks every call passes before anything runs: depth of the arguments, circuit breaker, known tool, toolset listed.
-    /// Returns the refusal to send to the AI, or the descriptor of the tool to run.
+    /// Returns the refusal to send to the AI, or the descriptor of the tool to run. An inner call of <c>read_chain</c>
+    /// (<paramref name="chainStep"/>) is refused while the circuit is open but never counted in it.
     /// </summary>
     private async Task<(ToolDescriptor? Descriptor, ToolCallResult? Refusal, string ArgumentsHash)> CheckCallAllowedAsync(
         string name,
         JsonElement jsonArgs,
         bool viaGateway,
         string callId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool chainStep = false)
     {
         if (JsonDepth.Of(jsonArgs) > _limits.MaxArgumentDepth)
         {
-            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken).ConfigureAwait(false);
+            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken, counted: !chainStep).ConfigureAwait(false);
             return (null, _egress.Error(new ToolError(
                 ErrorCodes.InvalidArguments,
                 "The arguments are nested too deeply.",
@@ -143,7 +270,9 @@ internal sealed class ToolCallBridge
 
         string argumentsHash = CircuitBreaker.ComputeArgumentsHash(jsonArgs);
 
-        CircuitBreakerDecision breakerDecision = _circuitBreaker.EvaluateBeforeCall(name, argumentsHash);
+        CircuitBreakerDecision breakerDecision = chainStep
+            ? _circuitBreaker.CheckOpen()
+            : _circuitBreaker.EvaluateBeforeCall(name, argumentsHash);
         if (!breakerDecision.IsAllowed)
         {
             if (breakerDecision.JustTripped && breakerDecision.Trip is { } tripped)
@@ -156,7 +285,7 @@ internal sealed class ToolCallBridge
 
         if (!_catalog.TryGet(name, out ToolDescriptor descriptor))
         {
-            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken).ConfigureAwait(false);
+            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken, counted: !chainStep).ConfigureAwait(false);
             return (null, _egress.Error(new ToolError(
                 ErrorCodes.ToolNotFound,
                 "Unknown tool.",
@@ -167,7 +296,7 @@ internal sealed class ToolCallBridge
 
         if (!viaGateway && !ToolsetSessionState.IsEnabled(descriptor.Toolset))
         {
-            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken).ConfigureAwait(false);
+            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken, counted: !chainStep).ConfigureAwait(false);
             return (null, _egress.Error(new ToolError(
                 ErrorCodes.ToolNotFound,
                 "This tool is not listed directly: it belongs to an optional toolset.",
@@ -189,7 +318,9 @@ internal sealed class ToolCallBridge
         string? clientName,
         Func<ElicitRequestParams, CancellationToken, ValueTask<ElicitResult>>? elicitAsync,
         Func<int, int, CancellationToken, ValueTask>? reportProgressAsync,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ChainCallInfo? chain = null,
+        Func<JsonElement, CancellationToken, Task<(PreparedBatch? Batch, ToolCallResult? Error)>>? prepare = null)
     {
         string name = descriptor.Name;
 
@@ -197,7 +328,7 @@ internal sealed class ToolCallBridge
         JsonElement aiArguments = jsonArgs;
         if (_cursors.TryUnbind(name, jsonArgs, session.ActiveDocument.LastActiveDocumentId, callId, out jsonArgs) is { } cursorError)
         {
-            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken).ConfigureAwait(false);
+            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken, counted: chain is null).ConfigureAwait(false);
             return ToMcp(_egress.Error(cursorError));
         }
 
@@ -217,7 +348,10 @@ internal sealed class ToolCallBridge
             isWrite,
             isScript,
             CheckActiveDocument: isWrite && (descriptor.Risk != RiskLevel.Script || isScript) && IsLiveWrite(jsonArgs),
-            session);
+            session)
+        {
+            Chain = chain,
+        };
 
         Channel<(int Done, int Total)>? progressChannel = null;
         Task? progressPump = null;
@@ -236,7 +370,7 @@ internal sealed class ToolCallBridge
                     name,
                     jsonArgs,
                     callId,
-                    ct => RunRemoteOnceAsync(call, jsonArgs, ct),
+                    ct => prepare is null ? RunRemoteOnceAsync(call, jsonArgs, ct) : RunPreparedAsync(call, jsonArgs, prepare, ct),
                     cancellationToken,
                     call.Timeout + AutoKeyMargin,
                     ReadDocumentScope(jsonArgs) ?? session.ActiveDocument.LastActiveDocumentId).ConfigureAwait(false), callId, isWrite: true)
@@ -266,12 +400,12 @@ internal sealed class ToolCallBridge
                 }
             }
 
-            await RecordOutcomeAndNotifyAsync(name, result.IsError, cancellationToken).ConfigureAwait(false);
+            await RecordOutcomeAndNotifyAsync(name, result.IsError, cancellationToken, counted: chain is null).ConfigureAwait(false);
             return mcpResult;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken).ConfigureAwait(false);
+            await RecordOutcomeAndNotifyAsync(name, isError: true, cancellationToken, counted: chain is null).ConfigureAwait(false);
             return ToMcp(_egress.Error(new ToolError(
                 ErrorCodes.Timeout,
                 "The tool did not complete in time.",
@@ -315,7 +449,35 @@ internal sealed class ToolCallBridge
                 ct).ConfigureAwait(false);
         }
 
-        return await RunWithConfirmationAsync(name, jsonArgs, call.CallId, call.ClientName, call.ElicitAsync, call.OnProgress, call.Timeout, ct).ConfigureAwait(false);
+        return await RunWithConfirmationAsync(name, jsonArgs, call.CallId, call.ClientName, call.ElicitAsync, call.OnProgress, call.Timeout, ct, call.Chain).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Builds the call to send (the expanded batch of a read prefix), runs it, and adds what the read did to a successful
+    /// response. An error of the read or of the expansion is returned before anything reaches Revit.
+    /// </summary>
+    private async Task<ToolCallResult> RunPreparedAsync(
+        RemoteCall call,
+        JsonElement jsonArgs,
+        Func<JsonElement, CancellationToken, Task<(PreparedBatch? Batch, ToolCallResult? Error)>> prepare,
+        CancellationToken ct)
+    {
+        (PreparedBatch? batch, ToolCallResult? error) = await prepare(jsonArgs, ct).ConfigureAwait(false);
+        if (batch is null)
+        {
+            return error!;
+        }
+
+        ToolCallResult result = await RunRemoteOnceAsync(call, batch.Arguments, ct).ConfigureAwait(false);
+        if (result.IsError || result.Content.Count == 0 || result.Content[0].Text is not { Length: > 0 } text
+            || BatchReadPrefix.AddSummary(text, batch.Summary) is not { } annotated)
+        {
+            return result;
+        }
+
+        // The envelope built by the add-in's egress filter, with two technical numbers added (like the active document warning).
+        var content = new List<Contracts.Ipc.ContentBlock>(result.Content) { [0] = Contracts.Ipc.ContentBlock.FromText(annotated) };
+        return result with { Content = content };
     }
 
     /// <summary>
@@ -417,6 +579,9 @@ internal sealed class ToolCallBridge
         ToolsetSessionState Session)
     {
         public Action<int, int>? OnProgress { get; init; }
+
+        /// <summary>Gets the chain this call is an inner call of (journal only), or null.</summary>
+        public ChainCallInfo? Chain { get; init; }
     }
 
     /// <summary>
@@ -447,9 +612,9 @@ internal sealed class ToolCallBridge
         }
     }
 
-    private async Task RecordOutcomeAndNotifyAsync(string tool, bool isError, CancellationToken cancellationToken)
+    private async Task RecordOutcomeAndNotifyAsync(string tool, bool isError, CancellationToken cancellationToken, bool counted = true)
     {
-        if (_circuitBreaker.RecordOutcome(tool, isError) is { } tripped)
+        if (counted && _circuitBreaker.RecordOutcome(tool, isError) is { } tripped)
         {
             await _gateway.NotifyCircuitStateAsync(tripped.ToOpenNotification(), cancellationToken).ConfigureAwait(false);
         }
@@ -467,7 +632,8 @@ internal sealed class ToolCallBridge
         Action<int, int>? onProgress,
         TimeSpan timeout,
         CancellationToken cancellationToken,
-        bool isInternal = false)
+        bool isInternal = false,
+        ChainCallInfo? chain = null)
     {
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
@@ -486,7 +652,7 @@ internal sealed class ToolCallBridge
             onProgress?.Invoke(done, total);
         }
 
-        return await _gateway.CallToolAsync(name, jsonArgs, callId, clientName, deadline.Token, Extend, isInternal).ConfigureAwait(false);
+        return await _gateway.CallToolAsync(name, jsonArgs, callId, clientName, deadline.Token, Extend, isInternal, chain).ConfigureAwait(false);
     }
 
     private async Task<ToolCallResult> RunWithConfirmationAsync(
@@ -497,9 +663,10 @@ internal sealed class ToolCallBridge
         Func<ElicitRequestParams, CancellationToken, ValueTask<ElicitResult>>? elicitAsync,
         Action<int, int>? onProgress,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ChainCallInfo? chain = null)
     {
-        ToolCallResult result = await CallGatewayWithTimeoutAsync(name, jsonArgs, callId, clientName, onProgress, timeout, cancellationToken).ConfigureAwait(false);
+        ToolCallResult result = await CallGatewayWithTimeoutAsync(name, jsonArgs, callId, clientName, onProgress, timeout, cancellationToken, chain: chain).ConfigureAwait(false);
         return await _confirmation.HandleIfRequiredAsync(
             result,
             jsonArgs,
@@ -575,7 +742,7 @@ internal sealed class ToolCallBridge
             callId));
     }
 
-    private ToolCallResult ApplyResponseCap(string tool, ToolCallResult result, string callId, bool isWrite)
+    private ToolCallResult ApplyResponseCap(string tool, ToolCallResult result, string callId, bool isWrite, string? readHint = null)
     {
         long chars = CountChars(result);
         if (chars <= _limits.MaxResponseChars)
@@ -588,7 +755,7 @@ internal sealed class ToolCallBridge
             isWrite ? "The change was applied, but the response is too large to return." : "The response is too large to return.",
             isWrite
                 ? "Do not repeat the call: read the model to check the result (the change can be undone with undo_action). Next time send fewer elements per call."
-                : "Use a smaller 'limit', ask for fewer 'fields' or a narrower filter, and follow 'nextCursor' to page through the rest.",
+                : readHint ?? "Use a smaller 'limit', ask for fewer 'fields' or a narrower filter, and follow 'nextCursor' to page through the rest.",
             ErrorDetails.Technical(
                 ("tool", tool),
                 ("responseChars", chars.ToString(CultureInfo.InvariantCulture)),

@@ -46,7 +46,7 @@ anonymization and single egress point (0016).
 | `%LOCALAPPDATA%\BIMproxy\audit\audit.db` | append-only SQLite audit journal (WAL mode, hash chain) | add-in |
 | `%LOCALAPPDATA%\BIMproxy\privacy\{creationGuid}.bin` | per-project alias table, DPAPI-encrypted for the Windows user (`.corrupt` kept aside if unreadable) | add-in |
 | `%LOCALAPPDATA%\BIMproxy\privacy\dictionary.txt` | optional user dictionary of sensitive terms | user |
-| `%LOCALAPPDATA%\BIMproxy\settings.json` | user settings (`privacyLevel`, `openConfirmed`), optional, exceptional projects only | user |
+| `%LOCALAPPDATA%\BIMproxy\settings.json` | user settings (`privacyLevel`, `openConfirmed`: written by Settings, Privacy), optional | user |
 | `%LOCALAPPDATA%\BIMproxy\ui.json` | per-user window preferences (expanded size, position, mode, selected page, notifications) | add-in |
 | `%LOCALAPPDATA%\BIMproxy\logs\addin-yyyyMMdd.log`, `loader.log` | technical logs, no model data | add-in |
 | `%LOCALAPPDATA%\BIMproxy\logs\server-yyyyMMdd.log` | technical server logs (UTC, daily / 10 MB rolling, 14 files kept, user-only ACL), no model data; `BIMPROXY_LOG_DIR` / `BIMPROXY_LOG_LEVEL` | server |

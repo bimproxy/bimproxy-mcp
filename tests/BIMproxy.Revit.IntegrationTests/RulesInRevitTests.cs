@@ -88,7 +88,7 @@ public sealed class RulesInRevitTests
             summary.GetProperty("data").GetProperty("counts").EnumerateArray().Select(c => c.GetProperty("check").GetString()).Should().Contain(["naming", "required_parameters"]);
 
             // 5. Invalid file: reported, rules ignored.
-            File.WriteAllText(rulesPath, "{ \"version\": 2 }");
+            File.WriteAllText(rulesPath, "{ \"version\": 3 }");
             overview = await CallSuccessAsync(client, "get_model_overview", new Dictionary<string, object?>());
             overview.GetProperty("data").GetProperty("rules").GetProperty("valid").GetBoolean().Should().BeFalse();
             overview.GetProperty("data").GetProperty("rules").GetProperty("errors")[0].GetString().Should().Contain("$.version");

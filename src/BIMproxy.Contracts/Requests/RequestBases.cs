@@ -18,7 +18,7 @@ public abstract record DocumentRequest
 public abstract record PagedDocumentRequest : DocumentRequest
 {
     /// <summary>Gets the maximum number of items to return.</summary>
-    [Description("Page size, 1-500 (default 100).")]
+    [Description("Page size (default 100).")]
     [ValueRange(1, 500)]
     public int? Limit { get; init; }
 

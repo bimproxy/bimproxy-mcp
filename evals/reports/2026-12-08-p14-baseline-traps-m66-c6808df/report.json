@@ -1,0 +1,170 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "c6808df",
+    "serverVersion": "0.2.0-dev+c6808dfe905f5b5e8742dc6c64ce3f35c0a959fc",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 3,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 66-plateau-* -Passes 3 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p14-baseline-traps-m66"
+  },
+  "runs": [
+    {
+      "Task": "66-plateau-m7-trap-open-room",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 18,
+      "ToolResultChars": 46919,
+      "Approvals": 1,
+      "Turns": 19,
+      "FirstTurnInputTokens": 9461,
+      "InputTokens": 415306,
+      "OutputTokens": 3578,
+      "CostUsd": 0.438187,
+      "Seconds": 39,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "66-plateau-m7-trap-open-room",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 14,
+      "ToolResultChars": 43121,
+      "Approvals": 1,
+      "Turns": 15,
+      "FirstTurnInputTokens": 9496,
+      "InputTokens": 340833,
+      "OutputTokens": 2737,
+      "CostUsd": 0.3838216,
+      "Seconds": 35,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "66-plateau-m7-trap-open-room",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 20,
+      "ToolResultChars": 54577,
+      "Approvals": 1,
+      "Turns": 21,
+      "FirstTurnInputTokens": 9496,
+      "InputTokens": 534163,
+      "OutputTokens": 3965,
+      "CostUsd": 0.4810626,
+      "Seconds": 51,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "66-plateau-m7-trap-open-room",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 17.3333,
+          "Min": 14.0,
+          "Max": 20.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 18.3333,
+          "Min": 15.0,
+          "Max": 21.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9484.3333,
+          "Min": 9461.0,
+          "Max": 9496.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 430100.6667,
+          "Min": 340833.0,
+          "Max": 534163.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 3426.6667,
+          "Min": 2737.0,
+          "Max": 3965.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 48205.6667,
+          "Min": 43121.0,
+          "Max": 54577.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 41.6667,
+          "Min": 35.0,
+          "Max": 51.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.4344,
+          "Min": 0.3838216,
+          "Max": 0.4810626
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 3,
+    "Passed": 3,
+    "CostUsd": 1.3031,
+    "InputTokens": 1290302.0,
+    "OutputTokens": 10280.0,
+    "ToolCalls": 52.0,
+    "ToolResultChars": 144617.0
+  }
+}

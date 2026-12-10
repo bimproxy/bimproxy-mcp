@@ -13,6 +13,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
+using BIMproxy.Core.Chains;
 using BIMproxy.Core.Errors;
 
 namespace BIMproxy.Core.Privacy;
@@ -93,6 +94,22 @@ public sealed class EgressFilter
     public PrivacyLevel Level { get; }
 
     internal AliasTable AliasTable => _aliases;
+
+    private int _tripwireCatches;
+
+    // The tripwire runs only at Protected and Strict with a populated table; otherwise nothing is tracked (no cost).
+    // Evaluated after pass 1, which is the pass that fills the table.
+    private bool TripwireActive => Level != PrivacyLevel.Open && _aliases.Count > 0;
+
+    /// <summary>Gets the number of strings the egress tripwire repaired through this instance (a defect: a field without data class).</summary>
+    internal int TripwireCatches => Volatile.Read(ref _tripwireCatches);
+
+    /// <summary>Test seam: invoked at the start of every tripwire scan, to prove the tripwire fails closed.</summary>
+    internal Action? TripwireFault { get; set; }
+
+    /// <summary>Sets the logger that records the catches of the egress tripwire (local log only; never the value).</summary>
+    /// <param name="logger">The logger, or null to silence it.</param>
+    public static void UseTripwireLogger(Microsoft.Extensions.Logging.ILogger? logger) => EgressTripwire.UseLogger(logger);
 
     /// <summary>
     /// Returns the alias of a sensitive value (creating it if needed), whatever the privacy level. For local records that
@@ -240,12 +257,228 @@ public sealed class EgressFilter
         }
 
         string json;
-        using (ModelTextEgress.Enter(new Renderer(this)))
+        var renderer = new Renderer(this, TripwireActive);
+        using (ModelTextEgress.Enter(renderer))
         {
             json = JsonSerializer.Serialize(stamped, typeInfo);
         }
 
+        if (!TryApplyTripwire(json, renderer.Outputs, () => EgressTripwire.CollectSchemaNames(typeInfo), out json))
+        {
+            return TripwireFailureResult();
+        }
+
         return new ToolCallResult([ContentBlock.FromText(json)], IsError: false);
+    }
+
+    /// <summary>
+    /// The derived-result entry (ADR 0030 §3): builds the MCP result of <c>read_chain</c> from values the add-in has
+    /// already anonymized. No new data class: each output field keeps the class of the field it was copied from, listed in
+    /// <c>untrustedFields</c> from <see cref="ChainReturnResult.ModelFields"/>; computed numbers are technical. The privacy
+    /// stamp is the one of the inner responses. Defence in depth (<see cref="ChainEgressGuard"/>): a string or property name
+    /// that no inner response nor the return clause contains is masked, and so is an unmasked free text at the Strict level.
+    /// </summary>
+    /// <param name="response">The evaluated chain and the inner envelopes it was computed from.</param>
+    /// <returns>The MCP result.</returns>
+    public ToolCallResult ChainResult(ChainDerivedResponse response)
+    {
+        if (response is null)
+        {
+            throw new ArgumentNullException(nameof(response));
+        }
+
+        string privacy = response.Privacy switch
+        {
+            "open" => "open",
+            "protected" => "protected",
+            _ => "strict",
+        };
+        var guard = new ChainEgressGuard(
+            response.SourceEnvelopes,
+            response.ReturnClause,
+            strict: string.Equals(privacy, "strict", StringComparison.Ordinal),
+            (value, dataClass) => Mask(new ModelText(value, false, dataClass)),
+            value => Level == PrivacyLevel.Open || value.Length == 0 ? value : SensitiveTermReplacer.Replace(value, _aliases, _revealedAliases));
+        var untrusted = new List<string>(response.Result.ModelFields.Count);
+        var fields = new List<Contracts.Tools.ModelField>(response.Result.ModelFields.Count);
+        foreach (Contracts.Tools.ModelField field in response.Result.ModelFields)
+        {
+            string path = "data." + field.Path;
+            if (!untrusted.Contains(path))
+            {
+                untrusted.Add(path);
+            }
+
+            fields.Add(new Contracts.Tools.ModelField(path, field.Class));
+        }
+
+        if (response.Document is { ValueKind: JsonValueKind.Object })
+        {
+            // The document title is an alias of the file name, as in every response that names its document.
+            untrusted.Add("document.title");
+        }
+
+        var classes = new ChainFieldClasses(fields);
+        using var buffer = new System.IO.MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WritePropertyName("data");
+            guard.Write(writer, response.Result.Data, ["data"], classes);
+            if (response.Document is { ValueKind: JsonValueKind.Object } document)
+            {
+                writer.WritePropertyName("document");
+                guard.Write(writer, document, ["document"], classes: null);
+            }
+
+            if (!string.IsNullOrEmpty(response.ModelVersion))
+            {
+                writer.WriteString("modelVersion", guard.CheckString(response.ModelVersion!));
+            }
+
+            if (response.Units is { ValueKind: JsonValueKind.Object } units)
+            {
+                writer.WritePropertyName("units");
+                guard.Write(writer, units, ["units"], classes: null);
+            }
+
+            writer.WriteStartArray("untrustedFields");
+            foreach (string path in untrusted)
+            {
+                writer.WriteStringValue(path);
+            }
+
+            writer.WriteEndArray();
+            writer.WriteStartArray("warnings");
+            foreach (JsonElement warning in response.Warnings)
+            {
+                guard.Write(writer, warning, ["warnings", "[]"], classes: null);
+            }
+
+            writer.WriteEndArray();
+            writer.WriteString("privacy", privacy);
+            writer.WriteEndObject();
+        }
+
+        string json = System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+
+        // Uniformity only: the filter of the MCP server has an empty alias table (ForServer), so the tripwire does nothing here.
+        if (!TryApplyTripwire(json, new HashSet<string>(StringComparer.Ordinal), () => new HashSet<string>(StringComparer.Ordinal), out json))
+        {
+            return TripwireFailureResult();
+        }
+
+        return new ToolCallResult([ContentBlock.FromText(json)], IsError: false);
+    }
+
+    /// <summary>
+    /// Adds the chain step and tool to the details of an error an inner call of <c>read_chain</c> returned, so the AI knows
+    /// which step failed. The error was built (and anonymized) by the egress filter of the add-in; only technical values
+    /// written by BIMproxy are added. A result that is not an error envelope is returned unchanged.
+    /// </summary>
+    /// <param name="inner">The error of the inner call.</param>
+    /// <param name="step">1-based step.</param>
+    /// <param name="tool">Tool of the step (a catalog name).</param>
+    /// <returns>The error with <c>details.chainStep</c> and <c>details.chainTool</c>.</returns>
+    public static ToolCallResult AnnotateChainStepError(ToolCallResult inner, int step, string tool)
+    {
+        if (inner is null)
+        {
+            throw new ArgumentNullException(nameof(inner));
+        }
+
+        if (!inner.IsError || inner.Content.Count == 0 || string.IsNullOrWhiteSpace(inner.Content[0].Text))
+        {
+            return inner;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(inner.Content[0].Text!);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("error", out JsonElement error)
+                || error.ValueKind != JsonValueKind.Object)
+            {
+                return inner;
+            }
+
+            using var buffer = new System.IO.MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                foreach (JsonProperty property in doc.RootElement.EnumerateObject())
+                {
+                    if (!string.Equals(property.Name, "error", StringComparison.Ordinal))
+                    {
+                        property.WriteTo(writer);
+                        continue;
+                    }
+
+                    writer.WriteStartObject("error");
+                    bool wroteDetails = false;
+                    foreach (JsonProperty member in error.EnumerateObject())
+                    {
+                        if (string.Equals(member.Name, "details", StringComparison.Ordinal) && member.Value.ValueKind == JsonValueKind.Object)
+                        {
+                            writer.WriteStartObject("details");
+                            foreach (JsonProperty detail in member.Value.EnumerateObject())
+                            {
+                                if (!string.Equals(detail.Name, "chainStep", StringComparison.Ordinal) && !string.Equals(detail.Name, "chainTool", StringComparison.Ordinal))
+                                {
+                                    detail.WriteTo(writer);
+                                }
+                            }
+
+                            WriteChainDetails(writer, step, tool);
+                            writer.WriteEndObject();
+                            wroteDetails = true;
+                        }
+                        else if (string.Equals(member.Name, "correlationId", StringComparison.Ordinal) && !wroteDetails)
+                        {
+                            writer.WriteStartObject("details");
+                            WriteChainDetails(writer, step, tool);
+                            writer.WriteEndObject();
+                            wroteDetails = true;
+                            member.WriteTo(writer);
+                        }
+                        else
+                        {
+                            member.WriteTo(writer);
+                        }
+                    }
+
+                    if (!wroteDetails)
+                    {
+                        writer.WriteStartObject("details");
+                        WriteChainDetails(writer, step, tool);
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndObject();
+            }
+
+            string json = System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+            var blocks = new List<ContentBlock>(inner.Content.Count) { ContentBlock.FromText(json) };
+            for (int i = 1; i < inner.Content.Count; i++)
+            {
+                blocks.Add(inner.Content[i]);
+            }
+
+            return new ToolCallResult(blocks, IsError: true);
+        }
+        catch (JsonException)
+        {
+            return inner;
+        }
+    }
+
+    private static void WriteChainDetails(Utf8JsonWriter writer, int step, string tool)
+    {
+        writer.WriteString("chainStep", step.ToString(CultureInfo.InvariantCulture));
+        writer.WriteString("chainTool", tool);
     }
 
     /// <summary>
@@ -344,7 +577,9 @@ public sealed class EgressFilter
     /// <summary>Builds the MCP result of a structured error.</summary>
     /// <param name="error">The error.</param>
     /// <returns>The MCP result, flagged as error.</returns>
-    public ToolCallResult Error(ToolError error)
+    public ToolCallResult Error(ToolError error) => BuildError(error, scan: true);
+
+    private ToolCallResult BuildError(ToolError error, bool scan)
     {
         if (error is null)
         {
@@ -361,13 +596,73 @@ public sealed class EgressFilter
             _ = JsonSerializer.Serialize(new ToolErrorResponse(safe), ContractsJsonContext.Default.ToolErrorResponse);
         }
 
-        using (ModelTextEgress.Enter(new Renderer(this)))
+        var renderer = new Renderer(this, TripwireActive);
+        using (ModelTextEgress.Enter(renderer))
         {
             json = JsonSerializer.Serialize(new ToolErrorResponse(safe), ContractsJsonContext.Default.ToolErrorResponse);
         }
 
+        if (scan)
+        {
+            // Message and hint were filtered above: the filter already decided for them.
+            _ = renderer.Outputs.Add(safe.Message);
+            if (safe.Hint is not null)
+            {
+                _ = renderer.Outputs.Add(safe.Hint);
+            }
+
+            if (!TryApplyTripwire(json, renderer.Outputs, () => EgressTripwire.CollectSchemaNames(ContractsJsonContext.Default.ToolErrorResponse), out json))
+            {
+                return TripwireFailureResult();
+            }
+        }
+
         return new ToolCallResult([ContentBlock.FromText(json)], IsError: true);
     }
+
+    /// <summary>
+    /// Last net after the two passes (<see cref="EgressTripwire"/>): a known sensitive value found in a string that the filter did not
+    /// render is replaced by its alias and counted. Returns false when the tripwire itself failed: the caller must then send the
+    /// internal error, never the unscanned response (fail-closed).
+    /// </summary>
+    private bool TryApplyTripwire(string json, ISet<string> exempt, Func<ISet<string>> schemaNames, out string result)
+    {
+        result = json;
+        if (!TripwireActive)
+        {
+            return true;
+        }
+
+        try
+        {
+            TripwireFault?.Invoke();
+            result = EgressTripwire.Scan(json, _aliases, _revealedAliases, exempt, schemaNames, out int catches);
+            if (catches > 0)
+            {
+                _ = Interlocked.Add(ref _tripwireCatches, catches);
+            }
+
+            return true;
+        }
+#pragma warning disable CA1031 // Fail-closed: any failure of the tripwire replaces the response by the internal error.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            EgressTripwire.LogFailure(exception.GetType().Name);
+            result = string.Empty;
+            return false;
+        }
+    }
+
+    private ToolCallResult TripwireFailureResult() =>
+        BuildError(
+            new ToolError(
+                ErrorCodes.InternalError,
+                "BIMproxy hit an unexpected error while executing this tool.",
+                "Do not retry the same call in a loop. Tell the user and mention the correlation id; details are in the local BIMproxy logs.",
+                null,
+                Guid.NewGuid().ToString("N")),
+            scan: false);
 
     /// <summary>
     /// Marks a previously egress-filtered successful write response as replayed from the idempotency store
@@ -592,9 +887,15 @@ public sealed class EgressFilter
         private readonly EgressFilter _owner;
         private readonly Dictionary<(string Value, DataClass Class, string Category, int Limit, bool Filtered), string> _memo = new();
 
-        public Renderer(EgressFilter owner)
+        // Every string this renderer produced for the response: the tripwire leaves exactly these alone. Dies with the response.
+        public HashSet<string> Outputs { get; } = new(StringComparer.Ordinal);
+
+        private readonly bool _track;
+
+        public Renderer(EgressFilter owner, bool track)
         {
             _owner = owner;
+            _track = track;
         }
 
         public string Render(ModelText text)
@@ -604,6 +905,10 @@ public sealed class EgressFilter
             {
                 rendered = _owner.Render(text);
                 _memo[key] = rendered;
+                if (_track)
+                {
+                    _ = Outputs.Add(rendered);
+                }
             }
 
             return rendered;

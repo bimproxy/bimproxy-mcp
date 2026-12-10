@@ -52,6 +52,7 @@
                   AutomationProperties.Name="{Binding ToggleCodeLabel, RelativeSource={RelativeSource AncestorType=UserControl}}" />
           <TextBox Style="{StaticResource Bn.JsonViewer}"
                    Text="{Binding Code, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                   AutomationProperties.Name="{x:Static controls:AutomationText.ScriptCode}"
                    TextWrapping="NoWrap"
                    MaxHeight="260"
                    Margin="{StaticResource Bn.Margin.Top8}"

@@ -68,7 +68,7 @@ public sealed record ListExportSettingsRequest : DocumentRequest;
 /// <param name="Alias">Alias of the folder.</param>
 /// <param name="Write">True when exports may be written there.</param>
 [Description("A folder the user allowed in the BIMproxy settings (alias only, never the path).")]
-public sealed record ExportFolderInfo(string Alias, bool Write);
+public sealed record ExportFolderInfo(ModelText Alias, bool Write);
 
 /// <summary>A view sheet set of the document.</summary>
 /// <param name="Name">Name of the set (untrusted).</param>
@@ -203,7 +203,7 @@ public sealed record ExportRequest : DocumentRequest
 /// <param name="Path">Path of the file below the folder, with '/' separators (file name: untrusted).</param>
 /// <param name="SizeBytes">File size in bytes.</param>
 [Description("A file written by export: folder alias and relative path, never a full path.")]
-public sealed record ExportedFile(string Folder, ModelText Path, long SizeBytes);
+public sealed record ExportedFile(ModelText Folder, ModelText Path, long SizeBytes);
 
 /// <summary>A view or item that could not be exported.</summary>
 /// <param name="ViewId">64-bit ElementId of the view, or null when the problem concerns the whole export.</param>
@@ -257,6 +257,7 @@ public static class ExportTools
             new("data.dwgDxfSetups[]", DataClass.Technical),
             new("data.dgnSetups[]", DataClass.Technical),
             new("data.sheetSets[].name", DataClass.Technical),
+            new("data.folders[].alias", DataClass.Technical),
         ],
         typicalResponseSize: "about 1 KB");
 
@@ -281,6 +282,7 @@ public static class ExportTools
         modelFields:
         [
             new("document.title", DataClass.FilePath),
+            new("data.files[].folder", DataClass.Technical),
             new("data.files[].path", DataClass.FilePath),
         ],
         typicalResponseSize: "about 150 bytes per file",

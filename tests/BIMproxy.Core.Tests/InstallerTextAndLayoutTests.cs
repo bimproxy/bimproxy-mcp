@@ -46,6 +46,20 @@ public sealed class InstallerTextAndLayoutTests
     }
 
     [Fact]
+    public void The_setup_maps_exit_code_6_to_a_Smart_App_Control_message_and_does_not_roll_back()
+    {
+        string setup = Read("packaging/BIMproxy.iss");
+        string script = Read("packaging/install.ps1");
+
+        setup.Should().Contain("english.ErrSmartAppControl=").And.Contain("french.ErrSmartAppControl=")
+            .And.Contain("else if Rc = 6 then")
+            .And.Contain("Result := CustomMessage('ErrSmartAppControl')")
+            .And.Contain("-SmartAppControlState absent", "a test run of the setup never depends on the real machine");
+        setup.IndexOf("else if Rc = 6 then", StringComparison.Ordinal).Should().BeLessThan(setup.IndexOf("(Rc <> 0) and (Rc <> 5)", StringComparison.Ordinal), "the code is handled before the generic rollback branch");
+        script.Should().Contain("Exit-Install 6").And.Contain("6 Windows Smart App Control is on");
+    }
+
+    [Fact]
     public void The_package_readme_has_french_accents_a_byte_order_mark_and_the_version_caveat()
     {
         string path = Path.Combine(Root, "packaging", "README.txt");

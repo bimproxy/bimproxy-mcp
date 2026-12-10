@@ -26,13 +26,13 @@ public sealed record DocumentLengthUnit(string LengthUnitId, string? LengthSymbo
 
 /// <summary>Summary of the coordinate systems of a project document.</summary>
 /// <param name="ProjectBasePoint">Position of the project base point relative to the internal origin, in metres.</param>
-/// <param name="SurveyPoint">Position of the survey point relative to the internal origin, in metres.</param>
+/// <param name="SurveyPoint">Position of the survey point relative to the internal origin, in metres; absent at the Protected and Strict privacy levels.</param>
 /// <param name="AngleToTrueNorth">Angle between project north and true north, in degrees (-180 to 180).</param>
 /// <param name="SharedCoordinatesAcquired">Whether the document has shared coordinates: its shared coordinate system differs from the internal one (offset or rotation to true north).</param>
 [Description("Coordinate systems of a project document: base points relative to the internal origin, rotation to true north, shared coordinates.")]
 public sealed record DocumentCoordinates(
     DocumentPoint ProjectBasePoint,
-    DocumentPoint SurveyPoint,
+    DocumentPoint? SurveyPoint,
     double AngleToTrueNorth,
     bool SharedCoordinatesAcquired);
 

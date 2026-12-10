@@ -1,0 +1,16 @@
+{
+  "arguments": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--mcp-config",
+    "C:\\fixtures\\mcp.json",
+    "--strict-mcp-config",
+    "--allowedTools",
+    "mcp__bimproxy",
+    "--tools",
+    "ToolSearch",
+    "--disable-slash-commands"
+  ]
+}

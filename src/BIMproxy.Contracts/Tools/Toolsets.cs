@@ -31,7 +31,7 @@ public sealed class AllowedStringValuesAttribute : Attribute
 /// <summary>Names and descriptions of the toolsets. Only the core toolset is listed by tools/list; the others are reached through the gateway (ADR 0022).</summary>
 public static class Toolsets
 {
-    /// <summary>The 26 tools listed directly: overview, discovery, generic queries, parameters, selection, view and element captures, delete, undo, batch, levels, walls and hosted instances, plus the gateway (describe_capabilities, describe_tool, run_tool, run_write_tool) that reaches every other toolset.</summary>
+    /// <summary>The 27 tools listed directly: overview, discovery, generic queries, parameters, selection, view and element captures, delete, undo, batch, levels, walls and hosted instances, read_chain (ADR 0030), plus the gateway (describe_capabilities, describe_tool, run_tool, run_write_tool) that reaches every other toolset.</summary>
     public const string Core = "core";
 
     /// <summary>Operations on existing elements: move, copy, rotate, mirror, pin, change type, rename and renumber in bulk, element geometry.</summary>

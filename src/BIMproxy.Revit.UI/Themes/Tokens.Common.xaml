@@ -11,8 +11,8 @@
   <sys:Double x:Key="Bn.FontSize.Caption">11</sys:Double>
   <sys:Double x:Key="Bn.FontSize.Secondary">12</sys:Double>
   <sys:Double x:Key="Bn.FontSize.Body">13</sys:Double>
-  <sys:Double x:Key="Bn.FontSize.Section">15</sys:Double>
-  <sys:Double x:Key="Bn.FontSize.PageTitle">20</sys:Double>
+  <sys:Double x:Key="Bn.FontSize.Section">14</sys:Double>
+  <sys:Double x:Key="Bn.FontSize.PageTitle">18</sys:Double>
 
   <FontWeight x:Key="Bn.Weight.Regular">Normal</FontWeight>
   <FontWeight x:Key="Bn.Weight.Semibold">SemiBold</FontWeight>
@@ -28,11 +28,13 @@
   <sys:Double x:Key="Bn.Space.40">40</sys:Double>
 
   <Thickness x:Key="Bn.Padding.Panel">12,12,12,12</Thickness>
-  <Thickness x:Key="Bn.Padding.Page">24,20,24,20</Thickness>
+  <Thickness x:Key="Bn.Padding.Page">24,24,24,24</Thickness>
   <Thickness x:Key="Bn.Padding.Card">12,12,12,12</Thickness>
   <Thickness x:Key="Bn.Padding.CardLg">16,12,16,12</Thickness>
   <Thickness x:Key="Bn.Padding.Chip">8,4,8,4</Thickness>
+  <Thickness x:Key="Bn.Padding.Badge">6,1,6,1</Thickness>
   <Thickness x:Key="Bn.Padding.Row">12,8,12,8</Thickness>
+  <Thickness x:Key="Bn.Padding.RowSides">12,0,12,0</Thickness>
   <Thickness x:Key="Bn.Padding.NavItem">12,8,12,8</Thickness>
   <Thickness x:Key="Bn.Padding.Toast">12,8,12,8</Thickness>
   <Thickness x:Key="Bn.Padding.Button">12,6,12,6</Thickness>
@@ -51,6 +53,7 @@
   <Thickness x:Key="Bn.Margin.Bottom16">0,0,0,16</Thickness>
   <Thickness x:Key="Bn.Margin.Right4">0,0,4,0</Thickness>
   <Thickness x:Key="Bn.Margin.Right8">0,0,8,0</Thickness>
+  <Thickness x:Key="Bn.Margin.HistoryText">0,6,8,6</Thickness>
   <Thickness x:Key="Bn.Margin.Right12">0,0,12,0</Thickness>
   <Thickness x:Key="Bn.Margin.Left8">8,0,0,0</Thickness>
   <Thickness x:Key="Bn.Margin.Left12">12,0,0,0</Thickness>
@@ -82,6 +85,21 @@
   <CornerRadius x:Key="Bn.Radius.SwitchThumb">8</CornerRadius>
   <Thickness x:Key="Bn.Margin.SwitchThumb">3,0,3,0</Thickness>
   <Thickness x:Key="Bn.Margin.RowSeparator">40,0,0,0</Thickness>
+  <Thickness x:Key="Bn.Margin.RowSeparatorText">12,0,0,0</Thickness>
+  <Thickness x:Key="Bn.Margin.Top2">0,2,0,0</Thickness>
+  <Thickness x:Key="Bn.Margin.Top24">0,24,0,0</Thickness>
+  <Thickness x:Key="Bn.Margin.GroupTitle">12,24,12,8</Thickness>
+  <Thickness x:Key="Bn.Margin.GroupTitleFirst">12,0,12,8</Thickness>
+  <Thickness x:Key="Bn.Margin.GroupFooter">12,8,12,0</Thickness>
+  <Thickness x:Key="Bn.Margin.HoverInset">4,2,4,2</Thickness>
+  <Thickness x:Key="Bn.Margin.InsetCard">12,4,12,12</Thickness>
+  <Thickness x:Key="Bn.Padding.RowInset">8,6,8,6</Thickness>
+  <Thickness x:Key="Bn.Margin.Right16">0,0,16,0</Thickness>
+  <sys:Double x:Key="Bn.Size.Radio">16</sys:Double>
+  <sys:Double x:Key="Bn.Size.RadioDot">8</sys:Double>
+  <CornerRadius x:Key="Bn.Radius.Radio">8</CornerRadius>
+  <CornerRadius x:Key="Bn.Radius.RadioDot">4</CornerRadius>
+  <CornerRadius x:Key="Bn.Radius.Segment">6</CornerRadius>
   <Thickness x:Key="Bn.Margin.WorkBar">0,0,0,-8</Thickness>
   <sys:Double x:Key="Bn.Size.ProgressHeight">4</sys:Double>
   <sys:Double x:Key="Bn.Size.PillProgressHeight">2</sys:Double>
@@ -91,16 +109,22 @@
   <sys:Double x:Key="Bn.Height.TouchMin">28</sys:Double>
   <sys:Double x:Key="Bn.Height.Segmented">28</sys:Double>
   <sys:Double x:Key="Bn.Height.CompactRow">40</sys:Double>
-  <sys:Double x:Key="Bn.Height.GroupedRow">48</sys:Double>
-  <sys:Double x:Key="Bn.Height.HistoryRow">52</sys:Double>
+  <sys:Double x:Key="Bn.Height.GroupedRow">40</sys:Double>
+  <sys:Double x:Key="Bn.Height.GroupedRowTwoLine">56</sys:Double>
+  <sys:Double x:Key="Bn.Height.RowInset">36</sys:Double>
+  <sys:Double x:Key="Bn.Height.HistoryRow">48</sys:Double>
 
   <sys:Double x:Key="Bn.Width.CompactMin">300</sys:Double>
-  <sys:Double x:Key="Bn.Width.NumberInput">88</sys:Double>
-  <sys:Double x:Key="Bn.Width.Rail">200</sys:Double>
+  <sys:Double x:Key="Bn.Width.NumberInput">72</sys:Double>
+  <sys:Double x:Key="Bn.Width.Content">640</sys:Double>
+  <sys:Double x:Key="Bn.Width.Picker">152</sys:Double>
+  <sys:Double x:Key="Bn.Height.PickerRow">32</sys:Double>
+  <sys:Double x:Key="Bn.Width.Rail">176</sys:Double>
   <sys:Double x:Key="Bn.Width.MasterList">320</sys:Double>
   <sys:Double x:Key="Bn.Width.Dialog">440</sys:Double>
-  <GridLength x:Key="Bn.Column.Rail">200</GridLength>
+  <GridLength x:Key="Bn.Column.Rail">176</GridLength>
   <GridLength x:Key="Bn.Column.MasterList">320</GridLength>
+  <GridLength x:Key="Bn.Column.MetaLabel">120</GridLength>
   <sys:Double x:Key="Bn.Width.Overlay">320</sys:Double>
   <sys:Double x:Key="Bn.Width.ExpandedMin">900</sys:Double>
   <sys:Double x:Key="Bn.Height.ExpandedMin">560</sys:Double>

@@ -63,6 +63,7 @@ public sealed partial class PanelViewModel
             {
                 _approvalModeEnabled = value;
                 OnPropertyChanged();
+                NotifyProtection();
                 PersistApprovalMode();
             }
         }
@@ -297,6 +298,7 @@ public sealed partial class PanelViewModel
         }
 
         _settingsStore = store ?? throw new ArgumentNullException(nameof(store));
+        _privacyChoice = null;
         _settingsStore.Changed += OnSettingsStoreChanged;
         _settingsStore.ExpertSigningFailed += OnExpertSigningFailed;
         _ = _settingsStore.EnsureDefaultFolder();
@@ -319,6 +321,8 @@ public sealed partial class PanelViewModel
             {
                 return;
             }
+
+            NotifyPrivacy();
 
             if (_liveViewEnabled != updated.LiveViewEnabled)
             {
@@ -351,6 +355,7 @@ public sealed partial class PanelViewModel
                 OnPropertyChanged(nameof(ApprovalModeScript));
             }
 
+            OnPropertyChanged(nameof(SettingsSafetyLimitsSummary));
             RefreshExpertFromSettings();
         });
 

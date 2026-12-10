@@ -33,7 +33,7 @@ public sealed record ListFamilyFilesRequest : PagedDocumentRequest
 /// <param name="SizeBytes">File size in bytes.</param>
 /// <param name="Loaded">True when a family of that name is already loaded in the document.</param>
 [Description("A family file (.rfa) found in an allowed folder.")]
-public sealed record FamilyFileInfo(string Folder, ModelText Path, ModelText Name, long SizeBytes, bool Loaded);
+public sealed record FamilyFileInfo(ModelText Folder, ModelText Path, ModelText Name, long SizeBytes, bool Loaded);
 
 /// <summary>Arguments of <c>load_family</c>.</summary>
 public sealed record LoadFamilyRequest : WriteRequest
@@ -187,6 +187,7 @@ public static class FamilyTools
         modelFields:
         [
             new("document.title", DataClass.FilePath),
+            new("data.items[].folder", DataClass.Technical),
             new("data.items[].path", DataClass.Technical),
             new("data.items[].name", DataClass.Technical),
         ],

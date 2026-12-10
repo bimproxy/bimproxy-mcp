@@ -34,7 +34,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         }
     }
 
-    // Item 3: the length limit is applied after anonymization.
+    // The length limit is applied after anonymization.
     [Fact]
     public void An_email_split_by_the_length_limit_is_masked_before_the_cut()
     {
@@ -101,7 +101,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         filter.Render(factory.Create("short text", DataClass.Technical)).Should().Be("short text");
     }
 
-    // Item 4: errors go through the same filter as technical text, and local paths are masked.
+    // Errors go through the same filter as technical text, and local paths are masked.
     [Fact]
     public void Error_messages_and_hints_are_filtered_for_personal_data_and_local_paths()
     {
@@ -130,7 +130,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         json.Should().Contain(@"C:\\x\\y.rvt");
     }
 
-    // Item 6: whitespace-only values never throw.
+    // Whitespace-only values never throw.
     [Theory]
     [InlineData(DataClass.ProjectIdentity)]
     [InlineData(DataClass.Person)]
@@ -158,7 +158,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         identity.Should().StartWith("[MASKED:");
     }
 
-    // Item 5: normalization.
+    // Normalization.
     [Theory]
     [InlineData("Acme\u00A0Corp", "ACME CORP")]
     [InlineData("Ac\u200Bme\u00ADCorp", "ACMECORP")]
@@ -199,7 +199,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         matcher.Replace("\U0001F600 Acme \U0001F600").Should().Be("\U0001F600 COMPANY_1 \U0001F600");
     }
 
-    // Item 7: query oracle.
+    // Query oracle.
     [Theory]
     [InlineData(QueryOperators.Contains)]
     [InlineData(QueryOperators.StartsWith)]
@@ -242,7 +242,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         QueryAliasRehydrator.Rehydrate(request, PrivacyLevel.Strict, new AliasTable()).Should().BeSameAs(request);
     }
 
-    // Item 14: the query rehydrator behaves like the write one (escape, Open).
+    // The query rehydrator behaves like the write one (escape, Open).
     [Fact]
     public void Query_rehydration_supports_the_escape_and_ignores_names_that_only_look_like_aliases()
     {
@@ -266,7 +266,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         QueryAliasRehydrator.Rehydrate(request, PrivacyLevel.Open, table).Should().BeSameAs(request);
     }
 
-    // Item 13: read filters that carry names shown by BIMproxy are rehydrated.
+    // Read filters that carry names shown by BIMproxy are rehydrated.
     [Fact]
     public void Read_filters_with_names_are_marked_for_alias_rehydration()
     {
@@ -283,7 +283,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         parameters.NameContains.Should().Be("Canary Wall Family");
     }
 
-    // Item 15: aliases are keyed by normalized value and restore the first spelling seen.
+    // Aliases are keyed by normalized value and restore the first spelling seen.
     [Fact]
     public void Aliases_are_keyed_by_normalized_value_and_restore_the_first_spelling()
     {
@@ -296,7 +296,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         real.Should().Be("Café Société");
     }
 
-    // Item 11: short identity values are matched on whole words.
+    // Short identity values are matched on whole words.
     [Fact]
     public void Short_harvested_values_are_masked_as_whole_words_only()
     {
@@ -309,7 +309,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         filter.Render(factory.Create("JDBC adjoin", DataClass.Technical)).Should().Be("JDBC adjoin");
     }
 
-    // Item 12: a purged table is never written back.
+    // A purged table is never written back.
     [Fact]
     public void A_pending_save_never_resurrects_a_purged_table()
     {
@@ -318,7 +318,7 @@ public sealed class AnonymizationAuditTests : IDisposable
         _ = provider.GetTable(key).GetOrAdd("Canary Tower", Aliases.Project);
 
         provider.Purge(key);
-        Thread.Sleep(300);
+        Thread.Sleep(300); // several debounce periods (30 ms): a save that was going to resurrect the table has run by now
         provider.Flush();
 
         File.Exists(Path.Combine(_folder, key + ".bin")).Should().BeFalse();

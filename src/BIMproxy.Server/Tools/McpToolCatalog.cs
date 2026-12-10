@@ -16,7 +16,8 @@ internal sealed class McpToolCatalog
     private readonly FrozenDictionary<string, ToolsetDefinition> _toolsetsByName;
     private readonly FrozenDictionary<string, IReadOnlyList<ToolDescriptor>> _descriptorsByToolset;
     private readonly FrozenDictionary<string, Tool> _protocolByName;
-    private readonly List<(ToolDescriptor Descriptor, Tool Tool)> _entries;
+    private readonly List<(ToolDescriptor Descriptor, Tool Listed)> _listedEntries;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Text.Json.JsonElement> _outputSchemas = new(StringComparer.Ordinal);
 
     public McpToolCatalog()
         : this(ToolCatalog.All, Contracts.Tools.Toolsets.All)
@@ -35,7 +36,7 @@ internal sealed class McpToolCatalog
         }
 
         var tools = new List<Tool>(descriptors.Count);
-        var entries = new List<(ToolDescriptor Descriptor, Tool Tool)>(descriptors.Count);
+        var listedEntries = new List<(ToolDescriptor Descriptor, Tool Listed)>(descriptors.Count);
         var byName = new Dictionary<string, ToolDescriptor>(descriptors.Count, StringComparer.Ordinal);
         var grouped = new Dictionary<string, List<ToolDescriptor>>(StringComparer.Ordinal);
         foreach (ToolsetDefinition definition in toolsetList)
@@ -59,32 +60,23 @@ internal sealed class McpToolCatalog
             byName.Add(descriptor.Name, descriptor);
             grouped[descriptor.Toolset].Add(descriptor);
 
-            var protocolTool = new Tool
-            {
-                Name = descriptor.Name,
-                Title = descriptor.Title,
-                Description = descriptor.Description,
-                InputSchema = ToolSchemaBuilder.BuildInputSchema(descriptor),
-                Annotations = new ModelContextProtocol.Protocol.ToolAnnotations
-                {
-                    Title = descriptor.Title,
-                    ReadOnlyHint = descriptor.Annotations.ReadOnly,
-                    DestructiveHint = descriptor.Annotations.Destructive,
-                    IdempotentHint = descriptor.Annotations.Idempotent,
-                    OpenWorldHint = descriptor.Annotations.OpenWorld,
-                },
-            };
+            (System.Text.Json.JsonElement fullSchema, System.Text.Json.JsonElement listedSchema, IReadOnlyList<string> omitted) =
+                ToolSchemaBuilder.BuildInputSchemas(descriptor);
+            Tool protocolTool = CreateTool(descriptor, descriptor.Description, fullSchema);
+            Tool listedTool = omitted.Count == 0
+                ? protocolTool
+                : CreateTool(descriptor, descriptor.Description + " " + ToolSchemaBuilder.MoreArgumentsSentence, listedSchema);
 
             tools.Add(protocolTool);
-            entries.Add((descriptor, protocolTool));
+            listedEntries.Add((descriptor, listedTool));
         }
 
         Tools = tools;
         Descriptors = descriptors;
         Toolsets = toolsetList;
-        _entries = entries;
+        _listedEntries = listedEntries;
         _byName = byName.ToFrozenDictionary(StringComparer.Ordinal);
-        _protocolByName = entries.ToFrozenDictionary(static entry => entry.Descriptor.Name, static entry => entry.Tool, StringComparer.Ordinal);
+        _protocolByName = tools.ToFrozenDictionary(static tool => tool.Name, StringComparer.Ordinal);
         _toolsetsByName = toolsetsByName.ToFrozenDictionary(StringComparer.Ordinal);
         _descriptorsByToolset = grouped.ToFrozenDictionary(
             pair => pair.Key,
@@ -92,6 +84,7 @@ internal sealed class McpToolCatalog
             StringComparer.Ordinal);
     }
 
+    /// <summary>Gets the full protocol definition of every tool (full input schema, as returned by <c>describe_tool</c>).</summary>
     public IReadOnlyList<Tool> Tools { get; }
 
     public IReadOnlyList<ToolDescriptor> Descriptors { get; }
@@ -105,14 +98,21 @@ internal sealed class McpToolCatalog
 
     public bool TryGetToolset(string name, out ToolsetDefinition definition) => _toolsetsByName.TryGetValue(name, out definition!);
 
+    /// <summary>Returns the JSON schema of the response <c>data</c> of a tool, built on first use (ADR 0030 §4).</summary>
+    public System.Text.Json.JsonElement GetOutputSchema(ToolDescriptor descriptor) =>
+        _outputSchemas.GetOrAdd(descriptor.Name, _ => ToolSchemaBuilder.BuildOutputSchema(descriptor));
+
     public IReadOnlyList<ToolDescriptor> GetDescriptorsForToolset(string toolset) =>
         _descriptorsByToolset.TryGetValue(toolset, out IReadOnlyList<ToolDescriptor>? list) ? list : [];
 
-    /// <summary>Returns the tools listed by <c>tools/list</c>: the core toolset only (ADR 0022). Other tools go through the gateway.</summary>
+    /// <summary>
+    /// Returns the tools listed by <c>tools/list</c>: the core toolset only (ADR 0022), each with its listed input schema
+    /// (arguments marked <see cref="DescribeOnlyAttribute"/> left out). Other tools go through the gateway.
+    /// </summary>
     public IReadOnlyList<Tool> GetListedTools()
     {
-        var visible = new List<Tool>(_entries.Count);
-        foreach ((ToolDescriptor descriptor, Tool tool) in _entries)
+        var visible = new List<Tool>(_listedEntries.Count);
+        foreach ((ToolDescriptor descriptor, Tool tool) in _listedEntries)
         {
             if (ToolsetSessionState.IsEnabled(descriptor.Toolset))
             {
@@ -122,4 +122,20 @@ internal sealed class McpToolCatalog
 
         return visible;
     }
+
+    private static Tool CreateTool(ToolDescriptor descriptor, string description, System.Text.Json.JsonElement inputSchema) => new()
+    {
+        Name = descriptor.Name,
+        Title = descriptor.Title,
+        Description = description,
+        InputSchema = inputSchema,
+        Annotations = new ModelContextProtocol.Protocol.ToolAnnotations
+        {
+            Title = descriptor.Title,
+            ReadOnlyHint = descriptor.Annotations.ReadOnly,
+            DestructiveHint = descriptor.Annotations.Destructive,
+            IdempotentHint = descriptor.Annotations.Idempotent,
+            OpenWorldHint = descriptor.Annotations.OpenWorld,
+        },
+    };
 }

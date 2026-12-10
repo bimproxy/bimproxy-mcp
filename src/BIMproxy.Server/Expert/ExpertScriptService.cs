@@ -209,11 +209,7 @@ internal sealed class ExpertScriptService
         }
         catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or missing value).",
-                "Pass 'code', 'purpose' and 'mode' ('read' or 'write'); get the schema with describe_tool.",
-                ErrorDetails.Technical(("path", ex.Path ?? "$")));
+            throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.ExecuteCsharpRequest, ExecuteCsharpTool.Name);
         }
     }
 

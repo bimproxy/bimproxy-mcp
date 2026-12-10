@@ -56,8 +56,9 @@ public static class OcrStatuses
 public abstract record CaptureRequest : DocumentRequest
 {
     /// <summary>Gets the image width in pixels.</summary>
-    [Description("Image width in pixels, 256-2048 (default 1024).")]
+    [Description("Image width in pixels (default 1024).")]
     [ValueRange(256, 2048)]
+    [DescribeOnly]
     public int? Width { get; init; }
 }
 
@@ -80,7 +81,7 @@ public abstract record PermanentViewRequest : CaptureRequest
 public sealed record CaptureViewRequest : CaptureRequest
 {
     /// <summary>Gets the id of the view to capture.</summary>
-    [Description("ElementId of the view (from list_views). Required.")]
+    [Description("ElementId of the view (from list_views).")]
     public required long ViewId { get; init; }
 }
 
@@ -96,7 +97,7 @@ public sealed record CaptureSheetRequest : CaptureRequest
 public sealed record CaptureElementsRequest : CaptureRequest
 {
     /// <summary>Gets the ids of the elements to show.</summary>
-    [Description("1 to 200 ElementIds of model elements to isolate. Required.")]
+    [Description("ElementIds of model elements to isolate.")]
     [ItemCount(1, 200)]
     public required IReadOnlyList<long> Ids { get; init; }
 

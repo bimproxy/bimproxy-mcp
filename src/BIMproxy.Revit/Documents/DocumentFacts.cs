@@ -36,8 +36,9 @@ public static class DocumentFacts
 
     /// <summary>Reads the coordinate systems summary of a project document relative to the internal origin.</summary>
     /// <param name="document">The project document.</param>
+    /// <param name="withholdSurveyPoint">True at the Protected and Strict privacy levels: the survey point is left out.</param>
     /// <returns>Base points in metres (<c>internal</c> frame), angle to true north in degrees, and shared-coordinates flag.</returns>
-    public static DocumentCoordinates GetCoordinates(Document document)
+    public static DocumentCoordinates GetCoordinates(Document document, bool withholdSurveyPoint = false)
     {
         if (document is null)
         {
@@ -53,7 +54,7 @@ public static class DocumentFacts
 
         return new DocumentCoordinates(
             ToPoint(projectBase.Position),
-            ToPoint(survey.Position),
+            withholdSurveyPoint ? null : ToPoint(survey.Position),
             angleDegrees,
             HasSharedCoordinates(position));
     }

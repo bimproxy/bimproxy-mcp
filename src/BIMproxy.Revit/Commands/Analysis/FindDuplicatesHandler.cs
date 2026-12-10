@@ -142,8 +142,16 @@ public sealed class FindDuplicatesHandler : RevitToolHandler<FindDuplicatesReque
         return new FindDuplicatesResult(page.Items, page.TotalCount, page.NextCursor, candidates.Count, truncated);
     }
 
-    private static DuplicateCandidate? Candidate(Element element, Category category)
+    internal static DuplicateCandidate? Candidate(Element element, Category category)
     {
+        // Rooms, areas and spaces are not compared: Revit throws on LocationPoint.Rotation for them ("The rotation property
+        // is not supported for the Element related to this LocationPoint"), which made the whole call fail on any model
+        // with a room. Two rooms in one enclosed region are reported by Revit itself, and by qa_check.
+        if (element is SpatialElement)
+        {
+            return null;
+        }
+
         long id = RevitElements.ToInt64(element.Id);
         long categoryId = RevitElements.ToInt64(category.Id);
         ElementId typeElementId = element.GetTypeId();

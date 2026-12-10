@@ -27,7 +27,7 @@
 
     <DataTemplate x:Key="HistoryCallRowTemplate">
       <Grid MinHeight="{StaticResource Bn.Height.HistoryRow}"
-            Margin="{StaticResource Bn.Padding.Row}">
+            Margin="{StaticResource Bn.Padding.RowSides}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
@@ -47,20 +47,25 @@
                                Tone="{Binding Tone}" />
         </Grid>
 
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right8}">
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.HistoryText}">
           <TextBlock Text="{Binding PlainLabel}"
-                     Style="{StaticResource Bn.Text.BodyStrong}"
+                     Style="{StaticResource Bn.Text.Body}"
                      TextTrimming="CharacterEllipsis" />
+          <!-- Two lines at most, then an ellipsis (the full text is in the details pane) -->
           <TextBlock Text="{Binding MetaText}"
                      Style="{StaticResource Bn.Text.Caption}"
+                     TextWrapping="Wrap"
                      TextTrimming="CharacterEllipsis"
-                     Margin="{StaticResource Bn.Margin.Top4}" />
+                     LineStackingStrategy="BlockLineHeight"
+                     LineHeight="16"
+                     MaxHeight="32"
+                     Margin="{StaticResource Bn.Margin.Top2}" />
         </StackPanel>
 
         <TextBlock Grid.Column="2"
                    Text="{Binding TimeText}"
                    Style="{StaticResource Bn.Text.Caption}"
-                   VerticalAlignment="Top" />
+                   VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
 
@@ -114,26 +119,45 @@
                      VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Navigation items -->
+        <!-- Navigation: three pages. The count of what waits for the user sits on Status. -->
         <StackPanel Grid.Row="1">
           <RadioButton GroupName="ExpandedNav"
                        Style="{StaticResource Bn.NavItem}"
-                       IsChecked="{Binding IsActivityPage, Mode=TwoWay}"
-                       Margin="{StaticResource Bn.Margin.Bottom4}">
-            <StackPanel Orientation="Horizontal">
-              <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
+                       IsChecked="{Binding IsStatusPage, Mode=TwoWay}"
+                       Margin="{StaticResource Bn.Margin.Bottom4}"
+                       AutomationProperties.Name="{Binding NavStatusAutomation}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <controls:VectorIcon Grid.Column="0"
+                                   Width="{StaticResource Bn.Size.Icon16}"
                                    Height="{StaticResource Bn.Size.Icon16}"
                                    Margin="{StaticResource Bn.Margin.Right12}"
-                                   IconKey="Icon.Activity"
+                                   IconKey="Icon.Status"
                                    UsePrimaryTextBrush="True" />
-              <TextBlock Text="{Binding NavActivity}" VerticalAlignment="Center" />
-            </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding NavStatus}" VerticalAlignment="Center" />
+              <Border Grid.Column="2"
+                      Background="{DynamicResource Bn.Warn}"
+                      CornerRadius="{StaticResource Bn.Radius.Control}"
+                      Padding="{StaticResource Bn.Padding.Badge}"
+                      VerticalAlignment="Center"
+                      Visibility="{Binding HasApprovalsBadge, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding ApprovalsCount}"
+                           Style="{StaticResource Bn.Text.Caption}"
+                           Foreground="{DynamicResource Bn.Surface}"
+                           FontWeight="{StaticResource Bn.Weight.Semibold}" />
+              </Border>
+            </Grid>
           </RadioButton>
 
           <RadioButton GroupName="ExpandedNav"
                        Style="{StaticResource Bn.NavItem}"
                        IsChecked="{Binding IsHistoryPage, Mode=TwoWay}"
-                       Margin="{StaticResource Bn.Margin.Bottom4}">
+                       Margin="{StaticResource Bn.Margin.Bottom4}"
+                       AutomationProperties.Name="{Binding NavHistory}">
             <StackPanel Orientation="Horizontal">
               <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
                                    Height="{StaticResource Bn.Size.Icon16}"
@@ -146,38 +170,8 @@
 
           <RadioButton GroupName="ExpandedNav"
                        Style="{StaticResource Bn.NavItem}"
-                       IsChecked="{Binding IsApprovalsPage, Mode=TwoWay}"
-                       Margin="{StaticResource Bn.Margin.Bottom4}">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <controls:VectorIcon Grid.Column="0"
-                                   Width="{StaticResource Bn.Size.Icon16}"
-                                   Height="{StaticResource Bn.Size.Icon16}"
-                                   Margin="{StaticResource Bn.Margin.Right12}"
-                                   IconKey="Icon.Approvals"
-                                   UsePrimaryTextBrush="True" />
-              <TextBlock Grid.Column="1" Text="{Binding NavApprovals}" VerticalAlignment="Center" />
-              <Border Grid.Column="2"
-                      Background="{DynamicResource Bn.Warn}"
-                      CornerRadius="{StaticResource Bn.Radius.Control}"
-                      Padding="{StaticResource Bn.Padding.Chip}"
-                      Visibility="{Binding HasApprovalsBadge, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="{Binding ApprovalsCount}"
-                           Style="{StaticResource Bn.Text.Caption}"
-                           Foreground="{DynamicResource Bn.AccentText}"
-                           FontWeight="{StaticResource Bn.Weight.Semibold}" />
-              </Border>
-            </Grid>
-          </RadioButton>
-
-          <RadioButton GroupName="ExpandedNav"
-                       Style="{StaticResource Bn.NavItem}"
                        IsChecked="{Binding IsSettingsPage, Mode=TwoWay}"
-                       Margin="{StaticResource Bn.Margin.Bottom4}">
+                       AutomationProperties.Name="{Binding NavSettings}">
             <StackPanel Orientation="Horizontal">
               <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
                                    Height="{StaticResource Bn.Size.Icon16}"
@@ -187,22 +181,9 @@
               <TextBlock Text="{Binding NavSettings}" VerticalAlignment="Center" />
             </StackPanel>
           </RadioButton>
-
-          <RadioButton GroupName="ExpandedNav"
-                       Style="{StaticResource Bn.NavItem}"
-                       IsChecked="{Binding IsStatusPage, Mode=TwoWay}">
-            <StackPanel Orientation="Horizontal">
-              <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
-                                   Height="{StaticResource Bn.Size.Icon16}"
-                                   Margin="{StaticResource Bn.Margin.Right12}"
-                                   IconKey="Icon.Status"
-                                   UsePrimaryTextBrush="True" />
-              <TextBlock Text="{Binding NavStatus}" VerticalAlignment="Center" />
-            </StackPanel>
-          </RadioButton>
         </StackPanel>
 
-        <!-- Bottom rail: the AI connection switch (same gate as the Status page); errors live in Activity -->
+        <!-- Bottom rail: the AI connection switch, the only one of the window; errors live on Status and in History -->
         <Grid Grid.Row="2" Margin="{StaticResource Bn.Margin.Top12}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -210,12 +191,13 @@
           </Grid.ColumnDefinitions>
           <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right8}">
             <TextBlock Text="{Binding RailConnectionTitle}"
-                       Style="{StaticResource Bn.Text.BodyStrong}"
+                       Style="{StaticResource Bn.Text.Body}"
                        TextTrimming="CharacterEllipsis" />
+            <!-- Second text level: the third one is not readable enough on the rail -->
             <TextBlock Text="{Binding RailConnectionCaption}"
-                       Style="{StaticResource Bn.Text.Caption}"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="{StaticResource Bn.Margin.Top4}" />
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       Margin="{StaticResource Bn.Margin.Top2}" />
           </StackPanel>
           <ToggleButton Grid.Column="1"
                         Style="{StaticResource Bn.Switch}"
@@ -230,159 +212,8 @@
     <!-- Main page content -->
     <Grid x:Name="ContentZone" Grid.Column="1">
 
-      <!-- PAGE 1: ACTIVITY -->
-      <Grid Margin="{StaticResource Bn.Padding.Page}"
-            Visibility="{Binding IsActivityPage, Converter={StaticResource BoolToVis}}">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <StackPanel Grid.Row="0" Margin="{StaticResource Bn.Margin.Bottom16}">
-          <TextBlock Text="{Binding ActivityTitle}" Style="{StaticResource Bn.Text.PageTitle}" />
-          <TextBlock Text="{Binding ActivitySubtitle}"
-                     Style="{StaticResource Bn.Text.Secondary}"
-                     Margin="{StaticResource Bn.Margin.Top4}" />
-        </StackPanel>
-
-        <controls:CurrentActionCard Grid.Row="1"
-                                    Margin="{StaticResource Bn.Margin.Bottom16}"
-                                    Visibility="{Binding IsWorkingVisible, Converter={StaticResource BoolToVis}}"
-                                    StateLabel="{Binding CurrentStateLabel}"
-                                    TargetLabel="{Binding CurrentTargetLabel}"
-                                    ElapsedLabel="{Binding CurrentElapsedLabel}"
-                                    IconKey="{Binding CurrentIconKey}"
-                                    Tone="{Binding CurrentTone}"
-                                    HasProgress="{Binding CurrentHasProgress}"
-                                    ProgressCurrent="{Binding CurrentProgressCurrent}"
-                                    ProgressTotal="{Binding CurrentProgressTotal}"
-                                    ProgressLabel="{Binding CurrentProgressLabel}"
-                                    CanCancel="{Binding CanCancelCurrentAction}"
-                                    CancelCommand="{Binding CancelCurrentActionCommand}"
-                                    CancelLabel="{Binding CancelActionLabel}"
-                                    CancelAutomationName="{Binding CancelActionAutomation}"
-                                    IsReducedMotion="{Binding IsReducedMotion}" />
-
-        <controls:ApprovalCard Grid.Row="2"
-                               Margin="{StaticResource Bn.Margin.Bottom16}"
-                               Visibility="{Binding HasNeedsYou, Converter={StaticResource BoolToVis}}"
-                               Title="{Binding NeedsYouTitle}"
-                               Summary="{Binding NeedsYouSummary}"
-                               Meta="{Binding NeedsYouMeta}"
-                               HasDecisionButtons="{Binding NeedsYouHasDecisionButtons}"
-                               DetailsLabel="{Binding ApprovalDetailsLabel}"
-                               DeclineLabel="{Binding ApprovalDeclineLabel}"
-                               ApproveLabel="{Binding ApprovalApproveLabel}"
-                               Code="{Binding NeedsYouCode}"
-                               ShowCodeLabel="{Binding ApprovalShowCodeLabel}"
-                               HideCodeLabel="{Binding ApprovalHideCodeLabel}"
-                               DeclineCommand="{Binding RefusePendingCommand}"
-                               ApproveCommand="{Binding ApprovePendingCommand}" />
-
-        <!-- Circuit breaker event row with one-click Re-arm button -->
-        <Border Grid.Row="3"
-                Style="{StaticResource Bn.WarnCard}"
-                Margin="{StaticResource Bn.Margin.Bottom16}"
-                Visibility="{Binding IsCircuitOpen, Converter={StaticResource BoolToVis}}">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <controls:VectorIcon Grid.Column="0"
-                                 Width="{StaticResource Bn.Size.Icon20}"
-                                 Height="{StaticResource Bn.Size.Icon20}"
-                                 Margin="{StaticResource Bn.Margin.Right12}"
-                                 IconKey="Icon.WarningTriangle"
-                                 Tone="Warn"
-                                 VerticalAlignment="Center" />
-
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-              <TextBlock Text="{Binding CircuitOpenTitle}"
-                         Style="{StaticResource Bn.Text.BodyStrong}"
-                         TextWrapping="Wrap" />
-              <TextBlock Text="{Binding CircuitOpenSummary}"
-                         Style="{StaticResource Bn.Text.Secondary}"
-                         TextWrapping="Wrap"
-                         Margin="{StaticResource Bn.Margin.Top4}" />
-            </StackPanel>
-
-            <Button Grid.Column="2"
-                    Content="{Binding CircuitRearmLabel}"
-                    Style="{StaticResource Bn.Button.Primary}"
-                    VerticalAlignment="Center"
-                    Command="{Binding RearmCircuitCommand}"
-                    AutomationProperties.Name="{Binding CircuitRearmLabel}" />
-          </Grid>
-        </Border>
-
-        <Border Grid.Row="4" Style="{StaticResource Bn.GroupedCard}">
-          <Grid>
-            <TextBlock Text="{Binding ActivityEmptyText}"
-                       Style="{StaticResource Bn.Text.Secondary}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Visibility="{Binding HasActivityItems, Converter={StaticResource InverseBoolToVis}}" />
-
-            <ListBox ItemsSource="{Binding ActivityItems}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     ItemContainerStyle="{StaticResource Bn.ListRow}"
-                     VirtualizingPanel.IsVirtualizing="True"
-                     VirtualizingPanel.VirtualizationMode="Recycling"
-                     ScrollViewer.CanContentScroll="True"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     Visibility="{Binding HasActivityItems, Converter={StaticResource BoolToVis}}"
-                     AutomationProperties.Name="{x:Static controls:AutomationText.LiveActivity}">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <Border BorderBrush="{DynamicResource Bn.Border}"
-                          BorderThickness="{StaticResource Bn.Border.Bottom}">
-                    <Grid MinHeight="{StaticResource Bn.Height.HistoryRow}"
-                          Margin="{StaticResource Bn.Padding.Row}">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-
-                      <controls:VectorIcon Grid.Column="0"
-                                           Width="{StaticResource Bn.Size.Icon16}"
-                                           Height="{StaticResource Bn.Size.Icon16}"
-                                           Margin="{StaticResource Bn.Margin.Right12}"
-                                           IconKey="{Binding IconKey}"
-                                           Tone="{Binding Tone}"
-                                           VerticalAlignment="Center" />
-
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                        <TextBlock Text="{Binding PlainLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                        <TextBlock Text="{Binding Tool}" Style="{StaticResource Bn.Text.Mono}" Foreground="{DynamicResource Bn.Text3}" />
-                      </StackPanel>
-
-                      <TextBlock Grid.Column="2"
-                                 Text="{Binding StateLabel}"
-                                 Style="{StaticResource Bn.Text.Secondary}"
-                                 Margin="{StaticResource Bn.Margin.Right12}"
-                                 VerticalAlignment="Center" />
-
-                      <TextBlock Grid.Column="3"
-                                 Text="{Binding TimeText}"
-                                 Style="{StaticResource Bn.Text.Caption}"
-                                 VerticalAlignment="Center" />
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </Grid>
-        </Border>
-      </Grid>
+      <!-- PAGE 1: STATUS -->
+      <local:StatusPage Visibility="{Binding IsStatusPage, Converter={StaticResource BoolToVis}}" />
 
       <!-- PAGE 2: HISTORY (master-detail) -->
       <Grid Visibility="{Binding IsHistoryPage, Converter={StaticResource BoolToVis}}">
@@ -412,7 +243,8 @@
               <TextBlock Grid.Column="0"
                          Text="{Binding HistoryTitle}"
                          Style="{StaticResource Bn.Text.PageTitle}"
-                         VerticalAlignment="Center" />
+                         VerticalAlignment="Center"
+                         controls:Heading.Level="1" />
               <Button Grid.Column="1"
                       Style="{StaticResource Bn.Button.Icon}"
                       Command="{Binding RefreshHistoryCommand}"
@@ -486,7 +318,9 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                   <TextBlock Text="{Binding SelectedHistoryItem.PlainLabel}"
-                             Style="{StaticResource Bn.Text.SectionTitle}" />
+                             Style="{StaticResource Bn.Text.SectionTitle}"
+                             TextWrapping="Wrap"
+                             controls:Heading.Level="2" />
                   <TextBlock Text="{Binding SelectedHistoryItem.TimestampText}"
                              Style="{StaticResource Bn.Text.Caption}"
                              Margin="{StaticResource Bn.Margin.Top4}" />
@@ -519,44 +353,42 @@
                 </StackPanel>
               </Grid>
 
-              <!-- Metadata strip -->
-              <Border Grid.Row="1"
-                      Background="{DynamicResource Bn.Bg}"
-                      BorderBrush="{DynamicResource Bn.Border}"
-                      BorderThickness="{StaticResource Bn.Border.Thin}"
-                      CornerRadius="{StaticResource Bn.Radius.Control}"
-                      Padding="{StaticResource Bn.Padding.Card}"
-                      Margin="{StaticResource Bn.Margin.Bottom16}">
-                <WrapPanel Orientation="Horizontal">
-                  <StackPanel Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding HistoryMetaTool}" Style="{StaticResource Bn.Text.Caption}" />
-                    <TextBlock Text="{Binding SelectedHistoryItem.Tool}" Style="{StaticResource Bn.Text.Mono}" />
-                  </StackPanel>
-                  <StackPanel Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding HistoryMetaClient}" Style="{StaticResource Bn.Text.Caption}" />
-                    <TextBlock Text="{Binding SelectedHistoryItem.ClientNameText}" Style="{StaticResource Bn.Text.Body}" />
-                  </StackPanel>
-                  <StackPanel Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding HistoryMetaDuration}" Style="{StaticResource Bn.Text.Caption}" />
-                    <TextBlock Text="{Binding SelectedHistoryItem.DurationText}" Style="{StaticResource Bn.Text.Body}" />
-                  </StackPanel>
-                  <StackPanel Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding HistoryMetaApproval}" Style="{StaticResource Bn.Text.Caption}" />
-                    <TextBlock Text="{Binding SelectedHistoryItem.ApprovalText}" Style="{StaticResource Bn.Text.Body}" />
-                  </StackPanel>
-                  <StackPanel Visibility="{Binding SelectedHistoryItem.HasError, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding HistoryMetaError}" Style="{StaticResource Bn.Text.Caption}" />
-                    <TextBlock Text="{Binding SelectedHistoryItem.ErrorCode}"
-                               Style="{StaticResource Bn.Text.Mono}"
-                               Foreground="{DynamicResource Bn.Err}"
-                               Visibility="{Binding SelectedHistoryItem.IsRealError, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock Text="{Binding SelectedHistoryItem.ErrorCode}"
-                               Style="{StaticResource Bn.Text.Mono}"
-                               Foreground="{DynamicResource Bn.Text2}"
-                               Visibility="{Binding SelectedHistoryItem.IsInformational, Converter={StaticResource BoolToVis}}" />
-                  </StackPanel>
-                </WrapPanel>
-              </Border>
+              <!-- Facts of the call: one line each, label at the left, value at the right of it -->
+              <Grid Grid.Row="1" Margin="{StaticResource Bn.Margin.Bottom16}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource Bn.Column.MetaLabel}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding HistoryMetaTool}" Style="{StaticResource Bn.Text.Secondary}" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedHistoryItem.Tool}" Style="{StaticResource Bn.Text.Mono}" TextTrimming="CharacterEllipsis" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding HistoryMetaClient}" Style="{StaticResource Bn.Text.Secondary}" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedHistoryItem.ClientNameText}" Style="{StaticResource Bn.Text.Body}" TextTrimming="CharacterEllipsis" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding HistoryMetaDuration}" Style="{StaticResource Bn.Text.Secondary}" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedHistoryItem.DurationText}" Style="{StaticResource Bn.Text.Body}" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding HistoryMetaApproval}" Style="{StaticResource Bn.Text.Secondary}" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedHistoryItem.ApprovalText}" Style="{StaticResource Bn.Text.Body}" TextTrimming="CharacterEllipsis" Margin="{StaticResource Bn.Margin.Bottom4}" />
+                <TextBlock Grid.Row="4" Grid.Column="0"
+                           Text="{Binding HistoryMetaError}"
+                           Style="{StaticResource Bn.Text.Secondary}"
+                           Visibility="{Binding SelectedHistoryItem.HasError, Converter={StaticResource BoolToVis}}" />
+                <Grid Grid.Row="4" Grid.Column="1" Visibility="{Binding SelectedHistoryItem.HasError, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding SelectedHistoryItem.ErrorCode}"
+                             Style="{StaticResource Bn.Text.Mono}"
+                             Foreground="{DynamicResource Bn.Err}"
+                             Visibility="{Binding SelectedHistoryItem.IsRealError, Converter={StaticResource BoolToVis}}" />
+                  <TextBlock Text="{Binding SelectedHistoryItem.ErrorCode}"
+                             Style="{StaticResource Bn.Text.Mono}"
+                             Foreground="{DynamicResource Bn.Text2}"
+                             Visibility="{Binding SelectedHistoryItem.IsInformational, Converter={StaticResource BoolToVis}}" />
+                </Grid>
+              </Grid>
 
               <!-- Detail tabs: What the AI sees, Request, Raw response -->
               <TabControl Grid.Row="2" Style="{StaticResource Bn.DetailTabControl}">
@@ -595,7 +427,7 @@
                             <DataTemplate>
                               <StackPanel Margin="{StaticResource Bn.Margin.Bottom12}">
                                 <TextBlock Text="{Binding Path}" Style="{StaticResource Bn.Text.Caption}" />
-                                <ItemsControl ItemsSource="{Binding Segments}" Margin="{StaticResource Bn.Margin.Top4}">
+                                <ItemsControl ItemsSource="{Binding Segments}" Focusable="False" Margin="{StaticResource Bn.Margin.Top4}">
                                   <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                       <WrapPanel />
@@ -642,7 +474,8 @@
                       </ScrollViewer>
                     </Grid>
                   </Border>
-                </TabItem>                <TabItem Header="{Binding HistoryTabRequest}" Style="{StaticResource Bn.DetailTabItem}">
+                </TabItem>
+                <TabItem Header="{Binding HistoryTabRequest}" Style="{StaticResource Bn.DetailTabItem}">
                   <TextBox Style="{StaticResource Bn.JsonViewer}"
                            Text="{Binding SelectedHistoryItem.FormattedArgumentsJson, Mode=OneWay}"
                            AutomationProperties.Name="{x:Static controls:AutomationText.RequestJson}" />
@@ -658,565 +491,15 @@
         </Border>
       </Grid>
 
-      <!-- PAGE 3: APPROVALS -->
-      <Grid Margin="{StaticResource Bn.Padding.Page}"
-            Visibility="{Binding IsApprovalsPage, Converter={StaticResource BoolToVis}}">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+      <!-- PAGE 3: SETTINGS (main list and its two sub-pages) -->
+      <local:SettingsPage Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" />
 
-        <StackPanel Grid.Row="0" Margin="{StaticResource Bn.Margin.Bottom16}">
-          <TextBlock Text="{Binding ApprovalsTitle}" Style="{StaticResource Bn.Text.PageTitle}" />
-          <TextBlock Text="{Binding ApprovalsSubtitle}"
-                     Style="{StaticResource Bn.Text.Secondary}"
-                     Margin="{StaticResource Bn.Margin.Top4}" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="1">
-          <controls:ApprovalCard Margin="{StaticResource Bn.Margin.Bottom16}"
-                                 Visibility="{Binding HasNeedsYou, Converter={StaticResource BoolToVis}}"
-                                 Title="{Binding NeedsYouTitle}"
-                                 Summary="{Binding NeedsYouSummary}"
-                                 Meta="{Binding NeedsYouMeta}"
-                                 HasDecisionButtons="{Binding NeedsYouHasDecisionButtons}"
-                                 DetailsLabel="{Binding ApprovalDetailsLabel}"
-                                 DeclineLabel="{Binding ApprovalDeclineLabel}"
-                                 ApproveLabel="{Binding ApprovalApproveLabel}"
-                                 Code="{Binding NeedsYouCode}"
-                                 ShowCodeLabel="{Binding ApprovalShowCodeLabel}"
-                                 HideCodeLabel="{Binding ApprovalHideCodeLabel}"
-                                 DeclineCommand="{Binding RefusePendingCommand}"
-                                 ApproveCommand="{Binding ApprovePendingCommand}" />
-
-          <Border Style="{StaticResource Bn.Card}"
-                  Padding="{StaticResource Bn.Padding.Page}"
-                  Visibility="{Binding HasNeedsYou, Converter={StaticResource InverseBoolToVis}}">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:VectorIcon Width="{StaticResource Bn.Size.Icon20}"
-                                   Height="{StaticResource Bn.Size.Icon20}"
-                                   IconKey="Icon.Approvals"
-                                   Tone="Ok"
-                                   HorizontalAlignment="Center"
-                                   Margin="{StaticResource Bn.Margin.Bottom12}" />
-              <TextBlock Text="{Binding ApprovalsEmptyTitle}"
-                         Style="{StaticResource Bn.Text.SectionTitle}"
-                         HorizontalAlignment="Center" />
-              <TextBlock Text="{Binding ApprovalsEmptyBody}"
-                         Style="{StaticResource Bn.Text.Secondary}"
-                         TextWrapping="Wrap"
-                         TextAlignment="Center"
-                         Margin="{StaticResource Bn.Margin.Top8}" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Grid>
-
-      <!-- PAGE 4: SETTINGS -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto"
-                    Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}">
-        <StackPanel Margin="{StaticResource Bn.Padding.Page}">
-          <TextBlock Text="{Binding SettingsTitle}"
-                     Style="{StaticResource Bn.Text.PageTitle}"
-                     Margin="{StaticResource Bn.Margin.Bottom16}" />
-
-          <!-- Privacy: one mode, explained in one line -->
-          <TextBlock Text="{Binding SettingsPrivacySection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.Card}"
-                  Padding="{StaticResource Bn.Padding.CardLg}"
-                  Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel MinHeight="{StaticResource Bn.Height.GroupedRow}" VerticalAlignment="Center">
-              <TextBlock Text="{Binding SettingsPrivacyLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-              <TextBlock Text="{Binding SettingsPrivacyDescription}"
-                         Style="{StaticResource Bn.Text.Caption}"
-                         TextWrapping="Wrap"
-                         Margin="{StaticResource Bn.Margin.Top4}" />
-            </StackPanel>
-          </Border>
-
-          <!-- Approve in Revit mode section (off by default) -->
-          <TextBlock Text="{Binding SettingsApprovalSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsApprovalEnabledLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsApprovalEnabledDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <ToggleButton Grid.Column="1"
-                              Style="{StaticResource Bn.Switch}"
-                              VerticalAlignment="Center"
-                              IsChecked="{Binding ApprovalModeEnabled, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding SettingsApprovalEnabledLabel}" />
-              </Grid>
-              <StackPanel Visibility="{Binding ApprovalModeEnabled, Converter={StaticResource BoolToVis}}">
-                <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-                <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding SettingsApprovalWriteLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                    <TextBlock Text="{Binding SettingsApprovalWriteDescription}"
-                               Style="{StaticResource Bn.Text.Secondary}"
-                               TextWrapping="Wrap"
-                               Margin="{StaticResource Bn.Margin.Top4}" />
-                  </StackPanel>
-                  <ToggleButton Grid.Column="1"
-                                Style="{StaticResource Bn.Switch}"
-                                VerticalAlignment="Center"
-                                IsChecked="{Binding ApprovalModeWrite, Mode=TwoWay}"
-                                AutomationProperties.Name="{Binding SettingsApprovalWriteLabel}" />
-                </Grid>
-                <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-                <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding SettingsApprovalDestructiveLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                    <TextBlock Text="{Binding SettingsApprovalDestructiveDescription}"
-                               Style="{StaticResource Bn.Text.Secondary}"
-                               TextWrapping="Wrap"
-                               Margin="{StaticResource Bn.Margin.Top4}" />
-                  </StackPanel>
-                  <ToggleButton Grid.Column="1"
-                                Style="{StaticResource Bn.Switch}"
-                                VerticalAlignment="Center"
-                                IsChecked="{Binding ApprovalModeDestructive, Mode=TwoWay}"
-                                AutomationProperties.Name="{Binding SettingsApprovalDestructiveLabel}" />
-                </Grid>
-                <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-                <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                    <TextBlock Text="{Binding SettingsApprovalScriptLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                    <TextBlock Text="{Binding SettingsApprovalScriptDescription}"
-                               Style="{StaticResource Bn.Text.Secondary}"
-                               TextWrapping="Wrap"
-                               Margin="{StaticResource Bn.Margin.Top4}" />
-                  </StackPanel>
-                  <ToggleButton Grid.Column="1"
-                                Style="{StaticResource Bn.Switch}"
-                                VerticalAlignment="Center"
-                                IsChecked="{Binding ApprovalModeScript, Mode=TwoWay}"
-                                AutomationProperties.Name="{Binding SettingsApprovalScriptLabel}" />
-                </Grid>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <!-- Folders section: folders the AI tools may read family files from or write exports to -->
-          <TextBlock Text="{Binding SettingsFoldersSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <TextBlock Text="{Binding SettingsFoldersDescription}"
-                         Style="{StaticResource Bn.Text.Secondary}"
-                         TextWrapping="Wrap"
-                         Margin="{StaticResource Bn.Padding.CardLg}" />
-              <TextBlock Text="{Binding SettingsFoldersEmpty}"
-                         Style="{StaticResource Bn.Text.Secondary}"
-                         Margin="{StaticResource Bn.Padding.CardLg}"
-                         Visibility="{Binding HasNoFolders, Converter={StaticResource BoolToVis}}" />
-              <ItemsControl ItemsSource="{Binding Folders}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel>
-                      <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-                      <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                          <ColumnDefinition Width="Auto" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                          <TextBlock Text="{Binding Alias}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                          <TextBlock Text="{Binding Path}"
-                                     Style="{StaticResource Bn.Text.Caption}"
-                                     TextTrimming="CharacterEllipsis"
-                                     ToolTip="{Binding Path}"
-                                     Margin="{StaticResource Bn.Margin.Top4}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding DataContext.SettingsFolderWriteLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                   Style="{StaticResource Bn.Text.Secondary}"
-                                   VerticalAlignment="Center"
-                                   Margin="{StaticResource Bn.Margin.Right12}" />
-                        <ToggleButton Grid.Column="2"
-                                      Style="{StaticResource Bn.Switch}"
-                                      VerticalAlignment="Center"
-                                      Margin="{StaticResource Bn.Margin.Right12}"
-                                      IsChecked="{Binding Write, Mode=OneWay}"
-                                      Command="{Binding ToggleWriteCommand}"
-                                      AutomationProperties.Name="{Binding DataContext.SettingsFolderWriteLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-                        <Button Grid.Column="3"
-                                Style="{StaticResource Bn.Button.Link}"
-                                VerticalAlignment="Center"
-                                Content="{Binding DataContext.SettingsFolderRemoveLabel, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                Command="{Binding RemoveCommand}" />
-                      </Grid>
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Button Style="{StaticResource Bn.Button.Link}"
-                      HorizontalAlignment="Left"
-                      Margin="{StaticResource Bn.Margin.Left8}"
-                      Content="{Binding SettingsFolderAddLabel}"
-                      Command="{Binding AddFolderCommand}" />
-              <TextBlock Text="{Binding FoldersValidationError}"
-                         Style="{StaticResource Bn.Text.Caption}"
-                         Foreground="{DynamicResource Bn.Err}"
-                         TextWrapping="Wrap"
-                         Margin="{StaticResource Bn.Padding.CardLg}"
-                         Visibility="{Binding HasFoldersValidationError, Converter={StaticResource BoolToVis}}" />
-            </StackPanel>
-          </Border>
-
-          <!-- Window section -->
-          <TextBlock Text="{Binding SettingsWindowSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsLiveViewLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsLiveViewDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <ToggleButton Grid.Column="1"
-                              Style="{StaticResource Bn.Switch}"
-                              VerticalAlignment="Center"
-                              IsChecked="{Binding LiveViewEnabled, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding SettingsLiveViewLabel}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsNotificationsLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsNotificationsDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <ToggleButton Grid.Column="1"
-                              Style="{StaticResource Bn.Switch}"
-                              VerticalAlignment="Center"
-                              IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding SettingsNotificationsLabel}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsPillLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsPillDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <ToggleButton Grid.Column="1"
-                              Style="{StaticResource Bn.Switch}"
-                              VerticalAlignment="Center"
-                              IsChecked="{Binding ShowPill, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding SettingsPillLabel}" />
-              </Grid>
-            </StackPanel>
-          </Border>
-          <!-- Updates section (ADR 0029): off unless the user turns it on -->
-          <TextBlock Text="{Binding SettingsUpdatesSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsUpdatesLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsUpdatesDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <ToggleButton Grid.Column="1"
-                              Style="{StaticResource Bn.Switch}"
-                              VerticalAlignment="Center"
-                              IsEnabled="{Binding CanChangeUpdateNotice}"
-                              IsChecked="{Binding UpdateNoticeEnabled, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding SettingsUpdatesLabel}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0"
-                           Text="{Binding UpdateStatusText}"
-                           Style="{StaticResource Bn.Text.Body}"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource Bn.Margin.Right12}" />
-                <Button Grid.Column="1"
-                        Style="{StaticResource Bn.Button.Link}"
-                        VerticalAlignment="Center"
-                        Content="{Binding UpdateActionLabel}"
-                        Command="{Binding UpdateActionCommand}"
-                        Visibility="{Binding HasUpdateAction, Converter={StaticResource BoolToVis}}"
-                        AutomationProperties.Name="{Binding UpdateActionLabel}" />
-              </Grid>
-            </StackPanel>
-          </Border>
-          <!-- Advanced settings: collapsed by default -->
-          <Expander Style="{StaticResource Bn.Expander}"
-                    Header="{Binding SettingsAdvancedSection}"
-                    IsExpanded="False"
-                    AutomationProperties.Name="{Binding SettingsAdvancedSection}">
-            <StackPanel>
-          <!-- Safety thresholds section -->
-          <TextBlock Text="{Binding SettingsThresholdsSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsMaxDeleteLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsMaxDeleteDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <TextBox Grid.Column="1"
-                         Style="{StaticResource Bn.NumberInput}"
-                         VerticalAlignment="Center"
-                         Text="{Binding MaxDeleteThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="{Binding SettingsMaxDeleteLabel}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsMaxModifyLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsMaxModifyDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <TextBox Grid.Column="1"
-                         Style="{StaticResource Bn.NumberInput}"
-                         VerticalAlignment="Center"
-                         Text="{Binding MaxModifyThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="{Binding SettingsMaxModifyLabel}" />
-              </Grid>
-              <TextBlock Text="{Binding ThresholdsValidationError}"
-                         Style="{StaticResource Bn.Text.Caption}"
-                         Foreground="{DynamicResource Bn.Err}"
-                         Margin="{StaticResource Bn.Padding.CardLg}"
-                         Visibility="{Binding HasThresholdsValidationError, Converter={StaticResource BoolToVis}}" />
-            </StackPanel>
-          </Border>
-
-          <!-- Circuit breaker section -->
-          <TextBlock Text="{Binding SettingsCircuitBreakerSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsCircuitIdenticalLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsCircuitIdenticalDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <TextBox Grid.Column="1"
-                         Style="{StaticResource Bn.NumberInput}"
-                         VerticalAlignment="Center"
-                         Text="{Binding CircuitMaxIdenticalText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="{Binding SettingsCircuitIdenticalLabel}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsCircuitFailuresLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsCircuitFailuresDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <TextBox Grid.Column="1"
-                         Style="{StaticResource Bn.NumberInput}"
-                         VerticalAlignment="Center"
-                         Text="{Binding CircuitMaxFailuresText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="{Binding SettingsCircuitFailuresLabel}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right12}">
-                  <TextBlock Text="{Binding SettingsCircuitRateLabel}" Style="{StaticResource Bn.Text.BodyStrong}" />
-                  <TextBlock Text="{Binding SettingsCircuitRateDescription}"
-                             Style="{StaticResource Bn.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="{StaticResource Bn.Margin.Top4}" />
-                </StackPanel>
-                <TextBox Grid.Column="1"
-                         Style="{StaticResource Bn.NumberInput}"
-                         VerticalAlignment="Center"
-                         Text="{Binding CircuitMaxCallsPerMinuteText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="{Binding SettingsCircuitRateLabel}" />
-              </Grid>
-              <TextBlock Text="{Binding CircuitBreakerValidationError}"
-                         Style="{StaticResource Bn.Text.Caption}"
-                         Foreground="{DynamicResource Bn.Err}"
-                         Margin="{StaticResource Bn.Padding.CardLg}"
-                         Visibility="{Binding HasCircuitBreakerValidationError, Converter={StaticResource BoolToVis}}" />
-            </StackPanel>
-          </Border>
-
-          <!-- Expert mode section (ADR 0027): off by default -->
-          <local:ExpertSettingsSection />
-
-            </StackPanel>
-          </Expander>
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- PAGE 5: STATUS -->
-      <ScrollViewer VerticalScrollBarVisibility="Auto"
-                    Visibility="{Binding IsStatusPage, Converter={StaticResource BoolToVis}}">
-        <StackPanel Margin="{StaticResource Bn.Padding.Page}">
-          <TextBlock Text="{Binding StatusTitle}"
-                     Style="{StaticResource Bn.Text.PageTitle}"
-                     Margin="{StaticResource Bn.Margin.Bottom16}" />
-
-          <controls:AccessSwitch Margin="{StaticResource Bn.Margin.Bottom16}"
-                                 Title="{Binding AccessTitle}"
-                                 Subtitle="{Binding AccessSubtitle}"
-                                 StatusTone="{Binding AccessStatusTone}"
-                                 IsAccessEnabled="{Binding IsAccessEnabled, Mode=TwoWay}"
-                                 SwitchAutomationName="{Binding AccessSwitchAutomation}" />
-
-          <TextBlock Text="{Binding StatusConnectionSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}" Margin="{StaticResource Bn.Margin.Bottom16}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding StatusConnectionLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
-                <controls:StateBadge Grid.Column="1"
-                                     IconKey="{Binding ConnectionIconKey}"
-                                     Label="{Binding ConnectionStateLabel}"
-                                     Tone="{Binding ConnectionTone}" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding StatusClientLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding ClientNameLabel}" Style="{StaticResource Bn.Text.Secondary}" VerticalAlignment="Center" />
-              </Grid>
-            </StackPanel>
-          </Border>
-
-          <TextBlock Text="{Binding StatusEnvironmentSection}"
-                     Style="{StaticResource Bn.Text.SectionHeader}"
-                     Margin="{StaticResource Bn.Margin.Bottom8}" />
-          <Border Style="{StaticResource Bn.GroupedCard}">
-            <StackPanel>
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding StatusRevitVersionLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding RevitVersion}" Style="{StaticResource Bn.Text.Secondary}" VerticalAlignment="Center" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding StatusBimproxyVersionLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding BimproxyVersion}" Style="{StaticResource Bn.Text.Secondary}" VerticalAlignment="Center" />
-              </Grid>
-              <Border Height="1" Background="{DynamicResource Bn.Border}" Margin="{StaticResource Bn.Margin.Left12}" />
-              <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.CardLg}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding StatusAuditModeLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding AuditJournalMode}" Style="{StaticResource Bn.Text.Secondary}" VerticalAlignment="Center" />
-              </Grid>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
+      <!-- Short confirmations (4 s, never for errors), over the page -->
+      <controls:Toast VerticalAlignment="Bottom"
+                      HorizontalAlignment="Center"
+                      Margin="{StaticResource Bn.Margin.Bottom16}"
+                      Message="{Binding ToastMessage}"
+                      Visibility="{Binding ToastVisible, Converter={StaticResource BoolToVis}}" />
     </Grid>
   </Grid>
 </UserControl>

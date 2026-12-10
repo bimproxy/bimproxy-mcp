@@ -44,7 +44,7 @@ public sealed record ActivityItem(
 
 /// <summary>
 /// Pure, deterministic state container for live activity events: tracks the active call,
-/// any user-blocking waiting state, the recent list (last 5 for compact, up to 100 for Activity page),
+/// any user-blocking waiting state, the recent list (last 5 for compact, up to 100 for the window),
 /// and the unread error indicator for the ribbon badge.
 /// </summary>
 public sealed class RecentActivityList

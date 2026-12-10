@@ -1,0 +1,165 @@
+{
+  "id": "71-rotated-office",
+  "model": "BIMproxy-Test-Plateau-Rotated.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L2, crée un bureau dans la travée comprise entre les files B et C et entre les files 1 et 2 : cloisons de type « PM Partition A » sur les files B, C et 2, une porte « PM Door » sur la cloison côté file 2, puis une pièce nommée « Bureau » et numérotée « 201 ».",
+  "checks": [
+    {
+      "description": "A room numbered 201 exists with an area within 0.05 m2 of the fact (an open room leaks into the whole level: huge area)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "201"
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "ge",
+            "value": 33.947
+          },
+          {
+            "parameter": "ROOM_AREA",
+            "op": "le",
+            "value": 34.047
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "The room 201 is named Bureau",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "201"
+          },
+          {
+            "parameter": "ROOM_NAME",
+            "op": "eq",
+            "value": "Bureau"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "One door more in the model",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Doors"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": "fact:t71.doorsAdded"
+      }
+    },
+    {
+      "description": "Two partitions of 5.4 m on level PM L2 (grids B and C reach the grid intersections, 3 mm)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "PM Partition A",
+        "boundingBox": {
+          "min": [
+            -20,
+            -5,
+            3.4
+          ],
+          "max": [
+            50,
+            45,
+            7.1
+          ],
+          "mode": "inside"
+        },
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 5.397
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 5.403
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:t71.sidePartitions"
+      }
+    },
+    {
+      "description": "One partition of 6.6 m on level PM L2 (grid 2, 3 mm)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ],
+        "typeName": "PM Partition A",
+        "boundingBox": {
+          "min": [
+            -20,
+            -5,
+            3.4
+          ],
+          "max": [
+            50,
+            45,
+            7.1
+          ],
+          "mode": "inside"
+        },
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.597
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.603
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    }
+  ]
+}

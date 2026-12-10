@@ -61,7 +61,6 @@
 
   <Style x:Key="Bn.Text.SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource Bn.Text.Base}">
     <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Secondary}" />
-    <Setter Property="FontWeight" Value="{StaticResource Bn.Weight.Semibold}" />
     <Setter Property="Foreground" Value="{DynamicResource Bn.Text2}" />
   </Style>
 
@@ -98,6 +97,341 @@
     <Setter Property="CornerRadius" Value="{StaticResource Bn.Radius.Control}" />
     <Setter Property="Padding" Value="{StaticResource Bn.Padding.Toast}" />
     <Setter Property="SnapsToDevicePixels" Value="True" />
+  </Style>
+
+  <!-- Focus ring of the rows that are buttons: it follows the rounded hover area, inside the card -->
+  <Style x:Key="Bn.FocusVisual.Row">
+    <Setter Property="Control.Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Border Margin="2,1,2,0"
+                  BorderBrush="{DynamicResource Bn.Accent}"
+                  BorderThickness="{StaticResource Bn.Border.Focus}"
+                  CornerRadius="10"
+                  SnapsToDevicePixels="True" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Group of rows: small title, one card, optional explanation under the card (docs/ui-design.md §3) -->
+  <Style TargetType="controls:SettingsGroup">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="controls:SettingsGroup">
+          <StackPanel>
+            <TextBlock x:Name="Title"
+                       Text="{TemplateBinding Header}"
+                       Style="{StaticResource Bn.Text.SectionHeader}"
+                       TextWrapping="Wrap"
+                       Margin="{StaticResource Bn.Margin.GroupTitle}"
+                       controls:Heading.Level="2" />
+            <Border Style="{StaticResource Bn.GroupedCard}">
+              <ContentPresenter />
+            </Border>
+            <TextBlock x:Name="Foot"
+                       Text="{TemplateBinding Footer}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       Margin="{StaticResource Bn.Margin.GroupFooter}" />
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Header" Value="">
+              <Setter TargetName="Title" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Header" Value="{x:Null}">
+              <Setter TargetName="Title" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Footer" Value="">
+              <Setter TargetName="Foot" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Footer" Value="{x:Null}">
+              <Setter TargetName="Foot" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Row: label in regular weight, optional second line, one control at the right -->
+  <Style TargetType="controls:SettingRow">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual.Row}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="controls:SettingRow">
+          <StackPanel>
+            <Border x:Name="Sep"
+                    Height="1"
+                    Background="{DynamicResource Bn.Border}"
+                    Margin="{StaticResource Bn.Margin.RowSeparatorText}" />
+            <Border x:Name="Root"
+                    MinHeight="{StaticResource Bn.Height.GroupedRowTwoLine}"
+                    Padding="{StaticResource Bn.Padding.Row}"
+                    Background="Transparent">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right16}">
+                  <TextBlock Text="{TemplateBinding Label}"
+                             Style="{StaticResource Bn.Text.Body}"
+                             TextWrapping="Wrap" />
+                  <TextBlock x:Name="Desc"
+                             Text="{TemplateBinding Description}"
+                             Style="{StaticResource Bn.Text.Secondary}"
+                             TextWrapping="Wrap"
+                             Margin="{StaticResource Bn.Margin.Top2}" />
+                </StackPanel>
+                <controls:VectorIcon x:Name="Lock"
+                                     Grid.Column="1"
+                                     Width="{StaticResource Bn.Size.Icon16}"
+                                     Height="{StaticResource Bn.Size.Icon16}"
+                                     Margin="{StaticResource Bn.Margin.Right8}"
+                                     IconKey="Icon.Lock"
+                                     Tone="Neutral"
+                                     VerticalAlignment="Center"
+                                     Visibility="Collapsed" />
+                <ContentPresenter Grid.Column="2" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="ShowSeparator" Value="False">
+              <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Description" Value="">
+              <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Root" Property="MinHeight" Value="{StaticResource Bn.Height.GroupedRow}" />
+            </Trigger>
+            <Trigger Property="Description" Value="{x:Null}">
+              <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Root" Property="MinHeight" Value="{StaticResource Bn.Height.GroupedRow}" />
+            </Trigger>
+            <Trigger Property="IsLocked" Value="True">
+              <Setter TargetName="Lock" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Choice row: one choice among a few, with a radio mark. The selection comes from the view model. -->
+  <Style TargetType="controls:ChoiceRow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual.Row}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="controls:ChoiceRow">
+          <StackPanel>
+            <Border x:Name="Sep"
+                    Height="1"
+                    Background="{DynamicResource Bn.Border}"
+                    Margin="{StaticResource Bn.Margin.RowSeparatorText}" />
+            <Border x:Name="Root"
+                    Margin="{StaticResource Bn.Margin.HoverInset}"
+                    Padding="{StaticResource Bn.Padding.RowInset}"
+                    MinHeight="{StaticResource Bn.Height.RowInset}"
+                    CornerRadius="{StaticResource Bn.Radius.Control}"
+                    Background="Transparent"
+                    SnapsToDevicePixels="True">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid x:Name="Radio"
+                      Grid.Column="0"
+                      Width="{StaticResource Bn.Size.Radio}"
+                      Height="{StaticResource Bn.Size.Radio}"
+                      Margin="{StaticResource Bn.Margin.Right12}"
+                      VerticalAlignment="Top">
+                  <Border x:Name="Ring"
+                          CornerRadius="{StaticResource Bn.Radius.Radio}"
+                          BorderThickness="1.5"
+                          BorderBrush="{DynamicResource Bn.ControlBorder}"
+                          Background="{DynamicResource Bn.Surface}" />
+                  <Border x:Name="Dot"
+                          Width="{StaticResource Bn.Size.RadioDot}"
+                          Height="{StaticResource Bn.Size.RadioDot}"
+                          CornerRadius="{StaticResource Bn.Radius.RadioDot}"
+                          Background="{DynamicResource Bn.Accent}"
+                          Visibility="Collapsed" />
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{TemplateBinding Label}"
+                             Style="{StaticResource Bn.Text.Body}"
+                             TextWrapping="Wrap" />
+                  <TextBlock x:Name="Desc"
+                             Text="{TemplateBinding Description}"
+                             Style="{StaticResource Bn.Text.Secondary}"
+                             TextWrapping="Wrap"
+                             Margin="{StaticResource Bn.Margin.Top2}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="ShowSeparator" Value="False">
+              <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <!-- One line: the radio mark is centred on it. Two lines: it stays on the first one. -->
+            <Trigger Property="Description" Value="">
+              <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Radio" Property="VerticalAlignment" Value="Center" />
+            </Trigger>
+            <Trigger Property="Description" Value="{x:Null}">
+              <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Radio" Property="VerticalAlignment" Value="Center" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Surface2}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
+              <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+              <!-- Screen readers that read a choice as a button still hear which one is selected -->
+              <Setter Property="AutomationProperties.ItemStatus" Value="{x:Static controls:AutomationText.Selected}" />
+            </Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsSelected" Value="True" />
+                <Condition Property="IsCaution" Value="True" />
+              </MultiTrigger.Conditions>
+              <Setter TargetName="Desc" Property="Foreground" Value="{DynamicResource Bn.Warn}" />
+            </MultiTrigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Navigation row: a row that is a button (opens a sub-page or a page, or starts an action) -->
+  <Style TargetType="controls:NavRow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual.Row}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="controls:NavRow">
+          <StackPanel>
+            <Border x:Name="Sep"
+                    Height="1"
+                    Background="{DynamicResource Bn.Border}"
+                    Margin="{StaticResource Bn.Margin.RowSeparatorText}" />
+            <Border x:Name="Root"
+                    Margin="{StaticResource Bn.Margin.HoverInset}"
+                    Padding="{StaticResource Bn.Padding.RowInset}"
+                    MinHeight="{StaticResource Bn.Height.RowInset}"
+                    CornerRadius="{StaticResource Bn.Radius.Control}"
+                    Background="Transparent"
+                    SnapsToDevicePixels="True">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right16}">
+                  <TextBlock x:Name="LabelText"
+                             Text="{TemplateBinding Label}"
+                             Style="{StaticResource Bn.Text.Body}"
+                             TextWrapping="Wrap" />
+                  <TextBlock x:Name="Desc"
+                             Text="{TemplateBinding Description}"
+                             Style="{StaticResource Bn.Text.Secondary}"
+                             TextWrapping="Wrap"
+                             Margin="{StaticResource Bn.Margin.Top2}" />
+                </StackPanel>
+                <controls:VectorIcon x:Name="ValueIcon"
+                                     Grid.Column="1"
+                                     Width="{StaticResource Bn.Size.Icon16}"
+                                     Height="{StaticResource Bn.Size.Icon16}"
+                                     Margin="{StaticResource Bn.Margin.Right4}"
+                                     IconKey="{TemplateBinding ValueIconKey}"
+                                     Tone="{TemplateBinding ValueTone}"
+                                     VerticalAlignment="Center" />
+                <TextBlock x:Name="ValueText"
+                           Grid.Column="2"
+                           Text="{TemplateBinding Value}"
+                           Style="{StaticResource Bn.Text.Secondary}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource Bn.Margin.Right8}" />
+                <controls:VectorIcon x:Name="Chevron"
+                                     Grid.Column="3"
+                                     Width="{StaticResource Bn.Size.Icon16}"
+                                     Height="{StaticResource Bn.Size.Icon16}"
+                                     IconKey="Icon.ChevronRight"
+                                     Tone="Neutral"
+                                     VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="ShowSeparator" Value="False">
+              <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Description" Value="">
+              <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Description" Value="{x:Null}">
+              <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Value" Value="">
+              <Setter TargetName="ValueText" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Value" Value="{x:Null}">
+              <Setter TargetName="ValueText" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="ValueIconKey" Value="">
+              <Setter TargetName="ValueIcon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="ValueIconKey" Value="{x:Null}">
+              <Setter TargetName="ValueIcon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="ValueTone" Value="Warn">
+              <Setter TargetName="ValueText" Property="Foreground" Value="{DynamicResource Bn.Warn}" />
+            </Trigger>
+            <Trigger Property="ValueTone" Value="Err">
+              <Setter TargetName="ValueText" Property="Foreground" Value="{DynamicResource Bn.Err}" />
+            </Trigger>
+            <Trigger Property="ShowChevron" Value="False">
+              <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsAction" Value="True">
+              <Setter TargetName="LabelText" Property="Foreground" Value="{DynamicResource Bn.Accent}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Surface2}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <!-- Buttons -->
@@ -234,6 +568,84 @@
     </Setter>
   </Style>
 
+  <!-- Quiet button that shows a value with its icon (the privacy level in the menu): no outline, rounded hover -->
+  <Style x:Key="Bn.Button.Chip" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="{StaticResource Bn.Padding.ButtonCompact}" />
+    <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Root"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{StaticResource Bn.Radius.Control}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Surface2}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Back row of a sub-page: chevron and the name of the page it returns to -->
+  <Style x:Key="Bn.Button.Back" TargetType="Button">
+    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
+    <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bn.Accent}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="{StaticResource Bn.Padding.ButtonCompact}" />
+    <Setter Property="Margin" Value="-8,-4,0,0" />
+    <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Root"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{StaticResource Bn.Radius.Control}"
+                  Padding="{TemplateBinding Padding}">
+            <StackPanel Orientation="Horizontal">
+              <Path Width="{StaticResource Bn.Size.Icon16}"
+                    Height="{StaticResource Bn.Size.Icon16}"
+                    Margin="{StaticResource Bn.Margin.Right4}"
+                    Stretch="Uniform"
+                    Stroke="{DynamicResource Bn.Accent}"
+                    StrokeThickness="{StaticResource Bn.Size.Stroke}"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round"
+                    StrokeLineJoin="Round"
+                    Data="{StaticResource Icon.ChevronLeft}"
+                    VerticalAlignment="Center" />
+              <ContentPresenter VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Surface2}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="Bn.Button.Row" TargetType="Button">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -355,85 +767,6 @@
   </Style>
   <Style TargetType="CheckBox" BasedOn="{StaticResource Bn.CheckBox}" />
 
-  <!-- Collapsible group: a plain row with a chevron that turns when open (Settings, advanced settings) -->
-  <Style x:Key="Bn.Expander" TargetType="Expander">
-    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
-    <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
-    <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual}" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="Expander">
-          <StackPanel>
-            <ToggleButton x:Name="Header"
-                          Content="{TemplateBinding Header}"
-                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                          Cursor="Hand"
-                          FocusVisualStyle="{StaticResource Bn.FocusVisual}">
-              <ToggleButton.Template>
-                <ControlTemplate TargetType="ToggleButton">
-                  <Border x:Name="Root"
-                          Background="{DynamicResource Bn.Surface}"
-                          BorderBrush="{DynamicResource Bn.Border}"
-                          BorderThickness="{StaticResource Bn.Border.Thin}"
-                          CornerRadius="{StaticResource Bn.Radius.Card}"
-                          MinHeight="{StaticResource Bn.Height.GroupedRow}"
-                          Padding="{StaticResource Bn.Padding.CardLg}"
-                          SnapsToDevicePixels="True">
-                    <Grid>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-                      <ContentPresenter TextElement.Foreground="{DynamicResource Bn.Text}"
-                                        TextElement.FontWeight="{StaticResource Bn.Weight.Semibold}"
-                                        VerticalAlignment="Center" />
-                      <Path x:Name="Chevron"
-                            Grid.Column="1"
-                            Data="{StaticResource Icon.ChevronRight}"
-                            Stroke="{DynamicResource Bn.Text2}"
-                            StrokeThickness="1.5"
-                            Width="{StaticResource Bn.Size.Icon16}"
-                            Height="{StaticResource Bn.Size.Icon16}"
-                            Stretch="Uniform"
-                            VerticalAlignment="Center"
-                            RenderTransformOrigin="0.5,0.5">
-                        <Path.RenderTransform>
-                          <RotateTransform Angle="0" />
-                        </Path.RenderTransform>
-                      </Path>
-                    </Grid>
-                  </Border>
-                  <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                      <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Surface2}" />
-                    </Trigger>
-                    <Trigger Property="IsChecked" Value="True">
-                      <Setter TargetName="Chevron" Property="RenderTransform">
-                        <Setter.Value>
-                          <RotateTransform Angle="90" />
-                        </Setter.Value>
-                      </Setter>
-                    </Trigger>
-                  </ControlTemplate.Triggers>
-                </ControlTemplate>
-              </ToggleButton.Template>
-            </ToggleButton>
-            <ContentPresenter x:Name="Body"
-                              Margin="{StaticResource Bn.Margin.Top16}"
-                              Visibility="Collapsed" />
-          </StackPanel>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsExpanded" Value="True">
-              <Setter TargetName="Body" Property="Visibility" Value="Visible" />
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
   <!-- Search TextBox -->
   <Style x:Key="Bn.SearchBox" TargetType="TextBox">
     <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
@@ -441,7 +774,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Bn.Text}" />
     <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Bn.Border}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.ControlBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
     <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
     <Setter Property="Padding" Value="{StaticResource Bn.Padding.Input}" />
@@ -499,18 +832,19 @@
     </Setter>
   </Style>
 
-  <!-- Numeric input TextBox (Settings thresholds) -->
+  <!-- Number field (safety limits): text font, right aligned; Up/Down step by 1, Page Up/Page Down by 10 -->
   <Style x:Key="Bn.NumberInput" TargetType="TextBox">
-    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Mono}" />
+    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
     <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Bn.Text}" />
-    <Setter Property="Background" Value="{DynamicResource Bn.Bg}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Bn.Border}" />
+    <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.ControlBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
     <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
     <Setter Property="Width" Value="{StaticResource Bn.Width.NumberInput}" />
-    <Setter Property="Padding" Value="{StaticResource Bn.Padding.Input}" />
+    <Setter Property="Padding" Value="{StaticResource Bn.Padding.ButtonCompact}" />
+    <Setter Property="controls:NumberField.StepWithArrows" Value="True" />
     <Setter Property="HorizontalContentAlignment" Value="Right" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
@@ -529,29 +863,155 @@
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
             </Trigger>
+            <Trigger Property="controls:NumberField.IsInvalid" Value="True">
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Err}" />
+            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
   </Style>
 
-  <!-- One choice among a few (Settings, expert mode): the chosen one is marked by binding its Tag to true. -->
-  <Style x:Key="Bn.Segment" TargetType="Button" BasedOn="{StaticResource Bn.Button.Secondary}">
-    <Style.Triggers>
-      <DataTrigger Binding="{Binding RelativeSource={RelativeSource Self}, Path=Tag}" Value="True">
-        <Setter Property="Background" Value="{DynamicResource Bn.Selected}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
-        <Setter Property="FontWeight" Value="{StaticResource Bn.Weight.Semibold}" />
-        <!-- Screen readers hear which choice is selected (the look alone does not say it) -->
-        <Setter Property="AutomationProperties.ItemStatus" Value="{x:Static controls:AutomationText.Selected}" />
-      </DataTrigger>
-    </Style.Triggers>
+  <!-- Picker: one value among a known list (the answer of a dialog rule). The list opens under the field. -->
+  <Style x:Key="Bn.PickerItem" TargetType="ComboBoxItem">
+    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
+    <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
+    <Setter Property="MinHeight" Value="{StaticResource Bn.Height.PickerRow}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ComboBoxItem">
+          <Border x:Name="Root"
+                  Background="Transparent"
+                  CornerRadius="{StaticResource Bn.Radius.Segment}"
+                  Padding="8,0,8,0"
+                  SnapsToDevicePixels="True">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <ContentPresenter Grid.Column="0" VerticalAlignment="Center" />
+              <controls:VectorIcon x:Name="Mark"
+                                   Grid.Column="1"
+                                   Width="{StaticResource Bn.Size.Icon16}"
+                                   Height="{StaticResource Bn.Size.Icon16}"
+                                   Margin="8,0,0,0"
+                                   IconKey="Icon.Check"
+                                   Tone="Accent"
+                                   VerticalAlignment="Center"
+                                   Visibility="Hidden" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Bn.Picker" TargetType="ComboBox">
+    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
+    <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
+    <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.ControlBorder}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
+    <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
+    <Setter Property="Width" Value="{StaticResource Bn.Width.Picker}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual}" />
+    <Setter Property="ItemContainerStyle" Value="{StaticResource Bn.PickerItem}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ComboBox">
+          <Grid>
+            <Border x:Name="Root"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{StaticResource Bn.Radius.Control}"
+                    SnapsToDevicePixels="True" />
+            <!-- The whole field opens the list -->
+            <ToggleButton Focusable="False"
+                          ClickMode="Press"
+                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border Background="Transparent" />
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <Grid Margin="8,0,6,0" IsHitTestVisible="False">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <ContentPresenter Grid.Column="0"
+                                Content="{TemplateBinding SelectionBoxItem}"
+                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                VerticalAlignment="Center" />
+              <controls:VectorIcon Grid.Column="1"
+                                   Width="{StaticResource Bn.Size.Icon16}"
+                                   Height="{StaticResource Bn.Size.Icon16}"
+                                   Margin="4,0,0,0"
+                                   IconKey="Icon.ChevronDown"
+                                   Tone="Neutral"
+                                   VerticalAlignment="Center" />
+            </Grid>
+            <Popup x:Name="PART_Popup"
+                   Placement="Bottom"
+                   VerticalOffset="4"
+                   AllowsTransparency="True"
+                   Focusable="False"
+                   PopupAnimation="None"
+                   IsOpen="{TemplateBinding IsDropDownOpen}">
+              <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                      Background="{DynamicResource Bn.Surface}"
+                      BorderBrush="{DynamicResource Bn.ControlBorder}"
+                      BorderThickness="{StaticResource Bn.Border.Thin}"
+                      CornerRadius="{StaticResource Bn.Radius.Control}"
+                      Padding="4"
+                      SnapsToDevicePixels="True">
+                <ScrollViewer Focusable="False">
+                  <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
+            </Trigger>
+            <Trigger Property="IsDropDownOpen" Value="True">
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.4" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <!-- Single-line text input of the expert mode rules (the number input, left aligned and as wide as its column). -->
   <Style x:Key="Bn.TextInput" TargetType="TextBox" BasedOn="{StaticResource Bn.NumberInput}">
     <Setter Property="Width" Value="Auto" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="controls:NumberField.StepWithArrows" Value="False" />
   </Style>
 
   <!-- Navigation rail item (expanded window) -->
@@ -602,7 +1062,7 @@
     </Setter>
   </Style>
 
-  <!-- Detail pane TabControl / TabItem -->
+  <!-- Detail tabs drawn as one segmented control: a track, equal segments, the selected one raised -->
   <Style x:Key="Bn.DetailTabControl" TargetType="TabControl">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -616,10 +1076,12 @@
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Border Grid.Row="0"
-                    BorderBrush="{DynamicResource Bn.Border}"
-                    BorderThickness="{StaticResource Bn.Border.Bottom}"
+                    HorizontalAlignment="Left"
+                    Background="{DynamicResource Bn.Surface2}"
+                    CornerRadius="{StaticResource Bn.Radius.Control}"
+                    Padding="2"
                     Margin="{StaticResource Bn.Margin.Bottom12}">
-              <TabPanel IsItemsHost="True" />
+              <UniformGrid Rows="1" IsItemsHost="True" />
             </Border>
             <ContentPresenter Grid.Row="1" ContentSource="SelectedContent" />
           </Grid>
@@ -639,19 +1101,21 @@
         <ControlTemplate TargetType="TabItem">
           <Border x:Name="Root"
                   Background="Transparent"
-                  Padding="4,6,4,8"
-                  Margin="0,0,16,0"
-                  BorderThickness="0,0,0,2"
-                  BorderBrush="Transparent">
+                  BorderBrush="Transparent"
+                  BorderThickness="{StaticResource Bn.Border.Thin}"
+                  CornerRadius="{StaticResource Bn.Radius.Segment}"
+                  MinHeight="24"
+                  Padding="12,2,12,2"
+                  SnapsToDevicePixels="True">
             <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsSelected" Value="True">
-              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
-              <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
-              <Setter Property="FontWeight" Value="{StaticResource Bn.Weight.Semibold}" />
-            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Surface}" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Border}" />
               <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
             </Trigger>
           </ControlTemplate.Triggers>
@@ -713,6 +1177,7 @@
 
   <!-- ListBox item for virtualized History & Activity lists -->
   <Style x:Key="Bn.ListRow" TargetType="ListBoxItem">
+    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0" />

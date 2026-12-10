@@ -7,10 +7,10 @@ using BIMproxy.Core.Presentation;
 
 namespace BIMproxy.Revit.UI.ViewModels;
 
-/// <summary>What the single button of a pill does.</summary>
+/// <summary>What the single link of a pill does.</summary>
 public enum PillAction
 {
-    /// <summary>No button (never used by a visible pill: every pill has one action).</summary>
+    /// <summary>No link: the pill has no button, or its own buttons (Keep, Undo all).</summary>
     None,
 
     /// <summary>Open the details of the call.</summary>
@@ -21,7 +21,7 @@ public enum PillAction
 }
 
 /// <summary>Plain description of a pill: resource keys and tone, no WPF type.</summary>
-/// <param name="LabelKey">Resource key of the generic label (working, done or failed).</param>
+/// <param name="LabelKey">Resource key of the generic label (working, count, failed, blocked or refused).</param>
 /// <param name="IconKey">Icon resource key, or null while working (a progress line replaces the icon).</param>
 /// <param name="Tone">Tone of the icon.</param>
 /// <param name="Action">What the single button does.</param>
@@ -41,9 +41,6 @@ public static class FeedbackRules
 
     /// <summary>Resource key of the label of the working pill.</summary>
     public const string WorkingLabelKey = "Overlay_Working";
-
-    /// <summary>Resource key of the label of the done pill.</summary>
-    public const string DoneLabelKey = "Overlay_Done";
 
     /// <summary>Resource key of the label of the failed pill.</summary>
     public const string FailedLabelKey = "Overlay_Failed";
@@ -80,15 +77,21 @@ public static class FeedbackRules
 
     /// <summary>Describes the pill to show.</summary>
     /// <param name="kind">Pill kind.</param>
-    /// <param name="errorCode">Error code of a failure pill.</param>
-    /// <returns>The plan: label key, icon, tone and the single action.</returns>
-    public static PillPlan PlanPill(OverlayPillKind kind, string? errorCode) => kind switch
+    /// <param name="errorCode">Error code of a failure.</param>
+    /// <param name="reason">Why an attention pill needs the user.</param>
+    /// <returns>The plan: label key, icon, tone and the single link action.</returns>
+    public static PillPlan PlanPill(OverlayPillKind kind, string? errorCode, OverlayAttentionReason reason = OverlayAttentionReason.Failed) => kind switch
     {
-        OverlayPillKind.Working => new PillPlan(WorkingLabelKey, null, UiTone.Accent, PillAction.Activity),
-        OverlayPillKind.Done => new PillPlan(DoneLabelKey, "Icon.Check", UiTone.Ok, PillAction.CallDetails),
-        _ => IsUndoConflict(errorCode)
-            ? new PillPlan(FailedLabelKey, InfoIconKey, InfoTone, PillAction.CallDetails)
-            : new PillPlan(FailedLabelKey, "Icon.WarningTriangle", UiTone.Err, PillAction.CallDetails),
+        OverlayPillKind.Working => new PillPlan(WorkingLabelKey, null, UiTone.Accent, PillAction.None),
+        OverlayPillKind.Pending => new PillPlan(PendingPillText.PendingManyKey, "Icon.Check", UiTone.Accent, PillAction.None),
+        _ => reason switch
+        {
+            OverlayAttentionReason.Blocked => new PillPlan(PendingPillText.BlockedKey, "Icon.WarningTriangle", UiTone.Warn, PillAction.None),
+            OverlayAttentionReason.UndoRefused => new PillPlan(PendingPillText.UndoRefusedKey, "Icon.WarningTriangle", UiTone.Warn, PillAction.None),
+            _ => IsUndoConflict(errorCode)
+                ? new PillPlan(FailedLabelKey, InfoIconKey, InfoTone, PillAction.CallDetails)
+                : new PillPlan(FailedLabelKey, "Icon.WarningTriangle", UiTone.Err, PillAction.CallDetails),
+        },
     };
 
     /// <summary>Gets the progress of a working pill for the thin line.</summary>

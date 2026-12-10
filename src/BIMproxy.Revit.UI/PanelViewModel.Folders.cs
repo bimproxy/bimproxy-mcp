@@ -29,6 +29,12 @@ public sealed class FolderRow
         ToggleWriteCommand = toggleWrite;
     }
 
+    /// <summary>Gets the screen reader name of the write switch: it names the folder ("Allow writing in Exports").</summary>
+    public string WriteAutomationName => UiStrings.Format("Settings_FolderWriteAutomation", Alias);
+
+    /// <summary>Gets the tooltip and screen reader name of the remove button: it names the folder ("Remove Exports").</summary>
+    public string RemoveAutomationName => UiStrings.Format("Settings_FolderRemoveAutomation", Alias);
+
     /// <summary>Gets the alias.</summary>
     public string Alias { get; }
 
@@ -56,20 +62,11 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the Folders section header.</summary>
     public string SettingsFoldersSection => UiStrings.Get("Settings_FoldersSection");
 
-    /// <summary>Gets the label of the collapsed Advanced settings row.</summary>
-    public string SettingsAdvancedSection => UiStrings.Get("Settings_AdvancedSection");
-
     /// <summary>Gets the Folders section description.</summary>
     public string SettingsFoldersDescription => UiStrings.Get("Settings_FoldersDescription");
 
-    /// <summary>Gets the write checkbox label.</summary>
-    public string SettingsFolderWriteLabel => UiStrings.Get("Settings_FolderWriteLabel");
-
     /// <summary>Gets the Add button label.</summary>
     public string SettingsFolderAddLabel => UiStrings.Get("Settings_FolderAddLabel");
-
-    /// <summary>Gets the Remove button label.</summary>
-    public string SettingsFolderRemoveLabel => UiStrings.Get("Settings_FolderRemoveLabel");
 
     /// <summary>Gets a value indicating whether no folder is allowed yet.</summary>
     public bool HasNoFolders => Folders.Count == 0;

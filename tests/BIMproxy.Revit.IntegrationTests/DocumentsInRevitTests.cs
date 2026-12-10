@@ -91,7 +91,9 @@ public sealed class DocumentsInRevitTests
             JsonElement projectInfo = await CallAsync(client, "get_document_info", new Dictionary<string, object?> { ["documentId"] = projectId });
             projectInfo.GetProperty("data").GetProperty("kind").GetString().Should().Be("project");
             projectInfo.GetProperty("document").GetProperty("isActive").GetBoolean().Should().BeFalse();
-            projectInfo.GetProperty("warnings").GetArrayLength().Should().Be(0, "a response about a document that is not active never warns");
+            projectInfo.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()).Should().Equal(
+                ["real_world_coordinates_withheld"],
+                "a response about a document that is not active never warns, except that the survey point is withheld at the Protected level");
         }
         finally
         {
@@ -161,10 +163,18 @@ public sealed class DocumentsInRevitTests
         // The Offset model also has a shared position (100 m, 200 m, 5 m, true north at 30 degrees): the survey point,
         // in internal coordinates, is then R(-30)(-100, -200) and 5 m down.
         bool offset = expectedBasePointZ == 10;
-        JsonElement survey = coordinates.GetProperty("surveyPoint");
-        survey.GetProperty("x").GetDouble().Should().BeApproximately(offset ? -186.6025 : 0, 1e-3);
-        survey.GetProperty("y").GetDouble().Should().BeApproximately(offset ? -123.2051 : 0, 1e-3);
-        survey.GetProperty("z").GetDouble().Should().BeApproximately(offset ? -5 : 0, 1e-3);
+        if (info.GetProperty("privacy").GetString() == "open")
+        {
+            JsonElement survey = coordinates.GetProperty("surveyPoint");
+            survey.GetProperty("x").GetDouble().Should().BeApproximately(offset ? -186.6025 : 0, 1e-3);
+            survey.GetProperty("y").GetDouble().Should().BeApproximately(offset ? -123.2051 : 0, 1e-3);
+            survey.GetProperty("z").GetDouble().Should().BeApproximately(offset ? -5 : 0, 1e-3);
+        }
+        else
+        {
+            coordinates.TryGetProperty("surveyPoint", out _).Should().BeFalse("the survey point is withheld below the Open level");
+        }
+
         coordinates.GetProperty("angleToTrueNorth").GetDouble().Should().BeApproximately(offset ? 30 : 0, 1e-6);
         coordinates.GetProperty("sharedCoordinatesAcquired").GetBoolean().Should().Be(offset);
     }

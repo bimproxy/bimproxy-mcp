@@ -23,10 +23,12 @@ public sealed record CreateLevelRequest : WriteRequest
 
     /// <summary>Gets a value indicating whether to also create an associated floor plan view on the latest project phase (defaults to true when omitted).</summary>
     [Description("Create the associated floor plan view. Default true.")]
+    [DescribeOnly]
     public bool? CreateFloorPlan { get; init; }
 
     /// <summary>Gets an optional value for the Building Story parameter (<c>LEVEL_IS_BUILDING_STORY</c>).</summary>
     [Description("Building Story flag; omit for Revit's default.")]
+    [DescribeOnly]
     public bool? BuildingStory { get; init; }
 }
 

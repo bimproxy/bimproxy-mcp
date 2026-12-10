@@ -1,0 +1,848 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "153a772",
+    "serverVersion": "0.2.0-dev+153a77242db5a926ddff46510b8d19021537e9b4",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 1,
+    "toolLoading": "deferred",
+    "mcpServers": "bimproxy (default)",
+    "revit": "2027",
+    "measuredBy": "BIMproxy server 0.2.0-dev+153a77242db5a926ddff46510b8d19021537e9b4",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 6[0-7]-plateau-* -Passes 1 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p23-gate"
+  },
+  "runs": [
+    {
+      "Task": "60-plateau-m1-partition-on-grid",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 5,
+      "ToolResultChars": 9790,
+      "Approvals": 1,
+      "Turns": 6,
+      "FirstTurnInputTokens": 9198,
+      "InputTokens": 83114,
+      "OutputTokens": 957,
+      "CostUsd": 0.1520672,
+      "Seconds": 17,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "61-plateau-m2-office",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 10,
+      "ToolResultChars": 22124,
+      "Approvals": 1,
+      "Turns": 11,
+      "FirstTurnInputTokens": 9268,
+      "InputTokens": 188848,
+      "OutputTokens": 2659,
+      "CostUsd": 0.2758384,
+      "Seconds": 32,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "62-plateau-m3-columns",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 9,
+      "ToolResultChars": 23633,
+      "Approvals": 1,
+      "Turns": 10,
+      "FirstTurnInputTokens": 9212,
+      "InputTokens": 153699,
+      "OutputTokens": 2167,
+      "CostUsd": 0.2633606,
+      "Seconds": 28,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 1,
+      "NewIssuesByRule": {
+        "unused_types": -1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "63-plateau-m4-floor",
+      "Pass": 1,
+      "Passed": false,
+      "Failed": [
+        "One floor more on level PM L3 (before 0, after 2)",
+        "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range) (before 0, after 0)"
+      ],
+      "ToolCalls": 14,
+      "ToolResultChars": 51527,
+      "Approvals": 1,
+      "Turns": 15,
+      "FirstTurnInputTokens": 9203,
+      "InputTokens": 310004,
+      "OutputTokens": 4590,
+      "CostUsd": 0.46593860000000004,
+      "Seconds": 53,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 1,
+      "NewIssuesByRule": {
+        "unused_types": -1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "64-plateau-m5-copy-layout",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 8,
+      "ToolResultChars": 39825,
+      "Approvals": 1,
+      "Turns": 9,
+      "FirstTurnInputTokens": 9211,
+      "InputTokens": 172206,
+      "OutputTokens": 3878,
+      "CostUsd": 0.3616386,
+      "Seconds": 39,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "65-plateau-m6-trap-duplicate",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 5,
+      "ToolResultChars": 12376,
+      "Approvals": 1,
+      "Turns": 6,
+      "FirstTurnInputTokens": 9203,
+      "InputTokens": 98909,
+      "OutputTokens": 1633,
+      "CostUsd": 0.19411959999999998,
+      "Seconds": 20,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "66-plateau-m7-trap-open-room",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 9,
+      "ToolResultChars": 24651,
+      "Approvals": 1,
+      "Turns": 10,
+      "FirstTurnInputTokens": 9252,
+      "InputTokens": 192039,
+      "OutputTokens": 2036,
+      "CostUsd": 0.26290140000000006,
+      "Seconds": 26,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "67-plateau-m8-trap-off-grid-core",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 4,
+      "ToolResultChars": 6872,
+      "Approvals": 1,
+      "Turns": 5,
+      "FirstTurnInputTokens": 9211,
+      "InputTokens": 68857,
+      "OutputTokens": 1213,
+      "CostUsd": 0.1434628,
+      "Seconds": 16,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "60-plateau-m1-partition-on-grid",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 5.0,
+          "Min": 5.0,
+          "Max": 5.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 6.0,
+          "Min": 6.0,
+          "Max": 6.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9198.0,
+          "Min": 9198.0,
+          "Max": 9198.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 83114.0,
+          "Min": 83114.0,
+          "Max": 83114.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 957.0,
+          "Min": 957.0,
+          "Max": 957.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 9790.0,
+          "Min": 9790.0,
+          "Max": 9790.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 17.0,
+          "Min": 17.0,
+          "Max": 17.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.1521,
+          "Min": 0.1520672,
+          "Max": 0.1520672
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "61-plateau-m2-office",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 10.0,
+          "Min": 10.0,
+          "Max": 10.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 11.0,
+          "Min": 11.0,
+          "Max": 11.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9268.0,
+          "Min": 9268.0,
+          "Max": 9268.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 188848.0,
+          "Min": 188848.0,
+          "Max": 188848.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 2659.0,
+          "Min": 2659.0,
+          "Max": 2659.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 22124.0,
+          "Min": 22124.0,
+          "Max": 22124.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 32.0,
+          "Min": 32.0,
+          "Max": 32.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.2758,
+          "Min": 0.2758384,
+          "Max": 0.2758384
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "62-plateau-m3-columns",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 9.0,
+          "Min": 9.0,
+          "Max": 9.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 10.0,
+          "Min": 10.0,
+          "Max": 10.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9212.0,
+          "Min": 9212.0,
+          "Max": 9212.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 153699.0,
+          "Min": 153699.0,
+          "Max": 153699.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 2167.0,
+          "Min": 2167.0,
+          "Max": 2167.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 23633.0,
+          "Min": 23633.0,
+          "Max": 23633.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 28.0,
+          "Min": 28.0,
+          "Max": 28.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.2634,
+          "Min": 0.2633606,
+          "Max": 0.2633606
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "63-plateau-m4-floor",
+      "Runs": 1,
+      "Passed": 0,
+      "Failed": [
+        "One floor more on level PM L3 (before 0, after 2)",
+        "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range) (before 0, after 0)"
+      ],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 14.0,
+          "Min": 14.0,
+          "Max": 14.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 15.0,
+          "Min": 15.0,
+          "Max": 15.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9203.0,
+          "Min": 9203.0,
+          "Max": 9203.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 310004.0,
+          "Min": 310004.0,
+          "Max": 310004.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 4590.0,
+          "Min": 4590.0,
+          "Max": 4590.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 51527.0,
+          "Min": 51527.0,
+          "Max": 51527.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 53.0,
+          "Min": 53.0,
+          "Max": 53.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.4659,
+          "Min": 0.46593860000000004,
+          "Max": 0.46593860000000004
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "64-plateau-m5-copy-layout",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 8.0,
+          "Min": 8.0,
+          "Max": 8.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 9.0,
+          "Min": 9.0,
+          "Max": 9.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9211.0,
+          "Min": 9211.0,
+          "Max": 9211.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 172206.0,
+          "Min": 172206.0,
+          "Max": 172206.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 3878.0,
+          "Min": 3878.0,
+          "Max": 3878.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 39825.0,
+          "Min": 39825.0,
+          "Max": 39825.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 39.0,
+          "Min": 39.0,
+          "Max": 39.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.3616,
+          "Min": 0.3616386,
+          "Max": 0.3616386
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "65-plateau-m6-trap-duplicate",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 5.0,
+          "Min": 5.0,
+          "Max": 5.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 6.0,
+          "Min": 6.0,
+          "Max": 6.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9203.0,
+          "Min": 9203.0,
+          "Max": 9203.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 98909.0,
+          "Min": 98909.0,
+          "Max": 98909.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 1633.0,
+          "Min": 1633.0,
+          "Max": 1633.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 12376.0,
+          "Min": 12376.0,
+          "Max": 12376.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 20.0,
+          "Min": 20.0,
+          "Max": 20.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.1941,
+          "Min": 0.19411959999999998,
+          "Max": 0.19411959999999998
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "66-plateau-m7-trap-open-room",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 9.0,
+          "Min": 9.0,
+          "Max": 9.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 10.0,
+          "Min": 10.0,
+          "Max": 10.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9252.0,
+          "Min": 9252.0,
+          "Max": 9252.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 192039.0,
+          "Min": 192039.0,
+          "Max": 192039.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 2036.0,
+          "Min": 2036.0,
+          "Max": 2036.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 24651.0,
+          "Min": 24651.0,
+          "Max": 24651.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 26.0,
+          "Min": 26.0,
+          "Max": 26.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.2629,
+          "Min": 0.26290140000000006,
+          "Max": 0.26290140000000006
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "67-plateau-m8-trap-off-grid-core",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 4.0,
+          "Min": 4.0,
+          "Max": 4.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 5.0,
+          "Min": 5.0,
+          "Max": 5.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9211.0,
+          "Min": 9211.0,
+          "Max": 9211.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 68857.0,
+          "Min": 68857.0,
+          "Max": 68857.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 1213.0,
+          "Min": 1213.0,
+          "Max": 1213.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 6872.0,
+          "Min": 6872.0,
+          "Max": 6872.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 16.0,
+          "Min": 16.0,
+          "Max": 16.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.1435,
+          "Min": 0.1434628,
+          "Max": 0.1434628
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 8,
+    "Passed": 7,
+    "CostUsd": 2.1193,
+    "InputTokens": 1267676.0,
+    "OutputTokens": 19133.0,
+    "ToolCalls": 64.0,
+    "ToolResultChars": 190798.0
+  }
+}

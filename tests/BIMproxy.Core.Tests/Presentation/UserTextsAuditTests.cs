@@ -39,7 +39,7 @@ public sealed class UserTextsAuditTests
         Value("Strings.fr.resx", "Approval_Approve").Should().Be("Autoriser");
         Value("Strings.resx", "Overlay_Allow").Should().Be("Allow");
         Value("Strings.fr.resx", "Overlay_Allow").Should().Be("Autoriser");
-        Value("Strings.resx", "Settings_ExpertModeDescription").Should().Contain("press Allow").And.NotContain("Run");
+        Value("Strings.resx", "Settings_ExpertModeDescription").Should().Contain("click Allow").And.NotContain("Run");
         Value("Strings.fr.resx", "Settings_ExpertModeDescription").Should().Contain("Autoriser").And.NotContain("Exécuter");
     }
 
@@ -119,8 +119,8 @@ public sealed class UserTextsAuditTests
         Value("Strings.resx", "Error_revit_unavailable").Should().Contain("check that Revit is open");
         Value("Strings.resx", "Error_script_refused").Should().Contain("rewrite");
         Value("Strings.resx", "Error_expert_mode_off").Should().Contain("turn them on in Settings");
-        Value("Strings.resx", "Menu_StateWaiting").Should().Be("Ready, waiting for the AI");
-        Value("Strings.fr.resx", "Menu_StateWaiting").Should().Be("Prêt, en attente de l'IA");
+        Value("Strings.resx", "Menu_StateWaiting").Should().Be("Waiting for the AI");
+        Value("Strings.fr.resx", "Menu_StateWaiting").Should().Be("En attente de l'IA");
         Value("Strings.resx", "Settings_ExpertSigningFailed").Should().Contain("try again");
         Value("Strings.fr.resx", "Settings_ExpertSigningFailed").Should().Contain("réessayez");
     }

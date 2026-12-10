@@ -168,13 +168,14 @@ public sealed class OverlayRulesTests
     }
 
     [Fact]
-    public void The_pill_preference_is_on_by_default_and_round_trips()
+    public void An_old_preferences_file_with_the_pill_switch_still_loads()
     {
-        UiPreferences.Default.ShowPill.Should().BeTrue();
-        UiPreferences.Parse("{\"windowWidth\": 1100}").ShowPill.Should().BeTrue("old files have no pill setting");
+        UiPreferences loaded = UiPreferences.Parse("{\"windowWidth\": 1100, \"notificationsEnabled\": false, \"showPill\": false}");
 
-        UiPreferences off = UiPreferences.Default with { ShowPill = false };
-        UiPreferences.Parse(off.ToJson()).ShowPill.Should().BeFalse();
+        loaded.WindowWidth.Should().Be(1100);
+        loaded.NotificationsEnabled.Should().BeFalse();
+        loaded.ToJson().Should().NotContainEquivalentOf("showPill", "the switch is gone and is never written again");
+        typeof(UiPreferences).GetProperty("ShowPill").Should().BeNull("a pending set is never hidden: there is no setting");
     }
 
     [Fact]

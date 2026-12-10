@@ -15,8 +15,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace BIMproxy.Revit.IntegrationTests;
 
 /// <summary>
-/// Revit 2027: the ribbon command toggles the menu at the top-right anchor, a write from a real client shows
-/// then hides the pill, and a read from the integration-test client never shows a pill. The overlay is read through the
+/// Revit 2027: the ribbon command toggles the menu at the top-right anchor, a write from a real client never shows a
+/// "done" pill, and a read from the integration-test client never shows a pill. The overlay is read through the
 /// Debug-only <c>bimproxy/dev/overlay</c> method; the write is the Debug-only <c>dev_write_probe</c> on a working copy,
 /// undone at the end.
 /// </summary>
@@ -25,6 +25,7 @@ public sealed class OverlayInRevitTests
     private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string OverlayMethod = IpcProtocol.DevMethodPrefix + "overlay";
     private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
+    private const string PendingMethod = IpcProtocol.DevMethodPrefix + "pending";
     private const string UndoLastMethod = IpcProtocol.DevMethodPrefix + "undoLast";
     private const string TestClient = "BIMproxy.IntegrationTests";
     private const string RealClient = "claude-code";
@@ -47,7 +48,7 @@ public sealed class OverlayInRevitTests
     }
 
     [Fact]
-    public async Task A_write_from_a_real_client_shows_then_hides_the_pill_and_a_test_client_read_never_shows_one()
+    public async Task A_write_from_a_real_client_never_shows_a_done_pill_and_a_test_client_read_never_shows_one()
     {
         using ClientSession session = await ConnectAsync();
         await ModelGuards.SkipUnlessModelHasWallsAsync(session); // dev undoLast does not run on the MEP model
@@ -58,8 +59,9 @@ public sealed class OverlayInRevitTests
         bool needsUndo = false;
         try
         {
-            // A pill left by an earlier test (a done pill lasts 4 s, and writes of every client are shown) must be gone first:
-            // the check below is about the read, not about what ran before.
+            // The Pending pill stays until the user chooses: a set left by an earlier test of the suite must be kept
+            // first, so that the check below is about the read and not about what ran before.
+            await KeepPendingAsync(session);
             JsonElement clean = await WaitForPillAsync(session, visible: false, TimeSpan.FromSeconds(10));
             clean.GetProperty("pillVisible").GetBoolean().Should().BeFalse("no pill from an earlier test may be left");
 
@@ -70,23 +72,17 @@ public sealed class OverlayInRevitTests
             (await OverlayAsync(session, "state")).GetProperty("pillVisible").GetBoolean()
                 .Should().BeFalse("reads of the integration-test client never show a pill");
 
-            // 2. A real client: the done pill shows right after the write, with the plain label, then goes away by itself.
+            // 2. A real client: there is no "done" pill any more. The pill is Working while the call runs and then
+            // Pending while the write is not kept (the set is the engine's, see PendingBadgeInRevitTests); it is never "Done".
             await WriteProbeAsync(session, RealClient, levelId, name + " R");
             needsUndo = true;
-            // The pill may still show "Working" for a moment after the call returns (the done event reaches the window a little later).
-            JsonElement shown = await WaitForPillAsync(session, visible: true, TimeSpan.FromSeconds(3));
-            DateTime doneDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(3);
-            while (shown.GetProperty("pillKind").GetString() != "Done" && DateTime.UtcNow < doneDeadline)
+            DateTime watchUntil = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+            while (DateTime.UtcNow < watchUntil)
             {
-                await Task.Delay(100, TestContext.Current.CancellationToken);
-                shown = await OverlayAsync(session, "state");
+                (await OverlayAsync(session, "state")).GetProperty("pillKind").GetString()
+                    .Should().NotBe("Done", "a successful write alone shows no 'done' pill");
+                await Task.Delay(150, TestContext.Current.CancellationToken);
             }
-
-            shown.GetProperty("pillKind").GetString().Should().Be("Done");
-            shown.GetProperty("pillLabel").GetString().Should().NotBeNullOrWhiteSpace();
-
-            JsonElement hidden = await WaitForPillAsync(session, visible: false, TimeSpan.FromSeconds(8));
-            hidden.GetProperty("pillVisible").GetBoolean().Should().BeFalse("the done pill lasts about 4 seconds");
         }
         finally
         {
@@ -95,8 +91,24 @@ public sealed class OverlayInRevitTests
                 await UndoAsync(session);
             }
 
+            await KeepPendingAsync(session);
             await SaveAsync(session);
         }
+    }
+
+    /// <summary>Keeps the pending set of the active document (the engine call of the badge's Keep button), so that no pill is left.</summary>
+    private static async Task KeepPendingAsync(ClientSession session)
+    {
+        ToolCallResult documents = await CallAsync(session, "list_documents", TestClient, new Dictionary<string, object?>());
+        documents.IsError.Should().BeFalse(documents.Content[0].Text);
+        using JsonDocument document = JsonDocument.Parse(documents.Content[0].Text!);
+        string documentId = document.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
+            .First(d => d.GetProperty("isActive").GetBoolean())
+            .GetProperty("documentId").GetString()!;
+        _ = await session.Connection.SendRequestAsync(
+            PendingMethod,
+            ParseJson("{\"documentId\":\"" + documentId + "\",\"action\":\"keep\"}"),
+            TestContext.Current.CancellationToken);
     }
 
     private static async Task<JsonElement> WaitForPillAsync(ClientSession session, bool visible, TimeSpan timeout)

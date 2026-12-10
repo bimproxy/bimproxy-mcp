@@ -41,7 +41,8 @@ public sealed class CatalogAndDocsTests
         {
             if (prop.Name == "value")
             {
-                prop.Value.ValueKind.Should().Be(JsonValueKind.True);
+                prop.Value.GetProperty("type").EnumerateArray().Select(e => e.GetString())
+                    .Should().Equal(["string", "number", "boolean", "null"], "a typed scalar: null clears an element id");
             }
             else
             {

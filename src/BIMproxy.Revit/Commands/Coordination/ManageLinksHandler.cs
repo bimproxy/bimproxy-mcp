@@ -17,6 +17,7 @@ using BIMproxy.Contracts.Tools.Coordination;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Coordination;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
@@ -440,7 +441,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         if (args.Folder is not null)
         {
             var folders = new AllowedFolders(Services.Settings.Current.EffectiveFiles);
-            fullPath = ResolveFile(folders, args);
+            fullPath = ResolveFile(folders, args, context.Egress);
             if (!File.Exists(fullPath))
             {
                 throw new BimproxyException(
@@ -545,13 +546,13 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         }
     }
 
-    private string ResolveFile(AllowedFolders folders, ManageLinksPlan args)
+    private string ResolveFile(AllowedFolders folders, ManageLinksPlan args, EgressFilter egress)
     {
         string? relative = args.Path;
         if (relative is null)
         {
             // No path given: the folder itself must hold exactly one file of the right type.
-            string root = folders.Resolve(args.Folder, null, requireWrite: false);
+            string root = folders.Resolve(args.Folder, null, requireWrite: false, egress);
             string[] extensions = args.Operation is ManageLinkOperations.LinkCad or ManageLinkOperations.ImportCad
                 ? [CoordinationRules.DwgExtension, CoordinationRules.DxfExtension]
                 : [CoordinationRules.RevitExtension];
@@ -587,7 +588,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             relative = found[0];
         }
 
-        return folders.Resolve(args.Folder, relative, requireWrite: false);
+        return folders.Resolve(args.Folder, relative, requireWrite: false, egress);
     }
 
     private static View? GuideView(Document document, ManageLinksPlan args)

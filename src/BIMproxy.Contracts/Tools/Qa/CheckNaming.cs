@@ -71,7 +71,7 @@ public sealed record NamingGroup(string Kind, string Group, int Count, int Confo
 /// <param name="Kind">Kind of names.</param>
 /// <param name="Group">Group, as in <see cref="NamingGroup"/>.</param>
 /// <param name="Name">Current name (untrusted).</param>
-/// <param name="Reasons">Codes: structure, whitespace, separator, case, prefix, numbering, name_taken.</param>
+/// <param name="Reasons">Codes: structure, whitespace, separator, case, prefix, numbering, name_taken, off_charter (a type in use that the practice charter does not allow).</param>
 /// <param name="ProposedName">Proposed name (untrusted), or null when none can be derived safely; pass it to rename_elements.</param>
 [Description("A name that deviates from the dominant pattern, with a proposed name.")]
 public sealed record NamingOutlier(ElementRef Element, string Kind, string Group, ModelText Name, IReadOnlyList<string> Reasons, ModelText? ProposedName);

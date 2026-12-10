@@ -36,6 +36,7 @@ public static class ErrorPresentation
         ErrorCodes.AmbiguousName,
         ErrorCodes.ToolNotFound,
         ErrorCodes.UnknownAlias,
+        ErrorCodes.ReferenceNotFound,
         ErrorCodes.WrongDocumentKind,
 
         // The AI wrote a script that does not compile or that the checks refuse: it reads the lines and rewrites it.
@@ -44,6 +45,8 @@ public static class ErrorPresentation
 
         // The AI worked from an out-of-date view of the model or asked for too much: it re-reads and retries.
         ErrorCodes.StaleModelVersion,
+        ErrorCodes.ModelChangedDuringChain,
+        ErrorCodes.ChainNoRows,
         ErrorCodes.ChangesUnavailable,
         ErrorCodes.IdempotencyConflict,
     };
@@ -60,6 +63,9 @@ public static class ErrorPresentation
         ErrorCodes.ExpertModeOff,
         ErrorCodes.UserRefused,
         ErrorCodes.DialogAnswersOff,
+
+        // A policy refusal: the privacy level withholds the value asked for.
+        ErrorCodes.WithheldByPrivacy,
     };
 
     /// <summary>Classifies an error code.</summary>

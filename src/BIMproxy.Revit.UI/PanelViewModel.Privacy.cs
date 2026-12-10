@@ -28,6 +28,10 @@ public sealed partial class PanelViewModel
     private ICommand? _revealAliasCommand;
     private int _aiViewGeneration;
     private string _aiViewSummary = string.Empty;
+    private PrivacyLevelChoice? _privacyChoice;
+    private ICommand? _setPrivacyLevelCommand;
+    private ICommand? _confirmPrivacyOpenCommand;
+    private ICommand? _cancelPrivacyOpenCommand;
 
     /// <summary>Gets the rows of "What the AI sees" for the selected History call.</summary>
     public ObservableCollection<AiViewRow> AiViewRows { get; } = [];
@@ -55,8 +59,106 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the Settings Privacy description (one anonymization mode, no choice to make).</summary>
     public string SettingsPrivacyDescription => UiStrings.Get("Settings_PrivacyDescription");
 
-    /// <summary>Gets the privacy level of the session (read from the settings at startup).</summary>
+    /// <summary>Gets the privacy level the running session uses (read from the settings at startup; a change in Settings applies at the next start).</summary>
     public PrivacyLevel PrivacyLevel => _hostInfo.PrivacyLevel;
+
+    /// <summary>Gets the label of the Protected choice.</summary>
+    public string SettingsPrivacyProtected => UiStrings.Get("Privacy_Protected");
+
+    /// <summary>Gets the label of the Strict choice.</summary>
+    public string SettingsPrivacyStrict => UiStrings.Get("Privacy_Strict");
+
+    /// <summary>Gets the label of the Open choice.</summary>
+    public string SettingsPrivacyOpen => UiStrings.Get("Privacy_Open");
+
+    /// <summary>Gets the one-line description of the Protected choice.</summary>
+    public string SettingsPrivacyLineProtected => UiStrings.Get("Settings_PrivacyLineProtected");
+
+    /// <summary>Gets the one-line description of the Strict choice.</summary>
+    public string SettingsPrivacyLineStrict => UiStrings.Get("Settings_PrivacyLineStrict");
+
+    /// <summary>Gets the one-line description of the Open choice.</summary>
+    public string SettingsPrivacyLineOpen => UiStrings.Get("Settings_PrivacyLineOpen");
+
+    /// <summary>Gets the line that names the level the running Revit session uses.</summary>
+    public string SettingsPrivacyInUse => UiStrings.Format("Settings_PrivacyInUse", LevelLabel(PrivacyLevel));
+
+    /// <summary>Gets the line that names the level chosen for the next start.</summary>
+    public string SettingsPrivacyPending => UiStrings.Format("Settings_PrivacyPending", LevelLabel(RequestedPrivacyLevel));
+
+    /// <summary>Gets a value indicating whether the chosen level differs from the one in use (it applies at the next start).</summary>
+    public bool IsPrivacyChangePending => PrivacyChoice.IsChangePending;
+
+    /// <summary>Gets the title of the confirmation shown before Open is chosen.</summary>
+    public string SettingsPrivacyOpenTitle => UiStrings.Get("Settings_PrivacyOpenTitle");
+
+    /// <summary>Gets the text of the confirmation shown before Open is chosen: what Open means, plainly.</summary>
+    public string SettingsPrivacyOpenBody => UiStrings.Get("Settings_PrivacyOpenBody");
+
+    /// <summary>Gets the label of the button that confirms Open.</summary>
+    public string SettingsPrivacyOpenConfirm => UiStrings.Get("Settings_PrivacyOpenConfirm");
+
+    /// <summary>Gets the label of the safe button (default) that keeps the protection.</summary>
+    public string SettingsPrivacyOpenCancel => UiStrings.Get("Settings_PrivacyOpenCancel");
+
+    /// <summary>Gets a value indicating whether the Open confirmation is displayed.</summary>
+    public bool PrivacyOpenConfirmationVisible => PrivacyChoice.OpenConfirmationPending;
+
+    /// <summary>Gets the level written in the settings (the one the next Revit start applies).</summary>
+    public PrivacyLevel RequestedPrivacyLevel => PrivacyChoice.Requested;
+
+    /// <summary>Gets a value indicating whether Protected is the chosen level.</summary>
+    public bool IsPrivacyProtected => RequestedPrivacyLevel == PrivacyLevel.Protected;
+
+    /// <summary>Gets a value indicating whether Strict is the chosen level.</summary>
+    public bool IsPrivacyStrict => RequestedPrivacyLevel == PrivacyLevel.Strict;
+
+    /// <summary>Gets a value indicating whether Open is the chosen level.</summary>
+    public bool IsPrivacyOpen => RequestedPrivacyLevel == PrivacyLevel.Open;
+
+    /// <summary>Gets the command that chooses the level; the parameter is <c>protected</c>, <c>strict</c> or <c>open</c> (Open asks for confirmation first).</summary>
+    public ICommand SetPrivacyLevelCommand => _setPrivacyLevelCommand ??= new RelayCommand(parameter => ApplyPrivacyOutcome(PrivacyChoice.Choose(parameter as string)));
+
+    /// <summary>Gets the command that confirms Open.</summary>
+    public ICommand ConfirmPrivacyOpenCommand => _confirmPrivacyOpenCommand ??= new RelayCommand(() => ApplyPrivacyOutcome(PrivacyChoice.Confirm()));
+
+    /// <summary>Gets the command that cancels the Open confirmation (the safe choice).</summary>
+    public ICommand CancelPrivacyOpenCommand => _cancelPrivacyOpenCommand ??= new RelayCommand(() =>
+    {
+        PrivacyChoice.Cancel();
+        NotifyPrivacy();
+    });
+
+    // The selector rules live in PrivacyLevelChoice (unit tested). Only this panel changes the level: the AI has no tool for it (ADR 0016).
+    private PrivacyLevelChoice PrivacyChoice => _privacyChoice ??= new PrivacyLevelChoice(_settingsStore, _hostInfo.PrivacyLevel);
+
+    private static string LevelLabel(PrivacyLevel level) => level switch
+    {
+        PrivacyLevel.Strict => UiStrings.Get("Privacy_Strict"),
+        PrivacyLevel.Open => UiStrings.Get("Privacy_Open"),
+        _ => UiStrings.Get("Privacy_Protected"),
+    };
+
+    private void ApplyPrivacyOutcome(PrivacyChoiceOutcome outcome)
+    {
+        if (outcome == PrivacyChoiceOutcome.SaveFailed)
+        {
+            ShowToast(UiStrings.Get("Settings_PrivacySaveFailed"));
+        }
+
+        NotifyPrivacy();
+    }
+
+    private void NotifyPrivacy()
+    {
+        OnPropertyChanged(nameof(IsPrivacyProtected));
+        OnPropertyChanged(nameof(IsPrivacyStrict));
+        OnPropertyChanged(nameof(IsPrivacyOpen));
+        OnPropertyChanged(nameof(IsPrivacyChangePending));
+        OnPropertyChanged(nameof(SettingsPrivacyPending));
+        OnPropertyChanged(nameof(PrivacyOpenConfirmationVisible));
+        OnPropertyChanged(nameof(IsSettingsConfirmationOpen));
+    }
 
     /// <summary>Gets the command invoked by the "Send in clear for this request" button on a masked alias.</summary>
     public ICommand RevealAliasCommand =>

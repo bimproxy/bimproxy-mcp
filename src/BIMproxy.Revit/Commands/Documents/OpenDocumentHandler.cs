@@ -56,7 +56,7 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
         OpenDocumentRequest request = call.Request;
         UIApplication app = call.Application;
         AllowedFolders folders = DocumentFileSupport.Folders(Services);
-        string full = folders.Resolve(request.Folder, request.Path, requireWrite: false);
+        string full = folders.Resolve(request.Folder, request.Path, requireWrite: false, call.Egress);
         if (!File.Exists(full))
         {
             throw new BimproxyException(

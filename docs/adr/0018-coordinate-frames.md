@@ -66,3 +66,44 @@ Notes:
   2027 against `BIMproxy-Test-Levels.rvt` and `BIMproxy-Test-Offset.rvt`.
 - Future geometry/query/creation tools (`query_elements` bbox filter, typed creation tools) share `Point3D`,
   `BoundingBox3D`, `CurveSummary`, `CoordinateFrameTransform`, and `CoordinateFrameResolver`.
+
+## Amendment 2026-12-07: real-world coordinates are withheld below the Open level (decision D-10)
+
+Aliases hide names, addresses and people, but the exact position of the building on Earth would still leave in clear:
+the shared coordinates of the base points, the offsets of the project locations, and geometry read in the `shared`
+frame. With them the site is found in seconds. From this amendment, at the **Protected** and **Strict** privacy levels
+no tool returns a real-world coordinate. At the **Open** level nothing changes. The `internal` and `project` frames are
+untouched at every level.
+
+### The rule
+- `get_coordinates` and the result of `set_coordinates`: the shared `eastWest`, `northSouth` and `elevation` of the
+  project base point and of the survey point, the internal `position` of the survey point, and the `eastWest`,
+  `northSouth` and `elevation` of every project location are **absent** from the JSON (never zero, never rounded).
+  Kept: the internal `position` of the project base point, `clipped`, `pinned`, element references, the angle to true
+  north, location names (already aliased) and link data.
+- `get_document_info`, `get_model_overview`: `coordinates.surveyPoint` is absent. `projectBasePoint`,
+  `angleToTrueNorth` and `sharedCoordinatesAcquired` stay. The internal position of the survey point is withheld
+  because, when the survey point sits at the origin of the shared system, it is the offset of the site.
+- The `shared` frame of `get_element_geometry` is refused with the error `withheld_by_privacy` (hint: use `internal` or
+  `project`, or ask the user), for reads and for writes: a write in the shared frame followed by a read in the internal
+  frame would reveal the transformation. The refusal is made in one place, `CoordinateFrameResolver.Resolve`, which
+  takes the privacy level and defaults to Protected, so a caller that forgets the level cannot leak. Nothing is changed
+  in the model when a call is refused this way.
+- Whenever at least one value was withheld in a response, the handler adds one warning,
+  `real_world_coordinates_withheld`: the AI is told that the user can read the values in Revit or allow them by
+  switching the level to Open. No warning at the Open level, none when nothing was withheld.
+
+### Accepted residuals
+- The **angle to true north** is kept on purpose: it is an orientation, not a position, and solar and orientation
+  studies need it. It narrows the search of a site only marginally.
+- **Exports written to disk** keep their coordinates: a file on disk is not sent to the AI.
+- **An image of a view** can show coordinate text (a survey point tag, a spot coordinate). The capture filter treats
+  images under ADR 0019, not this amendment.
+- The shared coordinates can still be **written** with `set_coordinates` (`eastWest`, `northSouth`, `elevation`) and
+  the placement `shared` of `manage_links` exists; neither returns a real-world value, but a write followed by a read
+  of an internal position can reveal part of the transformation. Not changed here.
+
+### Not built yet
+A **reveal by the user** (a card in the BIMproxy panel that lets one answer carry the real values) is postponed to a
+lot of its own: the existing approval card is built for modifications and replays the call with `confirm: true`, which
+a read request does not accept.

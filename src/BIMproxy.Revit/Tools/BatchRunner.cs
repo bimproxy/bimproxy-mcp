@@ -339,16 +339,22 @@ public sealed class BatchRunner
                 WritePlan stepPlan = prepared.Plan();
                 BatchStepOutcome outcome = prepared.Apply(stepPlan.Summary);
 
+                // References between steps read the complete step result (outcome.WriteResultJson); only the step lists of the
+                // response are cut, with their totals (ADR 0031 section 7).
                 priorResults.Add(outcome.WriteResultJson);
                 preparedList.Add(prepared);
+                CutLists cut = WriteResultLimits.Cut(outcome.Snapshot.Created, outcome.Snapshot.Modified, outcome.Snapshot.Deleted);
                 stepResults.Add(new ExecuteBatchStepResult(
                     Step: stepNumber,
                     Tool: toolName,
                     Summary: stepPlan.Summary,
-                    Created: outcome.Snapshot.Created,
-                    Modified: outcome.Snapshot.Modified,
-                    Deleted: outcome.Snapshot.Deleted,
-                    ChangeCount: outcome.Snapshot.TotalChanges));
+                    Created: cut.Created,
+                    Modified: cut.Modified,
+                    Deleted: cut.Deleted,
+                    ChangeCount: outcome.Snapshot.TotalChanges,
+                    CreatedTotal: cut.CreatedTotal,
+                    ModifiedTotal: cut.ModifiedTotal,
+                    DeletedTotal: cut.DeletedTotal));
             }
             catch (BimproxyException ex)
             {

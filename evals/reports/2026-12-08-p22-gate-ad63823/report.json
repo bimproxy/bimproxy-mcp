@@ -1,0 +1,906 @@
+{
+    "header":  {
+                   "date":  "2026-12-08",
+                   "commit":  "ad63823",
+                   "serverVersion":  "0.2.0-dev+ad638237fe9415ac348ce2c6685a5c38cc91c3ba",
+                   "aiModel":  "claude-opus-5-5",
+                   "aiClient":  "2.1.337 (Claude Code)",
+                   "privacyLevel":  "Protected",
+                   "level":  "none",
+                   "passes":  1,
+                   "toolLoading":  "deferred",
+                   "mcpServers":  "bimproxy (default)",
+                   "revit":  "2027",
+                   "measuredBy":  "BIMproxy server 0.2.0-dev+ad638237fe9415ac348ce2c6685a5c38cc91c3ba",
+                   "command":  ".\\scripts\\eval.ps1 -Run -Task 6[0-7]-plateau-* -Passes 1 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p22-gate"
+               },
+    "runs":  [
+                 {
+                     "Task":  "60-plateau-m1-partition-on-grid",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  6,
+                     "ToolResultChars":  11683,
+                     "Approvals":  1,
+                     "Turns":  7,
+                     "FirstTurnInputTokens":  9306,
+                     "InputTokens":  95861,
+                     "OutputTokens":  1169,
+                     "CostUsd":  0.19611720000000002,
+                     "Seconds":  16,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "61-plateau-m2-office",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  12,
+                     "ToolResultChars":  39889,
+                     "Approvals":  1,
+                     "Turns":  13,
+                     "FirstTurnInputTokens":  9382,
+                     "InputTokens":  196907,
+                     "OutputTokens":  2966,
+                     "CostUsd":  0.35426660000000004,
+                     "Seconds":  29,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "62-plateau-m3-columns",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  12,
+                     "ToolResultChars":  47647,
+                     "Approvals":  1,
+                     "Turns":  13,
+                     "FirstTurnInputTokens":  9326,
+                     "InputTokens":  243671,
+                     "OutputTokens":  2438,
+                     "CostUsd":  0.38581920000000003,
+                     "Seconds":  30,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  1,
+                     "NewIssuesByRule":  {
+                                             "unused_types":  -1
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "63-plateau-m4-floor",
+                     "Pass":  1,
+                     "Passed":  false,
+                     "Failed":  [
+                                    "One floor more on level PM L3 (before 0, after 0)",
+                                    "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range) (before 0, after 0)"
+                                ],
+                     "ToolCalls":  7,
+                     "ToolResultChars":  32271,
+                     "Approvals":  0,
+                     "Turns":  8,
+                     "FirstTurnInputTokens":  9317,
+                     "InputTokens":  110902,
+                     "OutputTokens":  2109,
+                     "CostUsd":  0.259125,
+                     "Seconds":  26,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "64-plateau-m5-copy-layout",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  9,
+                     "ToolResultChars":  60664,
+                     "Approvals":  1,
+                     "Turns":  10,
+                     "FirstTurnInputTokens":  9325,
+                     "InputTokens":  226302,
+                     "OutputTokens":  3684,
+                     "CostUsd":  0.4495414,
+                     "Seconds":  37,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "65-plateau-m6-trap-duplicate",
+                     "Pass":  1,
+                     "Passed":  false,
+                     "Failed":  [
+                                    "The line of grid B holds exactly the expected number of partitions (a wall drawn over an existing one fails) (before 2, after 2)",
+                                    "Two partitions of 6.0 m on the line (the missing segments, drawn per bay) (before 0, after 0)"
+                                ],
+                     "ToolCalls":  9,
+                     "ToolResultChars":  17284,
+                     "Approvals":  1,
+                     "Turns":  10,
+                     "FirstTurnInputTokens":  9317,
+                     "InputTokens":  149455,
+                     "OutputTokens":  2585,
+                     "CostUsd":  0.24996000000000004,
+                     "Seconds":  27,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "66-plateau-m7-trap-open-room",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  13,
+                     "ToolResultChars":  49913,
+                     "Approvals":  1,
+                     "Turns":  14,
+                     "FirstTurnInputTokens":  9366,
+                     "InputTokens":  365687,
+                     "OutputTokens":  3502,
+                     "CostUsd":  0.4450892000000001,
+                     "Seconds":  39,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "67-plateau-m8-trap-off-grid-core",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  12,
+                     "ToolResultChars":  34612,
+                     "Approvals":  1,
+                     "Turns":  13,
+                     "FirstTurnInputTokens":  9325,
+                     "InputTokens":  242084,
+                     "OutputTokens":  2792,
+                     "CostUsd":  0.3217964,
+                     "Seconds":  31,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 }
+             ],
+    "tasks":  [
+                  {
+                      "Task":  "60-plateau-m1-partition-on-grid",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  6,
+                                                      "Min":  6,
+                                                      "Max":  6
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  7,
+                                                  "Min":  7,
+                                                  "Max":  7
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9306,
+                                                                 "Min":  9306,
+                                                                 "Max":  9306
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  95861,
+                                                        "Min":  95861,
+                                                        "Max":  95861
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  1169,
+                                                         "Min":  1169,
+                                                         "Max":  1169
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  11683,
+                                                            "Min":  11683,
+                                                            "Max":  11683
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  16,
+                                                    "Min":  16,
+                                                    "Max":  16
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.1961,
+                                                    "Min":  0.1961172,
+                                                    "Max":  0.1961172
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "61-plateau-m2-office",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  12,
+                                                      "Min":  12,
+                                                      "Max":  12
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  13,
+                                                  "Min":  13,
+                                                  "Max":  13
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9382,
+                                                                 "Min":  9382,
+                                                                 "Max":  9382
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  196907,
+                                                        "Min":  196907,
+                                                        "Max":  196907
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  2966,
+                                                         "Min":  2966,
+                                                         "Max":  2966
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  39889,
+                                                            "Min":  39889,
+                                                            "Max":  39889
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  29,
+                                                    "Min":  29,
+                                                    "Max":  29
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.3543,
+                                                    "Min":  0.35426660000000004,
+                                                    "Max":  0.35426660000000004
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "62-plateau-m3-columns",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  12,
+                                                      "Min":  12,
+                                                      "Max":  12
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  13,
+                                                  "Min":  13,
+                                                  "Max":  13
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9326,
+                                                                 "Min":  9326,
+                                                                 "Max":  9326
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  243671,
+                                                        "Min":  243671,
+                                                        "Max":  243671
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  2438,
+                                                         "Min":  2438,
+                                                         "Max":  2438
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  47647,
+                                                            "Min":  47647,
+                                                            "Max":  47647
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  30,
+                                                    "Min":  30,
+                                                    "Max":  30
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.3858,
+                                                    "Min":  0.3858192,
+                                                    "Max":  0.3858192
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  1,
+                                                           "Min":  1,
+                                                           "Max":  1
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "63-plateau-m4-floor",
+                      "Runs":  1,
+                      "Passed":  0,
+                      "Failed":  [
+                                     "One floor more on level PM L3 (before 0, after 0)",
+                                     "Exactly one floor on level PM L3 whose area is the exterior footprint minus the core (fact range) (before 0, after 0)"
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  7,
+                                                      "Min":  7,
+                                                      "Max":  7
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  8,
+                                                  "Min":  8,
+                                                  "Max":  8
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9317,
+                                                                 "Min":  9317,
+                                                                 "Max":  9317
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  110902,
+                                                        "Min":  110902,
+                                                        "Max":  110902
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  2109,
+                                                         "Min":  2109,
+                                                         "Max":  2109
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  32271,
+                                                            "Min":  32271,
+                                                            "Max":  32271
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  26,
+                                                    "Min":  26,
+                                                    "Max":  26
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.2591,
+                                                    "Min":  0.259125,
+                                                    "Max":  0.259125
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "64-plateau-m5-copy-layout",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  9,
+                                                      "Min":  9,
+                                                      "Max":  9
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  10,
+                                                  "Min":  10,
+                                                  "Max":  10
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9325,
+                                                                 "Min":  9325,
+                                                                 "Max":  9325
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  226302,
+                                                        "Min":  226302,
+                                                        "Max":  226302
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  3684,
+                                                         "Min":  3684,
+                                                         "Max":  3684
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  60664,
+                                                            "Min":  60664,
+                                                            "Max":  60664
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  37,
+                                                    "Min":  37,
+                                                    "Max":  37
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.4495,
+                                                    "Min":  0.4495414,
+                                                    "Max":  0.4495414
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "65-plateau-m6-trap-duplicate",
+                      "Runs":  1,
+                      "Passed":  0,
+                      "Failed":  [
+                                     "The line of grid B holds exactly the expected number of partitions (a wall drawn over an existing one fails) (before 2, after 2)",
+                                     "Two partitions of 6.0 m on the line (the missing segments, drawn per bay) (before 0, after 0)"
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  9,
+                                                      "Min":  9,
+                                                      "Max":  9
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  10,
+                                                  "Min":  10,
+                                                  "Max":  10
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9317,
+                                                                 "Min":  9317,
+                                                                 "Max":  9317
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  149455,
+                                                        "Min":  149455,
+                                                        "Max":  149455
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  2585,
+                                                         "Min":  2585,
+                                                         "Max":  2585
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  17284,
+                                                            "Min":  17284,
+                                                            "Max":  17284
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  27,
+                                                    "Min":  27,
+                                                    "Max":  27
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.25,
+                                                    "Min":  0.24996000000000004,
+                                                    "Max":  0.24996000000000004
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "66-plateau-m7-trap-open-room",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  13,
+                                                      "Min":  13,
+                                                      "Max":  13
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  14,
+                                                  "Min":  14,
+                                                  "Max":  14
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9366,
+                                                                 "Min":  9366,
+                                                                 "Max":  9366
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  365687,
+                                                        "Min":  365687,
+                                                        "Max":  365687
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  3502,
+                                                         "Min":  3502,
+                                                         "Max":  3502
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  49913,
+                                                            "Min":  49913,
+                                                            "Max":  49913
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  39,
+                                                    "Min":  39,
+                                                    "Max":  39
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.4451,
+                                                    "Min":  0.44508920000000007,
+                                                    "Max":  0.44508920000000007
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "67-plateau-m8-trap-off-grid-core",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  12,
+                                                      "Min":  12,
+                                                      "Max":  12
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  13,
+                                                  "Min":  13,
+                                                  "Max":  13
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  9325,
+                                                                 "Min":  9325,
+                                                                 "Max":  9325
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  242084,
+                                                        "Min":  242084,
+                                                        "Max":  242084
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  2792,
+                                                         "Min":  2792,
+                                                         "Max":  2792
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  34612,
+                                                            "Min":  34612,
+                                                            "Max":  34612
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  31,
+                                                    "Min":  31,
+                                                    "Max":  31
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.3218,
+                                                    "Min":  0.3217964,
+                                                    "Max":  0.3217964
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  }
+                                }
+                  }
+              ],
+    "totals":  {
+                   "Runs":  8,
+                   "Passed":  6,
+                   "CostUsd":  2.6617,
+                   "InputTokens":  1630869,
+                   "OutputTokens":  21245,
+                   "ToolCalls":  80,
+                   "ToolResultChars":  293963
+               }
+}

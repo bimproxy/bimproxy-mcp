@@ -81,7 +81,7 @@ public sealed record ParameterTableRowResult(
 /// <param name="Code">BIMproxy error code of the problem (for example <c>invalid_arguments</c>, <c>ambiguous_name</c> or <c>unknown_alias</c>).</param>
 /// <param name="Message">What is wrong (technical text).</param>
 [Description("An error that concerns one row, with its index.")]
-public sealed record ParameterTableRowError(int Row, string UniqueId, string? Parameter, string Code, ModelText Message);
+public sealed record ParameterTableRowError(int Row, string UniqueId, ModelText? Parameter, string Code, ModelText Message);
 
 /// <summary>Tool-specific payload of <c>apply_parameter_table</c>.</summary>
 /// <param name="RowCount">Number of rows in the request.</param>
@@ -143,6 +143,7 @@ public static class ApplyParameterTableTool
         modelFields: WriteModelFields.With(
             new ModelField("data.data.rows[].cells[].before", DataClass.FreeText),
             new ModelField("data.data.rows[].cells[].after", DataClass.FreeText),
+            new ModelField("data.data.errors[].parameter", DataClass.Technical),
             new ModelField("data.data.errors[].message", DataClass.FreeText)),
         typicalResponseSize: "about 150 bytes per listed row");
 }

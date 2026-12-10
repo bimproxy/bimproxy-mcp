@@ -35,4 +35,7 @@
     <EmbeddedResource Include="Naming\Labels\*.json" />
   </ItemGroup>
 
+  <ItemGroup Condition="$(Configuration.StartsWith('Debug'))">
+    <Compile Include="..\..\tests\BIMproxy.Core.Tests\Privacy\PlantableParameters.cs" Link="Dev\PlantableParameters.cs" />
+  </ItemGroup>
 </Project>

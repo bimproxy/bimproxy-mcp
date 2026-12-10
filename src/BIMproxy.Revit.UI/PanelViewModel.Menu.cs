@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using BIMproxy.Core.Activity;
 using BIMproxy.Core.Presentation;
@@ -15,29 +17,24 @@ namespace BIMproxy.Revit.UI;
 /// <summary>Menu flyout and floating pill part of the view model: labels, commands and the calls the overlay needs.</summary>
 public sealed partial class PanelViewModel
 {
-    private ICommand? _openActivityCommand;
     private ICommand? _openSettingsCommand;
 
-    /// <summary>Gets or sets whether the floating pill is shown (persisted in <c>ui.json</c>). Off keeps only the ribbon dot and approvals.</summary>
-    public bool ShowPill
+    /// <summary>Gets a value indicating whether the live view is on: the count of the pending pill is then a link.</summary>
+    public bool IsLiveViewOn => _liveViewHighlighter is not null && (_settingsStore?.Current.LiveViewEnabled ?? false);
+
+    /// <summary>Shows elements in the active view with the existing live-view highlight (at most 200, the configured duration).</summary>
+    /// <param name="documentId">Document of the elements.</param>
+    /// <param name="uniqueIds">Unique ids of the elements.</param>
+    /// <returns>The number of elements highlighted.</returns>
+    public Task<int> HighlightPendingAsync(string documentId, System.Collections.Generic.IReadOnlyList<string> uniqueIds)
     {
-        get => _preferences.ShowPill;
-        set
+        if (_disposed || _liveViewHighlighter is null || uniqueIds is null || uniqueIds.Count == 0)
         {
-            if (_preferences.ShowPill != value)
-            {
-                _preferences = _preferences with { ShowPill = value };
-                _ = _preferences.TrySave(_preferencesPath);
-                OnPropertyChanged();
-            }
+            return Task.FromResult(0);
         }
+
+        return _liveViewHighlighter.HighlightHistoryAsync(documentId, uniqueIds.Take(200).ToArray(), System.Threading.CancellationToken.None);
     }
-
-    /// <summary>Gets the Settings label of the pill switch.</summary>
-    public string SettingsPillLabel => UiStrings.Get("Settings_PillLabel");
-
-    /// <summary>Gets the Settings description of the pill switch.</summary>
-    public string SettingsPillDescription => UiStrings.Get("Settings_PillDescription");
 
     /// <summary>Gets the title of the menu header: the connected client, or the product name.</summary>
     public string MenuTitle => _connectionState == ConnectionState.Ready ? ClientNameLabel : AppName;
@@ -68,21 +65,8 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the label of the AI access row.</summary>
     public string MenuAccessLabel => UiStrings.Get("Menu_Access");
 
-    /// <summary>Gets the label of the Activity and history row.</summary>
-    public string MenuActivityLabel => UiStrings.Get("Menu_Activity");
-
-    /// <summary>Gets the label of the Settings row and of the gear.</summary>
-    public string MenuSettingsLabel => UiStrings.Get("Menu_Settings");
-
-    /// <summary>Gets the header of the About footer.</summary>
-    public string MenuAboutTitle => UiStrings.Get("Menu_About");
-
     /// <summary>Gets the version line of the About footer: informational version.</summary>
     public string MenuAboutLine => UiStrings.Format("Menu_AboutLine", InformationalVersion());
-
-    /// <summary>Gets the command opening the expanded window on History (Activity and history row).</summary>
-    public ICommand OpenActivityCommand =>
-        _openActivityCommand ??= new ViewModels.RelayCommand(() => OpenExpandedPage(ExpandedPage.History));
 
     /// <summary>Gets the command opening the expanded window on Settings (gear and Settings row).</summary>
     public ICommand OpenSettingsCommand =>

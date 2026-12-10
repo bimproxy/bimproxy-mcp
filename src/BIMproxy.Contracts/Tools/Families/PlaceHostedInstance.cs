@@ -14,7 +14,7 @@ namespace BIMproxy.Contracts.Tools.Families;
 public sealed record PlaceHostedInstanceRequest : WriteRequest
 {
     /// <summary>Gets the 64-bit ElementId of the host wall (must be a Basic or non-curtain wall with a location curve).</summary>
-    [Description("ElementId of the host basic Wall (e.g. from query_elements or create_wall). Required. No curtain walls.")]
+    [Description("ElementId of the host basic Wall (e.g. from query_elements or create_wall). No curtain walls.")]
     public required long HostId { get; init; }
 
     /// <summary>Gets the 64-bit ElementId of the door or window <c>FamilySymbol</c> to place (mutually exclusive with <see cref="FamilyName"/> + <see cref="TypeName"/>).</summary>
@@ -41,14 +41,17 @@ public sealed record PlaceHostedInstanceRequest : WriteRequest
 
     /// <summary>Gets the optional sill height in metres relative to the host wall's base level (mainly for windows; omit to keep the family type default).</summary>
     [Description("Sill height in metres above the host base level (windows). Default: the type's.")]
+    [DescribeOnly]
     public double? SillHeight { get; init; }
 
     /// <summary>Gets a value indicating whether to flip the instance facing orientation after placement (default false).</summary>
     [Description("Flip facing (interior/exterior). Default false.")]
+    [DescribeOnly]
     public bool FlipFacing { get; init; }
 
     /// <summary>Gets a value indicating whether to flip the instance hand orientation after placement (default false).</summary>
     [Description("Flip hand (swing side). Default false.")]
+    [DescribeOnly]
     public bool FlipHand { get; init; }
 }
 

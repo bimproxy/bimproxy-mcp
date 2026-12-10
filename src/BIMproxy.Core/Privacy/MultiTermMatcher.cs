@@ -44,6 +44,10 @@ internal sealed class MultiTermMatcher
     private readonly int[] _termLength;      // normalized length of each term
     private readonly string[] _replacements;
 
+    // ASCII characters (both cases) that start at least one term: while the automaton is at the root, a text character that is
+    // not in this set cannot begin a match and is skipped without a table lookup.
+    private readonly bool[] _startsTermAscii;
+
     private MultiTermMatcher(
         int[] rootChildren,
         int[] edgeStart,
@@ -57,7 +61,8 @@ internal sealed class MultiTermMatcher
         int[] termAtNode,
         int[] dictionaryLink,
         int[] termLength,
-        string[] replacements)
+        string[] replacements,
+        bool[] startsTermAscii)
     {
         _rootChildren = rootChildren;
         _edgeStart = edgeStart;
@@ -72,6 +77,7 @@ internal sealed class MultiTermMatcher
         _dictionaryLink = dictionaryLink;
         _termLength = termLength;
         _replacements = replacements;
+        _startsTermAscii = startsTermAscii;
     }
 
     /// <summary>Gets an empty matcher.</summary>
@@ -275,6 +281,17 @@ internal sealed class MultiTermMatcher
             }
         }
 
+        var startsTermAscii = new bool[128];
+        foreach (char c in rootChars)
+        {
+            // Terms are normalized to upper case; the text is matched case-insensitively.
+            if (c < 128)
+            {
+                startsTermAscii[c] = true;
+                startsTermAscii[char.ToLowerInvariant(c)] = true;
+            }
+        }
+
         return new MultiTermMatcher(
             rootChildren,
             edgeStart,
@@ -288,7 +305,8 @@ internal sealed class MultiTermMatcher
             termAt,
             dictionaryLink,
             termLength.ToArray(),
-            replacements.ToArray());
+            replacements.ToArray(),
+            startsTermAscii);
     }
 
     /// <summary>Replaces every match with its replacement; returns the same instance when nothing matches.</summary>
@@ -374,6 +392,20 @@ internal sealed class MultiTermMatcher
             char c;
             if (normalized is null)
             {
+                if (node == 0)
+                {
+                    // Prefilter: at the root, skip every character that cannot start a term (the text is ASCII here).
+                    while (i < normalizedLength && !_startsTermAscii[text[i]])
+                    {
+                        i++;
+                    }
+
+                    if (i >= normalizedLength)
+                    {
+                        break;
+                    }
+                }
+
                 c = text[i];
                 if (c is >= 'a' and <= 'z')
                 {

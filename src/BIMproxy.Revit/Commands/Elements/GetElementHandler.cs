@@ -15,6 +15,7 @@ using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.LiveView;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
@@ -158,7 +159,8 @@ public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetE
         return new ElementInfo(
             RevitElements.ToRef(element),
             category,
-            _text.Create(element.Name, DataClass.Technical),
+            // A room, area or space name is user free text (ADR 0016); every other name stays technical.
+            _text.Create(element.Name, ElementNameClass.For(category?.BuiltIn)),
             typeKey,
             levelKey,
             element is ElementType);

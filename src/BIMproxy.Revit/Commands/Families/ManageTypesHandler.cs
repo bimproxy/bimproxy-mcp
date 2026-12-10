@@ -16,9 +16,11 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Families;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Rules;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Commands.Elements;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Rules;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Families;
@@ -33,15 +35,18 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
     private const int MaxReportedIds = 50;
 
     private readonly ModelTextFactory _text;
+    private readonly ProjectRulesProvider _rules;
     private bool _idsChanged;
 
     /// <summary>Initializes a new instance.</summary>
     /// <param name="services">Shared handler services.</param>
     /// <param name="text">Model text factory.</param>
-    public ManageTypesHandler(ToolHandlerServices services, ModelTextFactory text)
+    /// <param name="rules">Project rules provider (the practice charter of the model, if any).</param>
+    public ManageTypesHandler(ToolHandlerServices services, ModelTextFactory text, ProjectRulesProvider rules)
         : base(services)
     {
         _text = text ?? throw new ArgumentNullException(nameof(text));
+        _rules = rules ?? throw new ArgumentNullException(nameof(rules));
     }
 
     /// <inheritdoc />
@@ -61,9 +66,9 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
         switch (prepared.Operation)
         {
             case "duplicate":
-                return new WritePlan(1, 0, 0, DeletedElementKinds.None, "Duplicate one type.");
+                return new WritePlan(1, 0, 0, DeletedElementKinds.None, "Duplicate one type.", OffCharterTypeName: OffCharterName(context.Document.Document, prepared));
             case "rename":
-                return new WritePlan(0, 1, 0, DeletedElementKinds.None, "Rename one type.");
+                return new WritePlan(0, 1, 0, DeletedElementKinds.None, "Rename one type.", OffCharterTypeName: OffCharterName(context.Document.Document, prepared));
             case "replace":
                 return new WritePlan(0, prepared.Instances.Count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Replace the type of {0} instance(s).", prepared.Instances.Count));
             default:
@@ -207,6 +212,20 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
         return !context.IsDryRun && _idsChanged
             ? UndoAvailability.Unavailable("Revit replaced elements by new ones with new ids: restore the old type with Ctrl+Z in Revit")
             : base.BuildUndoHook(context, changes);
+    }
+
+    // ADR 0034: a type created or renamed to a name the charter does not list asks for confirmation. No charter, nothing asked.
+    private string? OffCharterName(Document document, Prepared prepared)
+    {
+        PracticeCharter? charter = PracticeCharter.From(_rules.Get(document)?.Rules);
+        ElementType type = prepared.Types[0];
+        if (charter is null || prepared.NewName is null || type.Category is not { } category)
+        {
+            return null;
+        }
+
+        // Category.BuiltInCategory: since Revit 2023.
+        return charter.IsTypeAllowed(category.BuiltInCategory.ToString(), category.Name, prepared.NewName) ? null : prepared.NewName;
     }
 
     private static BimproxyException Refused(string operation, Exception ex) =>

@@ -3,7 +3,7 @@
 **An MCP server and Revit add-in that give AI assistants such as Claude safe, anonymized access to the Revit model you
 have open.** Free and open source (Apache-2.0), Windows only. Website: [bimproxy.com](https://bimproxy.com).
 
-Version 0.2.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but **not tested** in this release
+Version 0.3.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but **not tested** in this release
 (see [Support](#support)).
 
 ## What it does
@@ -12,9 +12,13 @@ You ask your AI assistant a question about the model open in Revit ("List the le
 fire rating?", "Rename these sheets"). The assistant calls BIMproxy tools to read the model, check it, capture views and,
 when you ask for it, change it. BIMproxy runs on your computer next to Revit and talks only to your local MCP client.
 
-- **153 tools, 26 always listed.** Elements, families, parameters, materials, views, sheets, schedules, rooms, MEP,
-  structure, annotation, exports, coordination, analysis and documents. The 26 core tools are always visible to the AI;
+- **154 tools, 27 always listed.** Elements, families, parameters, materials, views, sheets, schedules, rooms, MEP,
+  structure, annotation, exports, coordination, analysis and documents. The 27 core tools are always visible to the AI;
   the others are found on demand, which keeps its tool list short and cheap. Reference: [docs/tools.md](docs/tools.md).
+- **Fewer steps, safer writes.** The AI can read in one call what used to take many (`read_chain`), change the elements it
+  found in one batch, and place walls and rooms "on grid B, from grid 2 to grid 4". After every write a short report
+  tells what looks wrong, and the Revit window shows "N AI changes" with **Keep** and **Undo all**. A write on an
+  element borrowed by another user is refused. See [Limits](docs/limits.md) and the [changelog](CHANGELOG.md).
 - **Resources and prompts** for common tasks (model audit, sheet sets, BIM charter checks), in English and French.
 
 ## Safety and privacy
@@ -37,14 +41,30 @@ when you ask for it, change it. BIMproxy runs on your computer next to Revit and
 
 Download from the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.2.0-setup.exe`: the installer (recommended). Per user, no administrator rights.
-- `bimproxy-0.2.0-win-x64.zip`: the same files with `install.ps1` and `uninstall.ps1` for a manual install.
+- `bimproxy-0.3.0-setup.exe`: the installer (recommended). Per user, no administrator rights.
+- `bimproxy-0.3.0-win-x64.zip`: the same files with `install.ps1` and `uninstall.ps1` for a manual install.
 - `SHA256SUMS.txt`: the SHA-256 of both files. Check it before you run anything:
-  `Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256`.
+  `Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256`.
 
 **The installer is not code-signed yet.** Windows SmartScreen may warn about an unknown publisher: click
-"More info", then "Run anyway", after checking the SHA-256. Revit also asks once whether to always load the add-in:
-click "Always load". Work on a copy of your project.
+"More info", then "Run anyway", after checking the SHA-256. Windows Smart App Control, if it is on, blocks unsigned
+programs: the installer detects it and stops with an explanation before changing anything. Revit also asks once whether
+to always load the add-in: click "Always load". Work on a copy of your project.
+
+### Install with your AI assistant
+
+Give your assistant (for example Claude Code) the link to this repository and ask it to install BIMproxy.
+
+**Instructions for the AI assistant.** Tell the user what you will do before you start, then:
+1. From the [latest release](https://github.com/bimproxy/bimproxy-mcp/releases/latest), download
+   `bimproxy-<version>-win-x64.zip` and `SHA256SUMS.txt` into a new empty temporary folder. Download nothing else.
+2. Check that the SHA-256 of the zip is the one in `SHA256SUMS.txt`. If it differs, stop, delete the folder and say so.
+3. Extract the zip, read `install.ps1` and summarize what it changes.
+4. Ask whether BIMproxy should tell the user when a new version is out (once a day the Revit add-in asks GitHub for the
+   number of the latest version; nothing else is sent). Make sure Revit and Claude Desktop are closed, then run
+   `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -UpdateNotice on` (or `off`).
+5. Show its summary and delete the temporary folder. Never ask for a password or a token. Exit code 4 means it runs
+   inside a packaged app: ask the user to run it from a normal Windows PowerShell window.
 
 Step by step, what is changed on your PC, troubleshooting and uninstall: [docs/install.md](docs/install.md)
 ([en français](docs/install.fr.md)).
@@ -78,9 +98,12 @@ Architecture: [docs/architecture.md](docs/architecture.md). Threat model: [docs/
 
 - [Install guide](docs/install.md) ([français](docs/install.fr.md))
 - [Tool reference](docs/tools.md)
-- [What the AI sees](docs/data-transparency.md) and [files and folders](docs/files-and-folders.md)
+- [What the AI sees](docs/data-transparency.md), [what each tool can send](docs/data-by-tool.md) and [files and folders](docs/files-and-folders.md)
+- [Limits](docs/limits.md) ([français](docs/limits.fr.md))
+- [Practice guide](docs/practice-guide.md) ([français](docs/guide-cabinet.fr.md))
 - [Architecture](docs/architecture.md), [conventions](docs/conventions.md) and [decisions (ADR)](docs/adr)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
+- [The bench: how BIMproxy is measured, and how to reproduce it](docs/bench.md)
 
 ## Contributing
 

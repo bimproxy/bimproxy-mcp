@@ -15,6 +15,7 @@ using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Graphics;
 using BIMproxy.Core.Materials;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
@@ -45,14 +46,15 @@ internal static class MaterialAppearanceEditor
     /// <param name="request">The request.</param>
     /// <param name="folders">Allowed folders.</param>
     /// <param name="reader">Asset reader (usage counts).</param>
+    /// <param name="egress">Egress filter of the call (recognizes a folder alias in the form the AI received).</param>
     /// <returns>The plan.</returns>
-    public static AppearancePlan Prepare(Document document, ManageMaterialsRequest request, AllowedFolders folders, MaterialAssetReader reader)
+    public static AppearancePlan Prepare(Document document, ManageMaterialsRequest request, AllowedFolders folders, MaterialAssetReader reader, EgressFilter egress)
     {
         Material material = MaterialSupport.Require(document, request.MaterialId, "materialId");
         HexColor? color = request.AppearanceColor is null ? null : HexColor.Parse(request.AppearanceColor, "appearanceColor");
         double? transparency = Fraction(request.AppearanceTransparency, "appearanceTransparency");
         double? glossiness = Fraction(request.Glossiness, "glossiness");
-        string? texture = ResolveTexture(request, folders);
+        string? texture = ResolveTexture(request, folders, egress);
         if (color is null && transparency is null && glossiness is null && texture is null)
         {
             throw new BimproxyException(
@@ -391,7 +393,7 @@ internal static class MaterialAppearanceEditor
         return value / 100.0;
     }
 
-    private static string? ResolveTexture(ManageMaterialsRequest request, AllowedFolders folders)
+    private static string? ResolveTexture(ManageMaterialsRequest request, AllowedFolders folders, EgressFilter egress)
     {
         if (string.IsNullOrWhiteSpace(request.TexturePath) && string.IsNullOrWhiteSpace(request.TextureFolder))
         {
@@ -410,7 +412,7 @@ internal static class MaterialAppearanceEditor
         string full;
         try
         {
-            full = folders.Resolve(request.TextureFolder, request.TexturePath, requireWrite: false);
+            full = folders.Resolve(request.TextureFolder, request.TexturePath, requireWrite: false, egress);
             if (!ImageExtensions.Contains(Path.GetExtension(full).ToLowerInvariant()))
             {
                 throw new BimproxyException(

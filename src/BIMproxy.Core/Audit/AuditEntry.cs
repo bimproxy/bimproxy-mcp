@@ -70,6 +70,20 @@ public sealed record AuditEntry
     /// next to aliases); omitted when null, so entries written before this field existed keep their hash.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ProjectKey { get; init; }
+
+    /// <summary>Identifier of the <c>read_chain</c> call this entry is an inner call of (ADR 0030); omitted when null, so
+    /// entries written before this field existed keep their hash.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChainId { get; init; }
+
+    /// <summary>1-based step of the chain this inner call ran; omitted when null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? ChainStep { get; init; }
+
+    /// <summary>The chain definition (steps and return clause as the AI sent them, never results), on the entry of the first
+    /// inner call of the chain only; omitted when null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChainDefinitionJson { get; init; }
 }
 
 /// <summary>An audit entry as stored: sequence number and hash chain.</summary>

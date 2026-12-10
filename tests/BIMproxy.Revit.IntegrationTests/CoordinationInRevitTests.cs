@@ -83,13 +83,17 @@ public sealed class CoordinationInRevitTests
             (await LinkAsync(client, instance)).GetProperty("loadState").GetString().Should().Be("loaded");
 
             // 3. Coordinates: read, move the survey point and undo it.
-            JsonElement coordinates = (await ReadAsync(client, "get_coordinates", new())).GetProperty("data");
-            coordinates.GetProperty("surveyPoint").GetProperty("position").GetArrayLength().Should().Be(3);
+            JsonElement coordinatesResponse = await ReadAsync(client, "get_coordinates", new());
+            bool open = coordinatesResponse.GetProperty("privacy").GetString() == "open";
+            JsonElement coordinates = coordinatesResponse.GetProperty("data");
             coordinates.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("instance").GetProperty("id").GetInt64()).Should().Contain(instance);
             JsonElement survey = coordinates.GetProperty("surveyPoint");
+            survey.TryGetProperty("position", out JsonElement surveyPosition).Should().Be(open, "the survey point position is withheld below the Open level");
             long surveyId = survey.GetProperty("element").GetProperty("id").GetInt64();
-            double x = survey.GetProperty("position")[0].GetDouble();
-            double y = survey.GetProperty("position")[1].GetDouble();
+
+            // Below the Open level the position is not readable: the move goes to a fixed point and the undo restores the model.
+            double x = open ? surveyPosition[0].GetDouble() : 0;
+            double y = open ? surveyPosition[1].GetDouble() : 0;
             if (survey.GetProperty("pinned").GetBoolean())
             {
                 JsonElement unpinned = await WriteAsync(client, "modify_elements", new() { ["ids"] = new[] { surveyId }, ["operation"] = "unpin" });
@@ -97,13 +101,26 @@ public sealed class CoordinationInRevitTests
             }
 
             JsonElement moved = await WriteAsync(client, "set_coordinates", new() { ["operation"] = "move_survey_point", ["position"] = new[] { x + 1.5, y + 2.5 } });
-            JsonElement afterMove = moved.GetProperty("data").GetProperty("data").GetProperty("surveyPoint").GetProperty("position");
-            afterMove[0].GetDouble().Should().BeApproximately(x + 1.5, 0.001);
-            afterMove[1].GetDouble().Should().BeApproximately(y + 2.5, 0.001);
+            JsonElement movedPoint = moved.GetProperty("data").GetProperty("data").GetProperty("surveyPoint");
+            if (open)
+            {
+                JsonElement afterMove = movedPoint.GetProperty("position");
+                afterMove[0].GetDouble().Should().BeApproximately(x + 1.5, 0.001);
+                afterMove[1].GetDouble().Should().BeApproximately(y + 2.5, 0.001);
+            }
+            else
+            {
+                movedPoint.TryGetProperty("position", out _).Should().BeFalse();
+                movedPoint.TryGetProperty("eastWest", out _).Should().BeFalse();
+            }
+
             await UndoAsync(client, moved);
-            JsonElement restored = (await ReadAsync(client, "get_coordinates", new())).GetProperty("data").GetProperty("surveyPoint").GetProperty("position");
-            restored[0].GetDouble().Should().BeApproximately(x, 0.001);
-            restored[1].GetDouble().Should().BeApproximately(y, 0.001);
+            if (open)
+            {
+                JsonElement restored = (await ReadAsync(client, "get_coordinates", new())).GetProperty("data").GetProperty("surveyPoint").GetProperty("position");
+                restored[0].GetDouble().Should().BeApproximately(x, 0.001);
+                restored[1].GetDouble().Should().BeApproximately(y, 0.001);
+            }
 
             // 4. Reload: a transaction-less operation that clears Revit's undo list, still listed as loaded.
             JsonElement reloaded = await WriteAsync(client, "manage_links", new() { ["operation"] = "reload", ["linkTypeId"] = linkType });

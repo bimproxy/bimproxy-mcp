@@ -265,7 +265,7 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
         errors.Sort(static (a, b) => a.Row.CompareTo(b.Row));
         List<ParameterTableRowError> listedErrors = errors
             .Take(ApplyParameterTableTool.MaxListedErrors)
-            .Select(e => new ParameterTableRowError(e.Row, e.UniqueId, e.Parameter, e.Code, _text.Create(EgressFilter.MaskLocalPaths(e.Message), DataClass.FreeText)))
+            .Select(e => new ParameterTableRowError(e.Row, e.UniqueId, e.Parameter is null ? null : _text.Create(e.Parameter, DataClass.Technical), e.Code, _text.Create(EgressFilter.MaskLocalPaths(e.Message), DataClass.FreeText)))
             .ToList();
 
         return new ApplyParameterTableResult(

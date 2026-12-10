@@ -34,10 +34,12 @@ public enum DeletedElementKinds
 /// <param name="DeletedKinds">Sensitive element kinds among the elements to delete.</param>
 /// <param name="Summary">One-line technical summary of the change (written by BIMproxy, never contains model text).</param>
 /// <param name="AlwaysConfirm">True for operations that always require confirmation regardless of counts.</param>
+/// <param name="OffCharterTypeName">Name of a type the write would create that the practice charter does not allow (ADR 0034); null otherwise.</param>
 public sealed record WritePlan(
     int CreateCount,
     int ModifyCount,
     int DeleteCount,
     DeletedElementKinds DeletedKinds,
     string Summary,
-    bool AlwaysConfirm = false);
+    bool AlwaysConfirm = false,
+    string? OffCharterTypeName = null);

@@ -401,6 +401,7 @@ public sealed class BimproxySettingsStore
     private readonly object _gate = new();
     private readonly string _path;
     private BimproxySettings _current;
+    private PrivacyLevel _requestedLevel;
 
     /// <summary>Initializes a new instance.</summary>
     /// <param name="initial">Initial settings.</param>
@@ -408,7 +409,38 @@ public sealed class BimproxySettingsStore
     public BimproxySettingsStore(BimproxySettings initial, string? path = null)
     {
         _current = initial ?? throw new ArgumentNullException(nameof(initial));
+        _requestedLevel = initial.PrivacyLevel;
         _path = path ?? BimproxySettings.DefaultPath;
+    }
+
+    /// <summary>Raised when the user chose another privacy level in the panel (it applies at the next Revit start, ADR 0016).</summary>
+    public event EventHandler<PrivacyLevelChange>? PrivacyLevelChanged;
+
+    /// <summary>
+    /// Gets the privacy level written in the settings file: the one the next Revit start applies. <see cref="Current"/> keeps the level the
+    /// running session was started with, because the egress filters of a session never change level (ADR 0016).
+    /// </summary>
+    public PrivacyLevel RequestedPrivacyLevel
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _requestedLevel;
+            }
+        }
+    }
+
+    // Every save writes the level the user asked for, not the one the session runs with.
+    private bool Persist(BimproxySettings settings)
+    {
+        PrivacyLevel requested;
+        lock (_gate)
+        {
+            requested = _requestedLevel;
+        }
+
+        return (settings.PrivacyLevel == requested ? settings : settings with { PrivacyLevel = requested }).TrySave(_path);
     }
 
     /// <summary>Raised whenever settings change.</summary>
@@ -463,7 +495,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        _ = updated.TrySave(_path);
+        _ = Persist(updated);
         Changed?.Invoke(this, updated);
         return added;
     }
@@ -502,7 +534,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
@@ -534,7 +566,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
@@ -556,7 +588,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
@@ -578,7 +610,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
@@ -621,7 +653,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         ExpertChanged?.Invoke(this, new ExpertSettingsChange(before, clean));
         Changed?.Invoke(this, updated);
         return saved;
@@ -649,12 +681,50 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
 
-    /// <summary>Puts a privacy level back. Used only by the self-protection of <c>execute_csharp</c> when a script changed it; no tool calls it.</summary>
+    /// <summary>
+    /// Chooses the privacy level the next Revit start applies and persists it (<c>open</c> writes <c>openConfirmed</c>, any other level clears it).
+    /// Called only by the BIMproxy panel after the user's choice (and, for Open, the user's confirmation): no tool and no AI can call it (ADR 0016).
+    /// The level of the running session does not change.
+    /// </summary>
+    /// <param name="level">The level to apply at the next start.</param>
+    /// <returns>True when persisted (also when nothing changed); false when the file could not be written (the choice is then not kept).</returns>
+    public bool RequestPrivacyLevel(PrivacyLevel level)
+    {
+        PrivacyLevel before;
+        BimproxySettings snapshot;
+        lock (_gate)
+        {
+            before = _requestedLevel;
+            if (before == level)
+            {
+                return true;
+            }
+
+            _requestedLevel = level;
+            snapshot = _current;
+        }
+
+        if (!Persist(snapshot))
+        {
+            lock (_gate)
+            {
+                _requestedLevel = before;
+            }
+
+            return false;
+        }
+
+        PrivacyLevelChanged?.Invoke(this, new PrivacyLevelChange(before, level, Environment.UserName, DateTimeOffset.UtcNow));
+        Changed?.Invoke(this, snapshot);
+        return true;
+    }
+
+    /// <summary>Puts the level of the session (and the level to apply at the next start) back. Used by the self-protection of <c>execute_csharp</c> and by the Debug dev handler; no tool calls it.</summary>
     /// <param name="level">The level to restore.</param>
     /// <returns>True when persisted successfully (also when nothing changed).</returns>
     public bool RestorePrivacyLevel(PrivacyLevel level)
@@ -662,20 +732,50 @@ public sealed class BimproxySettingsStore
         BimproxySettings updated;
         lock (_gate)
         {
-            if (_current.PrivacyLevel == level)
+            if (_current.PrivacyLevel == level && _requestedLevel == level)
             {
                 return true;
             }
 
             updated = _current with { PrivacyLevel = level };
             _current = updated;
+            _requestedLevel = level;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
+
+    /// <summary>Puts only the level to apply at the next start back (self-protection of <c>execute_csharp</c>; the level of the session is restored by <see cref="RestorePrivacyLevel"/>).</summary>
+    /// <param name="level">The level that was requested before the script.</param>
+    /// <returns>True when persisted successfully (also when nothing changed).</returns>
+    public bool RestoreRequestedPrivacyLevel(PrivacyLevel level)
+    {
+        BimproxySettings snapshot;
+        lock (_gate)
+        {
+            if (_requestedLevel == level)
+            {
+                return true;
+            }
+
+            _requestedLevel = level;
+            snapshot = _current;
+        }
+
+        bool saved = Persist(snapshot);
+        Changed?.Invoke(this, snapshot);
+        return saved;
+    }
 }
+
+/// <summary>A change of the privacy level to apply at the next start, with who made it (the Windows user).</summary>
+/// <param name="From">Level written before.</param>
+/// <param name="To">Level written now.</param>
+/// <param name="WindowsUser">Name of the Windows user who chose it in the panel.</param>
+/// <param name="At">UTC time of the choice.</param>
+public sealed record PrivacyLevelChange(PrivacyLevel From, PrivacyLevel To, string WindowsUser, DateTimeOffset At);
 
 internal sealed record ThresholdsFile(int? MaxDeleteWithoutConfirm, int? MaxModifyWithoutConfirm, int? CumulativeWindowMinutes = null);
 

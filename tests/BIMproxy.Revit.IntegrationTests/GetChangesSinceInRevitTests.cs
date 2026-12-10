@@ -37,7 +37,7 @@ public sealed class GetChangesSinceInRevitTests
         var createdToCleanUp = new List<long>();
         try
         {
-            // Create two fixture levels before taking the baseline token so we never alter the 5 standard test levels.
+            // Create two fixture levels before taking the baseline token so that the 5 standard test levels stay unchanged.
             (long modifyId, string modifyUniqueId) = await CreateLevelAsync(devSession, "BIMproxy Dev ModifyTarget", 20.0, "BIMproxy dev: setup modify target");
             createdToCleanUp.Add(modifyId);
             (long deleteId, _) = await CreateLevelAsync(devSession, "BIMproxy Dev DeleteTarget", 23.0, "BIMproxy dev: setup delete target");

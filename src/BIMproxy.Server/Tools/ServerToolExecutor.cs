@@ -175,7 +175,7 @@ internal sealed class ServerToolExecutor
             var unknown = new List<string>();
             foreach (string name in names.Distinct(StringComparer.Ordinal))
             {
-                if (TryDescribe(name, out DescribeToolResult? one))
+                if (TryDescribe(name, request.OutputSchema, out DescribeToolResult? one))
                 {
                     described.Add(one);
                 }
@@ -195,7 +195,7 @@ internal sealed class ServerToolExecutor
                 ContractsJsonContext.Default.ToolResponseIReadOnlyListDescribeToolResult));
         }
 
-        if (!TryDescribe(request.Tool!, out DescribeToolResult? single))
+        if (!TryDescribe(request.Tool!, request.OutputSchema, out DescribeToolResult? single))
         {
             throw UnknownToolsException([request.Tool!]);
         }
@@ -215,7 +215,7 @@ internal sealed class ServerToolExecutor
             "Call describe_capabilities to see every tool and its toolset.",
             ErrorDetails.Technical(("tool", string.Join(", ", unknown))));
 
-    private bool TryDescribe(string? name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out DescribeToolResult? result)
+    private bool TryDescribe(string? name, bool withOutputSchema, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out DescribeToolResult? result)
     {
         result = null;
         if (string.IsNullOrWhiteSpace(name)
@@ -233,7 +233,8 @@ internal sealed class ServerToolExecutor
             target.Annotations,
             target.Description,
             protocolTool.InputSchema,
-            OptionalToolGateway.CallWith(target) ?? "unavailable");
+            OptionalToolGateway.CallWith(target) ?? "unavailable",
+            withOutputSchema ? _catalog.GetOutputSchema(target) : null);
         return true;
     }
 

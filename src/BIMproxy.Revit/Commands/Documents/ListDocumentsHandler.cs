@@ -117,11 +117,7 @@ public sealed class ListDocumentsHandler : IRevitToolHandler
         }
         catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or invalid value).",
-                "Check the input schema of '" + Descriptor.Name + "' and retry with valid arguments.",
-                ErrorDetails.Technical(("path", ex.Path ?? "$")));
+            throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.ListDocumentsRequest, Descriptor.Name);
         }
     }
 

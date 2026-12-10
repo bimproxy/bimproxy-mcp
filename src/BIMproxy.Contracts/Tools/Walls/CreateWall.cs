@@ -8,6 +8,7 @@ using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Annotation;
+using BIMproxy.Contracts.Tools.Geometry;
 
 namespace BIMproxy.Contracts.Tools.Walls;
 
@@ -48,8 +49,8 @@ public static class WallLocationLines
 public sealed record CreateWallRequest : WriteRequest
 {
     /// <summary>Gets 2 to 200 2D points <c>[x, y]</c> in metres in the project coordinate frame defining an open polyline (or closed loop when <see cref="Closed"/> is true).</summary>
-    [Description("2-200 points [x, y] (m, project frame), one wall per segment, joined; closed: 3+.")]
-    public required IReadOnlyList<IReadOnlyList<double>> Points { get; init; }
+    [Description("2-200 points, one wall per segment, joined; closed: 3+. Point: [x, y] (m, project frame) or " + PointReferenceText.Forms)]
+    public required IReadOnlyList<PlanPointInput> Points { get; init; }
 
     /// <summary>Gets a value indicating whether to close the polyline by adding a final wall segment back to the first point.</summary>
     [Description("Close the loop.")]
@@ -78,14 +79,17 @@ public sealed record CreateWallRequest : WriteRequest
 
     /// <summary>Gets the optional base offset from <see cref="BaseLevelId"/> in metres (default 0).</summary>
     [Description("Base offset (m).")]
+    [DescribeOnly]
     public double? BaseOffset { get; init; }
 
     /// <summary>Gets the optional top offset from <see cref="TopLevelId"/> in metres (valid only when <see cref="TopLevelId"/> is set; default 0).</summary>
     [Description("Top offset (m), with topLevelId.")]
+    [DescribeOnly]
     public double? TopOffset { get; init; }
 
     /// <summary>Gets a value indicating whether the created walls are structural (default false).</summary>
     [Description("Mark structural.")]
+    [DescribeOnly]
     public bool Structural { get; init; }
 
     /// <summary>Gets the wall location line reference (default <c>wall_centerline</c>).</summary>
@@ -97,26 +101,32 @@ public sealed record CreateWallRequest : WriteRequest
         WallLocationLines.FinishFaceInterior,
         WallLocationLines.CoreExterior,
         WallLocationLines.CoreInterior)]
+    [DescribeOnly]
     public string? LocationLine { get; init; }
 
     /// <summary>Gets the optional closed elevation profile of a profile-edited wall.</summary>
     [Description("Profile wall: closed outline, 3-200 [along, up] points (m); 'points' has 2 points, no height.")]
+    [DescribeOnly]
     public IReadOnlyList<PlanPoint>? Profile { get; init; }
 
     /// <summary>Gets the optional spacing between the vertical grid lines of a curtain wall.</summary>
     [Description("Curtain: vertical grid spacing (m).")]
+    [DescribeOnly]
     public double? VerticalGridSpacing { get; init; }
 
     /// <summary>Gets the optional spacing between the horizontal grid lines of a curtain wall.</summary>
     [Description("Curtain: horizontal grid spacing (m).")]
+    [DescribeOnly]
     public double? HorizontalGridSpacing { get; init; }
 
     /// <summary>Gets the optional 64-bit ElementId of the mullion type of a curtain wall.</summary>
     [Description("Curtain: MullionType id (list_types).")]
+    [DescribeOnly]
     public long? MullionTypeId { get; init; }
 
     /// <summary>Gets a value indicating whether to flip the exterior side of a profile wall.</summary>
     [Description("Profile wall: flip.")]
+    [DescribeOnly]
     public bool Flip { get; init; }
 }
 

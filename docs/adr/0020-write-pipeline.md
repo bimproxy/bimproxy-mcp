@@ -28,6 +28,11 @@ Every tool with risk `Write`, `Destructive` or `Script` derives from `RevitWrite
 6. **Apply** in one `TransactionGroup` named `BIMproxy: <tool> #<call id>`. Inside it, the handler's `Apply(call, tx)`
    opens as many `Transaction`s as it needs, each with the failure handler of §5. Before every change the handler
    records the inverse operation (§7) and the before values (§8).
+   **Check** (ADR 0031): right after `Apply` succeeded and the change snapshot was taken, still inside the
+   group (so before the rollback of a dry run or the assimilation), `RevitWriteHandler` computes the report of what the
+   call touched (`WriteResult.check`). It reads only, is bounded by its own time budget, ignores cancellation and never
+   throws (a failure gives `skipped: probe_failed`); it changes nothing else in the call. Steps of `execute_batch` get
+   none: the batch gets one on its own snapshot.
 7. **Dry run** (`dryRun: true`): steps 1 to 6 run, then the group is rolled back. The response is the same as a real
    call, with `dryRun: true` and no undo record. A dry run never asks for confirmation.
 8. **Commit**: `TransactionGroup.Assimilate()`, so the user sees one Ctrl+Z entry. Any exception, cancellation or
@@ -87,7 +92,8 @@ action deleted elements (hint: use Ctrl+Z in Revit).
 `WriteResult<TData>`: `data` (tool specific), `dryRun`, `summary` (one line), `created`, `modified`, `deleted`
 (`ElementRef` lists, `DeletedElement` for deleted), `changes` (before/after of each changed value, capped at 200 with
 a count), `undo` (`available`, or the reason it is not). Same envelope as reads: `modelVersion` after the change,
-`untrustedFields`, `warnings`.
+`untrustedFields`, `warnings`. ADR 0031 adds `check` (verification of what the write touched) and cuts `created`,
+`modified` and `deleted` at 100 entries, with `createdTotal`, `modifiedTotal`, `deletedTotal` when cut.
 
 ### 9. Idempotency
 Key = `idempotencyKey`, or a server hash of tool + arguments when absent (kept for the timeout of the tool plus one minute, see the amendment on the write pipeline). Stored with the
@@ -136,7 +142,7 @@ Decisions taken in `BIMproxy.Server`:
   for the active document just before the write and compares it with the last one this session saw. If it changed, the
   write is refused once (`invalid_arguments`, hint: pass `documentId` or ask the user); the new active document becomes
   the baseline, so the retry proceeds. A replay of an already applied idempotent write is not checked.
-- **Response size.** A read response above `BimproxyLimits.MaxResponseChars` (150 000 characters of text) is replaced by
+- **Response size.** A read response above `BimproxyLimits.MaxResponseChars` (100 000 characters of text; corrected 2026-12-07, ADR 0030 study) is replaced by
   `limit_exceeded` with a hint to use a smaller `limit`, fewer `fields` or pagination. Write responses are never
   replaced: the change would already be applied.
 - **Cursors** are bound to the call (ADR 0022 amendment).

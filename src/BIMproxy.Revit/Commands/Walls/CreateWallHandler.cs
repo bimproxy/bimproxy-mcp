@@ -225,7 +225,7 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
     {
         // Application.ShortCurveTolerance: since Revit 2014.
         double minSegmentMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
-        IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(request.Points, request.Closed, minSegmentMetres);
+        IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(Coordinates(request), request.Closed, minSegmentMetres);
 
         string canonicalLocationLine = WallPathBuilder.ParseLocationLine(request.LocationLine);
         WallLocationLine locationLine = WallSupport.ToRevitLocationLine(canonicalLocationLine);
@@ -314,6 +314,10 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
             curtain,
             null);
     }
+
+    // The points are coordinates here: the write pipeline resolved every reference before Plan (ADR 0033).
+    private static List<IReadOnlyList<double>> Coordinates(CreateWallRequest request) =>
+        request.Points is null ? [] : request.Points.Select(p => (IReadOnlyList<double>)new[] { p.X, p.Y }).ToList();
 
     private static ValidatedCreatePlan ValidateProfile(
         CreateWallRequest request,

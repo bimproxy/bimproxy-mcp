@@ -184,8 +184,9 @@ internal static class DocumentFileSupport
 /// <typeparam name="TRequest">Arguments type.</typeparam>
 internal sealed class SessionCall<TRequest>
 {
-    public SessionCall(UIApplication app, TRequest request, List<ToolWarning> warnings, string callId, CancellationToken cancellationToken)
+    public SessionCall(UIApplication app, TRequest request, List<ToolWarning> warnings, string callId, EgressFilter egress, CancellationToken cancellationToken)
     {
+        Egress = egress;
         Application = app;
         Request = request;
         Warnings = warnings;
@@ -194,6 +195,9 @@ internal sealed class SessionCall<TRequest>
     }
 
     public UIApplication Application { get; }
+
+    /// <summary>Gets the exit point of the project that was active when the call started.</summary>
+    public EgressFilter Egress { get; }
 
     public TRequest Request { get; }
 
@@ -257,8 +261,17 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
             _services.StateGuard.EnsureReady(_services.Documents.Resolve(app, null), Descriptor, ignoreReadOnly: true);
         }
 
+        // The alias table the AI saw before this call: a folder alias it sends back is recognized in that form.
+        string? priorProjectKey = null;
+        if (app.ActiveUIDocument?.Document is not null)
+        {
+            ResolvedDocument prior = _services.Documents.Resolve(app, null);
+            _services.Harvester.EnsureHarvested(prior);
+            priorProjectKey = SensitiveValueHarvester.ProjectKeyOf(prior.Document);
+        }
+
         var warnings = new List<ToolWarning>();
-        var call = new SessionCall<TRequest>(app, request, warnings, callId, cancellationToken);
+        var call = new SessionCall<TRequest>(app, request, warnings, callId, _services.Egress.ForProject(priorProjectKey), cancellationToken);
         TData data = Execute(call);
 
         // The envelope and the alias table are those of the active document once the call is over.
@@ -298,11 +311,7 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
         }
         catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or invalid value).",
-                "Check the input schema of '" + Descriptor.Name + "' and retry with valid arguments.",
-                ErrorDetails.Technical(("path", ex.Path ?? "$")));
+            throw ArgumentErrors.Describe(ex, arguments, RequestTypeInfo, Descriptor.Name);
         }
     }
 }

@@ -272,7 +272,7 @@ public sealed class ParameterDataJsonConverter : JsonConverter<ParameterData>
 /// <param name="StorageType">Revit storage type: <c>string</c>, <c>integer</c>, <c>double</c>, <c>elementId</c>, or <c>none</c>.</param>
 /// <param name="Value">Typed parameter value (string as <see cref="DataClass.FreeText"/>, integer, double in explicit unit, or <see cref="ElementRef"/>); null when unset.</param>
 /// <param name="Unit">ForgeTypeId unit identifier for numeric values (e.g. <c>autodesk.unit.unit:meters-1.0.1</c>); null when unitless or non-double.</param>
-/// <param name="DisplayValue">Formatted Revit display string (<c>AsValueString</c>, <see cref="DataClass.Technical"/>) for non-string values; null when unavailable or for string parameters.</param>
+/// <param name="DisplayValue">Formatted Revit display string (<c>AsValueString</c>); null when unavailable. It takes the data class of the value: <see cref="DataClass.FreeText"/> when it can carry text typed by the user (a text parameter; the name of a room, area or space an element-id parameter points to), <see cref="DataClass.Technical"/> for numbers, units and the name of any other referenced element.</param>
 /// <param name="IsReadOnly">Whether the parameter cannot be modified through the Revit API.</param>
 /// <param name="IsShared">Whether the parameter is a shared parameter.</param>
 /// <param name="IsInstance">True when the parameter belongs to the element instance; false when it belongs to the element type.</param>

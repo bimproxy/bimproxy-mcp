@@ -50,7 +50,7 @@ public sealed class RoomsInRevitTests
             CallToolResult open = await client.CallToolRoutedAsync("run_write_tool", Gateway("create_room", new()
             {
                 ["levelId"] = roofLevelId,
-                ["point"] = new Dictionary<string, object?> { ["x"] = 3.0, ["y"] = 2.5 },
+                ["point"] = new[] { 3.0, 2.5 },
                 ["idempotencyKey"] = NewKey("open"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             open.IsError.Should().BeTrue();
@@ -71,7 +71,7 @@ public sealed class RoomsInRevitTests
             JsonElement room = await CallSuccessAsync(client, "run_write_tool", Gateway("create_room", new()
             {
                 ["levelId"] = roofLevelId,
-                ["point"] = new Dictionary<string, object?> { ["x"] = 3.0, ["y"] = 2.5 },
+                ["point"] = new[] { 3.0, 2.5 },
                 ["name"] = "Roof terrace",
                 ["number"] = "R-901",
                 ["idempotencyKey"] = NewKey("room"),
@@ -87,7 +87,7 @@ public sealed class RoomsInRevitTests
             CallToolResult again = await client.CallToolRoutedAsync("run_write_tool", Gateway("create_room", new()
             {
                 ["levelId"] = roofLevelId,
-                ["point"] = new Dictionary<string, object?> { ["x"] = 2.0, ["y"] = 2.0 },
+                ["point"] = new[] { 2.0, 2.0 },
                 ["idempotencyKey"] = NewKey("again"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             again.IsError.Should().BeTrue();

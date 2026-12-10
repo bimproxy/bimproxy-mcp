@@ -1,0 +1,501 @@
+{
+  "header": {
+    "date": "2026-12-07",
+    "commit": "f7aa76f",
+    "serverVersion": "0.2.0-dev+f7aa76fbeb59ca877716df1c62ed375eaf4dfece",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "smoke",
+    "passes": 1,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Level smoke -Label p01-smoke"
+  },
+  "runs": [
+    {
+      "Task": "01-create-level",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 6,
+      "ToolResultChars": 11105,
+      "Approvals": 0,
+      "Turns": 7,
+      "FirstTurnInputTokens": 9210,
+      "InputTokens": 69375,
+      "OutputTokens": 1180,
+      "CostUsd": 0.1471886,
+      "Seconds": 14,
+      "TimedOut": false,
+      "NewIssues": 1,
+      "NewIssuesByRule": {
+        "views_not_on_sheets": 1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "05-wall-comments",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 5,
+      "ToolResultChars": 6540,
+      "Approvals": 0,
+      "Turns": 6,
+      "FirstTurnInputTokens": 9236,
+      "InputTokens": 81138,
+      "OutputTokens": 1602,
+      "CostUsd": 0.15404980000000004,
+      "Seconds": 17,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "09-wall-rectangle",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 6,
+      "ToolResultChars": 12988,
+      "Approvals": 0,
+      "Turns": 7,
+      "FirstTurnInputTokens": 9258,
+      "InputTokens": 98544,
+      "OutputTokens": 1605,
+      "CostUsd": 0.18575680000000006,
+      "Seconds": 16,
+      "TimedOut": false,
+      "NewIssues": -1,
+      "NewIssuesByRule": {
+        "unused_types": -1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "20-count-doors",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 2,
+      "ToolResultChars": 645,
+      "Approvals": 0,
+      "Turns": 3,
+      "FirstTurnInputTokens": 9232,
+      "InputTokens": 30866,
+      "OutputTokens": 197,
+      "CostUsd": 0.0698214,
+      "Seconds": 5,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "50-large-s1-doors-fire-walls",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 11,
+      "ToolResultChars": 32331,
+      "Approvals": 0,
+      "Turns": 12,
+      "FirstTurnInputTokens": 9294,
+      "InputTokens": 168889,
+      "OutputTokens": 2688,
+      "CostUsd": 0.29795659999999996,
+      "Seconds": 27,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "01-create-level",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 6.0,
+          "Min": 6.0,
+          "Max": 6.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 7.0,
+          "Min": 7.0,
+          "Max": 7.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9210.0,
+          "Min": 9210.0,
+          "Max": 9210.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 69375.0,
+          "Min": 69375.0,
+          "Max": 69375.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 1180.0,
+          "Min": 1180.0,
+          "Max": 1180.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 11105.0,
+          "Min": 11105.0,
+          "Max": 11105.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 14.0,
+          "Min": 14.0,
+          "Max": 14.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.1472,
+          "Min": 0.1471886,
+          "Max": 0.1471886
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        }
+      }
+    },
+    {
+      "Task": "05-wall-comments",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 5.0,
+          "Min": 5.0,
+          "Max": 5.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 6.0,
+          "Min": 6.0,
+          "Max": 6.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9236.0,
+          "Min": 9236.0,
+          "Max": 9236.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 81138.0,
+          "Min": 81138.0,
+          "Max": 81138.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 1602.0,
+          "Min": 1602.0,
+          "Max": 1602.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 6540.0,
+          "Min": 6540.0,
+          "Max": 6540.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 17.0,
+          "Min": 17.0,
+          "Max": 17.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.154,
+          "Min": 0.15404980000000004,
+          "Max": 0.15404980000000004
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        }
+      }
+    },
+    {
+      "Task": "09-wall-rectangle",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 6.0,
+          "Min": 6.0,
+          "Max": 6.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 7.0,
+          "Min": 7.0,
+          "Max": 7.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9258.0,
+          "Min": 9258.0,
+          "Max": 9258.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 98544.0,
+          "Min": 98544.0,
+          "Max": 98544.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 1605.0,
+          "Min": 1605.0,
+          "Max": 1605.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 12988.0,
+          "Min": 12988.0,
+          "Max": 12988.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 16.0,
+          "Min": 16.0,
+          "Max": 16.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.1858,
+          "Min": 0.18575680000000006,
+          "Max": 0.18575680000000006
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": -1.0,
+          "Min": -1.0,
+          "Max": -1.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        }
+      }
+    },
+    {
+      "Task": "20-count-doors",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 2.0,
+          "Min": 2.0,
+          "Max": 2.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 3.0,
+          "Min": 3.0,
+          "Max": 3.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9232.0,
+          "Min": 9232.0,
+          "Max": 9232.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 30866.0,
+          "Min": 30866.0,
+          "Max": 30866.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 197.0,
+          "Min": 197.0,
+          "Max": 197.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 645.0,
+          "Min": 645.0,
+          "Max": 645.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 5.0,
+          "Min": 5.0,
+          "Max": 5.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.0698,
+          "Min": 0.0698214,
+          "Max": 0.0698214
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        }
+      }
+    },
+    {
+      "Task": "50-large-s1-doors-fire-walls",
+      "Runs": 1,
+      "Passed": 1,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 1,
+          "Mean": 11.0,
+          "Min": 11.0,
+          "Max": 11.0
+        },
+        "Turns": {
+          "Count": 1,
+          "Mean": 12.0,
+          "Min": 12.0,
+          "Max": 12.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 1,
+          "Mean": 9294.0,
+          "Min": 9294.0,
+          "Max": 9294.0
+        },
+        "InputTokens": {
+          "Count": 1,
+          "Mean": 168889.0,
+          "Min": 168889.0,
+          "Max": 168889.0
+        },
+        "OutputTokens": {
+          "Count": 1,
+          "Mean": 2688.0,
+          "Min": 2688.0,
+          "Max": 2688.0
+        },
+        "ToolResultChars": {
+          "Count": 1,
+          "Mean": 32331.0,
+          "Min": 32331.0,
+          "Max": 32331.0
+        },
+        "Seconds": {
+          "Count": 1,
+          "Mean": 27.0,
+          "Min": 27.0,
+          "Max": 27.0
+        },
+        "CostUsd": {
+          "Count": 1,
+          "Mean": 0.298,
+          "Min": 0.29795659999999996,
+          "Max": 0.29795659999999996
+        },
+        "NewIssues": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 1,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 5,
+    "Passed": 5,
+    "CostUsd": 0.8548,
+    "InputTokens": 448812.0,
+    "OutputTokens": 7272.0,
+    "ToolCalls": 30.0,
+    "ToolResultChars": 63609.0
+  }
+}

@@ -47,6 +47,7 @@ using BIMproxy.Revit.Tools;
 using BIMproxy.Revit.UI;
 using BIMproxy.Revit.UI.Diagnostics;
 using BIMproxy.Revit.UI.Overlay;
+using BIMproxy.Revit.Verification;
 using BIMproxy.Transport.Rpc;
 using ModelText = BIMproxy.Contracts.Model.ModelText;
 
@@ -84,7 +85,15 @@ internal sealed class DevRequestHandler : IDevRequestHandler
     public const string RevealMethod = IpcProtocol.DevMethodPrefix + "reveal";
     public const string FilesMethod = IpcProtocol.DevMethodPrefix + "files";
     public const string CloseDocumentMethod = IpcProtocol.DevMethodPrefix + "closeDocument";
+    public const string CanaryInventoryMethod = IpcProtocol.DevMethodPrefix + "canaryInventory";
+    public const string PendingMethod = IpcProtocol.DevMethodPrefix + "pending";
     public const string ResetWriteWindowMethod = IpcProtocol.DevMethodPrefix + "resetWriteWindow";
+
+    /// <summary>Worksharing fixture: <c>info</c>, <c>enableCentral</c>, <c>createLocal</c>, <c>openLocal</c>, <c>checkout</c>, <c>synchronize</c>.</summary>
+    public const string WorksharingMethod = IpcProtocol.DevMethodPrefix + "worksharing";
+
+    /// <summary>Verification probes (ADR 0031): <c>probe</c> and <c>observeGroup</c>, see <see cref="VerificationDevHook"/>.</summary>
+    public const string VerificationMethod = IpcProtocol.DevMethodPrefix + "verification";
 
     /// <summary>Deterministic GUID of the shared text instance parameter bound to walls in generated test models.</summary>
     public static readonly Guid TestSharedParameterGuid = new("b1a2c3d4-1010-4a5b-8c9d-0e1f2a3b4c5d");
@@ -131,6 +140,8 @@ internal sealed class DevRequestHandler : IDevRequestHandler
     private readonly WriteSafetyState _safety;
     private readonly OverlayController _overlay;
     private readonly DialogAnswerService _dialogs;
+    private readonly ModelTextFactory _text;
+    private readonly IEgressFilterFactory _egressFactory;
 
     public DevRequestHandler(
         IRevitExecutor queue,
@@ -145,8 +156,14 @@ internal sealed class DevRequestHandler : IDevRequestHandler
         ActiveProjectTracker activeProject,
         WriteSafetyState safety,
         OverlayController overlay,
-        DialogAnswerService dialogs)
+        DialogAnswerService dialogs,
+        ModelTextFactory text,
+        BIMproxy.Core.Writes.PendingChanges pending,
+        IEgressFilterFactory egressFactory)
     {
+        _egressFactory = egressFactory;
+        _pending = pending;
+        _text = text;
         _dialogs = dialogs;
         _overlay = overlay;
         _safety = safety;
@@ -161,6 +178,8 @@ internal sealed class DevRequestHandler : IDevRequestHandler
         _journal = journal;
         _activeProject = activeProject;
     }
+
+    private readonly BIMproxy.Core.Writes.PendingChanges _pending;
 
     public async Task<JsonElement> HandleAsync(string method, JsonElement? parameters, CancellationToken cancellationToken)
     {
@@ -244,9 +263,10 @@ internal sealed class DevRequestHandler : IDevRequestHandler
                     _uiDispatcher,
                     request.Theme ?? "light",
                     request.View ?? "compact",
-                    outputDirectory);
+                    outputDirectory,
+                    request.Language);
                 var result = new CapturePanelResult(images
-                    .Select(i => new CapturedPanelFile(i.View, i.Theme, i.Scale, i.Path, i.PixelWidth, i.PixelHeight))
+                    .Select(i => new CapturedPanelFile(i.View, i.Theme, i.Language, i.Scale, i.Path, i.PixelWidth, i.PixelHeight))
                     .ToList());
                 return JsonSerializer.SerializeToElement(result, DevJsonContext.Default.CapturePanelResult);
             }
@@ -364,11 +384,48 @@ internal sealed class DevRequestHandler : IDevRequestHandler
             return JsonSerializer.SerializeToElement(HandleFiles(request), DevJsonContext.Default.DevFilesResult);
         }
 
+        if (string.Equals(method, CanaryInventoryMethod, StringComparison.Ordinal))
+        {
+            CanaryInventoryParams request = value.Deserialize(DevJsonContext.Default.CanaryInventoryParams)
+                ?? throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "Missing parameters.");
+            CanaryInventoryResult result = await _queue.InvokeAsync((app, _) => HandleCanaryInventory(app, request), cancellationToken).ConfigureAwait(false);
+            return JsonSerializer.SerializeToElement(result, DevJsonContext.Default.CanaryInventoryResult);
+        }
         if (string.Equals(method, CloseDocumentMethod, StringComparison.Ordinal))
         {
             DevCloseDocumentParams request = value.Deserialize(DevJsonContext.Default.DevCloseDocumentParams) ?? new DevCloseDocumentParams();
             DevCloseDocumentResult result = await _queue.InvokeAsync((app, _) => HandleCloseDocument(app, request), cancellationToken).ConfigureAwait(false);
             return JsonSerializer.SerializeToElement(result, DevJsonContext.Default.DevCloseDocumentResult);
+        }
+
+        if (string.Equals(method, WorksharingMethod, StringComparison.Ordinal))
+        {
+            DevWorksharingParams request = value.Deserialize(DevJsonContext.Default.DevWorksharingParams) ?? new DevWorksharingParams();
+            DevWorksharingResult result = await _queue.InvokeAsync((app, _) => HandleWorksharing(app, request), cancellationToken).ConfigureAwait(false);
+            return JsonSerializer.SerializeToElement(result, DevJsonContext.Default.DevWorksharingResult);
+        }
+
+        if (string.Equals(method, PendingMethod, StringComparison.Ordinal))
+        {
+            // Integration tests only: reads the pending set of a document ("state", the default) or keeps it ("keep").
+            DevPendingParams request = value.Deserialize(DevJsonContext.Default.DevPendingParams) ?? new DevPendingParams();
+            string documentId = request.DocumentId ?? throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'documentId' is required.");
+            if (string.Equals(request.Action, "keep", StringComparison.Ordinal))
+            {
+                _pending.Keep(documentId);
+            }
+
+            BIMproxy.Core.Writes.PendingChangesState state = _pending.GetState(documentId);
+            IReadOnlyList<BIMproxy.Core.Writes.PendingEntry> entries = _pending.GetEntries(documentId);
+            return JsonSerializer.SerializeToElement(
+                new DevPendingResult(
+                    state.ActionCount,
+                    state.ElementCount,
+                    state.CanUndoAll,
+                    state.BlockedReason.ToString(),
+                    state.BlockingCallId,
+                    [.. entries.Select(static e => e.CallId)]),
+                DevJsonContext.Default.DevPendingResult);
         }
 
         if (string.Equals(method, ResetWriteWindowMethod, StringComparison.Ordinal))
@@ -378,7 +435,179 @@ internal sealed class DevRequestHandler : IDevRequestHandler
             return JsonSerializer.SerializeToElement(new DevCloseDocumentResult(true), DevJsonContext.Default.DevCloseDocumentResult);
         }
 
+        if (string.Equals(method, VerificationMethod, StringComparison.Ordinal))
+        {
+            return await _queue.InvokeAsync((app, _) => VerificationDevHook.Handle(app, value, _text, _safety.LastWrite.Current), cancellationToken).ConfigureAwait(false);
+        }
+
         throw new JsonRpcException(JsonRpcErrorCodes.MethodNotFound, "Unknown development method.");
+    }
+
+    /// <summary>Folder name every file of the worksharing fixture must sit below (the dev methods never touch other files).</summary>
+    private const string WorksharingFixtureFolder = "bimproxy-worksharing";
+
+    /// <summary>
+    /// The only code that checks out, synchronizes or creates worksharing files: the fixture that gives a
+    /// test model an element borrowed by another user. Product code never does this.
+    /// </summary>
+    private static DevWorksharingResult HandleWorksharing(UIApplication app, DevWorksharingParams request)
+    {
+        Document? document = app.ActiveUIDocument?.Document;
+        switch (request.Action)
+        {
+            case "info":
+                return new DevWorksharingResult(
+                    app.Application.Username,
+                    document?.IsWorkshared ?? false,
+                    WorksharingCheck.StatusReads,
+                    document?.PathName,
+                    null);
+
+            case "enableCentral":
+                {
+                    if (document is null || document.IsWorkshared || string.IsNullOrWhiteSpace(request.Path))
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'enableCentral' needs an open, not yet workshared document and 'path'.");
+                    }
+
+                    RequireFixtureFolder(request.Path!);
+                    document.EnableWorksharing("Shared Levels and Grids", "Workset1");
+                    var options = new SaveAsOptions { OverwriteExistingFile = true };
+                    var worksharing = new WorksharingSaveAsOptions { SaveAsCentral = true };
+                    options.SetWorksharingOptions(worksharing);
+                    document.SaveAs(request.Path!, options);
+                    return new DevWorksharingResult(app.Application.Username, document.IsWorkshared, WorksharingCheck.StatusReads, document.PathName, null);
+                }
+
+            case "createLocal":
+                {
+                    if (string.IsNullOrWhiteSpace(request.CentralPath) || string.IsNullOrWhiteSpace(request.Path))
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'createLocal' needs 'centralPath' and 'path'.");
+                    }
+
+                    RequireFixtureFolder(request.CentralPath!);
+                    RequireFixtureFolder(request.Path!);
+                    ModelPath central = ModelPathUtils.ConvertUserVisiblePathToModelPath(request.CentralPath!);
+                    ModelPath local = ModelPathUtils.ConvertUserVisiblePathToModelPath(request.Path!);
+                    WorksharingUtils.CreateNewLocal(central, local);
+                    return new DevWorksharingResult(app.Application.Username, false, WorksharingCheck.StatusReads, request.Path, null);
+                }
+
+            case "openLocal":
+                {
+                    if (string.IsNullOrWhiteSpace(request.Path))
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'openLocal' needs 'path'.");
+                    }
+
+                    RequireFixtureFolder(request.Path!);
+                    if (!string.IsNullOrWhiteSpace(request.ParkPath) && document is not null)
+                    {
+                        // Revit refuses to open a local copy while its central model is open (CannotOpenBothCentralAndLocalException), and the
+                        // active document cannot be closed: park on an unrelated fixture file, close the previous document, then open the local.
+                        RequireFixtureFolder(request.ParkPath!);
+                        Document previous = document;
+                        _ = app.OpenAndActivateDocument(request.ParkPath!);
+                        previous.Close(false);
+                    }
+
+                    var options = new OpenOptions { DetachFromCentralOption = DetachFromCentralOption.DoNotDetach };
+                    UIDocument opened = app.OpenAndActivateDocument(ModelPathUtils.ConvertUserVisiblePathToModelPath(request.Path!), options, false);
+                    return new DevWorksharingResult(app.Application.Username, opened.Document.IsWorkshared, WorksharingCheck.StatusReads, opened.Document.PathName, null);
+                }
+
+            case "checkout":
+                {
+                    if (document is null || !document.IsWorkshared || request.Ids is not { Length: > 0 } ids)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'checkout' needs a workshared active document and 'ids'.");
+                    }
+
+                    RequireFixtureFolder(document.PathName);
+                    ICollection<ElementId> got = WorksharingUtils.CheckoutElements(document, ids.Select(static id => new ElementId(id)).ToList());
+                    return new DevWorksharingResult(
+                        app.Application.Username,
+                        true,
+                        WorksharingCheck.StatusReads,
+                        document.PathName,
+                        got.Select(static id => RevitElements.ToInt64(id)).ToArray());
+                }
+
+            case "borrowed":
+                {
+                    // The ids (among 'ids') this session currently has checked out: used to prove that a refused or dry-run write leaves nothing borrowed.
+                    if (document is null || !document.IsWorkshared || request.Ids is not { Length: > 0 } ids)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'borrowed' needs a workshared active document and 'ids'.");
+                    }
+
+                    long[] mine = [.. ids.Where(id => WorksharingUtils.GetCheckoutStatus(document, new ElementId(id)) == CheckoutStatus.OwnedByCurrentUser)];
+                    return new DevWorksharingResult(app.Application.Username, true, WorksharingCheck.StatusReads, document.PathName, mine);
+                }
+
+            case "synchronize":
+                {
+                    if (document is null || !document.IsWorkshared)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'synchronize' needs a workshared active document.");
+                    }
+
+                    RequireFixtureFolder(document.PathName);
+
+                    // Without relinquishing anything: the elements stay borrowed by the current user.
+                    var sync = new SynchronizeWithCentralOptions { SaveLocalBefore = false, SaveLocalAfter = true, Comment = "BIMproxy fixture" };
+                    sync.SetRelinquishOptions(new RelinquishOptions(false));
+                    document.SynchronizeWithCentral(new TransactWithCentralOptions(), sync);
+                    return new DevWorksharingResult(app.Application.Username, true, WorksharingCheck.StatusReads, document.PathName, null);
+                }
+
+            case "checkOff":
+            case "checkOn":
+                WorksharingCheck.Disabled = request.Action == "checkOff";
+                return new DevWorksharingResult(app.Application.Username, document?.IsWorkshared ?? false, WorksharingCheck.StatusReads, document?.PathName, null);
+
+            case "save":
+                {
+                    // Saves the active fixture document, so that stop-revit.ps1 finds no modified document.
+                    if (document is null)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'save' needs an active document.");
+                    }
+
+                    RequireFixtureFolder(document.PathName);
+                    document.Save();
+                    return new DevWorksharingResult(app.Application.Username, document.IsWorkshared, WorksharingCheck.StatusReads, document.PathName, null);
+                }
+
+            case "release":
+                {
+                    // Synchronizes and relinquishes everything, so closing the document never raises the "editable elements" dialog.
+                    if (document is null || !document.IsWorkshared)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'release' needs a workshared active document.");
+                    }
+
+                    RequireFixtureFolder(document.PathName);
+                    var release = new SynchronizeWithCentralOptions { SaveLocalBefore = false, SaveLocalAfter = true, Comment = "BIMproxy fixture release" };
+                    release.SetRelinquishOptions(new RelinquishOptions(true));
+                    document.SynchronizeWithCentral(new TransactWithCentralOptions(), release);
+                    return new DevWorksharingResult(app.Application.Username, true, WorksharingCheck.StatusReads, document.PathName, null);
+                }
+
+            default:
+                throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "Unknown action; expected 'info', 'enableCentral', 'createLocal', 'openLocal', 'checkout' or 'synchronize'.");
+        }
+    }
+
+    private static void RequireFixtureFolder(string? path)
+    {
+        string full = string.IsNullOrWhiteSpace(path) ? string.Empty : Path.GetFullPath(path);
+        string marker = Path.DirectorySeparatorChar + WorksharingFixtureFolder + Path.DirectorySeparatorChar;
+        if (!full.Contains(marker, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "The worksharing fixture only touches files in a folder named '" + WorksharingFixtureFolder + "'.");
+        }
     }
 
     /// <summary>
@@ -439,6 +668,164 @@ internal sealed class DevRequestHandler : IDevRequestHandler
         _ = app.OpenAndActivateDocument(fullActivate);
         return new DevCloseDocumentResult(target.Close(false));
     }
+
+    /// <summary>
+    /// Leak inventory: opens a copy below an allowed folder, plants a canary in every text of it (never
+    /// saved), and closes it without saving. Refuses any file that is not below an allowed folder.
+    /// </summary>
+    private CanaryInventoryResult HandleCanaryInventory(UIApplication app, CanaryInventoryParams request)
+    {
+        if (string.Equals(request.Action, "level", StringComparison.Ordinal))
+        {
+            PrivacyLevel wanted = request.Level?.ToUpperInvariant() switch
+            {
+                "OPEN" => PrivacyLevel.Open,
+                "PROTECTED" => PrivacyLevel.Protected,
+                "STRICT" => PrivacyLevel.Strict,
+                _ => throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'level' needs open, protected or strict."),
+            };
+            string previous = _settingsStore.Current.PrivacyLevel.ToString().ToLowerInvariant();
+            _ = _settingsStore.RestorePrivacyLevel(wanted);
+
+            // The egress filter factory keeps the level it was built with: the leak inventory (tests only) sets it too, so that
+            // one Revit session can run the three levels. Every response carries the level that was applied, and the test checks it.
+            if (_egressFactory is EgressFilterFactory)
+            {
+                System.Reflection.FieldInfo? field = typeof(EgressFilterFactory).GetField("<Level>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (field is null)
+                {
+                    throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "The egress filter factory has no level field to set.");
+                }
+
+                field.SetValue(_egressFactory, wanted);
+            }
+            return new CanaryInventoryResult(null, [], 0, 0, new Dictionary<string, int>(), false, previous);
+        }
+        if (string.IsNullOrWhiteSpace(request.Path))
+        {
+            throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'canaryInventory' requires 'path'.");
+        }
+
+        var folders = new AllowedFolders(_settingsStore.Current.EffectiveFiles);
+        if (folders.ToRelative(request.Path!) is null)
+        {
+            throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "canaryInventory refuses a file outside the allowed folders.");
+        }
+
+        string fullPath = Path.GetFullPath(request.Path!);
+        Document? target = null;
+        foreach (Document candidate in app.Application.Documents)
+        {
+            if (!string.IsNullOrEmpty(candidate.PathName) && string.Equals(Path.GetFullPath(candidate.PathName), fullPath, StringComparison.OrdinalIgnoreCase))
+            {
+                target = candidate;
+                break;
+            }
+        }
+
+        switch (request.Action)
+        {
+            case "open":
+                {
+                    target ??= app.OpenAndActivateDocument(fullPath).Document;
+                    return new CanaryInventoryResult(DocumentResolver.GetId(target), [], 0, 0, new Dictionary<string, int>());
+                }
+
+            case "plant":
+                {
+                    if (target is null || target.IsFamilyDocument)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'plant' needs the copy to be open as a project (use 'open').");
+                    }
+
+                    // Renaming a level asks "rename the corresponding views?": the inventory answers No, as it plants names on purpose (this dev code only; no BIMproxy tool does this).
+                    static void AnswerNo(object? sender, Autodesk.Revit.UI.Events.DialogBoxShowingEventArgs args)
+                    {
+                        if (args is Autodesk.Revit.UI.Events.TaskDialogShowingEventArgs task)
+                        {
+                            task.OverrideResult((int)TaskDialogResult.No);
+                        }
+                    }
+
+                    app.DialogBoxShowing += AnswerNo;
+                    try
+                    {
+                        return CanaryInventory.Plant(target, request.MaxPerCategory, DocumentResolver.GetId(target));
+                    }
+                    finally
+                    {
+                        app.DialogBoxShowing -= AnswerNo;
+                    }
+                }
+
+            case "activeView":
+                {
+                    if (target is null)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'activeView' needs the copy to be open.");
+                    }
+
+                    return ActiveViewResult(target, target.ActiveView);
+                }
+
+            case "activateView":
+                {
+                    if (target is null || target.IsFamilyDocument)
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'activateView' needs the copy to be open as a project.");
+                    }
+
+                    // The copy is made active first: a UIDocument can only change the view of the document that has the window.
+                    UIDocument uiDocument = app.OpenAndActivateDocument(fullPath);
+                    foreach (long id in request.ViewIds ?? [])
+                    {
+                        if (target.GetElement(new ElementId(id)) is not View { IsTemplate: false } view || view is ViewSchedule)
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            // UIDocument.ActiveView setter: since Revit 2011 (same call as show_elements).
+                            uiDocument.ActiveView = view;
+                        }
+                        catch (Autodesk.Revit.Exceptions.ApplicationException)
+                        {
+                            continue;
+                        }
+
+                        if (target.ActiveView is { } active && active.Id == view.Id)
+                        {
+                            return ActiveViewResult(target, active);
+                        }
+                    }
+
+                    throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'activateView' found no planted view it could activate.");
+                }
+
+            case "close":
+                {
+                    if (string.IsNullOrWhiteSpace(request.ActivatePath))
+                    {
+                        throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "'close' requires 'activatePath'.");
+                    }
+
+                    if (target is null)
+                    {
+                        return new CanaryInventoryResult(null, [], 0, 0, new Dictionary<string, int>());
+                    }
+
+                    // Closing without saving is the point: the planted copy is never kept.
+                    _ = app.OpenAndActivateDocument(Path.GetFullPath(request.ActivatePath!));
+                    return new CanaryInventoryResult(null, [], 0, 0, new Dictionary<string, int>(), target.Close(false));
+                }
+
+            default:
+                throw new JsonRpcException(JsonRpcErrorCodes.InvalidParams, "Unknown canaryInventory action.");
+        }
+    }
+    private static CanaryInventoryResult ActiveViewResult(Document document, View? view) =>
+        new(DocumentResolver.GetId(document), [], 0, 0, new Dictionary<string, int>(), false, null, view is null ? null : RevitElements.ToInt64(view.Id), view?.Name);
 
     /// <summary>Sets the allowed folders (tests only; the caller restores the previous ones) or reports them.</summary>
     private DevFilesResult HandleFiles(DevFilesParams request)
@@ -596,7 +983,7 @@ internal sealed class DevRequestHandler : IDevRequestHandler
         for (int i = 0; i < recent.Count; i++)
         {
             AuditEntry e = recent[i].Entry;
-            entries.Add(new DevJournalEntrySummary(e.Tool, e.Approval, e.ErrorCode, e.ArgumentsJson, e.CallId, e.AffectedElements.Count));
+            entries.Add(new DevJournalEntrySummary(e.Tool, e.Approval, e.ErrorCode, e.ArgumentsJson, e.CallId, e.AffectedElements.Count, e.ChainId, e.ChainStep, e.ChainDefinitionJson is not null));
         }
 
         return new DevRevealResult(authorized, isPending, projectKey, entries);
@@ -726,6 +1113,8 @@ internal sealed class DevRequestHandler : IDevRequestHandler
         EnsureWorkingCopy(document);
         ProjectInfo info = document.ProjectInformation;
 
+        // The values before the change, so that a test can put them back (it leaves the shared test model as it found it).
+        var previous = new SetProjectInfoParams(info.ClientName, info.Name, info.Address, info.Author);
         using var transaction = new Transaction(document, "BIMproxy dev: set project information");
         transaction.Start();
         if (request.ClientName is not null)
@@ -749,7 +1138,7 @@ internal sealed class DevRequestHandler : IDevRequestHandler
         }
 
         transaction.Commit();
-        return new SetProjectInfoResult(SensitiveValueHarvester.ProjectKeyOf(document));
+        return new SetProjectInfoResult(SensitiveValueHarvester.ProjectKeyOf(document), previous);
     }
 
     private static MutateLevelResult MutateLevel(UIApplication app, MutateLevelParams request)
@@ -1680,11 +2069,11 @@ internal sealed record ListTestWallsResult(IReadOnlyList<TestWallInfo> Walls);
 
 internal sealed record SetProjectInfoParams(string? ClientName, string? ProjectName, string? Address, string? Author);
 
-internal sealed record SetProjectInfoResult(string ProjectKey);
+internal sealed record SetProjectInfoResult(string ProjectKey, SetProjectInfoParams Previous);
 
-internal sealed record CapturePanelParams(string? Theme, string? View, string? OutputDirectory);
+internal sealed record CapturePanelParams(string? Theme, string? View, string? OutputDirectory, string? Language = null);
 
-internal sealed record CapturedPanelFile(string View, string Theme, int Scale, string Path, int PixelWidth, int PixelHeight);
+internal sealed record CapturedPanelFile(string View, string Theme, string Language, int Scale, string Path, int PixelWidth, int PixelHeight);
 
 internal sealed record CapturePanelResult(IReadOnlyList<CapturedPanelFile> Images);
 
@@ -1969,8 +2358,14 @@ internal sealed class DevWriteProbeHandler : RevitWriteHandler<DevWriteProbeRequ
 [JsonSerializable(typeof(DevRevealParams))]
 [JsonSerializable(typeof(DevFilesParams))]
 [JsonSerializable(typeof(DevFilesResult))]
+[JsonSerializable(typeof(DevPendingParams))]
+[JsonSerializable(typeof(DevPendingResult))]
 [JsonSerializable(typeof(DevCloseDocumentParams))]
 [JsonSerializable(typeof(DevCloseDocumentResult))]
+[JsonSerializable(typeof(DevWorksharingParams))]
+[JsonSerializable(typeof(DevWorksharingResult))]
+[JsonSerializable(typeof(CanaryInventoryParams))]
+[JsonSerializable(typeof(CanaryInventoryResult))]
 [JsonSerializable(typeof(DevRevealResult))]
 [JsonSerializable(typeof(DevWriteProbeRequest))]
 [JsonSerializable(typeof(ToolResponse<WriteResult<DevWriteProbeData>>))]
@@ -1984,9 +2379,23 @@ internal sealed record DevFilesParams(IReadOnlyList<DevFolder>? Folders = null);
 
 internal sealed record DevFilesResult(IReadOnlyList<DevFolder> Folders);
 
+internal sealed record DevPendingParams(string? DocumentId = null, string? Action = null);
+
+internal sealed record DevPendingResult(
+    int ActionCount,
+    int ElementCount,
+    bool CanUndoAll,
+    string BlockedReason,
+    string? BlockingCallId,
+    IReadOnlyList<string> CallIds);
+
 internal sealed record DevCloseDocumentParams(string? Path = null, string? ActivatePath = null);
 
 internal sealed record DevCloseDocumentResult(bool Closed);
+
+internal sealed record DevWorksharingParams(string? Action = null, string? Path = null, string? CentralPath = null, long[]? Ids = null, string? ParkPath = null);
+
+internal sealed record DevWorksharingResult(string? Username, bool IsWorkshared, long StatusReads, string? Path, long[]? Ids);
 
 internal sealed record DevCircuitBreakerResult(bool IsOpen, string? Tool, string? Reason, int ObservedCount, bool Rearmed);
 
@@ -2044,7 +2453,10 @@ internal sealed record DevJournalEntrySummary(
     string? ErrorCode,
     string ArgumentsJson,
     string CallId = "",
-    int AffectedElementCount = 0);
+    int AffectedElementCount = 0,
+    string? ChainId = null,
+    int? ChainStep = null,
+    bool HasChainDefinition = false);
 
 internal sealed record DevRevealResult(
     bool Authorized,

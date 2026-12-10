@@ -1,0 +1,23 @@
+{
+  "header": {
+    "date": "2026-02-20",
+    "commit": "bbbbbbb",
+    "serverVersion": "0.4.0-dev+bbbbbbb",
+    "aiModel": "model-b",
+    "aiClient": "1.0.0 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "gate",
+    "passes": 3,
+    "toolLoading": "deferred",
+    "mcpServers": "bimproxy (default)",
+    "revit": "2027",
+    "measuredBy": "BIMproxy server 0.4.0-dev+bbbbbbb",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 20-count-doors -Level gate -Label new"
+  },
+  "runs": [
+    { "Task": "20-count-doors", "Pass": 1, "Passed": true, "CostUsd": 0.05, "Leaks": 0 },
+    { "Task": "20-count-doors", "Pass": 2, "Passed": true, "CostUsd": 0.0612, "Leaks": 0 },
+    { "Task": "20-count-doors", "Pass": 3, "Passed": false, "CostUsd": 0.07, "Leaks": 1 }
+  ],
+  "totals": { "Runs": 3, "Passed": 2, "CostUsd": 0.1812 }
+}

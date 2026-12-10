@@ -143,6 +143,7 @@ public sealed record QueryElementsRequest : PagedDocumentRequest
 
     /// <summary>Gets optional Revit class names from the allow-list (OR within the list, AND with other filters).</summary>
     [Description("Revit classes (Wall, Room...).")]
+    [DescribeOnly]
     public IReadOnlyList<string>? Classes { get; init; }
 
     /// <summary>Gets an optional exact family name filter (case-insensitive).</summary>
@@ -163,14 +164,16 @@ public sealed record QueryElementsRequest : PagedDocumentRequest
 
     /// <summary>Gets an optional 3D bounding box filter in project coordinates (metres).</summary>
     [Description("3D box filter in project metres.")]
+    [DescribeOnly]
     public QueryBoundingBox? BoundingBox { get; init; }
 
     /// <summary>Gets optional typed parameter filters (combined with AND).</summary>
-    [Description("AND filters; SI numbers (m, m2, m3, degrees); no value for hasValue/hasNoValue.")]
+    [Description("AND filters; SI (m, m2, m3, deg); no value for hasValue/hasNoValue.")]
     public IReadOnlyList<ParameterFilterSpec>? ParameterFilters { get; init; }
 
     /// <summary>Gets a value indicating whether to include ElementType elements in addition to instances.</summary>
     [Description("Also types; not with viewId.")]
+    [DescribeOnly]
     public bool IncludeTypes { get; init; }
 
     /// <summary>Gets the optional list of fields and/or parameter identifiers to return on each element.</summary>
@@ -288,7 +291,7 @@ public static class QueryElementsTool
             new("data.levels.*.name", DataClass.Technical),
             new("data.items[].parameters[].parameter.name", DataClass.Technical),
             new("data.items[].parameters[].value", DataClass.FreeText),
-            new("data.items[].parameters[].displayValue", DataClass.Technical),
+            new("data.items[].parameters[].displayValue", DataClass.FreeText),
         ],
         typicalResponseSize: "about 180 to 450 bytes per element depending on selected fields");
 }

@@ -41,7 +41,7 @@ public sealed class PipeHostDoSTests
 
         options.WriteTimeout.Should().Be(TimeSpan.FromSeconds(5));
         options.HandshakeTimeout.Should().Be(TimeSpan.FromSeconds(5));
-        options.MaxConnections.Should().Be(4);
+        options.MaxConnections.Should().Be(16);
     }
 
     [Theory]
