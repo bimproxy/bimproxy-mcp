@@ -120,6 +120,8 @@ try {
     # 0b. Smart App Control blocks every program that is not code-signed, and this version is not: the install would
     # succeed and BIMproxy would never start. Say it before changing anything.
     $sac = Get-SmartAppControlState -Override $SmartAppControlState
+    # A signed release (this script carries a valid signature) runs under Smart App Control: nothing to say.
+    if (Test-ScriptSigned -Path $PSCommandPath) { $sac = 'off' }
     if ($sac -eq 'on') {
         Write-Log 'Smart App Control is on in Windows. It blocks programs that are not code-signed, and this version of BIMproxy is not code-signed yet, so it cannot run on this PC. Nothing was changed. Options: wait for a signed version of BIMproxy, or turn Smart App Control off in Windows Security (App and browser control > Smart App Control settings). Turning it off lowers a Windows protection: it is your choice. / Smart App Control est active dans Windows. Il bloque les programmes non signes, et cette version de BIMproxy n''est pas encore signee : elle ne peut pas fonctionner sur ce PC. Rien n''a ete modifie. Options : attendre une version signee de BIMproxy, ou desactiver Smart App Control dans Securite Windows (Controle des applications et du navigateur > Parametres de Smart App Control). Le desactiver abaisse une protection de Windows : c''est votre choix.'
         Exit-Install 6

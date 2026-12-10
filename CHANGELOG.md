@@ -5,6 +5,12 @@ versioning: [SemVer](https://semver.org/). The tool reference is in [docs/tools.
 
 ## [Unreleased]
 
+### Changed
+- Releases are built on GitHub Actions from the public source and prepared for free code signing by SignPath
+  (certificate by SignPath Foundation): the setup, its uninstaller, BIMproxy's programs and the setup scripts. Signing
+  is requested and not yet granted: until SignPath accepts the project, releases stay unsigned, and Windows 11 Smart App
+  Control blocks unsigned programs. Policy: [docs/code-signing.md](docs/code-signing.md).
+
 ## [0.3.0] - 2026-12-10
 
 Revit 2027 is tested in Revit. Revit 2024, 2025 and 2026 are built and installed but not tested in Revit. Measured

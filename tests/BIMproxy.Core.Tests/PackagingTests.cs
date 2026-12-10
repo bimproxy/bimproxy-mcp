@@ -589,6 +589,18 @@ public sealed class PackagingTests : IDisposable
     }
 
     [Fact]
+    public void An_unsigned_or_missing_script_is_never_taken_for_a_signed_release()
+    {
+        string script = Path.Combine(_temp, "unsigned.ps1");
+        File.WriteAllText(script, "Write-Output 'x'");
+
+        (int exit, string output) = RunLib($"Write-Output (Test-ScriptSigned -Path '{script}'); Write-Output (Test-ScriptSigned -Path '{script}.missing'); Write-Output (Test-ScriptSigned -Path '')");
+
+        exit.Should().Be(0, output);
+        output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().Equal("False", "False", "False");
+    }
+
+    [Fact]
     public void Install_asked_for_no_client_at_all_is_not_an_error()
     {
         string package = BuildFakePackage();

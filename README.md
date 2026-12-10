@@ -69,6 +69,13 @@ Give your assistant (for example Claude Code) the link to this repository and as
 Step by step, what is changed on your PC, troubleshooting and uninstall: [docs/install.md](docs/install.md)
 ([en français](docs/install.fr.md)).
 
+### Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). Signing is requested and in progress: no release is signed yet. Once it is
+granted, releases are built on GitHub Actions from this repository and each signing request is approved by a maintainer.
+What is signed, team roles and privacy: [docs/code-signing.md](docs/code-signing.md).
+
 ## Quick start
 
 1. Install BIMproxy, restart Claude Desktop (or use Claude Code), start Revit and open a model.
@@ -103,6 +110,7 @@ Architecture: [docs/architecture.md](docs/architecture.md). Threat model: [docs/
 - [Practice guide](docs/practice-guide.md) ([français](docs/guide-cabinet.fr.md))
 - [Architecture](docs/architecture.md), [conventions](docs/conventions.md) and [decisions (ADR)](docs/adr)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
+- [Code signing policy](docs/code-signing.md)
 - [The bench: how BIMproxy is measured, and how to reproduce it](docs/bench.md)
 
 ## Contributing

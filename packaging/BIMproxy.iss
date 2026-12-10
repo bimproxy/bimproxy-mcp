@@ -1,7 +1,7 @@
 ﻿; Copyright 2026 The BIMproxy Authors
 ; SPDX-License-Identifier: Apache-2.0
 
-; BIMproxy setup (Inno Setup 6.7 or later). Unsigned, per user, no administrator rights. Three screens: welcome,
+; BIMproxy setup (Inno Setup 6.7 or later). Per user, no administrator rights. Three screens: welcome,
 ; installing, done. The uninstaller has the same look: one screen (with the choice to delete the history and settings),
 ; then a done screen. This file is UTF-8 with a byte order mark (the French texts have accents): keep it.
 ; Compiled by scripts/package.ps1:  ISCC /DAppVersion=... /DNumericVersion=... /DPayloadDir=... /DPayloadZip=... /DOutputDir=... BIMproxy.iss
@@ -33,6 +33,17 @@
 #endif
 #ifndef OutputDir
   #define OutputDir "."
+#endif
+; Scripts installed by the setup but not carried by the zip (restart-claude.ps1). scripts\package.ps1 copies them to
+; artifacts\setup-files, where the release build signs them with the payload.
+#ifndef SetupFilesDir
+  #define SetupFilesDir "."
+#endif
+; Code signing (release build, .github/workflows/release.yml): the setup .exe is signed after compilation, and the
+; uninstaller is signed in this folder beforehand (Inno Setup embeds a signed uninstaller only this way, without a
+; SignTool). Local builds leave it undefined: the uninstaller is then unsigned.
+#ifdef SignedUninstallerDir
+  #define UseSignedUninstaller
 #endif
 ; Size on disk after the install, in KB, shown by Windows "Installed apps" (scripts\package.ps1 measures the payload).
 #ifndef EstimatedSizeKB
@@ -77,6 +88,10 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17134
 OutputDir={#OutputDir}
+#ifdef UseSignedUninstaller
+SignedUninstaller=yes
+SignedUninstallerDir={#SignedUninstallerDir}
+#endif
 OutputBaseFilename={#OutName}
 Compression=lzma2
 SolidCompression=yes
@@ -227,7 +242,7 @@ Source: "{#PayloadDir}\install-lib.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\LICENSE"; DestName: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\NOTICE"; DestName: "NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "restart-claude.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SetupFilesDir}\restart-claude.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\BIMproxy.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Small brand images of the uninstaller window (it cannot read the compiled-in images).
 Source: "assets\small-light-100.png"; DestDir: "{app}\assets"; Flags: ignoreversion

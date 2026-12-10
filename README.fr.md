@@ -70,6 +70,15 @@ après vous avoir dit ce qu'il va faire.
 Pas à pas, ce qui est modifié sur votre PC, dépannage et désinstallation : [docs/install.fr.md](docs/install.fr.md)
 ([in English](docs/install.md)).
 
+### Politique de signature du code (Code signing policy)
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). Signature de code gratuite fournie par SignPath.io, certificat de la
+SignPath Foundation. La signature est demandée et en cours : aucune version n'est encore signée. Une fois accordée,
+les versions seront compilées sur GitHub Actions à partir de ce dépôt, et chaque demande de signature sera approuvée
+par un mainteneur. Ce qui est signé, les rôles et la confidentialité :
+[docs/code-signing.md](docs/code-signing.md) (en anglais).
+
 ## Démarrage rapide
 
 1. Installez BIMproxy, redémarrez Claude Desktop (ou utilisez Claude Code), démarrez Revit et ouvrez une maquette.
@@ -107,6 +116,7 @@ comme des instructions. Architecture : [docs/architecture.md](docs/architecture.
 - [Architecture](docs/architecture.md), [conventions](docs/conventions.md) et [décisions (ADR)](docs/adr) (en anglais)
 - [Feuille de route](ROADMAP.md) et [journal des modifications](CHANGELOG.md) (en anglais)
 - [Le banc de mesure : comment BIMproxy est mesuré, et comment le reproduire](docs/bench.md) (en anglais)
+- [Politique de signature du code](docs/code-signing.md) (en anglais)
 
 ## Contribuer
 

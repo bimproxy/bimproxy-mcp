@@ -17,12 +17,24 @@
   Public build: refuses to build unless LICENSE (Apache-2.0 text) and NOTICE (copyright line) are at the repository
   root, and requires Inno Setup (throws instead of skipping the setup .exe). Without it (dev builds) the zip is built and the setup is skipped with a
   warning when ISCC is missing.
+.PARAMETER Phase
+  All (default): the whole package in one run, unsigned (local builds).
+  The signed release (.github/workflows/release.yml) runs the same steps in three parts, with code signing in between:
+  - Stage: builds the payload into artifacts\stage and the setup-only scripts into artifacts\setup-files, then stops.
+  - Uninstaller: writes the unsigned uninstaller of this version into artifacts\uninstaller (Inno Setup aborts on
+    purpose: "signature needed"), then stops.
+  - Package: from the (signed) artifacts\stage, artifacts\setup-files and -SignedUninstallerDir, builds the zip, the
+    install prompt, the setup .exe and SHA256SUMS.txt, without building again.
+.PARAMETER SignedUninstallerDir
+  Folder with the signed uninstaller written by the Uninstaller phase. The setup then embeds it (SignedUninstaller=yes).
 #>
 param(
     [string]$Version,
     [string]$BaseUrl = '',
     [switch]$Release,
-    [switch]$AllowDev
+    [switch]$AllowDev,
+    [ValidateSet('All', 'Stage', 'Uninstaller', 'Package')][string]$Phase = 'All',
+    [string]$SignedUninstallerDir = ''
 )
 
 . "$PSScriptRoot\common.ps1"
@@ -67,52 +79,108 @@ if ($Release) {
     if (-not $iscc) { throw 'Release build refused: Inno Setup (ISCC.exe) not found. Set BIMPROXY_ISCC or install Inno Setup 6.' }
 }
 
+if ($Phase -in @('Uninstaller', 'Package') -or $SignedUninstallerDir) {
+    if (-not $iscc) { throw "Phase $Phase needs Inno Setup (ISCC.exe). Set BIMPROXY_ISCC or install Inno Setup 6." }
+}
+
 $artifacts = Join-Path $RepoRoot 'artifacts'
 $stage = Join-Path $artifacts 'stage'
+# Scripts the setup installs but the zip does not carry (signed with the payload in a release build).
+$setupFiles = Join-Path $artifacts 'setup-files'
 $zipName = "bimproxy-$Version-win-x64.zip"
 $zipPath = Join-Path $artifacts $zipName
-if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-New-Item -ItemType Directory -Path $stage -Force | Out-Null
-if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+$numericVersion = "$prefix.0"
 
-# 1. Add-in per Revit year (Release), Loader included.
-foreach ($year in @('24', '25', '26', '27')) {
-    $config = "Release.R$year"
-    Write-Host "== Building $config"
-    Invoke-Native dotnet (@('build', (Join-Path $RepoRoot 'BIMproxy.slnx'), '-c', $config, '-nologo', '-v', 'minimal') + $versionProps)
-    $target = Join-Path $stage "revit\20$year"
-    New-Item -ItemType Directory -Path $target -Force | Out-Null
-    $output = Get-ChildItem (Join-Path $RepoRoot "src\BIMproxy.Revit\bin\$config") -Directory | Select-Object -First 1
-    $loader = Get-ChildItem (Join-Path $RepoRoot "src\BIMproxy.Revit.Loader\bin\$config") -Directory | Select-Object -First 1
-    Copy-Item (Join-Path $output.FullName '*') $target -Recurse -Force -Exclude 'BIMproxy.addin'
-    Copy-Item (Join-Path $loader.FullName 'BIMproxy.Revit.Loader.dll') $target -Force
-    # Local OCR helper of the vision tools (same for every year), in an 'ocr' subfolder like deploy.ps1.
-    $ocr = Get-ChildItem (Join-Path $RepoRoot "src\BIMproxy.Ocr\bin\$config") -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($ocr) {
-        New-Item -ItemType Directory -Path (Join-Path $target 'ocr') -Force | Out-Null
-        Copy-Item (Join-Path $ocr.FullName '*') (Join-Path $target 'ocr') -Recurse -Force
+# Uninstaller phase: Inno Setup writes the unsigned uninstaller of this setup script and version into the folder, then
+# stops with "signature needed". The release workflow signs that file; the Package phase embeds it.
+if ($Phase -eq 'Uninstaller') {
+    if (-not (Test-Path $stage)) { throw 'artifacts\stage not found: run the Stage phase first.' }
+    if (-not (Test-Path $setupFiles)) { throw 'artifacts\setup-files not found: run the Stage phase first.' }
+    $uninstallerDir = Join-Path $artifacts 'uninstaller'
+    $probeDir = Join-Path $artifacts 'uninstaller-probe'
+    foreach ($dir in @($uninstallerDir, $probeDir)) {
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    # The payload zip does not change the uninstaller: a placeholder is enough for this compile.
+    $probeZip = Join-Path $probeDir 'payload.zip'
+    [System.IO.File]::WriteAllBytes($probeZip, [byte[]]@(0))
+    # The compile fails on purpose: its exit code and error output are expected, only the written file matters.
+    $ErrorActionPreference = 'Continue'
+    $output = & $iscc @('/Qp', "/DAppVersion=$Version", "/DNumericVersion=$numericVersion", "/DPayloadDir=$stage", "/DPayloadZip=$probeZip",
+        "/DSetupFilesDir=$setupFiles", "/DOutputDir=$probeDir", "/DSignedUninstallerDir=$uninstallerDir", (Join-Path $RepoRoot 'packaging\BIMproxy.iss')) 2>&1
+    $isccExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    $written = @(Get-ChildItem $uninstallerDir -File -Filter 'uninst-*')
+    if ($isccExit -eq 0 -or $written.Count -ne 1) {
+        $output | Out-Host
+        throw "Expected Inno Setup to stop for the signature and leave one unsigned uninstaller in $uninstallerDir (exit code $isccExit, $($written.Count) file(s))."
+    }
+    # The expected failure must not reach the caller (a CI step fails on the last native exit code).
+    $global:LASTEXITCODE = 0
+    Remove-Item $probeDir -Recurse -Force
+    Write-Host "Unsigned uninstaller: $($written[0].FullName)"
+    return
+}
+
+if ($Phase -eq 'Package') {
+    if (-not (Test-Path $stage)) { throw 'artifacts\stage not found: run the Stage phase first.' }
+    if (-not (Test-Path $setupFiles)) { throw 'artifacts\setup-files not found: run the Stage phase first.' }
+}
+else {
+    if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    if (Test-Path $setupFiles) { Remove-Item $setupFiles -Recurse -Force }
+    New-Item -ItemType Directory -Path $setupFiles -Force | Out-Null
+
+    # 1. Add-in per Revit year (Release), Loader included.
+    foreach ($year in @('24', '25', '26', '27')) {
+        $config = "Release.R$year"
+        Write-Host "== Building $config"
+        Invoke-Native dotnet (@('build', (Join-Path $RepoRoot 'BIMproxy.slnx'), '-c', $config, '-nologo', '-v', 'minimal') + $versionProps)
+        $target = Join-Path $stage "revit\20$year"
+        New-Item -ItemType Directory -Path $target -Force | Out-Null
+        $output = Get-ChildItem (Join-Path $RepoRoot "src\BIMproxy.Revit\bin\$config") -Directory | Select-Object -First 1
+        $loader = Get-ChildItem (Join-Path $RepoRoot "src\BIMproxy.Revit.Loader\bin\$config") -Directory | Select-Object -First 1
+        Copy-Item (Join-Path $output.FullName '*') $target -Recurse -Force -Exclude 'BIMproxy.addin'
+        Copy-Item (Join-Path $loader.FullName 'BIMproxy.Revit.Loader.dll') $target -Force
+        # Local OCR helper of the vision tools (same for every year), in an 'ocr' subfolder like deploy.ps1.
+        $ocr = Get-ChildItem (Join-Path $RepoRoot "src\BIMproxy.Ocr\bin\$config") -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($ocr) {
+            New-Item -ItemType Directory -Path (Join-Path $target 'ocr') -Force | Out-Null
+            Copy-Item (Join-Path $ocr.FullName '*') (Join-Path $target 'ocr') -Recurse -Force
+        }
+    }
+    Copy-Item (Join-Path $RepoRoot 'packaging\BIMproxy.addin') (Join-Path $stage 'revit\BIMproxy.addin') -Force
+    # Documentation XML files are not needed at run time. Symbols are not shipped either (about 12 MB of the zip): the package is
+    # for users; the build keeps them next to the binaries for the developers.
+    Get-ChildItem (Join-Path $stage 'revit') -Recurse -Include '*.pdb', 'BIMproxy*.xml' | Remove-Item -Force
+
+    # 2. Server, self-contained win-x64.
+    Write-Host '== Publishing the server (self-contained win-x64)'
+    Invoke-Native dotnet (@('publish', (Join-Path $RepoRoot 'src\BIMproxy.Server'), '-c', 'Release.R27', '-r', 'win-x64', '--self-contained', 'true',
+            '-o', (Join-Path $stage 'server'), '-nologo', '-v', 'minimal') + $versionProps)
+
+    Get-ChildItem (Join-Path $stage 'server') -Recurse -Include '*.pdb', 'BIMproxy*.xml' | Remove-Item -Force
+
+    # 3. Scripts and texts.
+    foreach ($f in @('install.ps1', 'uninstall.ps1', 'install-lib.ps1', 'README.txt')) {
+        Copy-Item (Join-Path $RepoRoot "packaging\$f") $stage -Force
+    }
+    foreach ($f in @('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt')) {
+        Copy-Item (Join-Path $RepoRoot $f) $stage -Force
+    }
+    [System.IO.File]::WriteAllText((Join-Path $stage 'VERSION'), "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
+    Copy-Item (Join-Path $RepoRoot 'packaging\restart-claude.ps1') $setupFiles -Force
+
+    if ($Phase -eq 'Stage') {
+        Write-Host "Stage: $stage"
+        Write-Host "Setup files: $setupFiles"
+        return
     }
 }
-Copy-Item (Join-Path $RepoRoot 'packaging\BIMproxy.addin') (Join-Path $stage 'revit\BIMproxy.addin') -Force
-# Documentation XML files are not needed at run time. Symbols are not shipped either (about 12 MB of the zip): the package is
-# for users; the build keeps them next to the binaries for the developers.
-Get-ChildItem (Join-Path $stage 'revit') -Recurse -Include '*.pdb', 'BIMproxy*.xml' | Remove-Item -Force
 
-# 2. Server, self-contained win-x64.
-Write-Host '== Publishing the server (self-contained win-x64)'
-Invoke-Native dotnet (@('publish', (Join-Path $RepoRoot 'src\BIMproxy.Server'), '-c', 'Release.R27', '-r', 'win-x64', '--self-contained', 'true',
-        '-o', (Join-Path $stage 'server'), '-nologo', '-v', 'minimal') + $versionProps)
-
-Get-ChildItem (Join-Path $stage 'server') -Recurse -Include '*.pdb', 'BIMproxy*.xml' | Remove-Item -Force
-
-# 3. Scripts and texts.
-foreach ($f in @('install.ps1', 'uninstall.ps1', 'install-lib.ps1', 'README.txt')) {
-    Copy-Item (Join-Path $RepoRoot "packaging\$f") $stage -Force
-}
-foreach ($f in @('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt')) {
-    Copy-Item (Join-Path $RepoRoot $f) $stage -Force
-}
-[System.IO.File]::WriteAllText((Join-Path $stage 'VERSION'), "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
+if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 
 # 4. Zip (forward-slash entries), hash.
 Add-Type -AssemblyName System.IO.Compression
@@ -141,7 +209,7 @@ $text = ($promptSource -replace '(?s)^<!--.*?-->\s*', '').Trim().Replace('{{ZIP_
 if ($text.Contains('{{')) { throw 'install-prompt.md has a placeholder that package.ps1 does not fill.' }
 [System.IO.File]::WriteAllText((Join-Path $artifacts 'install-prompt.md'), $text + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
-# 6. Unsigned setup .exe (Inno Setup, packaging\BIMproxy.iss): same payload as the zip. Skipped with a warning
+# 6. Setup .exe (Inno Setup, packaging\BIMproxy.iss): same payload as the zip. Skipped with a warning
 # when ISCC is not found (BIMPROXY_ISCC, then the per-user and Program Files locations).
 $setupPath = Join-Path $artifacts "bimproxy-$Version-setup.exe"
 if (Test-Path $setupPath) { Remove-Item $setupPath -Force }
@@ -149,7 +217,10 @@ if ($iscc) {
     Write-Host '== Compiling the setup (Inno Setup)'
     # Size shown by Windows "Installed apps": the unpacked payload (server, add-ins), in KB, plus the few files Inno copies.
     $sizeKB = [int][Math]::Ceiling(((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum) / 1KB)
-    Invoke-Native $iscc @('/Qp', "/DAppVersion=$Version", "/DNumericVersion=$prefix.0", "/DEstimatedSizeKB=$sizeKB", "/DPayloadDir=$stage", "/DPayloadZip=$zipPath", "/DOutputDir=$artifacts", (Join-Path $RepoRoot 'packaging\BIMproxy.iss'))
+    $isccArgs = @('/Qp', "/DAppVersion=$Version", "/DNumericVersion=$numericVersion", "/DEstimatedSizeKB=$sizeKB", "/DPayloadDir=$stage", "/DPayloadZip=$zipPath",
+        "/DSetupFilesDir=$setupFiles", "/DOutputDir=$artifacts")
+    if ($SignedUninstallerDir) { $isccArgs += "/DSignedUninstallerDir=$((Resolve-Path $SignedUninstallerDir).Path)" }
+    Invoke-Native $iscc ($isccArgs + @((Join-Path $RepoRoot 'packaging\BIMproxy.iss')))
     $setupHash = (Get-FileHash $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $sums += "$setupHash  bimproxy-$Version-setup.exe`n"
 }
@@ -158,7 +229,7 @@ else {
 }
 [System.IO.File]::WriteAllText((Join-Path $artifacts 'SHA256SUMS.txt'), $sums, (New-Object System.Text.UTF8Encoding($false)))
 
-Remove-Item $stage -Recurse -Force
+Remove-Item $stage, $setupFiles -Recurse -Force
 $size = (Get-Item $zipPath).Length
 Write-Host ("Package: {0} ({1:N1} MB)" -f $zipPath, ($size / 1MB))
 Write-Host "SHA-256: $hash"

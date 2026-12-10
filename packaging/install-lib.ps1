@@ -248,6 +248,15 @@ function Get-SmartAppControlState {
     catch { return 'absent' }
 }
 
+# True when the file carries a valid Authenticode signature (a release built and signed by release.yml): Smart App
+# Control lets signed programs run, so the install is not refused. An unsigned or unreadable file is never trusted.
+function Test-ScriptSigned {
+    param([string]$Path)
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $false }
+    try { return ((Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop).Status -eq 'Valid') }
+    catch { return $false }
+}
+
 # ---- Packaged (MSIX) Claude Desktop -------------------------------------------------------------------
 # A process started by a packaged app (Claude Desktop, its MCP servers, the commands of its Code tab) runs in the
 # package container: its writes below %LOCALAPPDATA% go to <package>\LocalCache\Local and shadow the real files.

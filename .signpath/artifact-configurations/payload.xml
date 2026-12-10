@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The BIMproxy Authors
+  SPDX-License-Identifier: Apache-2.0
+
+  SignPath artifact configuration "payload" (first signing request of .github/workflows/release.yml).
+  The artifact is the zip GitHub makes of artifacts\stage, artifacts\setup-files and artifacts\uninstaller:
+  - BIMproxy's own .exe and .dll files (add-in per Revit year, OCR helper, server). Third-party files are not signed
+    here: the .NET runtime and Microsoft packages already carry Microsoft's signature;
+  - the PowerShell scripts the setup runs (install, uninstall, restart Claude), so that Windows runs them as trusted;
+  - the Inno Setup uninstaller, renamed uninstaller.exe for the request (the setup embeds it signed).
+  Every other file of the zip is returned unchanged. Paste this file into the SignPath project; keep both in step.
+
+  Every signed program must carry the product name BIMproxy and the version of the release (SignPath Foundation
+  rule). release.yml sends the version (VersionPrefix) and the commit the release is built from: the .NET build
+  writes the product version as <version>+<commit>, Inno Setup writes <version>. Inno Setup pads its strings with
+  spaces ("BIMproxy" followed by spaces, 60 characters); SignPath ignores the padding.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+    <parameter name="commit" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="BIMproxy" product-version="${version}+${commit}">
+      <!-- Every folder: revit\<year>, its ocr\ helper, server\, and the fr\ resource assemblies. -->
+      <include path="stage/**/BIMproxy*.dll" max-matches="unbounded" />
+      <include path="stage/**/BIMproxy*.exe" max-matches="unbounded" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+    <pe-file path="uninstaller/uninstaller.exe" product-name="BIMproxy" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <powershell-file-set>
+      <include path="stage/*.ps1" max-matches="unbounded" />
+      <include path="setup-files/*.ps1" max-matches="unbounded" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </powershell-file-set>
+  </zip-file>
+</artifact-configuration>
