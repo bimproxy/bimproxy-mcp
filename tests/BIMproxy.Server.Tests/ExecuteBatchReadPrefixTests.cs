@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -72,12 +71,10 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
         var model = new FakeModel(walls: 1500);
         await using var revit = new FakeRevitHost(_sessions, model.Respond);
         await using Fixture fixture = await Fixture.CreateAsync(_sessions);
-        var progress = new ConcurrentQueue<float>();
-
         CallToolResult result = await fixture.Client.CallToolAsync(
             ExecuteBatchTool.Name,
             Parse(S5Arguments),
-            new ImmediateProgress(value => progress.Enqueue(value.Progress)),
+            new ImmediateProgress(_ => { }),
             cancellationToken: TestContext.Current.CancellationToken);
 
         string text = Text(result);
@@ -110,8 +107,12 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
         read.GetProperty("rows").GetInt32().Should().Be(1500);
         read.GetProperty("innerCalls").GetInt32().Should().Be(3);
         text.Should().NotContain("WALL_", "the rows of the read never reach the AI");
-        progress.Should().NotBeEmpty();
-        progress.Should().BeInAscendingOrder("progress continues through the read, then the write");
+
+        // The order is checked where the server sends it. The MCP client dispatches the progress notifications it receives
+        // concurrently, so the order in which a client callback runs says nothing about the order of the wire.
+        float[] wire = [.. fixture.SentProgress];
+        wire.Should().NotBeEmpty();
+        wire.Should().BeInAscendingOrder("progress continues through the read, then the write, and never goes backwards");
     }
 
     [Fact]
@@ -600,6 +601,97 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
         public void Report(ProgressNotificationValue value) => onReport(value);
     }
 
+    /// <summary>Forwards what the server writes and records, in order, the progress value of each progress notification.</summary>
+    private sealed class ProgressTap(Stream inner) : Stream
+    {
+        private readonly Lock _gate = new();
+        private readonly List<float> _values = [];
+        private readonly StringBuilder _pending = new();
+
+        public IReadOnlyCollection<float> Values
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _values];
+                }
+            }
+        }
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            Record(buffer);
+            inner.Write(buffer);
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Record(buffer.Span);
+            return inner.WriteAsync(buffer, cancellationToken);
+        }
+
+        private void Record(ReadOnlySpan<byte> bytes)
+        {
+            lock (_gate)
+            {
+                _pending.Append(Encoding.UTF8.GetString(bytes));
+                string text = _pending.ToString();
+                int newline;
+                while ((newline = text.IndexOf('\n', StringComparison.Ordinal)) >= 0)
+                {
+                    TryRecordLine(text[..newline]);
+                    text = text[(newline + 1)..];
+                }
+
+                _pending.Clear().Append(text);
+            }
+        }
+
+        private void TryRecordLine(string line)
+        {
+            if (!line.Contains("notifications/progress", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            using JsonDocument doc = JsonDocument.Parse(line);
+            if (doc.RootElement.TryGetProperty("params", out JsonElement p) && p.TryGetProperty("progress", out JsonElement value))
+            {
+                _values.Add(value.GetSingle());
+            }
+        }
+    }
+
     /// <summary>An in-process MCP server with chosen circuit breaker and elicitation, against the fake Revit of the test.</summary>
     private sealed class Fixture : IAsyncDisposable
     {
@@ -608,9 +700,11 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
         private readonly Task _serverRun;
         private readonly CancellationTokenSource _stop;
         private readonly StreamServerTransport _serverTransport;
+        private readonly ProgressTap _sentProgress;
 
-        private Fixture(McpClient client, McpServer server, Task serverRun, CancellationTokenSource stop, StreamServerTransport serverTransport, RevitGateway gateway)
+        private Fixture(McpClient client, McpServer server, Task serverRun, CancellationTokenSource stop, StreamServerTransport serverTransport, RevitGateway gateway, ProgressTap sentProgress)
         {
+            _sentProgress = sentProgress;
             Client = client;
             _server = server;
             _serverRun = serverRun;
@@ -620,6 +714,9 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
         }
 
         public McpClient Client { get; }
+
+        /// <summary>The progress values of the notifications the server wrote to the client, in the order of the wire.</summary>
+        public IReadOnlyCollection<float> SentProgress => _sentProgress.Values;
 
         public static async Task<Fixture> CreateAsync(
             string sessionsDirectory,
@@ -636,7 +733,8 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
             var bridge = new ToolCallBridge(catalog, gateway, serverTools, limits, egress, circuitBreaker: breaker);
             McpServerOptions options = BimproxyMcpServer.CreateOptions(catalog, new SessionToolsetRegistry(), bridge);
 
-            var serverTransport = new StreamServerTransport(clientToServer.Reader.AsStream(), serverToClient.Writer.AsStream());
+            var sentProgress = new ProgressTap(serverToClient.Writer.AsStream());
+            var serverTransport = new StreamServerTransport(clientToServer.Reader.AsStream(), sentProgress);
             McpServer server = McpServer.Create(serverTransport, options, NullLoggerFactory.Instance);
             var stop = new CancellationTokenSource();
             Task serverRun = server.RunAsync(stop.Token);
@@ -645,7 +743,7 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
                 ? null
                 : new McpClientOptions { Handlers = new McpClientHandlers { ElicitationHandler = elicit } };
             McpClient client = await McpClient.CreateAsync(clientTransport, clientOptions, cancellationToken: TestContext.Current.CancellationToken);
-            return new Fixture(client, server, serverRun, stop, serverTransport, gateway);
+            return new Fixture(client, server, serverRun, stop, serverTransport, gateway, sentProgress);
         }
 
         public async ValueTask DisposeAsync()
