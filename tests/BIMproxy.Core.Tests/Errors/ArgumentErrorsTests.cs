@@ -30,7 +30,7 @@ public sealed class ArgumentErrorsTests
     [Fact]
     public void A_string_for_a_boolean_names_the_argument_the_expected_type_and_the_kind_received()
     {
-        BimproxyException error = Fail("""{"points":[[0,0],[1,0]],"closed":"true"}""");
+        BimproxyException error = Fail("""{"points":[[0,0],[1,0]],"closed":"true","baseLevelId":1}""");
 
         error.Code.Should().Be(ErrorCodes.InvalidArguments);
         error.Message.Should().Contain("'closed'").And.Contain("boolean").And.Contain("string");
@@ -56,9 +56,19 @@ public sealed class ArgumentErrorsTests
     [Fact]
     public void A_string_for_a_number_is_named_with_the_number_type()
     {
-        BimproxyException error = Fail("""{"points":[[0,0],[1,0]],"height":"3"}""");
+        BimproxyException error = Fail("""{"points":[[0,0],[1,0]],"height":"3","baseLevelId":1}""");
 
         error.Message.Should().Contain("'height'").And.Contain("expected number").And.Contain("got string");
+    }
+
+    [Fact]
+    public void A_missing_required_argument_is_named_whatever_the_framework_message_says()
+    {
+        BimproxyException error = Fail("""{"points":[[0,0],[1,0]]}""");
+
+        error.Code.Should().Be(ErrorCodes.InvalidArguments);
+        error.Message.Should().Contain("Missing required argument").And.Contain("baseLevelId");
+        error.Hint.Should().Contain("create_wall");
     }
 
     [Fact]

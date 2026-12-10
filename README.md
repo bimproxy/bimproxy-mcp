@@ -3,7 +3,7 @@
 **An MCP server and Revit add-in that give AI assistants such as Claude safe, anonymized access to the Revit model you
 have open.** Free and open source (Apache-2.0), Windows only. Website: [bimproxy.com](https://bimproxy.com).
 
-Version 0.3.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but **not tested** in this release
+Version 0.3.1. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but **not tested** in this release
 (see [Support](#support)).
 
 ## What it does
@@ -41,10 +41,10 @@ when you ask for it, change it. BIMproxy runs on your computer next to Revit and
 
 Download from the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.3.0-setup.exe`: the installer (recommended). Per user, no administrator rights.
-- `bimproxy-0.3.0-win-x64.zip`: the same files with `install.ps1` and `uninstall.ps1` for a manual install.
+- `bimproxy-0.3.1-setup.exe`: the installer (recommended). Per user, no administrator rights.
+- `bimproxy-0.3.1-win-x64.zip`: the same files with `install.ps1` and `uninstall.ps1` for a manual install.
 - `SHA256SUMS.txt`: the SHA-256 of both files. Check it before you run anything:
-  `Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256`.
+  `Get-FileHash .\bimproxy-0.3.1-setup.exe -Algorithm SHA256`.
 
 **The installer is not code-signed yet.** Windows SmartScreen may warn about an unknown publisher: click
 "More info", then "Run anyway", after checking the SHA-256. Windows Smart App Control, if it is on, blocks unsigned

@@ -1,12 +1,12 @@
-﻿BIMproxy 0.3.0 - free, NOT code-signed yet
+﻿BIMproxy 0.3.1 - free, NOT code-signed yet
 =========================================
 
 BIMproxy lets an AI assistant (Claude Desktop, Claude Code) work with the Autodesk Revit model you have open.
 
 TESTED ON: Revit 2027. Built for Revit 2024, 2025 and 2026 as well, but NOT tested in Revit on those versions.
 
-EASIEST: run bimproxy-0.3.0-setup.exe (same files, same result). The steps below are the manual way.
-Download: https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.3.0-setup.exe, bimproxy-0.3.0-win-x64.zip, SHA256SUMS.txt).
+EASIEST: run bimproxy-0.3.1-setup.exe (same files, same result). The steps below are the manual way.
+Download: https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.3.1-setup.exe, bimproxy-0.3.1-win-x64.zip, SHA256SUMS.txt).
 Check the SHA-256 first: Get-FileHash <file> -Algorithm SHA256, and compare it with SHA256SUMS.txt.
 Windows SmartScreen may warn about an unknown publisher (the setup is not code-signed yet): More info > Run anyway.
 
@@ -46,15 +46,15 @@ Autodesk and Revit are trademarks of Autodesk, Inc. BIMproxy is an independent p
 
 ---------------------------------------------------------------------------------------------------
 
-BIMproxy 0.3.0 - gratuit, PAS ENCORE signé
+BIMproxy 0.3.1 - gratuit, PAS ENCORE signé
 =========================================
 
 BIMproxy permet à un assistant IA (Claude Desktop, Claude Code) de travailler avec la maquette Revit ouverte.
 
 TESTÉ SUR : Revit 2027. Construit aussi pour Revit 2024, 2025 et 2026, mais NON testé dans Revit sur ces versions.
 
-LE PLUS SIMPLE : lancez bimproxy-0.3.0-setup.exe (mêmes fichiers, même résultat). Les étapes ci-dessous sont la méthode manuelle.
-Téléchargement : https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.3.0-setup.exe, bimproxy-0.3.0-win-x64.zip, SHA256SUMS.txt).
+LE PLUS SIMPLE : lancez bimproxy-0.3.1-setup.exe (mêmes fichiers, même résultat). Les étapes ci-dessous sont la méthode manuelle.
+Téléchargement : https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.3.1-setup.exe, bimproxy-0.3.1-win-x64.zip, SHA256SUMS.txt).
 Vérifiez d'abord le SHA-256 : Get-FileHash <fichier> -Algorithm SHA256, et comparez-le avec SHA256SUMS.txt.
 Windows SmartScreen peut avertir d'un éditeur inconnu (l'installeur n'est pas encore signé) : Informations complémentaires > Exécuter quand même.
 

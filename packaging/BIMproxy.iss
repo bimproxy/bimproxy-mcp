@@ -593,7 +593,7 @@ begin
   Result.OnClick := OnClick;
 end;
 
-// The small grey "Version 0.3.0" at the bottom left of a window, on the line of the buttons.
+// The small grey "Version 0.3.1" at the bottom left of a window, on the line of the buttons.
 function MakeVersionLabel(Form: TSetupForm; ButtonTop, ButtonHeight: Integer): TNewStaticText;
 begin
   Result := TNewStaticText.Create(Form);

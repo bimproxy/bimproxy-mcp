@@ -5,6 +5,13 @@ versioning: [SemVer](https://semver.org/). The tool reference is in [docs/tools.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+
+### Security
+- Updated `System.Text.Json` (and the other .NET 10 runtime packages and `Microsoft.Data.Sqlite`) from 10.0.15 to 10.0.16,
+  which fixes the denial-of-service advisory CVE-2026-128145 ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)).
+  Argument errors no longer depend on the wording of the framework's JSON messages.
+
 ### Changed
 - Releases are built on GitHub Actions from the public source and prepared for free code signing by SignPath
   (certificate by SignPath Foundation): the setup, its uninstaller, BIMproxy's programs and the setup scripts. Signing
@@ -184,7 +191,8 @@ not tested in Revit yet.
   install prompt for Claude Code. Revit 2024, 2025, 2026 and 2027 are supported by the package.
 - Apache-2.0 licence, notices of third-party components, and MCP resources and prompts for common tasks.
 
-[Unreleased]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bimproxy/bimproxy-mcp/releases/tag/v0.1.0

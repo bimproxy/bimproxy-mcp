@@ -3,7 +3,9 @@
 This is a statement of intent, not a promise of dates. Versioning follows [SemVer](https://semver.org/). Revit support
 follows the four most recent Revit versions.
 
-## Released: 0.3.0
+## Released: 0.3.1
+
+0.3.1 is 0.3.0 with a security update of a .NET dependency (see the changelog).
 
 - Reading and changing in fewer steps: `read_chain`, a read part in `execute_batch`, positions given by grids and walls,
   grids and types in the model overview.

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release receives security fixes (currently 0.3.0), and the latest commit of `main`.
+Only the latest release receives security fixes (currently 0.3.1), and the latest commit of `main`.
 Update to the newest release before reporting.
 
 ## Reporting a vulnerability

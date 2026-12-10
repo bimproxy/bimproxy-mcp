@@ -4,7 +4,7 @@
 maquette Revit que vous avez ouverte.** Gratuit et open source (Apache-2.0), Windows uniquement.
 Site : [bimproxy.com](https://bimproxy.com). English: [README.md](README.md).
 
-Version 0.3.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais **non testés** dans cette version
+Version 0.3.1. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais **non testés** dans cette version
 (voir [Versions prises en charge](#versions-prises-en-charge)).
 
 ## Ce que fait BIMproxy
@@ -49,11 +49,11 @@ votre ordinateur, à côté de Revit, et ne dialogue qu'avec votre client MCP lo
 
 Téléchargez depuis la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.3.0-setup.exe` : l'installeur (recommandé). Par utilisateur, sans droits administrateur.
-- `bimproxy-0.3.0-win-x64.zip` : les mêmes fichiers avec `install.ps1` et `uninstall.ps1` pour une installation
+- `bimproxy-0.3.1-setup.exe` : l'installeur (recommandé). Par utilisateur, sans droits administrateur.
+- `bimproxy-0.3.1-win-x64.zip` : les mêmes fichiers avec `install.ps1` et `uninstall.ps1` pour une installation
   manuelle.
 - `SHA256SUMS.txt` : le SHA-256 des deux fichiers. Vérifiez-le avant de lancer quoi que ce soit :
-  `Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256`.
+  `Get-FileHash .\bimproxy-0.3.1-setup.exe -Algorithm SHA256`.
 
 **L'installeur n'est pas encore signé.** Windows SmartScreen peut avertir d'un éditeur inconnu : cliquez sur
 « Informations complémentaires », puis « Exécuter quand même », après avoir vérifié le SHA-256. Smart App Control de Windows, s'il est activé, bloque les

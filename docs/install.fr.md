@@ -1,6 +1,6 @@
 # Installer BIMproxy
 
-BIMproxy 0.3.0 s'installe par utilisateur, sans droits administrateur et sans accès réseau (installation et usage),
+BIMproxy 0.3.1 s'installe par utilisateur, sans droits administrateur et sans accès réseau (installation et usage),
 sauf l'avis de nouvelle version si vous l'activez (voir plus bas).
 Tous les chemins ci-dessous installent exactement les mêmes fichiers.
 
@@ -15,14 +15,14 @@ en anglais).
 
 Téléchargez depuis la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.3.0-setup.exe` : l'installeur (recommandé, chemin 3 ci-dessous).
-- `bimproxy-0.3.0-win-x64.zip` : les mêmes fichiers pour une installation manuelle (chemin 2).
+- `bimproxy-0.3.1-setup.exe` : l'installeur (recommandé, chemin 3 ci-dessous).
+- `bimproxy-0.3.1-win-x64.zip` : les mêmes fichiers pour une installation manuelle (chemin 2).
 - `SHA256SUMS.txt` : le SHA-256 attendu des deux fichiers.
 
 Vérifiez le SHA-256 avant de lancer quoi que ce soit. Dans PowerShell, depuis le dossier de téléchargement :
 
 ```powershell
-Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.3.1-setup.exe -Algorithm SHA256
 ```
 
 La valeur doit être celle de `SHA256SUMS.txt`. Si elle diffère, ne lancez pas le fichier : téléchargez-le de nouveau.

@@ -24,7 +24,6 @@ public static class ArgumentErrors
     private static readonly Regex Segment = new(@"\.([^.\[\]]+)|\[(\d+)\]", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex Identifier = new("^[A-Za-z0-9_]{1,64}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex PointSentence = new(@"^(?<sentence>A point is [^|]*?\.)(?:\s*Path:.*)?$", RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.Singleline);
-    private static readonly Regex Missing = new(@"required properties[^:]*:\s*(?<names>.+?)\.?\s*(Path:|$)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Describes why <paramref name="arguments"/> could not be read as the request of a tool.</summary>
     /// <param name="exception">The JSON error.</param>
@@ -38,14 +37,12 @@ public static class ArgumentErrors
         string schemaHint = "The input schema of '" + toolName + "' (describe_tool) lists every argument.";
         IReadOnlyDictionary<string, Contracts.Model.ModelText> details = ErrorDetails.Technical(("path", path));
 
-        Match missing = Missing.Match(exception.Message ?? string.Empty);
-        if (missing.Success)
+        // Decided from the contract and the arguments, never from the wording of the framework message (it changes between
+        // releases): a failure located on an object that lacks properties its contract requires is a missing argument.
+        string[] missing = MissingRequired(arguments, path, typeInfo);
+        if (missing.Length > 0)
         {
-            string names = string.Join(", ", missing.Groups["names"].Value.Split(',').Select(n => n.Trim().Trim('\'')).Where(n => Identifier.IsMatch(n)));
-            if (names.Length > 0)
-            {
-                return new BimproxyException(ErrorCodes.InvalidArguments, "Missing required argument(s): " + names + ".", "Add them and retry. " + schemaHint, details);
-            }
+            return new BimproxyException(ErrorCodes.InvalidArguments, "Missing required argument(s): " + string.Join(", ", missing) + ".", "Add them and retry. " + schemaHint, details);
         }
 
         string display = DisplayPath(path);
@@ -88,6 +85,62 @@ public static class ArgumentErrors
             expectedName is null
                 ? details
                 : ErrorDetails.Technical(("path", path), ("expected", expectedName), ("got", got)));
+    }
+
+    private static string[] MissingRequired(JsonElement arguments, string path, JsonTypeInfo root)
+    {
+        if (!TryElementAt(arguments, path, out JsonElement element) || element.ValueKind != JsonValueKind.Object)
+        {
+            return Array.Empty<string>();
+        }
+
+        JsonTypeInfo? info = TypeInfoAt(path, root);
+        if (info is null || info.Kind != JsonTypeInfoKind.Object)
+        {
+            return Array.Empty<string>();
+        }
+
+        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            present.Add(property.Name);
+        }
+
+        return info.Properties.Where(p => p.IsRequired && !present.Contains(p.Name) && Identifier.IsMatch(p.Name)).Select(p => p.Name).ToArray();
+    }
+
+    private static JsonTypeInfo? TypeInfoAt(string path, JsonTypeInfo root)
+    {
+        JsonTypeInfo current = root;
+        Type? type = root.Type;
+        foreach (Match match in Segment.Matches(path))
+        {
+            if (match.Groups[1].Success)
+            {
+                JsonPropertyInfo? property = current.Kind == JsonTypeInfoKind.Object
+                    ? current.Properties.FirstOrDefault(p => string.Equals(p.Name, match.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                if (property is null)
+                {
+                    return null;
+                }
+
+                type = property.PropertyType;
+            }
+            else
+            {
+                type = ElementType(type);
+            }
+
+            if (!TryTypeInfo(current.Options, type, out JsonTypeInfo? next))
+            {
+                return null;
+            }
+
+            current = next!;
+        }
+
+        return current;
     }
 
     private static string DisplayPath(string path) => path.StartsWith("$.", StringComparison.Ordinal) ? path.Substring(2) : path == "$" ? "arguments" : path;
@@ -220,16 +273,17 @@ public static class ArgumentErrors
 
     private static string ToCamel(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]).ToString() + name.Substring(1);
 
-    private static string KindAt(JsonElement root, string path)
+    private static bool TryElementAt(JsonElement root, string path, out JsonElement element)
     {
         JsonElement current = root;
+        element = default;
         foreach (Match match in Segment.Matches(path))
         {
             if (match.Groups[1].Success)
             {
                 if (current.ValueKind != JsonValueKind.Object)
                 {
-                    return "an invalid value";
+                    return false;
                 }
 
                 bool found = false;
@@ -245,7 +299,7 @@ public static class ArgumentErrors
 
                 if (!found)
                 {
-                    return "nothing";
+                    return false;
                 }
             }
             else
@@ -253,11 +307,30 @@ public static class ArgumentErrors
                 int index = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
                 if (current.ValueKind != JsonValueKind.Array || index >= current.GetArrayLength())
                 {
-                    return "an invalid value";
+                    return false;
                 }
 
                 current = current[index];
             }
+        }
+
+        element = current;
+        return true;
+    }
+
+    // A property that is simply not in its (existing) object is "nothing"; anything else unreachable is "an invalid value".
+    private static bool IsAbsent(JsonElement root, string path)
+    {
+        int cut = Math.Max(path.LastIndexOf('.'), path.LastIndexOf('['));
+        Match last = Segment.Match(path, Math.Max(cut, 0));
+        return cut >= 0 && last.Success && last.Groups[1].Success && TryElementAt(root, path.Substring(0, cut), out JsonElement parent) && parent.ValueKind == JsonValueKind.Object;
+    }
+
+    private static string KindAt(JsonElement root, string path)
+    {
+        if (!TryElementAt(root, path, out JsonElement current))
+        {
+            return IsAbsent(root, path) ? "nothing" : "an invalid value";
         }
 
         return current.ValueKind switch

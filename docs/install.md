@@ -1,6 +1,6 @@
 # Installing BIMproxy
 
-BIMproxy 0.3.0 installs per user, with no administrator rights and no network access at install or run time (except
+BIMproxy 0.3.1 installs per user, with no administrator rights and no network access at install or run time (except
 the update notice, only if you turn it on: see below). All the
 install paths below install exactly the same files.
 
@@ -14,14 +14,14 @@ project, not affiliated with Autodesk (see [TRADEMARKS.md](../TRADEMARKS.md)).
 
 Download from the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.3.0-setup.exe`: the installer (recommended, Path 3 below).
-- `bimproxy-0.3.0-win-x64.zip`: the same files for a manual install (Path 2).
+- `bimproxy-0.3.1-setup.exe`: the installer (recommended, Path 3 below).
+- `bimproxy-0.3.1-win-x64.zip`: the same files for a manual install (Path 2).
 - `SHA256SUMS.txt`: the expected SHA-256 of both files.
 
 Check the SHA-256 before you run anything. In PowerShell, from the download folder:
 
 ```powershell
-Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.3.1-setup.exe -Algorithm SHA256
 ```
 
 The value must be the one in `SHA256SUMS.txt`. If it differs, do not run the file: download it again.
@@ -47,7 +47,7 @@ load the add-in (see [After the install](#after-the-install)). Both warnings are
 
 ## Path 2: manual (zip)
 
-1. Download `bimproxy-0.3.0-win-x64.zip` (see above) and compare its SHA-256 with `SHA256SUMS.txt`
+1. Download `bimproxy-0.3.1-win-x64.zip` (see above) and compare its SHA-256 with `SHA256SUMS.txt`
    (`Get-FileHash <file> -Algorithm SHA256`).
 2. Extract it, close Revit, quit Claude Desktop.
 3. Run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`.
