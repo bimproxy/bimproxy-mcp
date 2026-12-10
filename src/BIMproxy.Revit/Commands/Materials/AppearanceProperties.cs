@@ -7,7 +7,7 @@ namespace BIMproxy.Revit.Commands.Materials;
 
 /// <summary>
 /// Names and lookups of the common properties of an appearance asset of the "Generic" schema (the schema of most materials):
-/// colour or image, transparency, glossiness, reflectivity, bump map and amount. Other schemas simply lack some of them.
+/// colour or image, transparency, glossiness, reflectivity, bump map and amount.
 /// </summary>
 internal static class AppearanceProperties
 {
@@ -33,9 +33,6 @@ internal static class AppearanceProperties
     public static string BitmapFile => UnifiedBitmap.UnifiedbitmapBitmap;
 
     /// <summary>Finds a property of an asset by name.</summary>
-    /// <param name="asset">The asset, possibly empty.</param>
-    /// <param name="name">Property name.</param>
-    /// <returns>The property, or null when the asset has none with this name.</returns>
     public static AssetProperty? Find(Asset? asset, string name)
     {
         if (asset is null || asset.Size == 0)
@@ -43,13 +40,10 @@ internal static class AppearanceProperties
             return null;
         }
 
-        // Asset.FindByName: no <since> tag in the reference (old API); returns null when absent.
         return asset.FindByName(name);
     }
 
     /// <summary>Gets the image file of the asset connected to a property, following a bump map to its image.</summary>
-    /// <param name="property">The property that may hold a connected image or bump map asset.</param>
-    /// <returns>The file path stored in the asset, or null when no image is connected.</returns>
     public static string? TextureOf(AssetProperty property)
     {
         Asset? connected = Connected(property);
@@ -67,8 +61,6 @@ internal static class AppearanceProperties
     }
 
     /// <summary>Gets the single asset connected to a property.</summary>
-    /// <param name="property">The property.</param>
-    /// <returns>The connected asset, or null.</returns>
     public static Asset? Connected(AssetProperty property) =>
         property.NumberOfConnectedProperties > 0 ? property.GetSingleConnectedAsset() : null;
 }

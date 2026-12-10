@@ -14,6 +14,7 @@ using BIMproxy.Contracts.Tools.Parameters;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Parameters;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
@@ -22,7 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Parameters;
 
-/// <summary>Handler for <c>manage_shared_parameters</c> (parameters, Write): list, create and bind the definitions of a shared parameter file.</summary>
+/// <summary>Handler for <c>manage_shared_parameters</c> (parameters, Write): list.</summary>
 public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageSharedParametersRequest, ManageSharedParametersResult>
 {
     private const string List = "list";
@@ -37,9 +38,6 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
     private bool _overwritesFile;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public ManageSharedParametersHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -61,12 +59,7 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
     protected override RiskLevel DeclaredRiskHook(WriteContext<ManageSharedParametersRequest> context, WritePlan plan) =>
         RiskForFileOverwrite(_overwritesFile);
 
-    /// <summary>
-    /// Creating a definition changes a file, not the model: it needs no transaction group, so nothing can fail (cancellation, a dialog)
-    /// after the file was written and leave a change the call reported as failed.
-    /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>False for a real <c>create</c>.</returns>
+    /// <summary>Creating a definition changes a file, not the model: it needs no transaction group.</summary>
     protected override bool UsesTransactionGroup(WriteContext<ManageSharedParametersRequest> context) =>
         context.IsDryRun || context.Request.Operation != Create;
 
@@ -79,7 +72,7 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
     /// <inheritdoc />
     protected override WritePlan Plan(WriteContext<ManageSharedParametersRequest> context)
     {
-        Prepared prepared = Prepare(context.Document.Document, context.Request);
+        Prepared prepared = Prepare(context.Document.Document, context.Request, context.Egress);
         if (prepared.Operation == Create && context.IsInBatch)
         {
             // The file is written at once and a batch that fails later cannot take the definition back out of it.
@@ -109,7 +102,7 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
     {
         Document document = context.Document.Document;
         ManageSharedParametersRequest request = context.Request;
-        Prepared prepared = Prepare(document, request);
+        Prepared prepared = Prepare(document, request, context.Egress);
 
         if (prepared.Operation == Create)
         {
@@ -119,8 +112,7 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
             }
 
             string fileGroup = string.IsNullOrWhiteSpace(request.FileGroup) ? ParameterVocabulary.DefaultFileGroup : request.FileGroup!.Trim();
-            // A file that this call creates is deleted again when the definition cannot be added (an existing file cannot be
-            // restored: Revit has no way to remove a definition, which is why it asks for confirmation before changing one).
+            // A file that this call creates is deleted again when the definition cannot be added.
             bool succeeded = false;
             try
             {
@@ -217,7 +209,7 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
             definition.GUID.ToString("D"),
             ParameterDefinitionSupport.DataTypeName(definition.GetDataType()));
 
-    private Prepared Prepare(Document document, ManageSharedParametersRequest request)
+    private Prepared Prepare(Document document, ManageSharedParametersRequest request, EgressFilter egress)
     {
         string operation = request.Operation;
         if (operation is not (List or Create or Bind))
@@ -227,7 +219,7 @@ public sealed class ManageSharedParametersHandler : RevitWriteHandler<ManageShar
 
         string relative = ParameterDefinitionRules.ValidateSharedFilePath(request.Path);
         AllowedFolders folders = new(Services.Settings.Current.EffectiveFiles);
-        string full = folders.Resolve(request.Folder, relative, requireWrite: operation == Create);
+        string full = folders.Resolve(request.Folder, relative, requireWrite: operation == Create, egress);
         bool exists = System.IO.File.Exists(full);
 
         if (operation == List)

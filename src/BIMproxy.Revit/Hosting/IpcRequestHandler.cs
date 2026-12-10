@@ -33,14 +33,6 @@ public sealed class IpcRequestHandler : IJsonRpcContextualRequestHandler
     private readonly IDevRequestHandler? _dev;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="dispatcher">Tool dispatcher.</param>
-    /// <param name="queue">Revit queue.</param>
-    /// <param name="identity">Host identity.</param>
-    /// <param name="circuitBreakerMonitor">Optional circuit breaker state monitor mirrored in the window.</param>
-    /// <param name="activityFeed">Optional live activity feed for reporting circuit breaker events.</param>
-    /// <param name="approvals">Optional approval state machine for "Approve in Revit" mode.</param>
-    /// <param name="sessionTracker">Optional MCP session tracker for one-shot alias reveals.</param>
-    /// <param name="dev">Development commands; registered in Debug builds only.</param>
     public IpcRequestHandler(
         ToolDispatcher dispatcher,
         IRevitExecutor queue,
@@ -62,7 +54,6 @@ public sealed class IpcRequestHandler : IJsonRpcContextualRequestHandler
     }
 
     /// <summary>Cancels the approvals still waiting for a server connection that just closed.</summary>
-    /// <param name="connectionId">Closed connection identifier.</param>
     public void OnConnectionClosed(string connectionId) => _ = _approvals?.CancelFromConnection(connectionId);
 
     /// <inheritdoc />
@@ -197,9 +188,5 @@ public sealed class IpcRequestHandler : IJsonRpcContextualRequestHandler
 public interface IDevRequestHandler
 {
     /// <summary>Handles a development method.</summary>
-    /// <param name="method">Method name.</param>
-    /// <param name="parameters">Parameters.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The result.</returns>
     Task<JsonElement> HandleAsync(string method, JsonElement? parameters, CancellationToken cancellationToken);
 }

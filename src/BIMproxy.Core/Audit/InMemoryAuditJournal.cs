@@ -6,10 +6,7 @@ using System.Collections.Generic;
 
 namespace BIMproxy.Core.Audit;
 
-/// <summary>
-/// In-memory journal with the same chaining semantics as the persistent one.
-/// Used in tests; the SQLite journal is the production implementation (docs/adr/0009-audit-journal.md).
-/// </summary>
+/// <summary>In-memory journal with the same chaining semantics as the persistent one.</summary>
 public sealed class InMemoryAuditJournal : IAuditJournal
 {
     private readonly List<AuditRecord> _records = [];
@@ -48,7 +45,6 @@ public sealed class InMemoryAuditJournal : IAuditJournal
     }
 
     /// <summary>Returns all records in order (for verification).</summary>
-    /// <returns>A snapshot of the records.</returns>
     public IReadOnlyList<AuditRecord> Snapshot()
     {
         lock (_gate)

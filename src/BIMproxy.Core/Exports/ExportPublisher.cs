@@ -13,15 +13,9 @@ using BIMproxy.Core.Errors;
 namespace BIMproxy.Core.Exports;
 
 /// <summary>A file an export put in its final place.</summary>
-/// <param name="FullPath">Full path (never sent to the AI).</param>
-/// <param name="SizeBytes">Size in bytes.</param>
 public sealed record PublishedFile(string FullPath, long SizeBytes);
 
-/// <summary>
-/// Gets exports into the folder the user allowed without ever overwriting by surprise. Revit writes into a staging
-/// folder inside the target folder (so a move stays on the same volume); once the export is over, the files are
-/// moved to their final place, or the whole call is refused when a name is taken and the user did not confirm.
-/// </summary>
+/// <summary>Gets exports into the folder the user allowed without ever overwriting by surprise.</summary>
 public static class ExportPublisher
 {
     private const string StagingPrefix = ".bimproxy-export-";
@@ -33,9 +27,6 @@ public static class ExportPublisher
     private const int MaxListedConflicts = 10;
 
     /// <summary>Creates the target folder when missing, and an empty staging folder inside it.</summary>
-    /// <param name="targetDirectory">Full path of the target folder.</param>
-    /// <returns>Full path of the staging folder.</returns>
-    /// <exception cref="BimproxyException"><see cref="ErrorCodes.RevitFailure"/> when the folder cannot be created or written.</exception>
     public static string CreateStaging(string targetDirectory)
     {
         try
@@ -52,10 +43,6 @@ public static class ExportPublisher
     }
 
     /// <summary>Checks that none of the wanted files exists, before an export that would be wasted.</summary>
-    /// <param name="targetDirectory">Target folder.</param>
-    /// <param name="fileNames">Names of the files the export will write.</param>
-    /// <param name="overwrite">True when the user confirmed overwriting.</param>
-    /// <exception cref="BimproxyException"><see cref="ErrorCodes.ConfirmationRequired"/> when a file exists and overwriting was not confirmed.</exception>
     public static void EnsureFree(string targetDirectory, IEnumerable<string> fileNames, bool overwrite)
     {
         if (overwrite)
@@ -71,15 +58,11 @@ public static class ExportPublisher
     }
 
     /// <summary>Moves the staged files to the target folder.</summary>
-    /// <param name="stagingDirectory">Staging folder from <see cref="CreateStaging"/>.</param>
-    /// <param name="targetDirectory">Target folder.</param>
-    /// <param name="overwrite">True when the user confirmed overwriting.</param>
-    /// <param name="overwrote">True when at least one file was replaced.</param>
-    /// <returns>The files in their final place.</returns>
-    /// <exception cref="BimproxyException">
-    /// <see cref="ErrorCodes.ConfirmationRequired"/> when a file exists and overwriting was not confirmed (nothing is moved);
-    /// <see cref="ErrorCodes.RevitFailure"/> when the export wrote no file.
-    /// </exception>
+    /// <param name="stagingDirectory">Staging folder from <see cref="CreateStaging"/></param>
+    /// <param name="targetDirectory">Target folder</param>
+    /// <param name="overwrite">True when the user confirmed overwriting</param>
+    /// <param name="overwrote">True when at least one file was replaced</param>
+    /// <returns>The files in their final place</returns>
     public static IReadOnlyList<PublishedFile> Publish(string stagingDirectory, string targetDirectory, bool overwrite, out bool overwrote)
     {
         string root = Path.GetFullPath(stagingDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -106,9 +89,8 @@ public static class ExportPublisher
 
         overwrote = existing.Count > 0;
 
-        // Not atomic by nature, but never lossy: existing targets are first moved aside (same folder, hidden temporary
-        // names), then the new files move in, then the asides go away. On any failure the new files are removed and the
-        // asides are put back.
+        // Not atomic but never lossy: targets move aside first, then the new files move in; on failure new files
+        // are removed and asides restored.
         var asides = new List<(string Original, string Aside)>();
         var placed = new List<string>();
         try
@@ -152,15 +134,10 @@ public static class ExportPublisher
     }
 
     /// <summary>Lists which of the wanted files already exist in the target folder.</summary>
-    /// <param name="targetDirectory">Target folder.</param>
-    /// <param name="fileNames">Names of the files the export will write.</param>
-    /// <returns>The names that exist.</returns>
     public static IReadOnlyList<string> FindExisting(string targetDirectory, IEnumerable<string> fileNames) =>
         fileNames.Where(n => File.Exists(Path.Combine(targetDirectory, n))).ToList();
 
     /// <summary>Builds the error for a file operation that failed: fixed message and hint, never a full path.</summary>
-    /// <param name="ex">The I/O exception, kept as inner exception.</param>
-    /// <returns>The error.</returns>
     public static BimproxyException FileFailure(Exception ex) =>
         new(
             ErrorCodes.RevitFailure,
@@ -183,7 +160,7 @@ public static class ExportPublisher
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // The aside stays next to the target under its hidden name: the previous content is not lost.
+                // The aside stays next to the target: previous content is not lost.
                 continue;
             }
         }
@@ -203,7 +180,6 @@ public static class ExportPublisher
     }
 
     /// <summary>Deletes a staging folder and what is left in it. Never throws: a leftover is only clutter.</summary>
-    /// <param name="stagingDirectory">Staging folder.</param>
     public static void DeleteStaging(string stagingDirectory)
     {
         if (!Path.GetFileName(stagingDirectory).StartsWith(StagingPrefix, StringComparison.Ordinal))
@@ -220,7 +196,7 @@ public static class ExportPublisher
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A locked leftover must not hide the result of the export; the user can delete the hidden folder.
+            // A locked leftover must not hide the export result.
             return;
         }
     }

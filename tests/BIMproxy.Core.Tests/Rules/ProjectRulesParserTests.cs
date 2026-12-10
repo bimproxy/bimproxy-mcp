@@ -38,7 +38,7 @@ public sealed class ProjectRulesParserTests
     [Theory]
     [InlineData("not json", "Invalid JSON")]
     [InlineData("[]", "$: the file must contain a JSON object.")]
-    [InlineData("{\"version\": 2}", "$.version")]
+    [InlineData("{\"version\": 3}", "$.version")]
     [InlineData("{\"version\": 1, \"extra\": true}", "$.extra: unknown property.")]
     [InlineData("{\"version\": 1, \"naming\": [{\"kind\": \"walls\", \"pattern\": \"x\"}]}", "$.naming[0].kind")]
     [InlineData("{\"version\": 1, \"naming\": [{\"kind\": \"levels\", \"target\": \"number\", \"pattern\": \"x\"}]}", "$.naming[0].target")]

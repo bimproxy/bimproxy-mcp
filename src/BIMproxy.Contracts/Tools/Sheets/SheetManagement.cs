@@ -150,18 +150,14 @@ public sealed record ManageSheetsRequest : WriteRequest
 }
 
 /// <summary>A viewport moved by <c>align_viewports</c>.</summary>
-/// <param name="Viewport">The viewport.</param>
-/// <param name="Sheet">Its sheet.</param>
-/// <param name="From">Centre of the viewport box before, in metres on the sheet.</param>
-/// <param name="To">Centre of the viewport box after, in metres on the sheet.</param>
+/// <param name="From">Centre of the viewport box before, in metres on the sheet</param>
+/// <param name="To">Centre of the viewport box after, in metres on the sheet</param>
+/// <param name="Viewport">The viewport</param>
+/// <param name="Sheet">Its sheet</param>
 [Description("A viewport moved on its sheet.")]
 public sealed record ViewportMove(ElementRef Viewport, ElementRef Sheet, SheetPoint From, SheetPoint To);
 
 /// <summary>Result of <c>manage_sheets</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Sheets">Sheets created or changed.</param>
-/// <param name="ChangedCount">Parameters set (set_titleblock_parameters) or viewports moved (align_viewports).</param>
-/// <param name="Moves">Viewports moved by align_viewports.</param>
 [Description("Outcome of manage_sheets.")]
 public sealed record ManageSheetsResult(
     string Operation,
@@ -179,27 +175,27 @@ public sealed record AnalyzeSheetLayoutRequest : PagedDocumentRequest
 }
 
 /// <summary>A viewport placed on a sheet.</summary>
-/// <param name="Viewport">The viewport.</param>
-/// <param name="View">The placed view.</param>
-/// <param name="Min">Lower-left corner of the viewport box, metres on the sheet.</param>
-/// <param name="Max">Upper-right corner of the viewport box, metres on the sheet.</param>
+/// <param name="Min">Lower-left corner of the viewport box, metres on the sheet</param>
+/// <param name="Max">Upper-right corner of the viewport box, metres on the sheet</param>
+/// <param name="Viewport">The viewport</param>
+/// <param name="View">The placed view</param>
 [Description("A viewport with its box on the sheet.")]
 public sealed record ViewportLayout(ElementRef Viewport, ElementRef View, SheetPoint Min, SheetPoint Max);
 
 /// <summary>A problem found on a sheet.</summary>
-/// <param name="Kind"><c>overlap</c> (two viewports overlap), <c>outside_title_block</c> (a viewport leaves the title block) or <c>empty</c> (nothing on the sheet).</param>
-/// <param name="Viewports">Ids of the viewports concerned.</param>
+/// <param name="Kind"><c>overlap</c> (two viewports overlap), <c>outside_title_block</c></param>
+/// <param name="Viewports">Ids of the viewports concerned</param>
 [Description("A layout problem of a sheet.")]
 public sealed record LayoutIssue(string Kind, IReadOnlyList<long> Viewports);
 
 /// <summary>The layout of one sheet.</summary>
-/// <param name="Sheet">The sheet.</param>
-/// <param name="TitleBlock">The title block instance, or null.</param>
-/// <param name="TitleBlockMin">Lower-left corner of the title block, metres on the sheet (the sheet outline without a title block).</param>
-/// <param name="TitleBlockMax">Upper-right corner of the title block, metres on the sheet.</param>
-/// <param name="Viewports">Viewports with their box.</param>
-/// <param name="ScheduleCount">Schedules placed on the sheet.</param>
-/// <param name="Issues">Problems found.</param>
+/// <param name="TitleBlock">The title block instance, or null</param>
+/// <param name="TitleBlockMin">Lower-left corner of the title block, metres on the sheet</param>
+/// <param name="TitleBlockMax">Upper-right corner of the title block, metres on the sheet</param>
+/// <param name="Sheet">The sheet</param>
+/// <param name="Viewports">Viewports with their box</param>
+/// <param name="ScheduleCount">Schedules placed on the sheet</param>
+/// <param name="Issues">Problems found</param>
 [Description("Layout of a sheet: title block, viewports and problems.")]
 public sealed record SheetLayout(
     SheetInfo Sheet,
@@ -248,10 +244,10 @@ public sealed record ManageViewSetsRequest : WriteRequest
 }
 
 /// <summary>Result of <c>manage_view_sets</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Name">Name of the set (untrusted).</param>
-/// <param name="ViewCount">Number of views and sheets in the set (0 after a deletion).</param>
-/// <param name="Set">The set element, or null after a deletion.</param>
+/// <param name="ViewCount">Number of views and sheets in the set (0 after a deletion)</param>
+/// <param name="Set">The set element, or null after a deletion</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="Name">Name of the set (untrusted)</param>
 [Description("Outcome of manage_view_sets.")]
 public sealed record ManageViewSetsResult(string Operation, ModelText Name, int ViewCount, ElementRef? Set);
 

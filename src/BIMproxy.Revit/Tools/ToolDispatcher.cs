@@ -34,8 +34,8 @@ using ActivityEvent = BIMproxy.Core.Activity.ActivityEvent;
 namespace BIMproxy.Revit.Tools;
 
 /// <summary>
-/// Runs a tool call end to end inside the add-in: lookup, Revit queue, error mapping, audit journal, activity feed.
-/// Every call, successful or not, produces exactly one audit entry containing the exact content returned to the AI.
+/// Runs a tool call end to end inside the add-in: lookup, Revit queue, error mapping, audit journal, activity feed. Every call,
+/// successful or not, produces exactly one audit entry containing the exact content returned to the AI.
 /// </summary>
 public sealed partial class ToolDispatcher
 {
@@ -57,20 +57,6 @@ public sealed partial class ToolDispatcher
     private readonly AwaitingApprovalCalls? _awaiting;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="handlers">All tool handlers.</param>
-    /// <param name="queue">Revit execution queue.</param>
-    /// <param name="journal">Audit journal.</param>
-    /// <param name="activity">Activity feed.</param>
-    /// <param name="accessGate">Session AI access gate.</param>
-    /// <param name="session">Host session identity.</param>
-    /// <param name="egress">Gives the single exit point towards the AI for a project.</param>
-    /// <param name="active">Project of the last call, used for errors without a resolved document.</param>
-    /// <param name="limits">Configured message and execution limits.</param>
-    /// <param name="logger">Logger.</param>
-    /// <param name="idempotencyStore">Optional persistent idempotency store (backed by SQLite journal).</param>
-    /// <param name="canceller">Optional active call canceller wired to the BIMproxy window Cancel button.</param>
-    /// <param name="reveals">Optional one-shot alias reveal store.</param>
-    /// <param name="awaiting">Optional memory of the calls that wait for approval in Revit, so that their refusal or timeout is journaled with the real call.</param>
     public ToolDispatcher(IEnumerable<IRevitToolHandler> handlers, IRevitExecutor queue, IAuditJournal journal, IActivityFeed activity, IAiAccessGate accessGate, HostIdentity session, IEgressFilterFactory egress, ActiveProjectTracker active, BimproxyLimits limits, ILogger<ToolDispatcher> logger, IIdempotencyStore? idempotencyStore = null, ActiveCallCanceller? canceller = null, OneShotRevealStore? reveals = null, AwaitingApprovalCalls? awaiting = null)
     {
         _handlers = handlers.ToDictionary(h => h.Descriptor.Name, StringComparer.Ordinal);
@@ -90,11 +76,6 @@ public sealed partial class ToolDispatcher
     }
 
     /// <summary>Executes a call.</summary>
-    /// <param name="call">The call.</param>
-    /// <param name="cancellationToken">Cancelled by the client or when the connection closes.</param>
-    /// <param name="onProgress">Optional callback invoked when the handler reports <c>(done, total)</c> progress.</param>
-    /// <param name="mcpSessionId">Optional active MCP session identifier for one-shot alias reveals.</param>
-    /// <returns>The exact result returned to the AI.</returns>
     public async Task<ToolCallResult> CallAsync(
         ToolCallParams call,
         CancellationToken cancellationToken,
@@ -215,10 +196,8 @@ public sealed partial class ToolDispatcher
         {
             if (IsAwaitingRevitApproval(ex))
             {
-                // Server will display the approval card and wait off Revit's main thread.
-                // Do not log a premature failure or consume one-shot reveals; the final outcome is journaled
-                // when approved+applied, refused, or timed out. The call is remembered so that a refusal, a timeout or a
-                // cancellation (decided in the window, outside this call) is journaled with the real arguments and document.
+                // Server will display the approval card and wait off Revit's main thread. Do not log a premature failure or
+                // consume one-shot reveals; the final outcome is journaled when approved+applied, refused, or timed out.
                 _awaiting?.Remember(call.CallId, new AwaitingApprovalCall(
                     ScriptJournal.RedactArguments(call.Tool, call.Arguments.GetRawText()),
                     DocumentIdOf(call.Arguments),
@@ -239,7 +218,7 @@ public sealed partial class ToolDispatcher
         }
         catch (Exception ex) when (RevitRefusal.Is(ex))
         {
-            // A refusal of the Revit API that no handler anticipated is a failure of the request, not a bug: actionable, retryable with other values.
+            // A refusal of the Revit API that no handler anticipated is a failure of the request, not a bug: actionable.
             _ = _reveals?.ConsumeForNextResponse(mcpSessionId, null);
             BimproxyException refusal = RevitRefusal.ToException(ex);
             errorCode = refusal.Code;
@@ -332,6 +311,9 @@ public sealed partial class ToolDispatcher
             DurationMs = clock.ElapsedMilliseconds,
             PrivacyLevel = outcome?.PrivacyLevel ?? ErrorFilter().LevelName,
             ProjectKey = outcome?.ProjectKey ?? _active.Current,
+            ChainId = string.IsNullOrEmpty(call.ChainId) ? null : call.ChainId,
+            ChainStep = string.IsNullOrEmpty(call.ChainId) ? null : call.ChainStep,
+            ChainDefinitionJson = string.IsNullOrEmpty(call.ChainId) || string.IsNullOrEmpty(call.ChainDefinition) ? null : call.ChainDefinition,
         });
 
         ActivityState state = errorCode switch
@@ -356,9 +338,7 @@ public sealed partial class ToolDispatcher
         return _egress.ForProject(outcome.ProjectKey).AliasOf(title!, Aliases.File);
     }
 
-    // Errors may carry model text in details: they use the alias table of the project the failing call resolved to (the
-    // tracker is updated when a call resolves its document). When the call failed before resolving one, the project of an
-    // earlier call must not be trusted: the details are masked, except the JSON path of an invalid argument (see ErrorDetails.ForUnresolvedDocument).
+    // Errors may carry model text in details: they use the alias table of the project the failing call resolved to.
     private ToolCallResult FailureOf(BimproxyException exception, string correlationId, bool documentResolved)
     {
         if (documentResolved || exception.Details is null || exception.Details.Count == 0)
@@ -371,8 +351,8 @@ public sealed partial class ToolDispatcher
         return EgressFilter.ForServer().Error(error);
     }
 
-    // The server marks only its own active-document check as internal. Anything else claiming to be internal is ignored:
-    // a write is never hidden. The flag lives on the activity event only (no audit schema change).
+    // The server marks only its own active-document check as internal. Anything else claiming to be internal is ignored: a
+    // write is never hidden.
     private static bool IsInternalCall(ToolCallParams call) =>
         call.Internal && string.Equals(call.Tool, ListDocumentsTool.Name, StringComparison.Ordinal);
 

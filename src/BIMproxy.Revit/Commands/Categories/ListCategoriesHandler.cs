@@ -20,8 +20,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Categories;
 
 /// <summary>
-/// <c>list_categories</c>: lists built-in categories of a Revit document (or resolves one by id or localized name),
-/// ordered by stable built-in id, paginated, with optional quick element-existence check.
+/// <c>list_categories</c>: lists built-in categories of a Revit document (or resolves one by id or localized name), ordered by
+/// stable built-in id, paginated, with optional quick element-existence check.
 /// </summary>
 public sealed class ListCategoriesHandler : RevitToolHandler<ListCategoriesRequest, Page<CategoryInfo>>
 {
@@ -30,10 +30,6 @@ public sealed class ListCategoriesHandler : RevitToolHandler<ListCategoriesReque
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Language-independent category catalog.</param>
     public ListCategoriesHandler(
         ToolHandlerServices services,
         Paginator paginator,

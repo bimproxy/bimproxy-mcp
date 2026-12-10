@@ -19,16 +19,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>list_line_styles</c> (annotation, Read): the line styles and, on request, the line patterns.</summary>
+/// <summary>Handler for <c>list_line_styles</c> (annotation, Read): the line styles and, on request.</summary>
 public sealed class ListLineStylesHandler : RevitToolHandler<ListLineStylesRequest, ListLineStylesResult>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListLineStylesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {

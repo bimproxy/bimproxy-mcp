@@ -5,7 +5,7 @@ using System;
 
 namespace BIMproxy.Revit.Tools;
 
-/// <summary>Sensitive element kinds whose deletion triggers user confirmation (docs/adr/0020-write-pipeline.md §3).</summary>
+/// <summary>Sensitive element kinds whose deletion triggers user confirmation.</summary>
 [Flags]
 public enum DeletedElementKinds
 {
@@ -25,19 +25,12 @@ public enum DeletedElementKinds
     Family = 1 << 3,
 }
 
-/// <summary>
-/// Validated impact estimate computed before opening a Revit transaction (docs/adr/0020-write-pipeline.md §1.4).
-/// </summary>
-/// <param name="CreateCount">Number of elements expected to be created.</param>
-/// <param name="ModifyCount">Number of elements expected to be modified.</param>
-/// <param name="DeleteCount">Number of elements expected to be deleted.</param>
-/// <param name="DeletedKinds">Sensitive element kinds among the elements to delete.</param>
-/// <param name="Summary">One-line technical summary of the change (written by BIMproxy, never contains model text).</param>
-/// <param name="AlwaysConfirm">True for operations that always require confirmation regardless of counts.</param>
+/// <summary>Validated impact estimate computed before opening a Revit transaction.</summary>
 public sealed record WritePlan(
     int CreateCount,
     int ModifyCount,
     int DeleteCount,
     DeletedElementKinds DeletedKinds,
     string Summary,
-    bool AlwaysConfirm = false);
+    bool AlwaysConfirm = false,
+    string? OffCharterTypeName = null);

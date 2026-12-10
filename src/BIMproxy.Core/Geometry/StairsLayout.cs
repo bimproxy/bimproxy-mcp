@@ -11,16 +11,14 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Geometry;
 
 /// <summary>One straight run of a stairs layout: location line (centre) and number of risers.</summary>
-/// <param name="Start">Start of the location line, in metres.</param>
-/// <param name="End">End of the location line, in metres.</param>
-/// <param name="Risers">Risers of the run.</param>
+/// <param name="Start">Start of the location line, in metres</param>
+/// <param name="End">End of the location line, in metres</param>
+/// <param name="Risers">Risers of the run</param>
 public readonly record struct StairsRunLayout(Point2D Start, Point2D End, int Risers);
 
 /// <summary>
-/// Lays out simple stairs before Revit sees them: one straight run along two points, or an L-shaped stairs along three
-/// points with a square landing at the corner. A run with N risers has N - 1 treads, so a location line N - 1
-/// tread depths long. Refuses a path that is too short, with the
-/// length needed.
+/// Lays out simple stairs before Revit sees them: one straight run along two points, or an L-shaped stairs along
+/// three points with a square landing at the corner.
 /// </summary>
 public static class StairsLayout
 {
@@ -28,11 +26,11 @@ public static class StairsLayout
     private const double MaxAngleErrorDegrees = 1;
 
     /// <summary>Lays out the runs.</summary>
-    /// <param name="path">2 or 3 points [x, y] in metres.</param>
-    /// <param name="risers">Total number of risers (from the height and the maximum riser height).</param>
-    /// <param name="treadDepth">Tread depth in metres.</param>
-    /// <param name="width">Run width in metres.</param>
-    /// <returns>One run for a straight path, two for an L-shaped path.</returns>
+    /// <param name="path">2 or 3 points [x, y] in metres</param>
+    /// <param name="risers">Total number of risers (from the height and the maximum riser height)</param>
+    /// <param name="treadDepth">Tread depth in metres</param>
+    /// <param name="width">Run width in metres</param>
+    /// <returns>One run for a straight path, two for an L-shaped path</returns>
     public static IReadOnlyList<StairsRunLayout> Layout(IReadOnlyList<IReadOnlyList<double>>? path, int risers, double treadDepth, double width)
     {
         if (risers < 2 || treadDepth <= 0 || width <= 0)

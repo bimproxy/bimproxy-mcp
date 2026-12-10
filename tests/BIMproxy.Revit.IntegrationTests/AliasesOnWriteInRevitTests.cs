@@ -23,7 +23,6 @@ public sealed class AliasesOnWriteInRevitTests
     private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string DevWriteProbeTool = "dev_write_probe";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
-    private const string SetProjectInfoMethod = IpcProtocol.DevMethodPrefix + "setProjectInfo";
 
     [Fact]
     public async Task Writing_project_alias_into_wall_comment_stores_real_value_in_revit_and_returns_alias_to_ai()
@@ -35,10 +34,7 @@ public sealed class AliasesOnWriteInRevitTests
         using ClientSession devSession = await ConnectDevAsync();
 
         // Ensure a known project name exists in Project Information so it is in the alias table.
-        _ = await devSession.Connection.SendRequestAsync(
-            SetProjectInfoMethod,
-            ParseJson(JsonSerializer.Serialize(new Dictionary<string, object?> { ["projectName"] = "Canary Tower" })),
-            TestContext.Current.CancellationToken);
+        await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(devSession, "{\"projectName\":\"Canary Tower\"}");
 
         // Trigger initial harvest/read via list_levels so Project Information aliases are populated.
         ToolCallResult listResult = await CallRevitToolAsync(

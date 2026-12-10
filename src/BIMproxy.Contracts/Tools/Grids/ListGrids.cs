@@ -12,10 +12,10 @@ namespace BIMproxy.Contracts.Tools.Grids;
 public sealed record ListGridsRequest : PagedDocumentRequest;
 
 /// <summary>One grid line of the document.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Name">Grid name, read from the file (untrusted).</param>
-/// <param name="IsCurved">Whether the grid line is curved (an arc) rather than straight.</param>
-/// <param name="Length">Length of the grid curve in metres.</param>
+/// <param name="Length">Length of the grid curve in metres</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Name">Grid name, read from the file (untrusted)</param>
+/// <param name="IsCurved">Whether the grid line is curved (an arc) rather than straight</param>
 [Description("A grid line of the Revit document.")]
 public sealed record GridInfo(ElementRef Element, ModelText Name, bool IsCurved, double Length);
 

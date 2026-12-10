@@ -11,11 +11,6 @@ public static class SegmentGeometry
     private const double Epsilon = 1e-12;
 
     /// <summary>Returns the closest points of two segments P1-Q1 and P2-Q2 (parallel and degenerate segments included).</summary>
-    /// <param name="p1">Start of the first segment.</param>
-    /// <param name="q1">End of the first segment.</param>
-    /// <param name="p2">Start of the second segment.</param>
-    /// <param name="q2">End of the second segment.</param>
-    /// <returns>The closest point on each segment and their distance.</returns>
     public static (
         (double X, double Y, double Z) OnFirst,
         (double X, double Y, double Z) OnSecond,

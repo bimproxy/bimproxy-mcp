@@ -8,22 +8,12 @@ using System.Text;
 
 namespace BIMproxy.Core.Privacy;
 
-/// <summary>
-/// Case-, accent- and presentation-insensitive normalization used to find sensitive terms ("Société Générale" matches
-/// "SOCIETE GENERALE"). Folds: accents (combining marks dropped), compatibility forms (full-width letters, ligatures,
-/// superscripts: NFKD), no-break and other Unicode spaces to a plain space, invisible formatting characters
-/// (zero-width space/joiners, soft hyphen, bidi marks) dropped, dash variants to '-', apostrophe variants to '\'',
-/// and letters that do not decompose (ł ø ß æ œ đ ð þ ı) to their ASCII transliteration.
-/// Keeps a map from normalized positions back to the original text.
-/// </summary>
+/// <summary>Case-, accent- and presentation-insensitive normalization used to find sensitive terms.</summary>
 internal static class TextNormalizer
 {
     public static string Normalize(string text) => Normalize(text, out _);
 
     /// <summary>Normalizes a text.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="sourceIndex">For each normalized character, the index of the original character it comes from.</param>
-    /// <returns>The normalized text.</returns>
     public static string Normalize(string text, out List<int> sourceIndex)
     {
         char[] chars = Normalize(text, out int[] map, out int length);
@@ -38,10 +28,7 @@ internal static class TextNormalizer
 
     /// <summary>Normalizes a text into arrays (fast path for large texts).</summary>
     /// <param name="text">The text.</param>
-    /// <param name="sourceIndex">
-    /// For each normalized character, the index of the original character it comes from (the high surrogate for a
-    /// supplementary character).
-    /// </param>
+    /// <param name="sourceIndex">For each normalized character, the index of the original character it comes from.</param>
     /// <param name="length">Number of normalized characters (the arrays may be longer).</param>
     /// <returns>The normalized characters.</returns>
     public static char[] Normalize(string text, out int[] sourceIndex, out int length)
@@ -84,8 +71,6 @@ internal static class TextNormalizer
     }
 
     /// <summary>True for characters dropped by the normalization (combining accents).</summary>
-    /// <param name="c">The character.</param>
-    /// <returns>Whether the character is a non-spacing mark.</returns>
     public static bool IsCombiningMark(char c) =>
         c >= 0x80 && CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
 
@@ -96,7 +81,7 @@ internal static class TextNormalizer
         Array.Resize(ref sourceIndex, size);
     }
 
-    // Normalized form of the non-ASCII code point starting at index; consumed = 1 or 2 UTF-16 units.
+    // Normalized form of the non-ASCII code point at index; consumed = 1 or 2 UTF-16 units.
     private static string Expand(string text, int index, out int consumed)
     {
         char first = text[index];
@@ -142,7 +127,7 @@ internal static class TextNormalizer
         return builder.ToString();
     }
 
-    // Foldings that are not (or not reliably) done by Unicode decomposition.
+    // Foldings not (or not reliably) done by Unicode decomposition.
     private static bool TryMapSimple(char c, out string simple)
     {
         switch (c)

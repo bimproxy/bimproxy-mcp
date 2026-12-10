@@ -74,18 +74,12 @@ public sealed record CreateScheduleRequest : WriteRequest
 }
 
 /// <summary>One column of a schedule.</summary>
-/// <param name="Name">Field name (heading) as shown in Revit (untrusted).</param>
-/// <param name="Parameter">Built-in parameter id when the field is a built-in parameter, otherwise null.</param>
+/// <param name="Parameter">Built-in parameter id when the field is a built-in parameter, otherwise null</param>
+/// <param name="Name">Field name (heading) as shown in Revit (untrusted)</param>
 [Description("A column of a schedule.")]
 public sealed record ScheduleColumn(ModelText Name, string? Parameter);
 
 /// <summary>Tool-specific payload returned by <c>create_schedule</c>.</summary>
-/// <param name="Schedule">Reference of the created schedule view.</param>
-/// <param name="Name">Schedule name (untrusted).</param>
-/// <param name="Category">Scheduled category.</param>
-/// <param name="Columns">Columns in order.</param>
-/// <param name="FilterCount">Number of filters applied.</param>
-/// <param name="SortCount">Number of sort keys applied.</param>
 [Description("Details of a schedule created by create_schedule.")]
 public sealed record CreateScheduleResult(
     ElementRef Schedule,
@@ -104,17 +98,17 @@ public sealed record GetScheduleDataRequest : PagedDocumentRequest
 }
 
 /// <summary>One row of schedule data.</summary>
-/// <param name="Cells">Cell texts as displayed in Revit, one per column (untrusted).</param>
+/// <param name="Cells">Cell texts as displayed in Revit, one per column (untrusted)</param>
 [Description("A row of a schedule, as displayed in Revit.")]
 public sealed record ScheduleRow(IReadOnlyList<ModelText> Cells);
 
 /// <summary>Result of <c>get_schedule_data</c>.</summary>
-/// <param name="Schedule">Reference of the schedule view.</param>
-/// <param name="Name">Schedule name (untrusted).</param>
-/// <param name="Columns">Column headings (untrusted).</param>
-/// <param name="Items">Rows of the requested page.</param>
-/// <param name="TotalCount">Total number of rows.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="Schedule">Reference of the schedule view</param>
+/// <param name="Name">Schedule name (untrusted)</param>
+/// <param name="Columns">Column headings (untrusted)</param>
+/// <param name="Items">Rows of the requested page</param>
+/// <param name="TotalCount">Total number of rows</param>
 [Description("Rows of a schedule as displayed in Revit, paginated.")]
 public sealed record ScheduleDataResult(
     ElementRef Schedule,

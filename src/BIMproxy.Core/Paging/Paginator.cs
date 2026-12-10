@@ -12,25 +12,19 @@ using BIMproxy.Core.Errors;
 
 namespace BIMproxy.Core.Paging;
 
-/// <summary>
-/// Applies the mandatory pagination of list tools. Cursors are opaque to the AI (base64url of a versioned offset).
-/// </summary>
+/// <summary>Applies the mandatory pagination of list tools.</summary>
 public sealed class Paginator
 {
     private const string CursorPrefix = "o1:";
     private readonly BimproxyLimits _limits;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="limits">Limits to apply.</param>
     public Paginator(BimproxyLimits limits)
     {
         _limits = limits ?? throw new ArgumentNullException(nameof(limits));
     }
 
     /// <summary>Validates the paging arguments of a request.</summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The offset and page size to use.</returns>
-    /// <exception cref="BimproxyException">When the limit or the cursor is invalid.</exception>
     public PageWindow GetWindow(PagedDocumentRequest request)
     {
         if (request is null)
@@ -52,12 +46,6 @@ public sealed class Paginator
     }
 
     /// <summary>Builds the page of an ordered list.</summary>
-    /// <typeparam name="TSource">Source item type.</typeparam>
-    /// <typeparam name="TItem">Page item type.</typeparam>
-    /// <param name="ordered">All items, in a stable order.</param>
-    /// <param name="window">Window returned by <see cref="GetWindow"/>.</param>
-    /// <param name="project">Projection applied only to the items of the page (lazy reading).</param>
-    /// <returns>The page.</returns>
     public static Page<TItem> Paginate<TSource, TItem>(IReadOnlyList<TSource> ordered, PageWindow window, Func<TSource, TItem> project)
     {
         if (ordered is null)
@@ -104,7 +92,7 @@ public sealed class Paginator
         }
         catch (FormatException)
         {
-            // Falls through to the structured error below: an invalid cursor is a user error, not a bug.
+            // Falls through to the structured error: an invalid cursor is a user error.
         }
 
         throw new BimproxyException(
@@ -115,6 +103,6 @@ public sealed class Paginator
 }
 
 /// <summary>Offset and size of a page.</summary>
-/// <param name="Offset">Index of the first item.</param>
-/// <param name="Size">Maximum number of items.</param>
+/// <param name="Offset">Index of the first item</param>
+/// <param name="Size">Maximum number of items</param>
 public readonly record struct PageWindow(int Offset, int Size);

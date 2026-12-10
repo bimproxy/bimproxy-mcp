@@ -59,7 +59,6 @@ internal sealed partial class RevitGateway : IDisposable
     private readonly IJsonRpcRequestHandler? _incomingHandler;
     private readonly ConcurrentDictionary<string, Action<int, int>> _progressHandlers = new(StringComparer.Ordinal);
     private ClientSession? _session;
-    // Process id of an instance chosen by document state, until the warning has been added to a response (0 = none).
     private int _autoSelectedProcessId;
 
     public RevitGateway(
@@ -76,10 +75,7 @@ internal sealed partial class RevitGateway : IDisposable
         _incomingHandler = incomingHandler;
     }
 
-    /// <summary>
-    /// Best-effort notification to the Revit add-in window when the circuit breaker opens or closes.
-    /// Never throws or delays callers when Revit is absent or does not implement the method.
-    /// </summary>
+    /// <summary>Best-effort notification to the Revit add-in window when the circuit breaker opens or closes.</summary>
     public async Task NotifyCircuitStateAsync(CircuitBreakerStateNotification notification, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
@@ -147,10 +143,7 @@ internal sealed partial class RevitGateway : IDisposable
         }
     }
 
-    /// <summary>
-    /// Sends an approval card request to the Revit BIMproxy window over the shared IPC channel.
-    /// Does not enter Revit's main-thread queue.
-    /// </summary>
+    /// <summary>Sends an approval card request to the Revit BIMproxy window over the shared IPC channel.</summary>
     public async Task<bool> RequestApprovalAsync(ApprovalRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -228,12 +221,7 @@ internal sealed partial class RevitGateway : IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the session of the Revit this server talks to (the same choice as a tool call): its process, its Revit year and its token.
-    /// Expert mode needs it to find the Revit installation to compile against, and to seal the compiled script for the add-in.
-    /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The session.</returns>
+    /// <summary>Returns the session of the Revit this server talks to (the same choice as a tool call)</summary>
     public async Task<SessionInfo> GetTargetSessionAsync(CancellationToken cancellationToken)
     {
         ClientSession session = await GetSessionAsync(cancellationToken).ConfigureAwait(false);
@@ -247,7 +235,8 @@ internal sealed partial class RevitGateway : IDisposable
         string? clientName,
         CancellationToken cancellationToken,
         Action<int, int>? onProgress = null,
-        bool isInternal = false)
+        bool isInternal = false,
+        BIMproxy.Server.Tools.ChainCallInfo? chain = null)
     {
         ClientSession session;
         try
@@ -267,7 +256,7 @@ internal sealed partial class RevitGateway : IDisposable
         JsonElement parameters;
         try
         {
-            parameters = JsonSerializer.SerializeToElement(new ToolCallParams(tool, arguments, callId, clientName, isInternal), ContractsJsonContext.Default.ToolCallParams);
+            parameters = JsonSerializer.SerializeToElement(new ToolCallParams(tool, arguments, callId, clientName, isInternal, chain?.ChainId, chain?.Step, chain?.Definition), ContractsJsonContext.Default.ToolCallParams);
         }
         catch (JsonException ex)
         {
@@ -337,8 +326,7 @@ internal sealed partial class RevitGateway : IDisposable
     }
 
     /// <summary>Maps a JSON-RPC error of the add-in to a structured error with a code and an actionable hint.</summary>
-    /// <param name="error">The error returned by the add-in.</param>
-    /// <returns>The BIMproxy error to give to the AI (the add-in message is never forwarded).</returns>
+    /// <returns>The BIMproxy error to give to the AI (the add-in message is never forwarded)</returns>
     internal static BimproxyException MapRpcError(JsonRpcException error)
     {
         ArgumentNullException.ThrowIfNull(error);
@@ -392,8 +380,6 @@ internal sealed partial class RevitGateway : IDisposable
     }
 
     /// <summary>Lists the reachable Revit instances: process alive and handshake succeeded.</summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The instances ordered by process id; the one this server talks to (or would talk to) is flagged connected.</returns>
     public async Task<IReadOnlyList<RevitInstanceInfo>> ListInstancesAsync(CancellationToken cancellationToken)
     {
         List<SessionInfo> candidates = _sessions.ListLive()
@@ -554,8 +540,6 @@ internal sealed partial class RevitGateway : IDisposable
 
     /// <summary>
     /// When several instances are connectable and exactly one has an open document (project or family), returns it.
-    /// Returns null (the caller then refuses as before) when none or several have documents, or when an instance that
-    /// is connectable cannot tell (for example Revit is busy in a dialog): never guess.
     /// </summary>
     private async Task<SessionInfo?> TrySelectSingleInstanceWithDocumentsAsync(IReadOnlyList<SessionInfo> live, CancellationToken cancellationToken)
     {
@@ -631,13 +615,10 @@ internal sealed partial class RevitGateway : IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the process id of the instance chosen by document state since the last call of this method (0 when none),
-    /// so that the caller adds the <see cref="AutoSelectedWarningCode"/> warning to exactly one response.
-    /// </summary>
+    /// <summary>Returns the process id of the instance chosen by document state since the last call of this method.</summary>
     public int TakeAutoSelectedProcessId() => Interlocked.Exchange(ref _autoSelectedProcessId, 0);
 
-    /// <summary>Adds the <c>revit_instance_auto_selected</c> warning to a response envelope; null when it is not a JSON object.</summary>
+    /// <summary>Adds the <c>revit_instance_auto_selected</c> warning to a response envelope.</summary>
     internal static string? AddAutoSelectionWarning(string responseJson, int processId)
     {
         if (processId == 0)

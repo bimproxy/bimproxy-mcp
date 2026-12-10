@@ -7,17 +7,13 @@ using System.Text;
 
 namespace BIMproxy.Core.Exports;
 
-/// <summary>
-/// Writes CSV text (RFC 4180 quoting). Text cells that a spreadsheet would run as a formula (starting with
-/// <c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>, tab or carriage return) are prefixed with an apostrophe.
-/// </summary>
+/// <summary>Writes CSV text (RFC 4180 quoting).</summary>
 public sealed class CsvWriter
 {
     private readonly char _delimiter;
     private readonly StringBuilder _text = new();
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="delimiter">Field delimiter: ',' or tab.</param>
     public CsvWriter(char delimiter = ',')
     {
         if (delimiter != ',' && delimiter != '\t' && delimiter != ';')
@@ -29,15 +25,15 @@ public sealed class CsvWriter
     }
 
     /// <summary>Adds a row of text cells.</summary>
-    /// <param name="cells">The cells; null is an empty cell.</param>
+    /// <param name="cells">The cells; null is an empty cell</param>
     public void AddTextRow(IReadOnlyList<string?> cells)
     {
         AddRow(cells, neutralizeFormulas: true);
     }
 
     /// <summary>Adds a row where only the cells flagged as text are neutralized.</summary>
-    /// <param name="cells">The cells; null is an empty cell.</param>
-    /// <param name="isText">One flag per cell: true when the cell is user text.</param>
+    /// <param name="cells">The cells; null is an empty cell</param>
+    /// <param name="isText">One flag per cell: true when the cell is user text</param>
     public void AddMixedRow(IReadOnlyList<string?> cells, IReadOnlyList<bool> isText)
     {
         if (cells is null)
@@ -64,24 +60,18 @@ public sealed class CsvWriter
     }
 
     /// <summary>Gets the CSV text written so far.</summary>
-    /// <returns>The text, rows ending with CR LF.</returns>
     public override string ToString() => _text.ToString();
 
     /// <summary>
-    /// Protects a text a spreadsheet would run as a formula: one apostrophe is added to a text that starts with any number of
-    /// apostrophes followed by <c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>, a tab or a carriage return. Other texts are unchanged.
-    /// <see cref="RemoveFormulaGuard"/> is the exact inverse, so a value survives a round trip through a file.
+    /// Protects a text a spreadsheet would run as a formula: one apostrophe is added to a text that starts with any
+    /// number of apostrophes followed by <c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>, a tab or a carriage return.
     /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The guarded text.</returns>
     public static string AddFormulaGuard(string text) => NeedsGuard(text) ? "'" + text : text;
 
     /// <summary>
-    /// Undoes <see cref="AddFormulaGuard"/>: removes one apostrophe at the start of a text that is made of apostrophes followed by
-    /// <c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>, a tab or a carriage return. Any other text is returned unchanged.
+    /// Undoes <see cref="AddFormulaGuard"/>: removes one apostrophe at the start of a text that is made of
+    /// apostrophes followed by <c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>, a tab or a carriage return.
     /// </summary>
-    /// <param name="text">A text read back from a table.</param>
-    /// <returns>The text without the guard apostrophe.</returns>
     public static string RemoveFormulaGuard(string text) =>
         text.Length > 1 && text[0] == '\'' && NeedsGuard(text) ? text.Substring(1) : text;
 
@@ -97,9 +87,6 @@ public sealed class CsvWriter
     }
 
     /// <summary>Quotes a cell when it contains the delimiter, a quote or a line break.</summary>
-    /// <param name="value">The cell.</param>
-    /// <param name="neutralizeFormulas">True to prefix text a spreadsheet would run as a formula.</param>
-    /// <returns>The cell as written.</returns>
     public string Escape(string? value, bool neutralizeFormulas)
     {
         string text = value ?? string.Empty;

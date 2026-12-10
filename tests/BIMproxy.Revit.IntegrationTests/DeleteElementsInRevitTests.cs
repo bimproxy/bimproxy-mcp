@@ -35,7 +35,7 @@ public sealed class DeleteElementsInRevitTests
         bool levelStillExists = false;
         try
         {
-            // Create a temporary level so we never touch fixture levels.
+            // A temporary level, so that no fixture level is touched.
             JsonElement created = await devSession.Connection.SendRequestAsync(
                 MutateLevelMethod,
                 ParseJson("{\"action\":\"create\",\"name\":\"BIMproxy Delete Test Level\",\"elevationMetres\":42.0}"),

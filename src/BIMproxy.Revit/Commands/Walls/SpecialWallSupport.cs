@@ -17,9 +17,6 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Walls;
 
 /// <summary>Curtain wall options of <c>create_wall</c> after validation.</summary>
-/// <param name="VerticalSpacingMetres">Spacing between vertical grid lines, or null.</param>
-/// <param name="HorizontalSpacingMetres">Spacing between horizontal grid lines, or null.</param>
-/// <param name="MullionType">Mullion type for interior and border mullions, or null.</param>
 internal sealed record CurtainOptions(double? VerticalSpacingMetres, double? HorizontalSpacingMetres, MullionType? MullionType);
 
 /// <summary>Helpers of <c>create_wall</c> for curtain walls (grid and mullions on a type copy) and mullion lookup.</summary>
@@ -34,13 +31,6 @@ internal static class SpecialWallSupport
     private const int FixedDistanceLayout = 1;
 
     /// <summary>Validates the grid and mullion arguments of a curtain wall.</summary>
-    /// <param name="document">Target document.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="wallType">Resolved wall type.</param>
-    /// <param name="vertical">Vertical grid spacing in metres, or null.</param>
-    /// <param name="horizontal">Horizontal grid spacing in metres, or null.</param>
-    /// <param name="mullionTypeId">Mullion type id, or null.</param>
-    /// <returns>The options, or null when none was requested.</returns>
     public static CurtainOptions? Validate(
         Document document,
         ModelTextFactory text,
@@ -69,7 +59,7 @@ internal static class SpecialWallSupport
         MullionType? mullion = ResolveMullionType(document, text, mullionTypeId);
         var options = new CurtainOptions(vertical, horizontal, mullion);
 
-        // NamingUtils.IsValidName: since Revit 2015. Square brackets and other characters are forbidden in Revit names.
+        // Square brackets and other characters are forbidden in Revit names.
         if (!NamingUtils.IsValidName(GridTypeBaseName(wallType, options)))
         {
             throw new BimproxyException(
@@ -81,12 +71,7 @@ internal static class SpecialWallSupport
         return options;
     }
 
-    /// <summary>Returns the copy of <paramref name="source"/> that carries the requested grid and mullions, creating it when missing.</summary>
-    /// <param name="context">Write context (records the created type).</param>
-    /// <param name="source">The requested curtain wall type, never edited.</param>
-    /// <param name="options">Validated options.</param>
-    /// <typeparam name="TRequest">Request type of the write context.</typeparam>
-    /// <returns>The type to create the wall with.</returns>
+    /// <summary>Returns the copy of <paramref name="source"/> that carries the requested grid and mullions.</summary>
     public static WallType EnsureGridType<TRequest>(WriteContext<TRequest> context, WallType source, CurtainOptions options)
         where TRequest : BIMproxy.Contracts.Requests.WriteRequest
     {
@@ -100,7 +85,6 @@ internal static class SpecialWallSupport
         WallType copy;
         try
         {
-            // ElementType.Duplicate(string): old API.
             copy = (WallType)source.Duplicate(name);
         }
         catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -138,26 +122,14 @@ internal static class SpecialWallSupport
     }
 
     /// <summary>True when the grid type copy for these options already exists (used by the dry run).</summary>
-    /// <param name="document">Target document.</param>
-    /// <param name="source">Requested curtain wall type.</param>
-    /// <param name="options">Validated options.</param>
-    /// <returns>True when a copy named like the one that would be created exists.</returns>
     public static bool GridTypeExists(Document document, WallType source, CurtainOptions options) =>
         FindOrName(document, source, options).Existing is not null;
 
     /// <summary>Sets a parameter when it exists and is writable; returns whether it was set.</summary>
-    /// <param name="element">Element that owns the parameter.</param>
-    /// <param name="parameter">Built-in parameter.</param>
-    /// <param name="value">Element id value.</param>
-    /// <returns>True when the value was set.</returns>
     public static bool TrySetId(Element element, BuiltInParameter parameter, ElementId value) =>
         element.get_Parameter(parameter) is { IsReadOnly: false } p && p.Set(value);
 
     /// <summary>Sets a parameter when it exists and is writable; returns whether it was set.</summary>
-    /// <param name="element">Element that owns the parameter.</param>
-    /// <param name="parameter">Built-in parameter.</param>
-    /// <param name="value">Length in feet.</param>
-    /// <returns>True when the value was set.</returns>
     public static bool TrySetDouble(Element element, BuiltInParameter parameter, double value) =>
         element.get_Parameter(parameter) is { IsReadOnly: false } p && p.Set(value);
 
@@ -180,7 +152,7 @@ internal static class SpecialWallSupport
         return source.Name + " (BIMproxy grid " + (v + h + m).Trim() + ")";
     }
 
-    /// <summary>Finds a copy of the source type whose grid and mullions match, or the first free numbered name for a new copy.</summary>
+    /// <summary>Finds a copy of the source type whose grid and mullions match.</summary>
     private static (WallType? Existing, string Name) FindOrName(Document document, WallType source, CurtainOptions options)
     {
         string baseName = GridTypeBaseName(source, options);

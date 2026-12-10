@@ -21,21 +21,18 @@ public enum ImpactKind
 }
 
 /// <summary>One non-zero part of the impact of a write.</summary>
-/// <param name="Kind">What happens.</param>
-/// <param name="Count">How many elements (always positive).</param>
+/// <param name="Kind">What happens</param>
+/// <param name="Count">How many elements (always positive)</param>
 public readonly record struct ImpactPart(ImpactKind Kind, int Count);
 
 /// <summary>
-/// Pure building blocks of the natural sentence of an approval card ("3 elements will be modified and 1 deleted"): zero parts
-/// are left out, and the words (singular, plural, agreement) come from the caller's language through a renderer.
+/// Pure building blocks of the natural sentence of an approval card ("3 elements will be modified and 1 deleted"):
+/// zero parts are left out, and the words (singular, plural, agreement) come from the caller's language through a
+/// renderer.
 /// </summary>
 public static class ApprovalImpact
 {
     /// <summary>Gets the non-zero parts in the order created, modified, deleted. Negative counts count as zero.</summary>
-    /// <param name="created">Elements created.</param>
-    /// <param name="modified">Elements modified.</param>
-    /// <param name="deleted">Elements deleted.</param>
-    /// <returns>The parts to say.</returns>
     public static IReadOnlyList<ImpactPart> Parts(int created, int modified, int deleted)
     {
         var parts = new List<ImpactPart>(3);
@@ -57,12 +54,10 @@ public static class ApprovalImpact
         return parts;
     }
 
-    /// <summary>Joins the rendered parts: "a, b and c". The first part carries the subject, the next ones only the count and the verb.</summary>
-    /// <param name="parts">Parts from <see cref="Parts"/>.</param>
-    /// <param name="render">Renders one part; the flag tells whether it is the first one.</param>
-    /// <param name="separator">Separator between parts (", ").</param>
-    /// <param name="lastSeparator">Separator before the last part (" and ").</param>
-    /// <returns>The sentence, or an empty string when there is nothing to say.</returns>
+    /// <summary>
+    /// Joins the rendered parts: "a, b and c". The first part carries the subject, the next ones only the count and
+    /// the verb.
+    /// </summary>
     public static string Compose(IReadOnlyList<ImpactPart> parts, Func<ImpactPart, bool, string> render, string separator, string lastSeparator)
     {
         if (parts is null)

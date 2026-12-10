@@ -11,12 +11,9 @@ namespace BIMproxy.Transport.Security;
 public static class SessionTokens
 {
     /// <summary>Generates a 256-bit token, base64url without padding.</summary>
-    /// <returns>The token.</returns>
     public static string GenerateToken() => ToBase64Url(RandomBytes(32));
 
-    /// <summary>Generates a unique pipe name for a host process. The random part prevents collisions and guessing.</summary>
-    /// <param name="processId">Host process id.</param>
-    /// <returns>The pipe name.</returns>
+    /// <summary>Generates a unique pipe name for a host process.</summary>
     public static string GeneratePipeName(int processId)
     {
         byte[] random = RandomBytes(12);
@@ -31,9 +28,6 @@ public static class SessionTokens
     }
 
     /// <summary>Compares two tokens in constant time with respect to their content.</summary>
-    /// <param name="expected">The expected token.</param>
-    /// <param name="actual">The presented token.</param>
-    /// <returns>True when equal.</returns>
     public static bool FixedTimeEquals(string expected, string? actual)
     {
         if (expected is null)

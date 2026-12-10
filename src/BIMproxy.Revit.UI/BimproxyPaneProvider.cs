@@ -14,8 +14,6 @@ public sealed class BimproxyPaneProvider : IDockablePaneProvider
     private readonly ThemeManager _themeManager;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="viewModel">View model of the panel.</param>
-    /// <param name="themeManager">Theme manager keeping the panel aligned with Revit's theme.</param>
     public BimproxyPaneProvider(PanelViewModel viewModel, ThemeManager themeManager)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
@@ -34,7 +32,6 @@ public sealed class BimproxyPaneProvider : IDockablePaneProvider
         _themeManager.Register(panel);
 
         data.FrameworkElement = panel;
-        // The pane stays registered (Revit needs it for layouts) but is hidden by default: the ribbon menu is the entry point.
         data.VisibleByDefault = false;
         data.InitialState = new DockablePaneState { DockPosition = DockPosition.Right };
     }

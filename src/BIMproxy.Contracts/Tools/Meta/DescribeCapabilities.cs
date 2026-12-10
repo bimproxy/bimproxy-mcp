@@ -15,10 +15,10 @@ public sealed record DescribeCapabilitiesRequest
 }
 
 /// <summary>Compact description of one tool exposed by a toolset.</summary>
-/// <param name="Name">MCP tool name.</param>
-/// <param name="Title">Short human-readable title.</param>
-/// <param name="Risk">Lowercase risk level (<c>read</c>, <c>view</c>, <c>write</c>, <c>destructive</c>, <c>script</c>).</param>
-/// <param name="Summary">First sentence of the description (at most 160 characters); only present when a toolset is given.</param>
+/// <param name="Summary">First sentence of the description</param>
+/// <param name="Name">MCP tool name</param>
+/// <param name="Title">Short human-readable title</param>
+/// <param name="Risk">Lowercase risk level</param>
 [Description("Compact summary of one tool (annotations: see describe_tool).")]
 public sealed record ToolCapability(
     string Name,
@@ -27,10 +27,10 @@ public sealed record ToolCapability(
     string? Summary = null);
 
 /// <summary>Summary of one toolset and its tools.</summary>
-/// <param name="Name">Stable toolset name.</param>
-/// <param name="Description">One-line description of the toolset.</param>
-/// <param name="ToolCount">Number of tools currently implemented in this toolset (0 when the toolset has no tool yet).</param>
-/// <param name="Tools">Tools belonging to this toolset.</param>
+/// <param name="ToolCount">Number of tools currently implemented in this toolset (0 when the toolset has no tool yet)</param>
+/// <param name="Name">Stable toolset name</param>
+/// <param name="Description">One-line description of the toolset</param>
+/// <param name="Tools">Tools belonging to this toolset</param>
 [Description("One toolset and its tools.")]
 public sealed record ToolsetCapability(
     string Name,
@@ -39,14 +39,13 @@ public sealed record ToolsetCapability(
     IReadOnlyList<ToolCapability> Tools);
 
 /// <summary>Effective permission state for gated capabilities.</summary>
-/// <param name="Script">State of arbitrary C# script execution (<c>disabled</c> until explicitly enabled by the user).</param>
 [Description("Permission state of gated capabilities.")]
 public sealed record PermissionsState(string Script);
 
 /// <summary>Result of <c>describe_capabilities</c>.</summary>
-/// <param name="TotalToolCount">Total number of tools across all toolsets.</param>
-/// <param name="Permissions">Effective permission state for gated capabilities.</param>
-/// <param name="Toolsets">Every known toolset in canonical order, including planned toolsets with zero tools.</param>
+/// <param name="Toolsets">Every known toolset in canonical order, including planned toolsets with zero tools</param>
+/// <param name="TotalToolCount">Total number of tools across all toolsets</param>
+/// <param name="Permissions">Effective permission state for gated capabilities</param>
 [Description("Complete, compact catalog of BIMproxy toolsets, tools, risk levels and permissions.")]
 public sealed record CapabilitiesResult(
     int TotalToolCount,

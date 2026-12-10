@@ -21,7 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>find_clashes</c> (analysis, Read): solid intersections between two sets of elements, or inside one.</summary>
+/// <summary>Handler for <c>find_clashes</c> (analysis, Read): solid intersections between two sets of elements.</summary>
 public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, FindClashesResult>
 {
     private const int ProgressStep = 25;
@@ -40,10 +40,6 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public FindClashesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -221,7 +217,6 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
 
         try
         {
-            // JoinGeometryUtils.AreElementsJoined: since Revit 2011.
             return JoinGeometryUtils.AreElementsJoined(document, a, b);
         }
         catch (Autodesk.Revit.Exceptions.ArgumentException)
@@ -257,7 +252,6 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    // BooleanOperationsUtils.ExecuteBooleanOperation: since Revit 2013. Solid.ComputeCentroid: since Revit 2013.
                     Solid? common = BooleanOperationsUtils.ExecuteBooleanOperation(a, b, BooleanOperationsType.Intersect);
                     if (common is null || common.Faces.Size == 0)
                     {
@@ -278,7 +272,7 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
                 }
                 catch (Autodesk.Revit.Exceptions.InvalidOperationException)
                 {
-                    // Revit cannot intersect these two solids (degenerate or tangent geometry): the pair is reported as skipped.
+                    // Revit cannot intersect these two solids (degenerate or tangent geometry)
                     failed = true;
                 }
             }
@@ -289,7 +283,7 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
 
     private BIMproxy.Contracts.Model.ModelText CategoryText(Element element) => _text.Create(element.Category?.Name, DataClass.Technical);
 
-    /// <summary>Bounded least-recently-used cache of element solids: the oldest entry leaves first, so memory stays bounded without a cold restart.</summary>
+    /// <summary>Bounded least-recently-used cache of element solids: the oldest entry leaves first.</summary>
     private sealed class SolidCache
     {
         private readonly int _capacity;

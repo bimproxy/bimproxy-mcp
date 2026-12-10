@@ -10,11 +10,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Tools;
 
-/// <summary>
-/// <c>IFailuresPreprocessor</c> installed on every BIMproxy write transaction (docs/adr/0020-write-pipeline.md §5).
-/// Deletes only allow-listed harmless warnings (identified by <c>BuiltInFailures</c> <c>FailureDefinitionId</c>,
-/// never by localized message text) and rolls back cleanly on any other warning or error.
-/// </summary>
+/// <summary><c>IFailuresPreprocessor</c> installed on every BIMproxy write transaction.</summary>
 public sealed class BimproxyFailureHandler : IFailuresPreprocessor
 {
     private static readonly FailureClassifier DefaultClassifier = new(BuildAllowList());
@@ -30,7 +26,6 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
     }
 
     /// <summary>Initializes a new instance with an explicit classifier.</summary>
-    /// <param name="classifier">Failure classifier.</param>
     public BimproxyFailureHandler(FailureClassifier classifier)
     {
         _classifier = classifier ?? throw new ArgumentNullException(nameof(classifier));
@@ -43,7 +38,6 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
     public IReadOnlyList<RevitFailureRecord> BlockingFailures => _blockingFailures;
 
     /// <summary>Attaches this preprocessor to a started Revit transaction with rollback cleanup enabled.</summary>
-    /// <param name="transaction">Started Revit transaction.</param>
     public void AttachTo(Transaction transaction)
     {
         if (transaction is null)
@@ -89,11 +83,8 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
             }
             else if (!isWarning && message.HasResolutionOfType(FailureResolutionType.DetachElements))
             {
-                // "Elements can't stay joined" (moving or rotating a joined wall): the dialog of Revit offers to unjoin
-                // them, which is what the user asked for. The same resolution is applied and reported as a warning,
-                // instead of rolling back or leaving a dialog open (ADR 0025).
-                // FailureMessageAccessor.HasResolutionOfType, SetCurrentResolutionType, FailuresAccessor.ResolveFailure:
-                // since Revit 2011.
+                // "Elements can't stay joined" (moving or rotating a joined wall): the dialog of Revit offers to unjoin them,
+                // which is what the user asked for.
                 message.SetCurrentResolutionType(FailureResolutionType.DetachElements);
                 failuresAccessor.ResolveFailure(message);
                 _handledWarnings.Add(record with { Description = description + " (elements unjoined)" });
@@ -154,7 +145,7 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
         // Duplicate values such as two doors with the same Mark (Revit only warns; qa_check finds them)
         BuiltInFailures.GeneralFailures.DuplicateValue.Guid,
 
-        // Room no longer enclosed (a wall stops bounding it, or is moved/removed): the room stays, unplaced area only
+        // Room no longer enclosed (a wall stops bounding it, or is moved/removed): the room stays.
         BuiltInFailures.RoomFailures.RoomNotEnclosed.Guid,
 
         // Elements slightly off axis

@@ -18,17 +18,10 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Revit.Privacy;
 
-/// <summary>
-/// Registers, as sensitive values of the project's alias table, everything that identifies the client, the project and the
-/// people: the Project Information values, the Revit user name, the Windows user and machine names and the user profile path,
-/// the people fields of sheets (drawn, checked, designed, approved by) and revisions (issued by, issued to), the worksharing
-/// owners and central path, and the file names of Revit links, CAD links and images.
-/// Runs on the Revit main thread, once per document per session, and again for the touched elements only after a change.
-/// Never logs values.
-/// </summary>
+/// <summary>Registers, as sensitive values of the project's alias table, everything that identifies the client.</summary>
 public sealed partial class SensitiveValueHarvester : IDisposable
 {
-    // Template placeholders (English and French Autodesk templates): not sensitive, and frequent in parameter names.
+    // Template placeholders (English and French Autodesk templates): not sensitive.
     private static readonly HashSet<string> Placeholders = new(StringComparer.OrdinalIgnoreCase)
     {
         "Project Name", "Project Number", "Owner", "Enter address here", "Project Status", "Issue Date", "Author",
@@ -46,7 +39,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         BuiltInParameter.SHEET_APPROVED_BY,
     ];
 
-    // The classes whose changes matter: what is harvested, plus families and their types (the family text cache).
+    // The classes whose changes matter: what is harvested, plus families and their types.
     private static readonly ElementMulticlassFilter ChangeFilter = new(
     [
         typeof(ProjectInfo), typeof(ViewSheet), typeof(Revision), typeof(RevitLinkType), typeof(CADLinkType), typeof(ImageType),
@@ -63,12 +56,9 @@ public sealed partial class SensitiveValueHarvester : IDisposable
     private readonly object _gate = new();
     private readonly HashSet<string> _harvested = new(StringComparer.Ordinal);
 
-    /// <summary>Initializes a new instance of the <see cref="SensitiveValueHarvester"/> class. Must be created in a Revit API context.</summary>
-    /// <param name="application">Revit application (for <c>DocumentChanged</c>).</param>
-    /// <param name="tables">Per-project alias tables.</param>
-    /// <param name="active">Tracker of the last project used.</param>
-    /// <param name="logger">Logger (never receives values).</param>
-    /// <param name="dictionary">User (and enterprise) dictionary terms, registered in every project table.</param>
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SensitiveValueHarvester"/> class. Must be created in a Revit API context.
+    /// </summary>
     public SensitiveValueHarvester(ControlledApplication application, IAliasTableProvider tables, ActiveProjectTracker active, ILogger<SensitiveValueHarvester> logger, IReadOnlyList<SensitiveTerm> dictionary)
     {
         _application = application ?? throw new ArgumentNullException(nameof(application));
@@ -81,8 +71,6 @@ public sealed partial class SensitiveValueHarvester : IDisposable
     }
 
     /// <summary>Gets the project key of a document: its creation GUID, shared by copies of the model.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The key (32 hexadecimal digits).</returns>
     public static string ProjectKeyOf(Document document)
     {
         if (document is null)
@@ -94,7 +82,6 @@ public sealed partial class SensitiveValueHarvester : IDisposable
     }
 
     /// <summary>Registers the sensitive values of the document once per session (main thread).</summary>
-    /// <param name="resolved">The resolved document of the call.</param>
     public void EnsureHarvested(ResolvedDocument resolved)
     {
         if (resolved is null)
@@ -148,7 +135,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
             Add(table, term.Value, term.Category);
         }
 
-        // People and files written elsewhere in the model: one pass per element class, never a scan of every element.
+        // People and files written elsewhere in the model: one pass per element class.
         complete &= Try(() =>
         {
             using var elementCollector1 = new FilteredElementCollector(document);
@@ -158,8 +145,8 @@ public sealed partial class SensitiveValueHarvester : IDisposable
             }
         });
 
-        // Revisions are a project concept: Revision.GetAllRevisionIds throws ArgumentException for a family document,
-        // which would leave the harvest incomplete and retried on every call.
+        // Revisions are a project concept: Revision.GetAllRevisionIds throws ArgumentException for a family document, which
+        // would leave the harvest incomplete and retried on every call.
         complete &= document.IsFamilyDocument || Try(() =>
         {
             foreach (ElementId revisionId in Revision.GetAllRevisionIds(document))
@@ -189,7 +176,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         return complete;
     }
 
-    // One bad element (a broken link, an unreadable parameter) must not stop the rest: the failure is logged by type only.
+    // One bad element (a broken link, an unreadable parameter) must not stop the rest.
     private bool TryHarvest(AliasTable table, Element element) => Try(() => HarvestElement(table, element));
 
     private bool Try(Action action)
@@ -237,7 +224,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         }
     }
 
-    // Registers what one element reveals: the people of a sheet title block, the parties of a revision, the file of a link.
+    // Registers what one element reveals: the people of a sheet title block, the parties of a revision.
     private static void HarvestElement(AliasTable table, Element element)
     {
         switch (element)
@@ -293,7 +280,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
 
         Add(table, name, Aliases.File);
 
-        // The name without its extension is also a sensitive value, unless it is short or an ordinary word ("Plan", "Site").
+        // The name without its extension is also a sensitive value, unless it is short or an ordinary word.
         string stem = Path.GetFileNameWithoutExtension(name);
         if (Path.GetExtension(name).Length > 0 && stem.Length >= 4 && !PartyNameClassifier.IsBuildingWord(stem))
         {
@@ -309,7 +296,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         }
     }
 
-    // Worksharing: the workset owners are people, the central model path (and its user folder) identifies the project.
+    // Worksharing: the workset owners are people.
     private static void HarvestWorksharing(AliasTable table, Document document)
     {
         if (!document.IsWorkshared)
@@ -388,8 +375,8 @@ public sealed partial class SensitiveValueHarvester : IDisposable
             return;
         }
 
-        // Main thread, inside Revit's event: harvest the touched elements only (new values; the table never forgets).
-        // Only the classes we look at are listed by Revit.
+        // Main thread, inside Revit's event: harvest the touched elements only (new values; the table never forgets). Only the
+        // classes we look at are listed by Revit.
         AliasTable? table = null;
         foreach (ElementId id in e.GetAddedElementIds(ChangeFilter).Concat(e.GetModifiedElementIds(ChangeFilter)))
         {
@@ -452,7 +439,6 @@ public sealed class ActiveProjectTracker
     public long Generation => System.Threading.Interlocked.Read(ref _generation);
 
     /// <summary>Sets the current project key.</summary>
-    /// <param name="key">The key.</param>
     public void Set(string key)
     {
         System.Threading.Volatile.Write(ref _key, key);

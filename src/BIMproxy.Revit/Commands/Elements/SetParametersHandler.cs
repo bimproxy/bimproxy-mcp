@@ -25,11 +25,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Elements;
 
-/// <summary>
-/// <c>set_parameters</c> (core, Write): atomically updates 1 to 500 instance or type parameters with typed values,
-/// explicit SI/ForgeTypeId unit conversion, pre-transaction validation, type-instance impact counting, and before/after
-/// display values.
-/// </summary>
+/// <summary><c>set_parameters</c> (core, Write)</summary>
 public sealed class SetParametersHandler : RevitWriteHandler<SetParametersRequest, SetParametersResult>
 {
     private const double InternalDoubleTolerance = 1e-9;
@@ -39,10 +35,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="resolver">Element parameter resolver (built-in id, GUID, or localized display name).</param>
-    /// <param name="reader">Typed parameter value reader.</param>
-    /// <param name="text">Model text factory.</param>
     public SetParametersHandler(
         ToolHandlerServices services,
         ElementParameterResolver resolver,
@@ -134,18 +126,9 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     }
 
     /// <summary>
-    /// Writes one resolved assignment inside the open sub-transaction and records it (undo operation, modified element, before/after
-    /// change): skips it when the model already holds the value. Shared by <c>set_parameters</c> and <c>apply_parameter_table</c>.
+    /// Writes one resolved assignment inside the open sub-transaction and records it (undo operation, modified element,
+    /// before/after change): skips it when the model already holds the value.
     /// </summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="context">Write context.</param>
-    /// <param name="document">Target document.</param>
-    /// <param name="reader">Typed parameter reader.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="op">The resolved assignment.</param>
-    /// <param name="before">Value before (display value when there is one), when written.</param>
-    /// <param name="after">Value after, when written.</param>
-    /// <returns>True when the value was written; false when it already was the value.</returns>
     internal static bool ApplyAssignment<TRequest>(
         WriteContext<TRequest> context,
         Document document,
@@ -168,17 +151,7 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
         return true;
     }
 
-    /// <summary>
-    /// Writes one resolved assignment without recording anything, so that a caller that rolls back a sub-transaction leaves no trace.
-    /// Needs an open transaction. Returns null when the model already holds the value.
-    /// </summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="context">Write context (used to capture the undo operation, nothing is recorded).</param>
-    /// <param name="document">Target document.</param>
-    /// <param name="reader">Typed parameter reader.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="op">The resolved assignment.</param>
-    /// <returns>What to record once the write is kept, or null when nothing was written.</returns>
+    /// <summary>Writes one resolved assignment without recording anything.</summary>
     internal static AssignmentWrite? WriteAssignment<TRequest>(WriteContext<TRequest> context, Document document, ParameterReader reader, ModelTextFactory text, ResolvedParameterAssignment op)
         where TRequest : WriteRequest
     {
@@ -202,10 +175,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     }
 
     /// <summary>Records a kept write: undo operation, modified element and before/after change.</summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="context">Write context.</param>
-    /// <param name="op">The resolved assignment.</param>
-    /// <param name="write">The write returned by <see cref="WriteAssignment"/>.</param>
     internal static void RecordAssignment<TRequest>(WriteContext<TRequest> context, ResolvedParameterAssignment op, AssignmentWrite write)
         where TRequest : WriteRequest
     {
@@ -219,11 +188,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     }
 
     /// <summary>What a write leaves to record.</summary>
-    /// <param name="Undo">Undo operation captured before the write.</param>
-    /// <param name="Target">Element written.</param>
-    /// <param name="Field">Canonical parameter id.</param>
-    /// <param name="Before">Value before.</param>
-    /// <param name="After">Value after.</param>
     internal readonly record struct AssignmentWrite(UndoOperation? Undo, Element Target, string Field, ParameterData? Before, ParameterData? After);
 
     private ValidatedPlan ResolveAndValidate(Document document, SetParametersRequest request)
@@ -253,17 +217,7 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
             summary);
     }
 
-    /// <summary>
-    /// Resolves one assignment against the model: element, parameter slot (instance first, then type), target element and the
-    /// converted value. Shared by <c>set_parameters</c> and <c>apply_parameter_table</c> so that both validate and convert alike.
-    /// </summary>
-    /// <param name="resolver">Parameter resolver.</param>
-    /// <param name="document">Target document.</param>
-    /// <param name="entry">The assignment.</param>
-    /// <param name="index">Index of the entry in the request, for the error details.</param>
-    /// <param name="scope">Parameters of the element collected once by the caller, to resolve many names without collecting again; null to collect here.</param>
-    /// <param name="ignoreReadOnly">True to convert the value of a read-only parameter instead of refusing it (the caller decides what to do with it).</param>
-    /// <returns>The resolved assignment.</returns>
+    /// <summary>Resolves one assignment against the model: element, parameter slot (instance first, then type)</summary>
     internal static ResolvedParameterAssignment ResolveEntry(
         ElementParameterResolver resolver,
         Document document,
@@ -321,9 +275,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     }
 
     /// <summary>Gets the element type of an instance (null for a type or an element without one).</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="element">The element.</param>
-    /// <returns>The type, or null.</returns>
     internal static ElementType? AssociatedTypeOf(Document document, Element element)
     {
         if (element is ElementType)
@@ -336,12 +287,9 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     }
 
     /// <summary>
-    /// Gets the unit in which a double parameter is exported and written back by the table tools (metres, m2, m3, degrees, else the
-    /// parameter's own unit), or null for a number without unit.
+    /// Gets the unit in which a double parameter is exported and written back by the table tools (metres, m2, m3, degrees, else
+    /// the parameter's own unit), or null for a number without unit.
     /// </summary>
-    /// <param name="document">The document.</param>
-    /// <param name="parameter">A double parameter.</param>
-    /// <returns>The unit, or null.</returns>
     internal static ForgeTypeId? ResolveTableUnit(Document document, Parameter parameter)
     {
         ForgeTypeId? dataType = parameter.Definition?.GetDataType();
@@ -365,7 +313,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
             return ParameterWriteConverter.Convert(readOnlyTarget, entry.Value, explicitUnit);
         }
 
-        // Definition.GetDataType(): since Revit 2022.
         ForgeTypeId? dataType = parameter.Definition?.GetDataType();
         bool isBoolean = parameter.StorageType == StorageType.Integer
             && dataType is not null
@@ -390,7 +337,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
             ExpectedUnitId: expectedUnitId,
             ExpectedUnitLabel: expectedUnitLabel);
 
-        // UnitUtils.ConvertToInternalUnits(double, ForgeTypeId): since Revit 2014 (ForgeTypeId overload since 2021).
         Func<double, double>? convertAdapter = forgeUnit is not null
             ? v => UnitUtils.ConvertToInternalUnits(v, forgeUnit)
             : null;
@@ -581,11 +527,7 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     private static void ApplySingleAssignment(ResolvedParameterAssignment op) =>
         ApplyValue(op.Slot.Parameter, op.Value, op.Slot.CanonicalId, op.RequestedElementId);
 
-    /// <summary>Writes a converted value to a parameter, translating Revit refusals to structured errors. Needs an open transaction.</summary>
-    /// <param name="parameter">Target parameter.</param>
-    /// <param name="value">Converted value.</param>
-    /// <param name="canonicalId">Canonical id of the parameter, for the messages.</param>
-    /// <param name="requestedElementId">Id of the element the caller asked for, for the error details.</param>
+    /// <summary>Writes a converted value to a parameter, translating Revit refusals to structured errors.</summary>
     internal static void ApplyValue(Parameter parameter, ConvertedParameterValue value, string canonicalId, long requestedElementId)
     {
         bool ok;
@@ -663,11 +605,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
     };
 
     /// <summary>An assignment resolved against the model, ready to be applied.</summary>
-    /// <param name="RequestedElementId">Id of the element the caller asked for.</param>
-    /// <param name="TargetElement">Element that receives the value (the type for a type parameter).</param>
-    /// <param name="Slot">Resolved parameter slot.</param>
-    /// <param name="IsTypeParameter">True when the value goes to the element type.</param>
-    /// <param name="Value">Converted value.</param>
     internal sealed record ResolvedParameterAssignment(
         long RequestedElementId,
         Element TargetElement,
@@ -675,7 +612,7 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
         bool IsTypeParameter,
         ConvertedParameterValue Value);
 
-    /// <summary>Counts the elements a set of assignments touches, type parameters counting every instance of the type.</summary>
+    /// <summary>Counts the elements a set of assignments touches.</summary>
     internal sealed class AffectedElementTally
     {
         private readonly Document _document;
@@ -686,7 +623,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
         private readonly Dictionary<long, List<long>> _typeInstancesCache = [];
 
         /// <summary>Initializes a new instance.</summary>
-        /// <param name="document">Target document.</param>
         public AffectedElementTally(Document document)
         {
             _document = document;
@@ -705,7 +641,6 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
         public int AffectedElementCount => _affectedElementIds.Count;
 
         /// <summary>Adds one assignment.</summary>
-        /// <param name="operation">The resolved assignment.</param>
         public void Add(ResolvedParameterAssignment operation)
         {
             long targetId = RevitElements.ToInt64(operation.TargetElement.Id);

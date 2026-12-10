@@ -23,11 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Elements;
 
-/// <summary>
-/// Handler for <c>manage_groups</c> (toolset elements, Write): model groups and assemblies. A group or an assembly created here is
-/// undone by dissolving it (members stay) and removing its new type: deleting the group element itself would delete its members.
-/// An ungroup has no automatic undo.
-/// </summary>
+/// <summary>Handler for <c>manage_groups</c> (toolset elements, Write): model groups and assemblies.</summary>
 public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest, ManageGroupsResult>
 {
     private const string GroupKey = "group";
@@ -37,9 +33,6 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public ManageGroupsHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -137,7 +130,7 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
                     (List<ElementRef> members, bool truncated) = Members(container);
                     if (!context.IsDryRun)
                     {
-                        // Group.UngroupMembers: old API; the group goes, its members stay. The group type stays (unused).
+                        // The group type stays (unused).
                         _ = context.Transaction("BIMproxy: ungroup", () => ((Group)container).UngroupMembers());
                         context.Warn("group_type_kept", "The group type remains in the model, unused; purge_unused removes it.");
                     }
@@ -161,9 +154,7 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
         return base.BuildUndoHook(context, changes);
     }
 
-    /// <summary>Undoes the creation of a group or an assembly: dissolves it, its members stay (applied by <c>UndoApplier</c>).</summary>
-    /// <param name="element">The group or the assembly.</param>
-    /// <param name="operation">The recorded operation.</param>
+    /// <summary>Undoes the creation of a group or an assembly: dissolves it, its members stay.</summary>
     internal static void Undo(Element element, UndoOperation operation)
     {
         if (string.Equals(operation.ParameterKey, GroupKey, StringComparison.Ordinal) && element is Group group)
@@ -172,7 +163,6 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
         }
         else if (string.Equals(operation.ParameterKey, AssemblyKey, StringComparison.Ordinal) && element is AssemblyInstance assembly)
         {
-            // AssemblyInstance.Disassemble: since Revit 2012.
             _ = assembly.Disassemble();
         }
     }
@@ -253,7 +243,6 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
                     ErrorDetails.Technical(("id", id.ToString(CultureInfo.InvariantCulture))));
             }
 
-            // Element.GroupId: since Revit 2014. Element.AssemblyInstanceId: old API.
             if (element.GroupId != ElementId.InvalidElementId || element.AssemblyInstanceId != ElementId.InvalidElementId)
             {
                 throw new BimproxyException(
@@ -312,7 +301,6 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
             categoryId = best ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "The elements have no category to name the assembly.", "Pass 'namingCategory'.");
         }
 
-        // AssemblyInstance.IsValidNamingCategory and AreElementsValidForAssembly: since Revit 2012.
         if (!AssemblyInstance.IsValidNamingCategory(document, categoryId, ids))
         {
             throw new BimproxyException(
@@ -403,7 +391,7 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
         Group group;
         try
         {
-            // Document.Create.NewGroup(ICollection<ElementId>): old API. Revit creates a new group type for it.
+            // Revit creates a new group type for it.
             group = context.Transaction("BIMproxy: create group", () =>
             {
                 Group created = document.Create.NewGroup(ids);
@@ -446,7 +434,7 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
         AssemblyInstance assembly;
         try
         {
-            // AssemblyInstance.Create: since Revit 2012. Its type exists only once the transaction is committed.
+            // Its type exists only once the transaction is committed.
             assembly = context.Transaction("BIMproxy: create assembly", () => AssemblyInstance.Create(document, ids, categoryId));
         }
         catch (Exception ex) when (RevitRefusal.Is(ex))
@@ -469,7 +457,6 @@ public sealed class ManageGroupsHandler : RevitWriteHandler<ManageGroupsRequest,
         {
             try
             {
-                // AssemblyInstance.AssemblyTypeName (setter): since Revit 2012.
                 context.Transaction("BIMproxy: name assembly", () =>
                 {
                     assembly.AssemblyTypeName = name;

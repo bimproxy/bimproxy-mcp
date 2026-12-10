@@ -33,18 +33,9 @@ internal static class SpatialSupport
     /// <summary>Maximum length of a name or number written to a room, area or space.</summary>
     public const int MaxTextLength = 100;
 
-    /// <summary>
-    /// Counts the closed circuits of a level and phase, or only the ones without a room. Revit may rebuild the plan topology
-    /// after a change of the model and then needs a transaction: outside one, a transaction is opened and rolled back.
-    /// </summary>
-    /// <param name="document">The document.</param>
-    /// <param name="level">The level.</param>
-    /// <param name="phase">The phase.</param>
-    /// <param name="freeOnly">True to count only the circuits that hold no room.</param>
-    /// <returns>The number of circuits.</returns>
+    /// <summary>Counts the closed circuits of a level and phase, or only the ones without a room.</summary>
     public static int CountCircuits(Document document, Level level, Phase phase, bool freeOnly)
     {
-        // Document.get_PlanTopology(Level, Phase), PlanCircuit.IsRoomLocated: since Revit 2013.
         int Count() => document.get_PlanTopology(level, phase).Circuits.Cast<PlanCircuit>().Count(c => !freeOnly || !c.IsRoomLocated);
         if (document.IsModifiable)
         {
@@ -128,7 +119,6 @@ internal static class SpatialSupport
             return phase;
         }
 
-        // Document.Phases: since Revit 2013, in chronological order.
         return document.Phases.Cast<Phase>().Last();
     }
 
@@ -195,7 +185,6 @@ internal static class SpatialSupport
             SpatialElementBoundaryLocation = centre ? SpatialElementBoundaryLocation.Center : SpatialElementBoundaryLocation.Finish,
         };
 
-        // SpatialElement.GetBoundarySegments: since Revit 2012; SpatialElementBoundaryLocation Finish and Center are the only values accepted for areas.
         IList<IList<BoundarySegment>>? raw = element.GetBoundarySegments(options);
         var loops = new List<BoundaryLoop>();
         if (raw is null)
@@ -230,7 +219,6 @@ internal static class SpatialSupport
                     points.Add(ToPlan(toProject, pts[i]));
                 }
 
-                // BoundarySegment.ElementId: since Revit 2016 (the link instance for a bounding element of a link).
                 ElementId boundingId = segment.ElementId;
                 long? id = boundingId is not null && boundingId != ElementId.InvalidElementId ? RevitElements.ToInt64(boundingId) : null;
                 string? category = id is null ? null : AnnotationCategory(document.GetElement(boundingId));
@@ -251,10 +239,7 @@ internal static class SpatialSupport
         return loops;
     }
 
-    /// <summary>
-    /// Returns the doors and windows hosted by the walls of the boundaries of the given rooms, grouped by the rooms they open onto
-    /// (only the requested rooms are indexed).
-    /// </summary>
+    /// <summary>Returns the doors and windows hosted by the walls of the boundaries of the given rooms.</summary>
     public static OpeningIndex BuildOpenings(Document document, IEnumerable<Room> rooms, CancellationToken cancellationToken)
     {
         List<Room> requested = rooms.ToList();
@@ -268,7 +253,6 @@ internal static class SpatialSupport
             Phase phase = PhaseOf(document, room);
             phases[RevitElements.ToInt64(phase.Id)] = phase;
 
-            // SpatialElement.GetBoundarySegments: since Revit 2012; BoundarySegment.ElementId: since Revit 2016.
             IList<IList<BoundarySegment>>? loops = room.Area > 0 ? room.GetBoundarySegments(boundaryOptions) : null;
             if (loops is null)
             {
@@ -308,7 +292,6 @@ internal static class SpatialSupport
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // FamilyInstance.FromRoom / ToRoom (Phase): since Revit 2008.
                 Room? from = instance.get_FromRoom(phase);
                 Room? to = instance.get_ToRoom(phase);
                 if (from is not null && requestedIds.Contains(RevitElements.ToInt64(from.Id)))
@@ -385,7 +368,6 @@ internal static class SpatialSupport
             var points = new List<XYZ>(count + 1);
             for (int i = 0; i <= count; i++)
             {
-                // Curve.Evaluate (normalized parameter): since Revit 2011.
                 points.Add(arc.Evaluate((double)i / count, true));
             }
 
@@ -407,10 +389,6 @@ internal static class SpatialSupport
 }
 
 /// <summary>One door or window that opens onto a room.</summary>
-/// <param name="Instance">The door or window.</param>
-/// <param name="Category">Built-in category name.</param>
-/// <param name="Side">'from' or 'to'.</param>
-/// <param name="OtherRoomId">Room on the other side, or null.</param>
 internal sealed record OpeningEntry(FamilyInstance Instance, string Category, string Side, long? OtherRoomId);
 
 /// <summary>Doors and windows grouped by the room they open onto.</summary>
@@ -419,14 +397,12 @@ internal sealed class OpeningIndex
     private readonly Dictionary<long, List<OpeningEntry>> _byRoom;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="byRoom">Entries by room id.</param>
     public OpeningIndex(Dictionary<long, List<OpeningEntry>> byRoom)
     {
         _byRoom = byRoom;
     }
 
     /// <summary>Returns the openings of a room (empty when none).</summary>
-    /// <param name="room">The room.</param>
     public IReadOnlyList<OpeningEntry> Of(Room room) =>
         _byRoom.TryGetValue(RevitElements.ToInt64(room.Id), out List<OpeningEntry>? list) ? list : [];
 }

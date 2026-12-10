@@ -43,8 +43,10 @@ public enum ActivityState
 /// <param name="Cause">Optional technical cause when waiting for Revit (never model text).</param>
 /// <param name="ProgressCurrent">Optional completed item count when progress is measurable.</param>
 /// <param name="ProgressTotal">Optional total item count when progress is measurable.</param>
-/// <param name="ClientName">Optional raw name of the MCP client that issued the call (never shown as is, see <c>ClientDisplayName</c>).</param>
-/// <param name="IsInternal">True for a call BIMproxy issued itself (never asked for by the user); it stays in the journal but is not shown.</param>
+/// <param name="ClientName">Optional raw name of the MCP client that issued the call.</param>
+/// <param name="IsInternal">
+/// True for a call BIMproxy issued itself (never asked for by the user); it stays in the journal but is not shown.
+/// </param>
 public sealed record ActivityEvent(
     string CallId,
     string Tool,
@@ -68,10 +70,7 @@ public enum ConnectionState
     Ready,
 }
 
-/// <summary>
-/// Publishes activity to observers (the BIMproxy window). Events are raised on the publishing thread;
-/// observers marshal to their own thread.
-/// </summary>
+/// <summary>Publishes activity to observers (the BIMproxy window).</summary>
 public interface IActivityFeed
 {
     /// <summary>Raised when a call changes state.</summary>
@@ -84,11 +83,9 @@ public interface IActivityFeed
     ConnectionState Connection { get; }
 
     /// <summary>Publishes a call state change.</summary>
-    /// <param name="activity">The event.</param>
     void Publish(ActivityEvent activity);
 
     /// <summary>Reports the number of authenticated connections.</summary>
-    /// <param name="count">Number of connections.</param>
     void ReportConnections(int count);
 }
 

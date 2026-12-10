@@ -47,20 +47,24 @@ public enum PolicyAction
 /// <param name="DeletedKinds">Sensitive element kinds among the deletions.</param>
 /// <param name="Summary">One-line technical summary (never contains model text).</param>
 /// <param name="AlwaysConfirm">True for operations that always require confirmation (level deletion, purge, save, close, sync).</param>
+/// <param name="OffCharterTypeName">
+/// Name of a type this write would create that the practice charter does not allow (ADR 0034); null otherwise.
+/// </param>
 public sealed record WriteImpact(
     int CreateCount,
     int ModifyCount,
     int DeleteCount,
     SensitiveDeletedKinds DeletedKinds,
     string Summary,
-    bool AlwaysConfirm = false);
+    bool AlwaysConfirm = false,
+    string? OffCharterTypeName = null);
 
 /// <summary>Result of evaluating <see cref="WritePolicy.Decide"/>.</summary>
-/// <param name="Action">Run, Confirm or Refuse.</param>
-/// <param name="EffectiveRisk">Declared risk, upgraded to <see cref="RiskLevel.Destructive"/> when modifications exceed the threshold.</param>
-/// <param name="Reason">Technical explanation when confirmation or refusal is triggered; null when running directly.</param>
-/// <param name="Reversible">False when any element is deleted; true otherwise.</param>
-/// <param name="RequiresRevitApproval">True when optional "Approve in Revit" mode applies to <paramref name="EffectiveRisk"/>.</param>
+/// <param name="Action">Run, Confirm or Refuse</param>
+/// <param name="EffectiveRisk">Declared risk, upgraded to <see cref="RiskLevel.Destructive"/></param>
+/// <param name="Reason">Technical explanation when confirmation or refusal is triggered</param>
+/// <param name="Reversible">False when any element is deleted; true otherwise</param>
+/// <param name="RequiresRevitApproval">True when optional "Approve in Revit" mode applies to <paramref name="EffectiveRisk"/></param>
 public sealed record PolicyDecision(
     PolicyAction Action,
     RiskLevel EffectiveRisk,
@@ -68,21 +72,10 @@ public sealed record PolicyDecision(
     bool Reversible,
     bool RequiresRevitApproval = false);
 
-/// <summary>
-/// Pure permission and safety-threshold evaluator for write operations (docs/adr/0007-permissions-thresholds.md,
-/// docs/adr/0020-write-pipeline.md §3).
-/// </summary>
+/// <summary>Pure permission and safety-threshold evaluator for write operations.</summary>
 public static class WritePolicy
 {
     /// <summary>Evaluates whether a planned write may run directly, needs confirmation, or is refused.</summary>
-    /// <param name="declaredRisk">Risk level declared by the tool descriptor.</param>
-    /// <param name="impact">Counted impact from the handler's <c>Plan</c>.</param>
-    /// <param name="thresholds">Active safety thresholds.</param>
-    /// <param name="confirm">Whether the caller passed <c>confirm: true</c>.</param>
-    /// <param name="scriptEnabled">Whether arbitrary script execution is enabled in settings (default false).</param>
-    /// <param name="approvalMode">Optional "Approve in Revit" mode settings (null or disabled by default).</param>
-    /// <param name="approvedInRevit">True when the user already approved this call in the BIMproxy window.</param>
-    /// <returns>The policy decision.</returns>
     public static PolicyDecision Decide(
         RiskLevel declaredRisk,
         WriteImpact impact,
@@ -154,6 +147,14 @@ public static class WritePolicy
         if (impact.AlwaysConfirm)
         {
             return "This operation always requires user confirmation.";
+        }
+
+        if (impact.OffCharterTypeName is not null)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "The type name '{0}' is not listed in the practice charter (get_project_rules). Confirm to create it anyway.",
+                impact.OffCharterTypeName);
         }
 
         if (impact.DeletedKinds != SensitiveDeletedKinds.None)

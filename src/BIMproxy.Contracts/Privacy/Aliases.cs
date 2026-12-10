@@ -47,14 +47,12 @@ public static class Aliases
     /// <summary>Prefix of a fully masked value: <c>[MASKED:FreeText:42]</c> (class and original length).</summary>
     public const string MaskPrefix = "[MASKED:";
 
-    /// <summary>Matches any alias-shaped token, e.g. <c>PERSON_3</c>.</summary>
+    /// <summary>Matches any alias-shaped token, e.g.</summary>
     public static readonly Regex AliasPattern = new(
         @"\b(?:CLIENT|PROJECT|PERSON|COMPANY|ADDRESS|LOCATION|PATH|FILE|EMAIL|PHONE|TEXT)_[1-9][0-9]{0,5}\b",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Returns the default alias category of a data class.</summary>
-    /// <param name="dataClass">The data class.</param>
-    /// <returns>The category.</returns>
     public static string DefaultCategory(DataClass dataClass) => dataClass switch
     {
         DataClass.ProjectIdentity => Project,

@@ -8,8 +8,9 @@ using System.Windows.Input;
 namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
-/// "Needs you" card shown whenever an approval or user-blocking Revit state waits on the user (docs/ui-design.md §3, §8).
-/// Supports Enter to approve and Esc to decline when focus is inside the card and decision buttons are visible.
+/// "Needs you" card shown whenever an approval or user-blocking Revit state waits on the user
+/// (docs/ui-design.md §3, §8). Supports Enter to approve and Esc to decline when focus is inside the card and
+/// decision buttons are visible.
 /// </summary>
 public partial class ApprovalCard : UserControl
 {
@@ -129,7 +130,9 @@ public partial class ApprovalCard : UserControl
         set => SetValue(ApproveLabelProperty, value);
     }
 
-    /// <summary>Gets or sets the full code of a script waiting for approval (expert mode), or null for any other request.</summary>
+    /// <summary>
+    /// Gets or sets the full code of a script waiting for approval (expert mode), or null for any other request.
+    /// </summary>
     public string? Code
     {
         get => (string?)GetValue(CodeProperty);
@@ -203,8 +206,7 @@ public partial class ApprovalCard : UserControl
             return;
         }
 
-        // Enter approves only from the card itself: on a button it presses that button (Refuse must never approve),
-        // and a script is never approved with Enter, it is read first.
+        // Enter approves only from the card itself.
         bool hasCode = !string.IsNullOrEmpty(Code);
         if (e.Key == Key.Enter && e.OriginalSource is not Button && !hasCode && ApproveCommand is { } approve && approve.CanExecute(null))
         {

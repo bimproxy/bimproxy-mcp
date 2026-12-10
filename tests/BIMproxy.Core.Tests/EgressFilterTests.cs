@@ -9,6 +9,7 @@ using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools.Levels;
 using BIMproxy.Contracts.Tools.Links;
@@ -230,5 +231,109 @@ public sealed class EgressFilterTests
             .Success(response, ContractsJsonContext.Default.ToolResponsePageParameterValue)
             .Content[0].Text!;
         strictJson.Should().NotContain(CanaryProject).And.Contain("[MASKED:FreeText:");
+    }
+
+    [Fact]
+    public void Parameter_display_value_takes_the_class_of_the_value_in_protected_and_strict()
+    {
+        var aliases = new AliasTable();
+        _ = aliases.GetOrAdd(CanaryProject, Aliases.Project);
+
+        // Same text in the value and in the display value: both are free text and must be treated alike.
+        var response = new ToolResponse<Page<ParameterValue>>(
+            new Page<ParameterValue>(
+                [
+                    new ParameterValue(
+                        new ParameterRef("ALL_MODEL_INSTANCE_COMMENTS", null, new ModelText("Comments", false, DataClass.Technical)),
+                        ParameterStorageTypes.Text,
+                        ParameterData.FromText(new ModelText("Note for " + CanaryProject, false, DataClass.FreeText)),
+                        null,
+                        new ModelText("Display for " + CanaryProject, false, DataClass.FreeText),
+                        false,
+                        false,
+                        true),
+                ],
+                1,
+                null),
+            new DocumentRef("d1", new ModelText("Model.rvt", false, DataClass.FilePath, Aliases.File), true),
+            "d1.e.1",
+            UnitsInfo.MetresProject,
+            ["document.title", "data.items[].parameter.name", "data.items[].value", "data.items[].displayValue"],
+            []);
+
+        string protectedJson = new EgressFilter(PrivacyLevel.Protected, aliases)
+            .Success(response, ContractsJsonContext.Default.ToolResponsePageParameterValue)
+            .Content[0].Text!;
+        protectedJson.Should().NotContain(CanaryProject)
+            .And.Contain("\"value\":\"Note for PROJECT_1\"")
+            .And.Contain("\"displayValue\":\"Display for PROJECT_1\"");
+
+        string strictJson = new EgressFilter(PrivacyLevel.Strict, aliases)
+            .Success(response, ContractsJsonContext.Default.ToolResponsePageParameterValue)
+            .Content[0].Text!;
+        strictJson.Should().NotContain(CanaryProject).And.NotContain("Display for").And.NotContain("Note for");
+        strictJson.Split(["[MASKED:FreeText:"], StringSplitOptions.None).Should().HaveCountGreaterThanOrEqualTo(3);
+    }
+
+    [Fact]
+    public void Display_value_of_a_parameter_is_declared_free_text_like_its_value()
+    {
+        string[][] declared =
+        [
+            ["get_parameters", "data.items[].value", "data.items[].displayValue"],
+            ["query_elements", "data.items[].parameters[].value", "data.items[].parameters[].displayValue"],
+            ["list_sheets", "data.items[].titleBlock.titleBlockParameters[].value", "data.items[].titleBlock.titleBlockParameters[].displayValue"],
+            ["list_sheets", "data.items[].titleBlock.sheetParameters[].value", "data.items[].titleBlock.sheetParameters[].displayValue"],
+        ];
+        foreach (string[] entry in declared)
+        {
+            ToolDescriptor descriptor = ToolCatalog.All.Single(d => d.Name == entry[0]);
+            DataClass valueClass = descriptor.ModelFields.Single(f => f.Path == entry[1]).Class;
+            descriptor.ModelFields.Single(f => f.Path == entry[2]).Class.Should().Be(valueClass, entry[2]);
+            valueClass.Should().Be(DataClass.FreeText);
+        }
+    }
+
+    [Theory]
+    [InlineData("OST_Levels", "Niveau 1", true)]
+    [InlineData("OST_Phases", "Existant", true)]
+    [InlineData("OST_Rooms", "Bureau Dupont", false)]
+    [InlineData("OST_Areas", "Zone Dupont", false)]
+    [InlineData("OST_MEPSpaces", "Local Dupont", false)]
+    public void Display_value_of_an_element_reference_takes_the_class_of_the_name_of_that_element_at_strict(string builtInCategory, string name, bool shownAtStrict)
+    {
+        var aliases = new AliasTable();
+        var response = new ToolResponse<Page<ParameterValue>>(
+            new Page<ParameterValue>(
+                [
+                    new ParameterValue(
+                        new ParameterRef("ROOM_LEVEL_ID", null, new ModelText("Level", false, DataClass.Technical)),
+                        ParameterStorageTypes.ElementId,
+                        ParameterData.FromElement(new ElementRef(311, "u-311")),
+                        null,
+                        new ModelText(name, false, ElementNameClass.For(builtInCategory)),
+                        false,
+                        false,
+                        true),
+                ],
+                1,
+                null),
+            new DocumentRef("d1", new ModelText("Model.rvt", false, DataClass.FilePath, Aliases.File), true),
+            "d1.e.1",
+            UnitsInfo.MetresProject,
+            ["document.title", "data.items[].parameter.name", "data.items[].value", "data.items[].displayValue"],
+            []);
+
+        string strictJson = new EgressFilter(PrivacyLevel.Strict, aliases)
+            .Success(response, ContractsJsonContext.Default.ToolResponsePageParameterValue)
+            .Content[0].Text!;
+        if (shownAtStrict)
+        {
+            strictJson.Should().Contain("\"displayValue\":\"" + name + "\"");
+        }
+        else
+        {
+            strictJson.Should().NotContain(name).And.Contain("[MASKED:FreeText:");
+        }
     }
 }

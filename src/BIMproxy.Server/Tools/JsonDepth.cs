@@ -9,8 +9,6 @@ namespace BIMproxy.Server.Tools;
 internal static class JsonDepth
 {
     /// <summary>Returns the nesting depth: 0 for a scalar, 1 for an object or array of scalars, and so on.</summary>
-    /// <param name="element">The value to measure.</param>
-    /// <returns>The depth.</returns>
     public static int Of(JsonElement element)
     {
         switch (element.ValueKind)

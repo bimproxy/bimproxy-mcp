@@ -28,7 +28,9 @@ public static class CreateViewKinds
 /// <summary>Arguments of <c>create_view</c>.</summary>
 public sealed record CreateViewRequest : WriteRequest
 {
-    /// <summary>Gets the kind of view to create: <c>floorPlan</c>, <c>ceilingPlan</c>, <c>elevation</c>, or <c>threeD</c>.</summary>
+    /// <summary>
+    /// Gets the kind of view to create: <c>floorPlan</c>, <c>ceilingPlan</c>, <c>elevation</c>, or <c>threeD</c>.
+    /// </summary>
     [Description("Kind of view to create: 'floorPlan', 'ceilingPlan', 'elevation', or 'threeD'.")]
     [AllowedStringValues(CreateViewKinds.FloorPlan, CreateViewKinds.CeilingPlan, CreateViewKinds.Elevation, CreateViewKinds.ThreeD)]
     public required string Kind { get; init; }
@@ -52,8 +54,8 @@ public sealed record CreateViewRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>create_view</c>.</summary>
-/// <param name="View">Reference and metadata of the newly created view (pass <c>view.element.id</c> to <c>capture_view</c>).</param>
-/// <param name="Template">Reference to the active view template on the created view, or null when none.</param>
+/// <param name="Template">Reference to the active view template on the created view, or null when none</param>
+/// <param name="View">Reference and metadata of the newly created view</param>
 [Description("Details of a view created by create_view.")]
 public sealed record CreateViewResult(
     ViewInfo View,

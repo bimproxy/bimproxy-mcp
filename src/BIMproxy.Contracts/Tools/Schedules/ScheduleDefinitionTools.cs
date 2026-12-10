@@ -20,19 +20,19 @@ public sealed record GetScheduleDefinitionRequest : PagedDocumentRequest
 }
 
 /// <summary>One field (column) of a schedule definition.</summary>
-/// <param name="Index">Position of the field in the schedule, from 0 (hidden fields included).</param>
-/// <param name="Name">Name of the underlying parameter (untrusted).</param>
-/// <param name="Heading">Column heading (untrusted).</param>
-/// <param name="Parameter">Built-in parameter id, or null.</param>
-/// <param name="ParameterId">64-bit id of the parameter (negative for a built-in parameter), or null for a field without parameter (count, formula, percentage).</param>
-/// <param name="FieldType">Kind of field: instance, type, count, formula, percentage, combined, room or another Revit field type in camel case.</param>
-/// <param name="Hidden">True when the field is hidden in the schedule.</param>
-/// <param name="WidthMm">Column width on a sheet, in millimetres.</param>
-/// <param name="Alignment">left, center or right.</param>
-/// <param name="DisplayType">standard, totals, min, max or min_max (what a grouped row shows).</param>
-/// <param name="Calculated">True for a formula or percentage field.</param>
-/// <param name="CanTotal">True when the field can be totalled.</param>
-/// <param name="PercentageOfFieldIndex">For a percentage field: index in 'fields' of the field it is a percentage of; null otherwise. The text of a formula field is not exposed by the Revit API, so it cannot be read (see 'fieldType' formula).</param>
+/// <param name="Index">Position of the field in the schedule, from 0 (hidden fields included)</param>
+/// <param name="Parameter">Built-in parameter id, or null</param>
+/// <param name="ParameterId">64-bit id of the parameter</param>
+/// <param name="FieldType">Kind of field: instance</param>
+/// <param name="WidthMm">Column width on a sheet, in millimetres</param>
+/// <param name="Calculated">True for a formula or percentage field</param>
+/// <param name="PercentageOfFieldIndex">For a percentage field</param>
+/// <param name="Name">Name of the underlying parameter (untrusted)</param>
+/// <param name="Heading">Column heading (untrusted)</param>
+/// <param name="Hidden">True when the field is hidden in the schedule</param>
+/// <param name="Alignment">left, center or right</param>
+/// <param name="DisplayType">standard, totals, min, max or min_max (what a grouped row shows)</param>
+/// <param name="CanTotal">True when the field can be totalled</param>
 [Description("A field (column) of a schedule. A formula field is reported (fieldType 'formula', calculated true) but its formula text is not available through the Revit API.")]
 public sealed record ScheduleFieldInfo(
     int Index,
@@ -50,49 +50,40 @@ public sealed record ScheduleFieldInfo(
     int? PercentageOfFieldIndex = null);
 
 /// <summary>One filter of a schedule definition.</summary>
-/// <param name="Index">Position of the filter.</param>
-/// <param name="FieldIndex">Index of the filtered field in 'fields'.</param>
-/// <param name="Field">Name of the filtered field (untrusted).</param>
-/// <param name="Operator">equal, not_equal, greater, greater_or_equal, less, less_or_equal, contains, not_contains, begins_with, ends_with, has_value, has_no_value, or another Revit filter type.</param>
-/// <param name="Value">Value as text (lengths in metres, areas in square metres, volumes in cubic metres, angles in degrees); null for has_value and has_no_value (untrusted).</param>
+/// <param name="Value">Value as text (lengths in metres, areas in square metres, volumes in cubic metres, angles in degrees)</param>
+/// <param name="Index">Position of the filter</param>
+/// <param name="FieldIndex">Index of the filtered field in 'fields'</param>
+/// <param name="Field">Name of the filtered field (untrusted)</param>
+/// <param name="Operator">equal, not_equal</param>
 [Description("A filter of a schedule.")]
 public sealed record ScheduleFilterInfo(int Index, int FieldIndex, ModelText Field, string Operator, ModelText? Value);
 
 /// <summary>One sort or group key of a schedule definition.</summary>
-/// <param name="Index">Position of the key.</param>
-/// <param name="FieldIndex">Index of the field in 'fields'.</param>
-/// <param name="Field">Name of the field (untrusted).</param>
-/// <param name="Ascending">True for ascending order.</param>
-/// <param name="Header">True when a header row is shown for each group.</param>
-/// <param name="Footer">True when a footer row is shown for each group.</param>
-/// <param name="FooterCount">True when the footer shows the count.</param>
-/// <param name="FooterTitle">True when the footer shows the title.</param>
-/// <param name="BlankLine">True when a blank line follows each group.</param>
 [Description("A sort or group key of a schedule.")]
 public sealed record ScheduleSortInfo(int Index, int FieldIndex, ModelText Field, bool Ascending, bool Header, bool Footer, bool FooterCount, bool FooterTitle, bool BlankLine);
 
 /// <summary>A field that can be added to a schedule.</summary>
-/// <param name="Name">Field name (untrusted).</param>
-/// <param name="Parameter">Built-in parameter id, or null.</param>
-/// <param name="ParameterId">64-bit id of the parameter (negative for a built-in parameter), or null.</param>
-/// <param name="FieldType">Kind of field (instance, type...).</param>
+/// <param name="Parameter">Built-in parameter id, or null</param>
+/// <param name="ParameterId">64-bit id of the parameter (negative for a built-in parameter), or null</param>
+/// <param name="Name">Field name (untrusted)</param>
+/// <param name="FieldType">Kind of field (instance, type...)</param>
 [Description("A schedulable field not yet used by the schedule.")]
 public sealed record SchedulableFieldInfo(ModelText Name, string? Parameter, long? ParameterId, string FieldType);
 
 /// <summary>Result of <c>get_schedule_definition</c>.</summary>
-/// <param name="Schedule">Reference of the schedule view.</param>
-/// <param name="Name">Schedule name (untrusted).</param>
-/// <param name="Category">Scheduled category, or null.</param>
-/// <param name="Itemized">True when every element has its own row.</param>
-/// <param name="GrandTotals">True when grand totals are shown.</param>
-/// <param name="GrandTotalCount">True when the grand total shows the count.</param>
-/// <param name="GrandTotalTitle">Text of the grand total title (untrusted).</param>
-/// <param name="Fields">Fields in order.</param>
-/// <param name="Filters">Filters.</param>
-/// <param name="Sorts">Sort and group keys.</param>
-/// <param name="Available">Page of schedulable fields not yet used.</param>
-/// <param name="TotalAvailable">Total number of schedulable fields not yet used.</param>
-/// <param name="NextCursor">Cursor of the next page of 'available', or null.</param>
+/// <param name="Category">Scheduled category, or null</param>
+/// <param name="NextCursor">Cursor of the next page of 'available', or null</param>
+/// <param name="Schedule">Reference of the schedule view</param>
+/// <param name="Name">Schedule name (untrusted)</param>
+/// <param name="Itemized">True when every element has its own row</param>
+/// <param name="GrandTotals">True when grand totals are shown</param>
+/// <param name="GrandTotalCount">True when the grand total shows the count</param>
+/// <param name="GrandTotalTitle">Text of the grand total title (untrusted)</param>
+/// <param name="Fields">Fields in order</param>
+/// <param name="Filters">Filters</param>
+/// <param name="Sorts">Sort and group keys</param>
+/// <param name="Available">Page of schedulable fields not yet used</param>
+/// <param name="TotalAvailable">Total number of schedulable fields not yet used</param>
 [Description("Definition of a schedule: fields, filters, sort keys, totals and the fields that can still be added.")]
 public sealed record GetScheduleDefinitionResult(
     ElementRef Schedule,
@@ -244,13 +235,6 @@ public sealed record EditScheduleRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>edit_schedule</c>.</summary>
-/// <param name="Schedule">Reference of the schedule view.</param>
-/// <param name="Name">Schedule name (untrusted).</param>
-/// <param name="ChangeCount">Number of changes applied.</param>
-/// <param name="FieldCount">Number of fields after the change.</param>
-/// <param name="FilterCount">Number of filters after the change.</param>
-/// <param name="SortCount">Number of sort keys after the change.</param>
-/// <param name="Itemized">Whether the schedule is itemized after the change.</param>
 [Description("Details of a schedule edited by edit_schedule.")]
 public sealed record EditScheduleResult(ElementRef Schedule, ModelText Name, int ChangeCount, int FieldCount, int FilterCount, int SortCount, bool Itemized);
 
@@ -278,18 +262,16 @@ public sealed record FindScheduleElementsRequest : PagedDocumentRequest
 }
 
 /// <summary>An element behind a schedule.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Values">Displayed values of the visible fields, in the order of 'columns' (untrusted).</param>
 [Description("An element listed by a schedule, with the values of its visible fields.")]
 public sealed record ScheduleElementRow(ElementRef Element, IReadOnlyList<ModelText> Values);
 
 /// <summary>Result of <c>find_schedule_elements</c>.</summary>
-/// <param name="Schedule">Reference of the schedule view.</param>
-/// <param name="Name">Schedule name (untrusted).</param>
-/// <param name="Columns">Headings of the visible fields (untrusted).</param>
-/// <param name="Items">Elements of the requested page.</param>
-/// <param name="TotalCount">Total number of matching elements.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="Schedule">Reference of the schedule view</param>
+/// <param name="Name">Schedule name (untrusted)</param>
+/// <param name="Columns">Headings of the visible fields (untrusted)</param>
+/// <param name="Items">Elements of the requested page</param>
+/// <param name="TotalCount">Total number of matching elements</param>
 [Description("The elements behind a schedule, paginated.")]
 public sealed record FindScheduleElementsResult(
     ElementRef Schedule,

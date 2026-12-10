@@ -22,10 +22,11 @@ public sealed record ListDocumentsRequest
 {
     /// <summary>Gets a value indicating whether documents of loaded Revit links are listed too.</summary>
     [Description("Also list documents of loaded Revit links (read-only, not targetable). Default false.")]
+    [DescribeOnly]
     public bool IncludeLinked { get; init; }
 
     /// <summary>Gets the maximum number of items to return.</summary>
-    [Description("Page size, 1-500 (default 100).")]
+    [Description("Page size (default 100).")]
     [ValueRange(1, 500)]
     public int? Limit { get; init; }
 
@@ -35,14 +36,6 @@ public sealed record ListDocumentsRequest
 }
 
 /// <summary>One document open in Revit.</summary>
-/// <param name="DocumentId">Opaque document id: pass it as <c>documentId</c> to target this document.</param>
-/// <param name="Title">Document title (file name without extension), read from the file (untrusted).</param>
-/// <param name="Kind"><c>project</c> or <c>family</c>.</param>
-/// <param name="IsActive">Whether this is the document shown in Revit's active window.</param>
-/// <param name="IsWorkshared">Whether worksharing is enabled in the document.</param>
-/// <param name="IsReadOnly">Whether Revit currently reports the document as read-only (it can change during the Revit session).</param>
-/// <param name="IsModified">Whether the document has unsaved changes.</param>
-/// <param name="IsLinked">Whether the document is a loaded Revit link of another document.</param>
 [Description("A document open in Revit.")]
 public sealed record DocumentSummary(
     string DocumentId,

@@ -9,8 +9,6 @@ namespace BIMproxy.Revit.Compatibility;
 internal static class EnumValues
 {
     /// <summary>Gets every value of the enum <typeparamref name="TEnum"/>.</summary>
-    /// <typeparam name="TEnum">The enum type.</typeparam>
-    /// <returns>The values.</returns>
     public static TEnum[] All<TEnum>()
         where TEnum : struct, Enum =>
 #if NET

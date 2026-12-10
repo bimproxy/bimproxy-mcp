@@ -19,17 +19,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// Handler for <c>duplicate_view</c> (core, Write): duplicates an existing view using
-/// <c>duplicate</c>, <c>withDetailing</c>, or <c>asDependent</c>, optionally renaming the copy.
-/// </summary>
+/// <summary>Handler for <c>duplicate_view</c> (core, Write): duplicates an existing view using <c>duplicate</c>.</summary>
 public sealed class DuplicateViewHandler : RevitWriteHandler<DuplicateViewRequest, DuplicateViewResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public DuplicateViewHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -53,7 +48,6 @@ public sealed class DuplicateViewHandler : RevitWriteHandler<DuplicateViewReques
         View source = ViewWriteHelpers.ResolveView(document, context.Request.ViewId, allowTemplates: false);
         (string mode, ViewDuplicateOption option) = ParseMode(context.Request.Mode);
 
-        // View.CanViewBeDuplicated: since Revit 2013.
         if (!source.CanViewBeDuplicated(option))
         {
             throw new BimproxyException(
@@ -91,7 +85,6 @@ public sealed class DuplicateViewHandler : RevitWriteHandler<DuplicateViewReques
             ElementId newId;
             try
             {
-                // View.Duplicate: since Revit 2013.
                 newId = source.Duplicate(option);
             }
             catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)

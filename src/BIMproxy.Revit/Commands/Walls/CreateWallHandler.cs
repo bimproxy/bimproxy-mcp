@@ -23,8 +23,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Walls;
 
 /// <summary>
-/// <c>create_wall</c> (core, Write): creates one or more joined basic walls along a 2D polyline or closed loop
-/// in the project coordinate frame, returning every created wall with its project-frame location line.
+/// <c>create_wall</c> (core, Write): creates one or more joined basic walls along a 2D polyline or closed loop in the project
+/// coordinate frame, returning every created wall with its project-frame location line.
 /// </summary>
 public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, CreateWallResult>
 {
@@ -33,8 +33,6 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateWallHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -129,7 +127,6 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
                 Line curve;
                 try
                 {
-                    // Line.CreateBound: since Revit 2014.
                     curve = Line.CreateBound(startInternal, endInternal);
                 }
                 catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -144,7 +141,6 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
                 Wall wall;
                 try
                 {
-                    // Wall.Create(Document, Curve, ElementId, ElementId, double, double, bool, bool): pre-2024 API.
                     wall = Wall.Create(
                         document,
                         curve,
@@ -184,16 +180,13 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
                     _ = wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM)?.Set((int)validated.LocationLine);
                 }
 
-                // WallUtils.AllowWallJoinAtEnd: since Revit 2012 — ensures adjacent segments join at corners.
                 WallUtils.AllowWallJoinAtEnd(wall, 0);
                 WallUtils.AllowWallJoinAtEnd(wall, 1);
 
                 createdWalls.Add((wall, curve));
             }
 
-            // When a non-centerline location line was requested, Wall.Create initially placed the centerline on 'curve'.
-            // Regenerating updates LocationCurve to the new reference line; re-assigning 'curve' shifts the wall so the
-            // requested location line lies directly on the input polyline points.
+            // Regenerating updates LocationCurve to the new reference line.
             if (validated.LocationLine != WallLocationLine.WallCenterline)
             {
                 document.Regenerate();
@@ -223,9 +216,8 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
 
     private ValidatedCreatePlan Validate(Document document, CreateWallRequest request)
     {
-        // Application.ShortCurveTolerance: since Revit 2014.
         double minSegmentMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
-        IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(request.Points, request.Closed, minSegmentMetres);
+        IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(Coordinates(request), request.Closed, minSegmentMetres);
 
         string canonicalLocationLine = WallPathBuilder.ParseLocationLine(request.LocationLine);
         WallLocationLine locationLine = WallSupport.ToRevitLocationLine(canonicalLocationLine);
@@ -314,6 +306,10 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
             curtain,
             null);
     }
+
+    // The points are coordinates here: the write pipeline resolved every reference before Plan (ADR 0033).
+    private static List<IReadOnlyList<double>> Coordinates(CreateWallRequest request) =>
+        request.Points is null ? [] : request.Points.Select(p => (IReadOnlyList<double>)new[] { p.X, p.Y }).ToList();
 
     private static ValidatedCreatePlan ValidateProfile(
         CreateWallRequest request,
@@ -440,11 +436,9 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
             var curves = new List<Curve>(corners.Count);
             for (int i = 0; i < corners.Count; i++)
             {
-                // Line.CreateBound: since Revit 2014.
                 curves.Add(Line.CreateBound(corners[i], corners[(i + 1) % corners.Count]));
             }
 
-            // Wall.Create(Document, IList<Curve>, ElementId, ElementId, bool, XYZ): profile walls with a normal, no since tag (old).
             // The normal is direction x Z (reversed by 'flip') so the exterior side does not depend on the profile's winding.
             XYZ normal = direction.CrossProduct(XYZ.BasisZ);
             if (request.Flip)

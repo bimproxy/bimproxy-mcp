@@ -31,7 +31,6 @@ public sealed class ExpertModeInRevitTests : IAsyncLifetime
     private const string ExpertModeMethod = IpcProtocol.DevMethodPrefix + "expertMode";
     private const string ApprovalModeMethod = IpcProtocol.DevMethodPrefix + "approvalMode";
     private const string ActiveDocumentMethod = IpcProtocol.DevMethodPrefix + "activeDocument";
-    private const string SetProjectInfoMethod = IpcProtocol.DevMethodPrefix + "setProjectInfo";
     private const int MaxMessageBytes = 16 * 1024 * 1024;
 
     private string? _originalActiveDocument;
@@ -89,7 +88,7 @@ public sealed class ExpertModeInRevitTests : IAsyncLifetime
         using ClientSession dev = await ConnectDevAsync();
         try
         {
-            _ = await dev.Connection.SendRequestAsync(SetProjectInfoMethod, Json("{\"projectName\":\"Canary Tower\"}"), TestContext.Current.CancellationToken);
+            await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(dev, "{\"projectName\":\"Canary Tower\"}");
             _ = await SetExpertAsync(dev, "{\"mode\":\"trust\"}");
             int levels = await LevelCountAsync(client);
 
@@ -207,7 +206,7 @@ public sealed class ExpertModeInRevitTests : IAsyncLifetime
         using ClientSession dev = await ConnectDevAsync();
         try
         {
-            _ = await dev.Connection.SendRequestAsync(SetProjectInfoMethod, Json("{\"projectName\":\"Canary Tower\"}"), TestContext.Current.CancellationToken);
+            await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(dev, "{\"projectName\":\"Canary Tower\"}");
             _ = await SetExpertAsync(dev, "{\"mode\":\"trust\"}");
             _ = await LevelCountAsync(client);
             CallToolResult read = await RunScriptAsync(client, "ctx.Return(ctx.Document.ProjectInformation.Name);", "read", "Read the project name.");

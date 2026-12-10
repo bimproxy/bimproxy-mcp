@@ -25,9 +25,6 @@ public sealed class ListKeynotesHandler : RevitToolHandler<ListKeynotesRequest, 
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListKeynotesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -50,7 +47,6 @@ public sealed class ListKeynotesHandler : RevitToolHandler<ListKeynotesRequest, 
         PageWindow window = _paginator.GetWindow(toolCall.Request);
         string? prefix = string.IsNullOrWhiteSpace(toolCall.Request.KeyPrefix) ? null : toolCall.Request.KeyPrefix;
 
-        // KeynoteTable.GetKeynoteTable, KeyBasedTreeEntryTable.GetKeyBasedTreeEntries: since Revit 2015.
         KeynoteTable table = KeynoteTable.GetKeynoteTable(toolCall.Document.Document);
         var entries = new List<(string Key, string Text, string Parent)>();
         foreach (KeyBasedTreeEntry entry in table.GetKeyBasedTreeEntries())

@@ -7,17 +7,14 @@ using BIMproxy.Contracts.Model;
 
 namespace BIMproxy.Core.Errors;
 
-/// <summary>
-/// An expected, user-facing failure (bad arguments, Revit busy, no document...). It becomes a structured
-/// <c>ToolError</c> for the AI. Any other exception is a bug and becomes <c>internal_error</c>.
-/// </summary>
+/// <summary>An expected, user-facing failure (bad arguments, Revit busy, no document...).</summary>
 public sealed class BimproxyException : Exception
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="code">Error code from <c>ErrorCodes</c>.</param>
-    /// <param name="message">What went wrong. Must not contain model text.</param>
-    /// <param name="hint">What to do next, or null.</param>
-    /// <param name="details">Structured details, or null. Values are model text, rendered by the egress filter.</param>
+    /// <param name="code">Error code from <c>ErrorCodes</c></param>
+    /// <param name="message">What went wrong</param>
+    /// <param name="hint">What to do next, or null</param>
+    /// <param name="details">Structured details, or null</param>
     public BimproxyException(string code, string message, string? hint = null, IReadOnlyDictionary<string, ModelText>? details = null)
         : base(message)
     {
@@ -27,10 +24,10 @@ public sealed class BimproxyException : Exception
     }
 
     /// <summary>Initializes a new instance wrapping an inner exception.</summary>
-    /// <param name="code">Error code from <c>ErrorCodes</c>.</param>
-    /// <param name="message">What went wrong. Must not contain model text.</param>
-    /// <param name="hint">What to do next, or null.</param>
-    /// <param name="innerException">The underlying exception.</param>
+    /// <param name="code">Error code from <c>ErrorCodes</c></param>
+    /// <param name="message">What went wrong</param>
+    /// <param name="hint">What to do next, or null</param>
+    /// <param name="innerException">The underlying exception</param>
     public BimproxyException(string code, string message, string? hint, Exception innerException)
         : base(message, innerException)
     {

@@ -32,7 +32,6 @@ internal static class EmbeddedLabels
     private const string ResourcePrefix = "BIMproxy.Revit.Naming.Labels.";
 
     /// <summary>Loads all embedded language snapshots.</summary>
-    /// <returns>The loaded snapshots, ordered by language code.</returns>
     public static IReadOnlyList<LabelDump> LoadAll()
     {
         Assembly assembly = typeof(EmbeddedLabels).Assembly;
@@ -65,8 +64,6 @@ internal static class EmbeddedLabels
     }
 
     /// <summary>Maps a Revit <c>LanguageType</c> to a short language code.</summary>
-    /// <param name="language">The Revit session language.</param>
-    /// <returns>A short BCP-47-like code (e.g. <c>en</c>, <c>fr</c>).</returns>
     public static string ToLanguageCode(LanguageType language) => language switch
     {
         LanguageType.English_USA or LanguageType.English_GB => "en",

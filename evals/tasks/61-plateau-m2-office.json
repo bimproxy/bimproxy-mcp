@@ -1,0 +1,110 @@
+{
+  "id": "61-plateau-m2-office",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "prompt": "Sur le niveau PM L2, crée un bureau dans la travée comprise entre les files B et C et entre les files 1 et 2 : cloisons de type « PM Partition A » sur les files B, C et 2, une porte « PM Door » sur la cloison côté couloir (côté file 2), puis une pièce nommée « Bureau » et numérotée « 201 ».",
+  "checks": [
+    {
+      "description": "A room numbered 201 exists on level PM L2 with an area within the fact range",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "value": "201",
+            "op": "eq",
+            "parameter": "ROOM_NUMBER"
+          },
+          {
+            "value": 32.297,
+            "op": "ge",
+            "parameter": "ROOM_AREA"
+          },
+          {
+            "value": 37.422,
+            "op": "le",
+            "parameter": "ROOM_AREA"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "The room 201 is named Bureau",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "value": "201",
+            "op": "eq",
+            "parameter": "ROOM_NUMBER"
+          },
+          {
+            "value": "Bureau",
+            "op": "eq",
+            "parameter": "ROOM_NAME"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "One door more in the model",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": "fact:m2.doorsAdded"
+      }
+    },
+    {
+      "description": "The new door is in the partition on grid 2 between grids B and C, on level PM L2",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "max": [
+            13.7,
+            5.7,
+            7.1
+          ],
+          "mode": "intersects",
+          "min": [
+            7.3,
+            5.1,
+            3.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:m2.doorsAdded"
+      }
+    }
+  ]
+}

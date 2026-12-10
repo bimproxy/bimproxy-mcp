@@ -21,17 +21,16 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Elements;
 
 /// <summary>
-/// <c>get_element_geometry</c>: reads compact geometry summaries (bounding box, location, or simplified
-/// coarse curves without meshes/faces) for 1 to 50 elements in an explicit coordinate frame.
+/// <c>get_element_geometry</c>: reads compact geometry summaries (bounding box, location, or simplified coarse curves without
+/// meshes/faces) for 1 to 50 elements in an explicit coordinate frame.
 /// </summary>
 public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeometryRequest, GetElementGeometryResult>
 {
-    // Safe without locks: RevitToolHandler.Execute runs synchronously and sequentially on Revit's single UI thread,
-    // and reads Units immediately after Execute(toolCall) returns.
+    // Safe without locks: RevitToolHandler.Execute runs synchronously and sequentially on Revit's single UI thread, and reads
+    // Units immediately after Execute(toolCall) returns.
     private UnitsInfo _currentUnits = UnitsInfo.MetresProject;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public GetElementGeometryHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -59,7 +58,7 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
         int maxCurves = ParseMaxCurves(request.MaxCurvesPerElement);
 
         Document doc = toolCall.Document.Document;
-        ResolvedCoordinateFrame frame = CoordinateFrameResolver.Resolve(doc, frameName);
+        ResolvedCoordinateFrame frame = CoordinateFrameResolver.Resolve(doc, frameName, toolCall.Egress.Level);
         _currentUnits = frame.EnvelopeUnits;
 
         var elements = new List<ElementGeometryItem>(request.Ids.Count);

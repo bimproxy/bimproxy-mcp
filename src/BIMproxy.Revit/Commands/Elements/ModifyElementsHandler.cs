@@ -22,12 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Elements;
 
-/// <summary>
-/// <c>modify_elements</c> (core, Write): moves, copies, rotates, mirrors, pins, unpins or retypes up to 500 elements
-/// together in one transaction, aligns each element on a coordinate, and joins, unjoins or switches the join order of the
-/// first element with the others. Transforms are undone as one set (ElementTransformSupport), aligned elements one by one,
-/// joins pair by pair (ElementJoinSupport), copies are deleted on undo.
-/// </summary>
+/// <summary><c>modify_elements</c> (core, Write): moves, copies, rotates, mirrors, pins.</summary>
 public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequest, ModifyElementsResult>
 {
     private const double MinLengthMetres = 0.0001;
@@ -35,7 +30,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
     private const int MaxCreated = 1000;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public ModifyElementsHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -100,13 +94,11 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
                     case "move":
                         RecordTransform(context, ElementTransformSupport.UndoOperations(elements, ElementTransformSupport.Move, prepared.Vector!.Negate(), null, null));
 
-                        // ElementTransformUtils.MoveElements: since Revit 2012.
                         ElementTransformUtils.MoveElements(document, ids, prepared.Vector);
                         break;
                     case "copy":
                         for (int i = 1; i <= prepared.Copies; i++)
                         {
-                            // ElementTransformUtils.CopyElements(Document, ICollection, XYZ): since Revit 2012.
                             foreach (ElementId id in ElementTransformUtils.CopyElements(document, ids, prepared.Vector!.Multiply(i)))
                             {
                                 if (document.GetElement(id) is { } copy)
@@ -121,7 +113,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
                     case "rotate":
                         RecordTransform(context, ElementTransformSupport.UndoOperations(elements, ElementTransformSupport.Rotate, prepared.PointA!, null, -prepared.Angle));
 
-                        // ElementTransformUtils.RotateElements: since Revit 2012.
                         ElementTransformUtils.RotateElements(document, ids, ElementTransformSupport.VerticalAxis(prepared.PointA!), prepared.Angle);
                         break;
                     case "mirror":
@@ -138,7 +129,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
 
                             RecordTransform(context, ElementTransformSupport.UndoOperations(new[] { element }, ElementTransformSupport.Move, shift.Negate(), null, null));
 
-                            // ElementTransformUtils.MoveElements: since Revit 2012.
                             ElementTransformUtils.MoveElements(document, new List<ElementId> { element.Id }, shift);
                             changed.Add(element);
                         }
@@ -161,7 +151,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
                                 ValueKind: UndoValueKind.WholeNumber,
                                 IntValue: element.Pinned ? 1 : 0));
 
-                            // Element.Pinned: since Revit 2015.
                             element.Pinned = pin;
                             context.RecordChange(element.Id, "pinned", ParameterData.FromInteger(pin ? 0 : 1), ParameterData.FromInteger(pin ? 1 : 0));
                         }
@@ -173,7 +162,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
                             ElementRef before = RevitElements.ToRef(document.GetElement(element.GetTypeId()));
                             context.RecordUndoTypeId(element);
 
-                            // Element.ChangeTypeId: since Revit 2011.
                             _ = element.ChangeTypeId(prepared.Type!.Id);
                             context.RecordChange(element.Id, "type", ParameterData.FromElement(before), ParameterData.FromElement(RevitElements.ToRef(prepared.Type)));
                         }
@@ -214,7 +202,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
         Document document = context.Document.Document;
         Plane plane = ElementTransformSupport.MirrorPlane(prepared.PointA!, prepared.PointB!);
 
-        // ElementTransformUtils.CanMirrorElements: since Revit 2012.
         if (!ElementTransformUtils.CanMirrorElements(document, ids))
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "Revit cannot mirror some of these elements.", "Remove elements that cannot be mirrored (views, some annotations) from 'ids'.");
@@ -225,7 +212,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
             RecordTransform(context, ElementTransformSupport.UndoOperations(prepared.Elements, ElementTransformSupport.Mirror, prepared.PointA!, prepared.PointB, null));
         }
 
-        // ElementTransformUtils.MirrorElements(Document, ICollection, Plane, bool): since Revit 2016.
         foreach (ElementId id in ElementTransformUtils.MirrorElements(document, ids, plane, prepared.KeepOriginal))
         {
             if (document.GetElement(id) is { } copy)
@@ -245,7 +231,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
         {
             try
             {
-                // JoinGeometryUtils.AreElementsJoined, JoinGeometry, UnjoinGeometry, SwitchJoinOrder, IsCuttingElementInJoin: since Revit 2014.
                 bool joined = JoinGeometryUtils.AreElementsJoined(document, first, other);
                 int inverse;
                 switch (prepared.Operation)
@@ -325,7 +310,6 @@ public sealed class ModifyElementsHandler : RevitWriteHandler<ModifyElementsRequ
 
     private static XYZ? AlignVector(Prepared prepared, Element element)
     {
-        // Element.get_BoundingBox(null): model extents, since Revit 2011.
         BoundingBoxXYZ? box = element.get_BoundingBox(null);
         if (box is null || !IsFinite(box.Min) || !IsFinite(box.Max))
         {

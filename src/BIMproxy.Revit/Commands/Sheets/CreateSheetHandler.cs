@@ -25,8 +25,6 @@ public sealed class CreateSheetHandler : RevitWriteHandler<CreateSheetRequest, C
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateSheetHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -63,7 +61,6 @@ public sealed class CreateSheetHandler : RevitWriteHandler<CreateSheetRequest, C
 
         ViewSheet sheet = context.Transaction("BIMproxy: create sheet", () =>
         {
-            // ViewSheet.Create: since Revit 2013.
             ViewSheet created = ViewSheet.Create(document, validated.TitleBlockTypeId);
             if (validated.Number is not null)
             {

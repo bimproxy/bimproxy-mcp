@@ -53,8 +53,8 @@ public sealed record CreateGridRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>create_grid</c>.</summary>
-/// <param name="Grid">Summary of the created grid line.</param>
-/// <param name="Curve">Simplified grid curve in the project coordinate frame (metres).</param>
+/// <param name="Curve">Simplified grid curve in the project coordinate frame (metres)</param>
+/// <param name="Grid">Summary of the created grid line</param>
 [Description("Created grid details and its curve in the project coordinate frame (metres).")]
 public sealed record CreateGridResult(
     GridInfo Grid,

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -45,29 +46,35 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _lifetimeToken;
     private readonly object _writerStartLock = new();
+
+    // Serializes "admit a new call" against "close because idle": a call admitted under this lock is never evicted.
+    private readonly object _admissionLock = new();
     private Task? _writerTask;
     private long _nextId;
     private int _pendingOutgoingCount;
+    private int _unflushedWrites;
+    private long _lastActivityTimestamp = Stopwatch.GetTimestamp();
+    private bool _evicted;
     private int _writeTimedOut;
     private int _streamClosed;
     private int _disposed;
 
-    /// <summary>Initializes a new instance with <see cref="DefaultWriteTimeout"/>. Call <see cref="RunAsync"/> to start reading.</summary>
-    /// <param name="stream">An authenticated, connected stream. Owned by the connection.</param>
-    /// <param name="maxMessageBytes">Maximum message size in both directions.</param>
-    /// <param name="handler">Handler of incoming requests; null for a pure client.</param>
-    /// <param name="logger">Logger.</param>
+    /// <summary>Initializes a new instance with <see cref="DefaultWriteTimeout"/>.</summary>
+    /// <param name="maxMessageBytes">Maximum message size in both directions</param>
+    /// <param name="handler">Handler of incoming requests; null for a pure client</param>
+    /// <param name="stream">An authenticated, connected stream</param>
+    /// <param name="logger">Logger</param>
     public JsonRpcConnection(Stream stream, int maxMessageBytes, IJsonRpcRequestHandler? handler, ILogger logger)
         : this(stream, maxMessageBytes, handler, logger, DefaultWriteTimeout)
     {
     }
 
-    /// <summary>Initializes a new instance. Call <see cref="RunAsync"/> to start reading.</summary>
-    /// <param name="stream">An authenticated, connected stream. Owned by the connection.</param>
-    /// <param name="maxMessageBytes">Maximum message size in both directions.</param>
-    /// <param name="handler">Handler of incoming requests; null for a pure client.</param>
-    /// <param name="logger">Logger.</param>
-    /// <param name="writeTimeout">Maximum time a single outgoing write may block before the connection is closed.</param>
+    /// <summary>Initializes a new instance.</summary>
+    /// <param name="maxMessageBytes">Maximum message size in both directions</param>
+    /// <param name="handler">Handler of incoming requests; null for a pure client</param>
+    /// <param name="writeTimeout">Maximum time a single outgoing write may block before the connection is closed</param>
+    /// <param name="stream">An authenticated, connected stream</param>
+    /// <param name="logger">Logger</param>
     public JsonRpcConnection(Stream stream, int maxMessageBytes, IJsonRpcRequestHandler? handler, ILogger logger, TimeSpan writeTimeout)
     {
         if (writeTimeout <= TimeSpan.Zero)
@@ -89,6 +96,39 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
     /// <summary>Gets a token cancelled when the connection closes.</summary>
     public CancellationToken Closed => _lifetimeToken;
 
+    /// <summary>Gets a value indicating whether the connection has work in flight.</summary>
+    internal bool HasWorkInFlight => !_incoming.IsEmpty || !_pending.IsEmpty || Volatile.Read(ref _unflushedWrites) > 0;
+
+    /// <summary>Gets the time since the last frame was read or written, or the last call completed.</summary>
+    internal TimeSpan IdleTime
+    {
+        get
+        {
+            long elapsed = Stopwatch.GetTimestamp() - Interlocked.Read(ref _lastActivityTimestamp);
+            return TimeSpan.FromSeconds(Math.Max(0, elapsed) / (double)Stopwatch.Frequency);
+        }
+    }
+
+    /// <summary>
+    /// Closes the connection if it has no work in flight and has been idle at least <paramref name="minimumIdle"/>.
+    /// </summary>
+    /// <param name="minimumIdle">Minimum idle time</param>
+    internal bool TryCloseIfIdle(TimeSpan minimumIdle)
+    {
+        lock (_admissionLock)
+        {
+            if (_evicted || _lifetimeToken.IsCancellationRequested || HasWorkInFlight || IdleTime < minimumIdle)
+            {
+                return false;
+            }
+
+            _evicted = true;
+        }
+
+        CloseAndAbortStream();
+        return true;
+    }
+
     /// <summary>Raised when a one-way JSON-RPC notification (other than <c>$/cancelRequest</c>) arrives from the peer.</summary>
     public event EventHandler<JsonRpcNotificationEventArgs>? NotificationReceived;
 
@@ -104,8 +144,6 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
     }
 
     /// <summary>Reads and dispatches messages until the peer disconnects or a protocol violation occurs.</summary>
-    /// <param name="cancellationToken">Stops reading and closes the connection.</param>
-    /// <returns>A task completed when the connection is closed.</returns>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         EnsureWriterStarted();
@@ -174,17 +212,25 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
     }
 
     /// <summary>Sends a request and waits for its response.</summary>
-    /// <param name="method">Method name.</param>
-    /// <param name="parameters">Parameters.</param>
-    /// <param name="cancellationToken">Cancels the request; the peer is notified.</param>
-    /// <returns>The JSON result.</returns>
-    /// <exception cref="JsonRpcException">When the peer returns an error.</exception>
-    /// <exception cref="TransportException">When the connection closes before the response.</exception>
     public async Task<JsonElement> SendRequestAsync(string method, JsonElement parameters, CancellationToken cancellationToken)
     {
         long id = Interlocked.Increment(ref _nextId);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending[id] = completion;
+        bool evicted;
+        lock (_admissionLock)
+        {
+            evicted = _evicted;
+            if (!evicted)
+            {
+                _pending[id] = completion;
+            }
+        }
+
+        if (evicted)
+        {
+            throw new TransportException("The connection is closed.");
+        }
+
         if (_lifetimeToken.IsCancellationRequested)
         {
             _pending.TryRemove(id, out _);
@@ -237,8 +283,11 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
         }
     }
 
+    private void TouchActivity() => Interlocked.Exchange(ref _lastActivityTimestamp, Stopwatch.GetTimestamp());
+
     private void Dispatch(JsonRpcMessage message)
     {
+        TouchActivity();
         if (message.Method is null)
         {
             CompletePending(message);
@@ -280,7 +329,20 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
             return;
         }
 
-        if (!_incoming.TryAdd(id, requestCancellation))
+        bool added;
+        lock (_admissionLock)
+        {
+            if (_evicted)
+            {
+                // Closed as idle just before this frame was read: the call is never started.
+                requestCancellation.Dispose();
+                return;
+            }
+
+            added = _incoming.TryAdd(id, requestCancellation);
+        }
+
+        if (!added)
         {
             requestCancellation.Dispose();
             EnqueueError(id, JsonRpcErrorCodes.InvalidRequest, "Duplicate request id.", null);
@@ -310,7 +372,7 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
                 EnqueueError(id, JsonRpcErrorCodes.RequestCancelled, "Request cancelled.", null);
             }
         }
-#pragma warning disable CA1031 // A handler bug must not kill the connection: it is logged and reported as an internal error.
+#pragma warning disable CA1031 // A handler bug must not kill the connection.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
@@ -319,6 +381,7 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
         }
         finally
         {
+            TouchActivity();
             _incoming.TryRemove(id, out _);
             requestCancellation.Dispose();
         }
@@ -474,6 +537,7 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
         }
 
         EnsureWriterStarted();
+        Interlocked.Increment(ref _unflushedWrites);
         _outgoing.Enqueue(new OutgoingWrite(payload, completion));
         if (_lifetimeToken.IsCancellationRequested)
         {
@@ -521,7 +585,15 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
                 }
 
                 Interlocked.Decrement(ref _pendingOutgoingCount);
-                await WriteOneFrameAsync(item).ConfigureAwait(false);
+                try
+                {
+                    await WriteOneFrameAsync(item).ConfigureAwait(false);
+                }
+                finally
+                {
+                    TouchActivity();
+                    Interlocked.Decrement(ref _unflushedWrites);
+                }
             }
         }
         catch (OperationCanceledException) when (_lifetimeToken.IsCancellationRequested)
@@ -611,6 +683,7 @@ public sealed partial class JsonRpcConnection : IJsonRpcNotificationSender, IDis
         while (_outgoing.TryDequeue(out OutgoingWrite item))
         {
             Interlocked.Decrement(ref _pendingOutgoingCount);
+            Interlocked.Decrement(ref _unflushedWrites);
             item.Completion?.TrySetException(new TransportException("The connection is closed."));
         }
     }

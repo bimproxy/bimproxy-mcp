@@ -34,7 +34,8 @@ using BIMproxy.Contracts.Tools.Worksets;
 namespace BIMproxy.Contracts.Tools;
 
 /// <summary>
-/// Catalog of every tool BIMproxy exposes. Adding a tool = adding its descriptor here (and its handler in the host).
+/// Catalog of every tool BIMproxy exposes. Adding a tool = adding its descriptor here (and its handler in the
+/// host).
 /// </summary>
 public static class ToolCatalog
 {
@@ -55,6 +56,7 @@ public static class ToolCatalog
         GatewayTools.DescribeTool,
         GatewayTools.RunTool,
         GatewayTools.RunWriteTool,
+        ReadChainTool.Descriptor,
         GetChangesSinceTool.Descriptor,
         ListCategoriesTool.Descriptor,
         ListFamiliesTool.Descriptor,

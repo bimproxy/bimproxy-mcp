@@ -8,8 +8,8 @@ using BIMproxy.Contracts.Model;
 namespace BIMproxy.Core.Audit;
 
 /// <summary>
-/// One audited AI action. Contains everything the user needs to see what the AI asked and what it received.
-/// See docs/adr/0009-audit-journal.md.
+/// One audited AI action: what the AI asked and what it received.
+/// Sensitive values are stored as aliases, never in clear.
 /// </summary>
 public sealed record AuditEntry
 {
@@ -49,7 +49,7 @@ public sealed record AuditEntry
     /// <summary>Gets the exact content returned to the AI, serialized as JSON content blocks.</summary>
     public required string ResponseJson { get; init; }
 
-    /// <summary>Gets a value indicating whether the call failed.</summary>
+    /// <summary>Whether the call failed.</summary>
     public required bool IsError { get; init; }
 
     /// <summary>Gets the error code, when the call failed.</summary>
@@ -61,20 +61,38 @@ public sealed record AuditEntry
     /// <summary>Gets the duration of the call in milliseconds.</summary>
     public required long DurationMs { get; init; }
 
-    /// <summary>Privacy level of the response (<c>strict</c>, <c>protected</c>, <c>open</c>); omitted when null, so entries
-    /// written before this field existed keep their hash.</summary>
+    /// <summary>
+    /// Privacy level of the response (<c>strict</c>, <c>protected</c>, <c>open</c>); omitted when null, so entries
+    /// written before this field existed keep their hash.
+    /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? PrivacyLevel { get; init; }
 
-    /// <summary>Key of the project whose alias table filtered the response (local only: lets the History show real values
-    /// next to aliases); omitted when null, so entries written before this field existed keep their hash.</summary>
+    /// <summary>
+    /// Key of the project whose alias table filtered the response (local only: lets the History show real values next
+    /// to aliases); omitted when null, so entries written before this field existed keep their hash.
+    /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ProjectKey { get; init; }
+
+    /// <summary>
+    /// Identifier of the <c>read_chain</c> call this entry is an inner call of (ADR 0030); omitted when null, so
+    /// entries written before this field existed keep their hash.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChainId { get; init; }
+
+    /// <summary>1-based step of the chain this inner call ran; omitted when null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? ChainStep { get; init; }
+
+    /// <summary>
+    /// The chain definition (steps and return clause as the AI sent them, never results), on the entry of the first
+    /// inner call of the chain only; omitted when null.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChainDefinitionJson { get; init; }
 }
 
 /// <summary>An audit entry as stored: sequence number and hash chain.</summary>
-/// <param name="Sequence">Sequence number, starting at 1, without gaps.</param>
-/// <param name="PreviousHash">Hash of the previous record (64 zeros for the first one).</param>
-/// <param name="Hash">SHA-256 of the previous hash and the canonical entry.</param>
-/// <param name="Entry">The entry.</param>
 public sealed record AuditRecord(long Sequence, string PreviousHash, string Hash, AuditEntry Entry);

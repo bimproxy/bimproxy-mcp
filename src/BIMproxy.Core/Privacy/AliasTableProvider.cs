@@ -14,16 +14,15 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Core.Privacy;
 
-/// <summary>Gives the alias table of a project, so that aliases are stable for a project across sessions.</summary>
+/// <summary>
+/// Gives the alias table of a project, so aliases stay stable across sessions.
+/// </summary>
 public interface IAliasTableProvider
 {
     /// <summary>Gets (loading it lazily) the table of a project.</summary>
-    /// <param name="projectKey">Project key (Revit document creation GUID).</param>
-    /// <returns>The table.</returns>
     AliasTable GetTable(string projectKey);
 
     /// <summary>Deletes the stored table of a project and forgets it in memory.</summary>
-    /// <param name="projectKey">Project key.</param>
     void Purge(string projectKey);
 
     /// <summary>Writes every pending change now.</summary>
@@ -31,10 +30,8 @@ public interface IAliasTableProvider
 }
 
 /// <summary>
-/// Alias tables stored per project in <c>%LOCALAPPDATA%\BIMproxy\privacy\{key}.bin</c>, encrypted with DPAPI for the current
-/// Windows user (<see cref="ProtectedData"/>, fixed BIMproxy entropy). Saved atomically (temporary file then replace) at most
-/// once per second after a change, and on <see cref="Flush"/>/<see cref="Dispose"/>. A corrupt or undecryptable file is kept
-/// as <c>.corrupt</c> and a new table starts. Never logs values, aliases or the mapping.
+/// Alias tables stored per project in <c>%LOCALAPPDATA%\BIMproxy\privacy\{key}.bin</c>, encrypted with DPAPI for the
+/// current Windows user.
 /// </summary>
 public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisposable
 {
@@ -51,9 +48,9 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
     private bool _disposed;
 
     /// <summary>Initializes a new instance of the <see cref="DpapiAliasTableProvider"/> class.</summary>
-    /// <param name="directory">Storage folder (created if missing).</param>
-    /// <param name="logger">Logger (never receives values).</param>
-    /// <param name="saveDelay">Debounce delay; <see cref="SaveDelay"/> when null.</param>
+    /// <param name="directory">Storage folder (created if missing)</param>
+    /// <param name="logger">Logger (never receives values)</param>
+    /// <param name="saveDelay">Debounce delay; <see cref="SaveDelay"/> when null</param>
     public DpapiAliasTableProvider(string directory, ILogger<DpapiAliasTableProvider> logger, TimeSpan? saveDelay = null)
     {
         _directory = directory ?? throw new ArgumentNullException(nameof(directory));
@@ -105,8 +102,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
         }
         else
         {
-            // Same lock order as SaveSlot (slot, then gate): a save in progress finishes before the files are deleted,
-            // and a later one sees Purged and writes nothing.
+            // Same lock order as SaveSlot (slot, then gate): a running save finishes first, a later one sees Purged.
             lock (slot)
             {
                 lock (_gate)
@@ -174,7 +170,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
             throw new ArgumentException("The project key cannot be empty.", nameof(projectKey));
         }
 
-        // Keys become file names: only letters, digits and dashes (a GUID or a hash).
+        // Keys become file names: letters, digits and dashes only.
         foreach (char c in projectKey)
         {
             if (!(c is (>= '0' and <= '9') or (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or '-'))
@@ -210,7 +206,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
         }
         catch (Exception ex) when (ex is CryptographicException or JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            // Never the content: only the key and the exception type.
+            // Never the content: key and exception type only.
             LogCorrupt(_logger, key, ex.GetType().Name);
             KeepCorrupt(path);
             return new AliasTable();
@@ -249,7 +245,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
         }
     }
 
-    // Timer callback: an exception escaping a timer thread would end the process, so any failure is logged (type only).
+    // Timer callback: an escaping exception would end the process, so log (type only).
     private void SaveSlotSafely(Slot slot)
     {
         try
@@ -296,7 +292,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
                 string temporary = path + ".tmp";
                 File.WriteAllBytes(temporary, encrypted);
 
-                // Purged while the temporary file was written: drop it, never resurrect a purged table.
+                // Purged while writing: drop the temp file, never resurrect a purged table.
                 bool purged;
                 lock (_gate)
                 {
@@ -335,7 +331,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Best effort: a file that cannot be deleted now is retried by the next purge.
+            // Best effort: retried by the next purge.
             _ = ex;
         }
     }
@@ -382,8 +378,6 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
 }
 
 /// <summary>Persisted form of an alias table.</summary>
-/// <param name="Version">Format version (1).</param>
-/// <param name="Entries">Aliases and values.</param>
 internal sealed record StoredTable(int Version, IReadOnlyList<AliasEntry> Entries);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

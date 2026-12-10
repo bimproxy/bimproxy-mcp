@@ -23,15 +23,13 @@ public static class ParameterDefinitionRules
     private static readonly char[] ForbiddenNameCharacters = ['\\', ':', '{', '}', '[', ']', '|', ';', '<', '>', '?', '`', '~'];
 
     /// <summary>Tests whether a name contains a filter text, ignoring case.</summary>
-    /// <param name="name">Parameter name.</param>
-    /// <param name="filter">Filter text.</param>
-    /// <returns>True when the name contains the text.</returns>
+    /// <param name="name">Parameter name</param>
+    /// <param name="filter">Filter text</param>
+    /// <returns>True when the name contains the text</returns>
     public static bool NameMatches(string? name, string filter) =>
         name is not null && CultureInfo.InvariantCulture.CompareInfo.IndexOf(name, filter, CompareOptions.OrdinalIgnoreCase) >= 0;
 
     /// <summary>Checks a parameter name and returns it trimmed.</summary>
-    /// <param name="name">Name given by the caller.</param>
-    /// <returns>The trimmed name.</returns>
     public static string ValidateName(string? name)
     {
         string trimmed = (name ?? string.Empty).Trim();
@@ -57,9 +55,6 @@ public static class ParameterDefinitionRules
     }
 
     /// <summary>Checks a data type short name against the allowed ones and returns it lower-cased.</summary>
-    /// <param name="dataType">Short name given by the caller.</param>
-    /// <param name="allowed">Allowed short names.</param>
-    /// <returns>The normalized short name.</returns>
     public static string ValidateDataType(string? dataType, IReadOnlyList<string> allowed)
     {
         string normalized = (dataType ?? string.Empty).Trim().ToLowerInvariant();
@@ -74,8 +69,6 @@ public static class ParameterDefinitionRules
     }
 
     /// <summary>Checks a parameter group short name and returns it lower-cased; null or empty gives the default group.</summary>
-    /// <param name="group">Short name given by the caller.</param>
-    /// <returns>The normalized short name.</returns>
     public static string ValidateGroup(string? group)
     {
         string normalized = (group ?? string.Empty).Trim().ToLowerInvariant();
@@ -93,8 +86,6 @@ public static class ParameterDefinitionRules
     }
 
     /// <summary>Checks a list of category identifiers (1 to 100, no blank entry) and removes duplicates.</summary>
-    /// <param name="categories">Identifiers given by the caller.</param>
-    /// <returns>The distinct identifiers, in order.</returns>
     public static IReadOnlyList<string> ValidateCategories(IReadOnlyList<string>? categories)
     {
         if (categories is not { Count: > 0 } || categories.Count > MaxCategories)
@@ -111,8 +102,6 @@ public static class ParameterDefinitionRules
     }
 
     /// <summary>Parses a shared parameter GUID.</summary>
-    /// <param name="text">GUID text given by the caller.</param>
-    /// <returns>The GUID.</returns>
     public static Guid ParseGuid(string? text)
     {
         if (!Guid.TryParse(text, out Guid parsed) || parsed == Guid.Empty)
@@ -124,8 +113,6 @@ public static class ParameterDefinitionRules
     }
 
     /// <summary>Checks the extension of a shared parameter file path (a relative path below an allowed folder).</summary>
-    /// <param name="path">Relative path given by the caller.</param>
-    /// <returns>The trimmed path.</returns>
     public static string ValidateSharedFilePath(string? path)
     {
         string trimmed = (path ?? string.Empty).Trim();

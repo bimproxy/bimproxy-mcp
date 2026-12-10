@@ -32,8 +32,6 @@ internal sealed record BatchHostContext(
     CancellationToken CancellationToken);
 
 /// <summary>Result produced by applying one step inside a batch.</summary>
-/// <param name="WriteResultJson">Anonymized <c>WriteResult&lt;TData&gt;</c> JSON element used for subsequent <c>$&lt;step&gt;.&lt;path&gt;</c> references.</param>
-/// <param name="Snapshot">Per-step element and value change snapshot.</param>
 internal sealed record BatchStepOutcome(
     JsonElement WriteResultJson,
     WriteChangeSnapshot Snapshot);
@@ -48,17 +46,20 @@ public interface IBatchWriteStep
     internal IBatchPreparedStep Prepare(BatchHostContext hostContext, JsonElement resolvedArguments);
 }
 
-/// <summary>One parsed and alias-rehydrated batch step ready for <c>Plan</c>, <c>Apply</c>, and <c>OnCommitted</c>.</summary>
+/// <summary>One parsed and alias-rehydrated batch step ready for <c>Plan</c>, <c>Apply</c>.</summary>
 internal interface IBatchPreparedStep
 {
     ToolDescriptor Descriptor { get; }
 
     WritePlan Plan();
 
-    /// <summary>Gets the risk the policy evaluates for this step (declared risk, raised for example by a file overwrite); call after <see cref="Plan"/>.</summary>
+    /// <summary>
+    /// Gets the risk the policy evaluates for this step (declared risk, raised for example by a file overwrite); call after
+    /// <see cref="Plan"/>.
+    /// </summary>
     RiskLevel EffectiveRisk(WritePlan plan);
 
-    /// <summary>Gets why this step prevents automatic undo of the whole batch, or null; set by <see cref="Apply"/> (never on a dry run).</summary>
+    /// <summary>Gets why this step prevents automatic undo of the whole batch, or null; set by <see cref="Apply"/>.</summary>
     string? UndoBlockedReason { get; }
 
     BatchStepOutcome Apply(string planSummary);
@@ -67,17 +68,9 @@ internal interface IBatchPreparedStep
 }
 
 /// <summary>Aggregated plan outcome returned by <see cref="BatchRunner.PlanBatch"/>.</summary>
-/// <param name="Plan">Aggregated write plan with summed create/modify/delete counts, combined sensitive deleted kinds, and <c>AlwaysConfirm</c>.</param>
-/// <param name="HasDestructiveStep">True when at least one step belongs to a <see cref="RiskLevel.Destructive"/> tool.</param>
-/// <param name="EffectiveRisk">The highest risk of any step (declared risk, raised for example by a file overwrite).</param>
 public sealed record BatchPlanOutcome(WritePlan Plan, bool HasDestructiveStep, RiskLevel EffectiveRisk = RiskLevel.Write);
 
-/// <summary>
-/// Orchestrates <c>execute_batch</c>: validates 1-100 write operations, resolves
-/// <c>$&lt;step&gt;.&lt;path&gt;</c> references, runs every step's <c>Plan</c> in order inside a rolled-back
-/// <c>TransactionGroup</c> so later steps can reference earlier ids, and executes every step's <c>Apply</c>
-/// inside the enclosing assimilated <c>TransactionGroup</c>.
-/// </summary>
+/// <summary>Orchestrates <c>execute_batch</c>: validates 1-100 write operations.</summary>
 public sealed class BatchRunner
 {
     private readonly Dictionary<string, IBatchWriteStep> _steps;
@@ -85,8 +78,6 @@ public sealed class BatchRunner
     private readonly ToolHandlerServices _services;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="steps">All batch-eligible write tool handlers.</param>
-    /// <param name="services">Shared handler services.</param>
     public BatchRunner(IEnumerable<IBatchWriteStep> steps, ToolHandlerServices services)
     {
         if (steps is null)
@@ -187,9 +178,8 @@ public sealed class BatchRunner
         RiskLevel maxRisk = RiskLevel.Write;
         var priorResults = new List<JsonElement>(resolvedSteps.Count);
 
-        // Isolated WriteTrackingScope (never committed) + TransactionGroup (always rolled back) so Plan leaves
-        // both Document.IsModified and ModelVersionTracker untouched.
-        // TransactionGroup (Start, GetStatus, RollBack): since Revit 2011.
+        // Isolated WriteTrackingScope (never committed) + TransactionGroup (always rolled back) so Plan leaves both
+        // Document.IsModified and ModelVersionTracker untouched.
         using WriteTrackingScope tracking = _services.Versions.BeginWriteScope(context.Document.Id, planHost.ApplyDocumentChanges);
         using var planGroup = new TransactionGroup(document, planGroupName);
         if (planGroup.Start() != TransactionStatus.Started)
@@ -242,8 +232,8 @@ public sealed class BatchRunner
                     combinedDeletedKinds |= stepPlan.DeletedKinds;
                     alwaysConfirm |= stepPlan.AlwaysConfirm;
 
-                    // Apply steps 1..N-1 inside the rolled-back group so later steps can resolve $<step>.* ids
-                    // and validate against elements created or modified by earlier steps.
+                    // Apply steps 1..N-1 inside the rolled-back group so later steps can resolve $<step>.* ids and validate
+                    // against elements created or modified by earlier steps.
                     if (i < resolvedSteps.Count - 1)
                     {
                         BatchStepOutcome outcome = prepared.Apply(stepPlan.Summary);
@@ -286,14 +276,7 @@ public sealed class BatchRunner
         return new BatchPlanOutcome(totalPlan, hasDestructiveStep, maxRisk);
     }
 
-    /// <summary>
-    /// Executes every step's <c>Apply</c> in order inside the outer batch's <c>TransactionGroup</c>,
-    /// resolving <c>$&lt;step&gt;.&lt;path&gt;</c> references freshly against the live step results.
-    /// Any failure throws a step-annotated exception so the outer group rolls back everything.
-    /// </summary>
-    /// <param name="context">Outer batch write context (with <c>BeginApply</c> already active).</param>
-    /// <param name="appliedSteps">Prepared steps applied during this run (for <c>OnCommitted</c> after assimilation).</param>
-    /// <returns>The ordered per-step batch result payload.</returns>
+    /// <summary>Executes every step's <c>Apply</c> in order inside the outer batch's <c>TransactionGroup</c>.</summary>
     internal ExecuteBatchResult ApplyBatch(
         WriteContext<ExecuteBatchRequest> context,
         out IReadOnlyList<IBatchPreparedStep> appliedSteps)
@@ -339,16 +322,21 @@ public sealed class BatchRunner
                 WritePlan stepPlan = prepared.Plan();
                 BatchStepOutcome outcome = prepared.Apply(stepPlan.Summary);
 
+                // References between steps read the complete step result (outcome.WriteResultJson)
                 priorResults.Add(outcome.WriteResultJson);
                 preparedList.Add(prepared);
+                CutLists cut = WriteResultLimits.Cut(outcome.Snapshot.Created, outcome.Snapshot.Modified, outcome.Snapshot.Deleted);
                 stepResults.Add(new ExecuteBatchStepResult(
                     Step: stepNumber,
                     Tool: toolName,
                     Summary: stepPlan.Summary,
-                    Created: outcome.Snapshot.Created,
-                    Modified: outcome.Snapshot.Modified,
-                    Deleted: outcome.Snapshot.Deleted,
-                    ChangeCount: outcome.Snapshot.TotalChanges));
+                    Created: cut.Created,
+                    Modified: cut.Modified,
+                    Deleted: cut.Deleted,
+                    ChangeCount: outcome.Snapshot.TotalChanges,
+                    CreatedTotal: cut.CreatedTotal,
+                    ModifiedTotal: cut.ModifiedTotal,
+                    DeletedTotal: cut.DeletedTotal));
             }
             catch (BimproxyException ex)
             {

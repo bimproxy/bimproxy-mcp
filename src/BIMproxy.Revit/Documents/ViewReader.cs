@@ -12,8 +12,8 @@ using BIMproxy.Revit.Compatibility;
 namespace BIMproxy.Revit.Documents;
 
 /// <summary>
-/// Shared reader for <see cref="View"/> and <see cref="ViewSheet"/> elements, used by <c>list_views</c>,
-/// <c>list_sheets</c>, and <c>get_model_overview</c>. Main thread only.
+/// Shared reader for <see cref="View"/> and <see cref="ViewSheet"/> elements, used by <c>list_views</c>, <c>list_sheets</c>,
+/// and <c>get_model_overview</c>. Main thread only.
 /// </summary>
 internal static class ViewReader
 {
@@ -37,11 +37,7 @@ internal static class ViewReader
         ", ",
         AllowedViewTypes.Keys.OrderBy(name => name, StringComparer.Ordinal));
 
-    /// <summary>Collects supported views of <paramref name="document"/>, optionally including templates and filtering by type.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="includeTemplates">Whether to include view templates.</param>
-    /// <param name="requestedType">Optional single <c>ViewType</c> filter.</param>
-    /// <returns>Matching views.</returns>
+    /// <summary>Collects supported views of <paramref name="document"/>.</summary>
     public static List<View> ReadSupportedViews(Document document, bool includeTemplates, ViewType? requestedType = null)
     {
         if (document is null)
@@ -59,9 +55,9 @@ internal static class ViewReader
             .ToList();
     }
 
-    /// <summary>Counts non-template supported views grouped by <see cref="OverviewViewKind"/> for <c>get_model_overview</c>.</summary>
-    /// <param name="document">The project document.</param>
-    /// <returns>Aggregated view counts by kind.</returns>
+    /// <summary>
+    /// Counts non-template supported views grouped by <see cref="OverviewViewKind"/> for <c>get_model_overview</c>.
+    /// </summary>
     public static OverviewViews CountViewsByKind(Document document)
     {
         if (document is null)
@@ -74,8 +70,6 @@ internal static class ViewReader
     }
 
     /// <summary>Maps a Revit <c>ViewType</c> to its compact <see cref="OverviewViewKind"/> bucket.</summary>
-    /// <param name="viewType">The Revit view type.</param>
-    /// <returns>The overview view kind bucket.</returns>
     public static OverviewViewKind Classify(ViewType viewType) => viewType switch
     {
         ViewType.FloorPlan or ViewType.CeilingPlan or ViewType.AreaPlan or ViewType.EngineeringPlan => OverviewViewKind.Plans,
@@ -89,8 +83,6 @@ internal static class ViewReader
     };
 
     /// <summary>Collects all drawing sheets in <paramref name="document"/>.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>All <see cref="ViewSheet"/> elements.</returns>
     public static List<ViewSheet> ReadSheets(Document document)
     {
         if (document is null)
@@ -103,8 +95,6 @@ internal static class ViewReader
     }
 
     /// <summary>Counts drawing sheets in <paramref name="document"/> using a quick filter without expanding elements.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>Total sheet count.</returns>
     public static int CountSheets(Document document)
     {
         if (document is null)

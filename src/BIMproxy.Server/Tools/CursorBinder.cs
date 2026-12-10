@@ -14,11 +14,9 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Server.Tools;
 
 /// <summary>
-/// Binds the pagination cursors returned to the AI to the call that produced them: the tool, the target document and the
-/// other arguments (the filters). A cursor replayed on another tool, another document or with other filters is refused with
-/// <c>invalid_arguments</c> instead of silently paging through the wrong set. The add-in keeps issuing its own opaque cursors;
-/// the server wraps them in a short signed token (<c>c1.</c> + base64url of a 6-byte MAC and the inner cursor) and unwraps them
-/// on the way back. The MAC key is random per server process: a cursor does not survive a server restart (start paging again).
+/// Binds the pagination cursors returned to the AI to the call that produced them: the tool, the target
+/// document and the other arguments (the filters). A cursor replayed on another tool, another document or with
+/// other filters is refused with <c>invalid_arguments</c> instead of silently paging through the wrong set.
 /// </summary>
 internal sealed class CursorBinder
 {
@@ -45,12 +43,12 @@ internal sealed class CursorBinder
     }
 
     /// <summary>Checks the <c>cursor</c> argument of a call and replaces it by the inner cursor of the add-in.</summary>
-    /// <param name="tool">Name of the called tool.</param>
-    /// <param name="arguments">Arguments as sent by the AI.</param>
-    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent (last active document seen), or null.</param>
-    /// <param name="callId">Correlation id of the call.</param>
-    /// <param name="unwrapped">The arguments to send to Revit.</param>
-    /// <returns>An error to return to the AI, or null.</returns>
+    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent</param>
+    /// <returns>An error to return to the AI, or null</returns>
+    /// <param name="tool">Name of the called tool</param>
+    /// <param name="arguments">Arguments as sent by the AI</param>
+    /// <param name="callId">Correlation id of the call</param>
+    /// <param name="unwrapped">The arguments to send to Revit</param>
     public ToolError? TryUnbind(string tool, JsonElement arguments, string? fallbackDocumentId, string callId, out JsonElement unwrapped)
     {
         unwrapped = arguments;
@@ -77,11 +75,10 @@ internal sealed class CursorBinder
     }
 
     /// <summary>Wraps every <c>nextCursor</c> of a response into a cursor bound to the call.</summary>
-    /// <param name="tool">Name of the called tool.</param>
-    /// <param name="arguments">Arguments of the call as sent by the AI.</param>
-    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent, or null.</param>
-    /// <param name="responseText">Text of the response envelope.</param>
-    /// <returns>The response text with bound cursors, or the same text when it has none.</returns>
+    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent, or null</param>
+    /// <param name="tool">Name of the called tool</param>
+    /// <param name="arguments">Arguments of the call as sent by the AI</param>
+    /// <param name="responseText">Text of the response envelope</param>
     public string BindResponse(string tool, JsonElement arguments, string? fallbackDocumentId, string responseText)
     {
         ArgumentNullException.ThrowIfNull(responseText);

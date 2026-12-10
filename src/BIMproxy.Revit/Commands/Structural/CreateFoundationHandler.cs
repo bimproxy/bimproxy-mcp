@@ -23,7 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>Handler for <c>create_foundation</c> (structure, Write): isolated footings and continuous wall footings.</summary>
+/// <summary>Handler for <c>create_foundation</c> (structure, Write)</summary>
 public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundationRequest, CreateFoundationResult>
 {
     private const int MaxFoundations = 200;
@@ -31,8 +31,6 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateFoundationHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -118,7 +116,6 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
     {
         try
         {
-            // WallFoundation.Create(Document, ElementId, ElementId): since Revit 2017.
             return WallFoundation.Create(document, type.Id, wall.Id)
                 ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not create the wall foundation.", "Check that the wall is vertical and has no foundation yet.");
         }
@@ -144,7 +141,6 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
     {
         try
         {
-            // Creation.Document.NewFamilyInstance(XYZ, FamilySymbol, Level, StructuralType): since Revit 2013.
             return document.Create.NewFamilyInstance(site.Point, symbol, site.Level, StructuralType.Footing);
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
@@ -218,7 +214,6 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
         }
 
         FamilySymbol symbol = StructureSupport.ResolveSymbol(document, request.TypeId, BuiltInCategory.OST_StructuralFoundation, "structural foundation");
-        // Family.FamilyPlacementType: since Revit 2013.
         if (symbol.Family.FamilyPlacementType is not (FamilyPlacementType.OneLevelBased or FamilyPlacementType.WorkPlaneBased))
         {
             throw new BimproxyException(

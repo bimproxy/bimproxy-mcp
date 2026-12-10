@@ -20,16 +20,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>list_revisions</c> (annotation, Read): the revisions of the project with the sheets that list them.</summary>
+/// <summary>Handler for <c>list_revisions</c> (annotation, Read)</summary>
 public sealed class ListRevisionsHandler : RevitToolHandler<ListRevisionsRequest, Page<RevisionInfo>>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListRevisionsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -52,10 +49,8 @@ public sealed class ListRevisionsHandler : RevitToolHandler<ListRevisionsRequest
         PageWindow window = _paginator.GetWindow(toolCall.Request);
         Document document = toolCall.Document.Document;
 
-        // Revision.GetAllRevisionIds: since Revit 2015 (ordered by sequence number).
         List<Revision> revisions = Revision.GetAllRevisionIds(document).Select(id => document.GetElement(id)).OfType<Revision>().ToList();
 
-        // ViewSheet.GetAllRevisionIds: since Revit 2015 (assigned revisions and revisions with a cloud on the sheet).
         var sheetsByRevision = new Dictionary<long, List<long>>();
         foreach (ViewSheet sheet in ViewReader.ReadSheets(document).OrderBy(s => RevitElements.ToInt64(s.Id)))
         {

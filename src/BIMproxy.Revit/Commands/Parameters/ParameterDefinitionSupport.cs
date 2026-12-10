@@ -19,9 +19,6 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Parameters;
 
 /// <summary>A project parameter binding read from <c>Document.ParameterBindings</c>.</summary>
-/// <param name="Definition">The parameter definition of the document.</param>
-/// <param name="Binding">The binding to categories (instance or type).</param>
-/// <param name="Element">The parameter element, when the document has one.</param>
 internal sealed record ProjectBinding(InternalDefinition Definition, ElementBinding Binding, ParameterElement? Element)
 {
     /// <summary>Gets a value indicating whether the parameter is an instance parameter.</summary>
@@ -31,10 +28,7 @@ internal sealed record ProjectBinding(InternalDefinition Definition, ElementBind
     public Guid? SharedGuid => (Element as SharedParameterElement)?.GuidValue;
 }
 
-/// <summary>
-/// Shared helpers of the parameter definition tools: data type and group names, project bindings, shared parameter files,
-/// global parameter values, and the undo of these changes (<see cref="UndoOperationKind.RestoreParameterDefinition"/>).
-/// </summary>
+/// <summary>Shared helpers of the parameter definition tools: data type and group names, project bindings.</summary>
 internal static class ParameterDefinitionSupport
 {
     /// <summary>Key of the undo operation that restores a project parameter binding.</summary>
@@ -50,8 +44,6 @@ internal static class ParameterDefinitionSupport
     public const string AssociationKey = "association";
 
     /// <summary>Gets the spec id of a data type short name.</summary>
-    /// <param name="name">Short name (validated by <c>ParameterDefinitionRules</c>).</param>
-    /// <returns>The spec id.</returns>
     public static ForgeTypeId DataTypeId(string name) => name switch
     {
         "text" => SpecTypeId.String.Text,
@@ -69,8 +61,6 @@ internal static class ParameterDefinitionSupport
     };
 
     /// <summary>Gets the short name of a data type, or its raw spec id when it has none.</summary>
-    /// <param name="id">Spec id of a definition.</param>
-    /// <returns>The short name or the raw id.</returns>
     public static string DataTypeName(ForgeTypeId? id)
     {
         if (id is null || id.Empty())
@@ -90,8 +80,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Gets the group id of a group short name.</summary>
-    /// <param name="name">Short name (validated by <c>ParameterDefinitionRules</c>).</param>
-    /// <returns>The group id.</returns>
     public static ForgeTypeId GroupId(string name) => name switch
     {
         "identity_data" => GroupTypeId.IdentityData,
@@ -117,8 +105,6 @@ internal static class ParameterDefinitionSupport
     };
 
     /// <summary>Gets the short name of a parameter group, or its raw id when it has none.</summary>
-    /// <param name="id">Group id of a definition.</param>
-    /// <returns>The short name or the raw id.</returns>
     public static string GroupName(ForgeTypeId? id)
     {
         if (id is null || id.Empty())
@@ -138,8 +124,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Reads every project parameter binding of the document.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The bindings, in Revit's order.</returns>
     public static List<ProjectBinding> ReadBindings(Document document)
     {
         var bindings = new List<ProjectBinding>();
@@ -156,12 +140,7 @@ internal static class ParameterDefinitionSupport
         return bindings;
     }
 
-    /// <summary>Finds an existing project parameter by element id, GUID or name; throws when it is not found or ambiguous.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="parameterId">Element id of the parameter, or null.</param>
-    /// <param name="guid">GUID of a shared parameter, or null.</param>
-    /// <param name="name">Name of the parameter, or null.</param>
-    /// <returns>The binding.</returns>
+    /// <summary>Finds an existing project parameter by element id, GUID or name.</summary>
     public static ProjectBinding FindBinding(Document document, long? parameterId, string? guid, string? name)
     {
         List<ProjectBinding> all = ReadBindings(document);
@@ -209,10 +188,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Resolves category ids or names to categories of the document that accept bound parameters.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="catalog">Category catalog.</param>
-    /// <param name="categories">Category identifiers (validated).</param>
-    /// <returns>The categories.</returns>
     public static List<Category> ResolveCategories(Document document, CategoryCatalog catalog, IReadOnlyList<string> categories)
     {
         var result = new List<Category>(categories.Count);
@@ -221,10 +196,8 @@ internal static class ParameterDefinitionSupport
         {
             BuiltInCategory builtIn = catalog.ResolveOrThrow(input);
 
-            // Category.GetCategory(Document, BuiltInCategory): since Revit 2016.
             Category? category = Category.GetCategory(document, builtIn);
 
-            // Category.AllowsBoundParameters: since Revit 2009.
             if (category is null || !category.AllowsBoundParameters)
             {
                 throw new BimproxyException(
@@ -243,13 +216,8 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Builds an instance or type binding to categories.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="instance">True for an instance binding.</param>
-    /// <param name="categories">The categories.</param>
-    /// <returns>The binding.</returns>
     public static ElementBinding MakeBinding(Document document, bool instance, IEnumerable<Category> categories)
     {
-        // Application.Create.NewCategorySet / NewInstanceBinding / NewTypeBinding: since Revit 2009.
         CategorySet set = document.Application.Create.NewCategorySet();
         foreach (Category category in categories)
         {
@@ -259,14 +227,9 @@ internal static class ParameterDefinitionSupport
         return instance ? document.Application.Create.NewInstanceBinding(set) : document.Application.Create.NewTypeBinding(set);
     }
 
-    /// <summary>Binds a shared parameter definition to categories in its own transaction and records the created parameter.</summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="context">Write context.</param>
-    /// <param name="definition">The definition, from an open shared parameter file.</param>
-    /// <param name="instance">True for an instance parameter.</param>
-    /// <param name="categories">The categories.</param>
-    /// <param name="group">Parameter group id.</param>
-    /// <returns>The shared parameter element that now exists in the project.</returns>
+    /// <summary>
+    /// Binds a shared parameter definition to categories in its own transaction and records the created parameter.
+    /// </summary>
     public static SharedParameterElement InsertBinding<TRequest>(
         WriteContext<TRequest> context,
         ExternalDefinition definition,
@@ -280,7 +243,6 @@ internal static class ParameterDefinitionSupport
         {
             ElementBinding binding = MakeBinding(document, instance, categories);
 
-            // BindingMap.Insert(Definition, Binding, ForgeTypeId): since Revit 2022.
             if (!document.ParameterBindings.Insert(definition, binding, group))
             {
                 throw new BimproxyException(
@@ -289,7 +251,6 @@ internal static class ParameterDefinitionSupport
                     "Check that no other parameter with the same name or GUID exists in the project (list_parameter_definitions).");
             }
 
-            // SharedParameterElement.Lookup(Document, Guid): since Revit 2016.
             return SharedParameterElement.Lookup(document, definition.GUID)
                 ?? throw new BimproxyException(ErrorCodes.RevitFailure, "The parameter was bound but Revit did not report it.", "Call list_parameter_definitions to check.");
         });
@@ -299,17 +260,10 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Gets the categories of a binding.</summary>
-    /// <param name="binding">The binding.</param>
-    /// <returns>The categories, ordered by id.</returns>
     public static List<Category> CategoriesOf(ElementBinding binding) =>
         binding.Categories.Cast<Category>().OrderBy(c => RevitElements.ToInt64(c.Id)).ToList();
 
-    /// <summary>Opens a shared parameter file for the time of a scope, restoring the user's shared parameter file afterwards.</summary>
-    /// <param name="application">The Revit application.</param>
-    /// <param name="fullPath">Full path of the file (inside an allowed folder).</param>
-    /// <param name="create">True to create the file when it is missing.</param>
-    /// <param name="created">True when the file was created by this call.</param>
-    /// <returns>The scope.</returns>
+    /// <summary>Opens a shared parameter file for the time of a scope.</summary>
     public static SharedFileScope OpenFile(Autodesk.Revit.ApplicationServices.Application application, string fullPath, bool create, out bool created)
     {
         created = false;
@@ -350,7 +304,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Deletes a file; a file that cannot be deleted is left (it is only clutter).</summary>
-    /// <param name="fullPath">Full path of the file.</param>
     public static void DeleteQuietly(string fullPath)
     {
         try
@@ -393,8 +346,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Lists the definitions of an open shared parameter file (all groups).</summary>
-    /// <param name="file">The file.</param>
-    /// <returns>The definitions with their group name.</returns>
     public static List<(string Group, ExternalDefinition Definition)> ReadDefinitions(DefinitionFile file)
     {
         var all = new List<(string, ExternalDefinition)>();
@@ -413,11 +364,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Finds a definition of a file by GUID or by name (optionally inside a group).</summary>
-    /// <param name="file">The file.</param>
-    /// <param name="guid">GUID, or null.</param>
-    /// <param name="name">Name, or null.</param>
-    /// <param name="fileGroup">Group name restricting the search by name, or null.</param>
-    /// <returns>The definition, or null when there is none.</returns>
     public static ExternalDefinition? FindDefinition(DefinitionFile file, string? guid, string? name, string? fileGroup)
     {
         List<(string Group, ExternalDefinition Definition)> all = ReadDefinitions(file);
@@ -440,18 +386,11 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Adds a definition (and its group when missing) to an open shared parameter file.</summary>
-    /// <param name="file">The file.</param>
-    /// <param name="fileGroup">Name of the group.</param>
-    /// <param name="name">Name of the definition.</param>
-    /// <param name="dataType">Short data type name.</param>
-    /// <param name="guid">Explicit GUID, or null for a new one.</param>
-    /// <returns>The new definition.</returns>
     public static ExternalDefinition CreateDefinition(DefinitionFile file, string fileGroup, string name, string dataType, Guid? guid)
     {
         DefinitionGroup? group = file.Groups.FirstOrDefault(g => string.Equals(g.Name, fileGroup, StringComparison.OrdinalIgnoreCase));
         group ??= file.Groups.Create(fileGroup);
 
-        // ExternalDefinitionCreationOptions(string, ForgeTypeId): since Revit 2022.
         var options = new ExternalDefinitionCreationOptions(name, DataTypeId(dataType));
         if (guid is not null)
         {
@@ -473,10 +412,7 @@ internal static class ParameterDefinitionSupport
         }
     }
 
-    /// <summary>Gets the display text of a global parameter value, in metres, square metres, cubic metres or degrees.</summary>
-    /// <param name="value">The value, or null.</param>
-    /// <param name="dataType">Data type of the parameter.</param>
-    /// <returns>The text, or null when there is no value.</returns>
+    /// <summary>Gets the display text of a global parameter value, in metres, square metres.</summary>
     public static string? DisplayValue(ParameterValue? value, ForgeTypeId dataType)
     {
         switch (value)
@@ -503,9 +439,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Converts a JSON value to the Revit value of a global parameter of the given data type.</summary>
-    /// <param name="value">The JSON value.</param>
-    /// <param name="dataType">Data type of the parameter.</param>
-    /// <returns>The Revit value, in internal units.</returns>
     public static ParameterValue ToParameterValue(JsonElement value, ForgeTypeId dataType)
     {
         string kind = DataTypeName(dataType);
@@ -566,8 +499,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Builds the undo operation that restores a project parameter binding.</summary>
-    /// <param name="binding">The binding before the change.</param>
-    /// <returns>The operation.</returns>
     public static UndoOperation CaptureBinding(ProjectBinding binding)
     {
         ParameterElement element = binding.Element ?? throw new InvalidOperationException("A project parameter without an element cannot be restored.");
@@ -583,8 +514,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Builds the undo operation that restores the value of a global parameter.</summary>
-    /// <param name="parameter">The global parameter before the change.</param>
-    /// <returns>The operation, or null when the value has no typed form to restore.</returns>
     public static UndoOperation? CaptureGlobalValue(GlobalParameter parameter)
     {
         long id = RevitElements.ToInt64(parameter.Id);
@@ -598,8 +527,6 @@ internal static class ParameterDefinitionSupport
     }
 
     /// <summary>Builds the undo operation that restores the formula of a global parameter.</summary>
-    /// <param name="parameter">The global parameter before the change.</param>
-    /// <returns>The operation.</returns>
     public static UndoOperation CaptureGlobalFormula(GlobalParameter parameter) =>
         new(
             RevitElements.ToInt64(parameter.Id),
@@ -610,10 +537,6 @@ internal static class ParameterDefinitionSupport
             StringValue: parameter.GetFormula() ?? string.Empty);
 
     /// <summary>Builds the undo operation that restores the association of a parameter with a global parameter.</summary>
-    /// <param name="owner">Element that owns the parameter.</param>
-    /// <param name="parameterKey">Canonical key of the parameter.</param>
-    /// <param name="previous">Global parameter the parameter is associated with before the change, or invalid.</param>
-    /// <returns>The operation.</returns>
     public static UndoOperation CaptureAssociation(Element owner, string parameterKey, ElementId previous) =>
         new(
             RevitElements.ToInt64(owner.Id),
@@ -625,10 +548,6 @@ internal static class ParameterDefinitionSupport
             ElementIdValue: previous == ElementId.InvalidElementId ? -1L : RevitElements.ToInt64(previous));
 
     /// <summary>Applies one recorded parameter definition undo operation.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="element">The element of the operation.</param>
-    /// <param name="op">The recorded operation.</param>
-    /// <param name="resolver">Parameter resolver (for the association).</param>
     public static void Undo(Document document, Element element, UndoOperation op, ElementParameterResolver resolver)
     {
         switch (op.ParameterKey)
@@ -695,7 +614,6 @@ internal static class ParameterDefinitionSupport
 
         ElementBinding binding = MakeBinding(document, string.Equals(parts[0], "instance", StringComparison.Ordinal), categories);
 
-        // BindingMap.ReInsert(Definition, Binding, ForgeTypeId): since Revit 2022.
         if (!document.ParameterBindings.ReInsert(definition, binding, new ForgeTypeId(parts[1])))
         {
             throw new BimproxyException(
@@ -714,7 +632,6 @@ internal static class ParameterDefinitionSupport
 
         List<ParameterSlot> slots = resolver.ResolveRequested(element, elementType: null, [op.StringValue!]);
 
-        // Parameter.GetAssociatedGlobalParameter, AssociateWithGlobalParameter, DissociateFromGlobalParameter: since Revit 2016.
         Parameter parameter = slots[0].Parameter;
         ElementId current = parameter.GetAssociatedGlobalParameter();
         long wanted = op.ElementIdValue ?? -1L;
@@ -759,7 +676,6 @@ internal static class ParameterDefinitionSupport
             _application = application;
             _previous = application.SharedParametersFilename ?? string.Empty;
 
-            // Application.SharedParametersFilename and OpenSharedParameterFile: since Revit 2009.
             DefinitionFile? opened;
             try
             {
@@ -799,8 +715,7 @@ internal static class ParameterDefinitionSupport
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException)
             {
-                // Revit refuses an empty previous value (the user had no shared parameter file). Never leave the allowed
-                // folder's file set: point to an empty placeholder in BIMproxy's own temp folder instead.
+                // Revit refuses an empty previous value (the user had no shared parameter file).
                 string placeholder = System.IO.Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "BIMproxy",

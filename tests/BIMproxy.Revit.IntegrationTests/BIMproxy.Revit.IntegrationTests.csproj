@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" />
+    <!-- The pure verdict rules of the leak inventory, shared with the unit tests. -->
+    <Compile Include="..\BIMproxy.Core.Tests\Privacy\CanaryInventoryRules.cs" Link="Linked\CanaryInventoryRules.cs" />
   </ItemGroup>
 
 </Project>

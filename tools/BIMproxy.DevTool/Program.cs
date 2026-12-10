@@ -18,9 +18,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BIMproxy.DevTool;
 
-/// <summary>
-/// Developer tool for scripts/. Exit codes: 0 success, 1 failure, 2 no BIMproxy instance, 3 unsafe to close Revit.
-/// </summary>
+/// <summary>Developer tool for scripts/.</summary>
 internal static class Program
 {
     private const int MaxMessageBytes = 16 * 1024 * 1024;

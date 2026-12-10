@@ -1,0 +1,14 @@
+{
+  "toolCalls": 1,
+  "toolResultChars": 14,
+  "turns": 2,
+  "firstTurnInputTokens": 2010,
+  "inputTokens": 4075,
+  "outputTokens": 50,
+  "costUsd": 0.0123,
+  "model": "fixture-model",
+  "answer": "12",
+  "leaks": [],
+  "failed": [],
+  "passed": true
+}

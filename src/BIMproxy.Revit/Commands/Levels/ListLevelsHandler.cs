@@ -18,20 +18,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Levels;
 
-/// <summary>
-/// <c>list_levels</c>. THE REFERENCE HANDLER: every new read tool follows this shape
-/// (validate paging first, fast filtered collector, stable order, lazy projection of the page only,
-/// model text through <see cref="ModelTextFactory"/>, explicit units).
-/// </summary>
+/// <summary><c>list_levels</c>.</summary>
 public sealed class ListLevelsHandler : RevitToolHandler<ListLevelsRequest, Page<LevelInfo>>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListLevelsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {

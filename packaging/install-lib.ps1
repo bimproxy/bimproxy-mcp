@@ -227,6 +227,36 @@ function Get-InstalledRevitYears {
     return $years
 }
 
+# ---- Smart App Control ---------------------------------------------------------------------------------
+# Windows Smart App Control blocks programs that are not code-signed. Registry value
+# HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState: 0 off, 1 on, 2 evaluation.
+
+# Returns 'on', 'evaluation', 'off' or 'absent' (value missing or unreadable: never a reason to stop).
+# -Override (tests only) replaces the registry read with one of those four words.
+function Get-SmartAppControlState {
+    param([string]$Override = '')
+    if ($Override) { return $Override }
+    try {
+        $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name 'VerifiedAndReputablePolicyState' -ErrorAction Stop).VerifiedAndReputablePolicyState
+        switch ([int]$value) {
+            1 { return 'on' }
+            2 { return 'evaluation' }
+            0 { return 'off' }
+            default { return 'absent' }
+        }
+    }
+    catch { return 'absent' }
+}
+
+# True when the file carries a valid Authenticode signature (a release built and signed by release.yml): Smart App
+# Control lets signed programs run, so the install is not refused. An unsigned or unreadable file is never trusted.
+function Test-ScriptSigned {
+    param([string]$Path)
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $false }
+    try { return ((Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop).Status -eq 'Valid') }
+    catch { return $false }
+}
+
 # ---- Packaged (MSIX) Claude Desktop -------------------------------------------------------------------
 # A process started by a packaged app (Claude Desktop, its MCP servers, the commands of its Code tab) runs in the
 # package container: its writes below %LOCALAPPDATA% go to <package>\LocalCache\Local and shadow the real files.

@@ -19,7 +19,6 @@ public partial class ExpandedWindow : Window
     }
 
     /// <summary>Binds this window's native owner to Revit's main window handle.</summary>
-    /// <param name="ownerHandle">Revit main window HWND.</param>
     public void SetRevitOwner(IntPtr ownerHandle)
     {
         if (ownerHandle != IntPtr.Zero)
@@ -29,7 +28,6 @@ public partial class ExpandedWindow : Window
     }
 
     /// <summary>Restores saved size and position from <see cref="UiPreferences"/>, clamped inside the virtual screen.</summary>
-    /// <param name="preferences">Persisted preferences.</param>
     public void RestoreGeometry(UiPreferences preferences)
     {
         if (preferences is null)

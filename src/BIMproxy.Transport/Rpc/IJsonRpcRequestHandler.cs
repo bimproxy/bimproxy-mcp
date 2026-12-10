@@ -12,8 +12,6 @@ namespace BIMproxy.Transport.Rpc;
 public interface IJsonRpcNotificationSender
 {
     /// <summary>Enqueues a one-way JSON-RPC notification if the connection is still open.</summary>
-    /// <param name="method">Notification method name.</param>
-    /// <param name="parameters">Notification parameters.</param>
     void TrySendNotification(string method, JsonElement parameters);
 }
 
@@ -21,8 +19,8 @@ public interface IJsonRpcNotificationSender
 public sealed class JsonRpcNotificationEventArgs : EventArgs
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="method">Notification method name.</param>
-    /// <param name="parameters">Notification parameters, or null.</param>
+    /// <param name="parameters">Notification parameters, or null</param>
+    /// <param name="method">Notification method name</param>
     public JsonRpcNotificationEventArgs(string method, JsonElement? parameters)
     {
         Method = method ?? throw new ArgumentNullException(nameof(method));
@@ -40,11 +38,9 @@ public sealed class JsonRpcNotificationEventArgs : EventArgs
 public interface IJsonRpcRequestHandler
 {
     /// <summary>Handles one request.</summary>
-    /// <param name="method">Method name.</param>
-    /// <param name="parameters">Parameters, or null.</param>
-    /// <param name="cancellationToken">Cancelled when the peer cancels the request or the connection closes.</param>
-    /// <returns>The JSON result.</returns>
-    /// <exception cref="JsonRpcException">To return a specific JSON-RPC error.</exception>
+    /// <param name="parameters">Parameters, or null</param>
+    /// <param name="method">Method name</param>
+    /// <param name="cancellationToken">Cancelled when the peer cancels the request or the connection closes</param>
     Task<JsonElement> HandleAsync(string method, JsonElement? parameters, CancellationToken cancellationToken);
 }
 
@@ -55,12 +51,10 @@ public interface IJsonRpcRequestHandler
 public interface IJsonRpcContextualRequestHandler : IJsonRpcRequestHandler
 {
     /// <summary>Handles one request with access to the calling connection's notification sender.</summary>
-    /// <param name="method">Method name.</param>
-    /// <param name="parameters">Parameters, or null.</param>
-    /// <param name="notifications">Sender for one-way notifications on the calling connection.</param>
-    /// <param name="cancellationToken">Cancelled when the peer cancels the request or the connection closes.</param>
-    /// <returns>The JSON result.</returns>
-    /// <exception cref="JsonRpcException">To return a specific JSON-RPC error.</exception>
+    /// <param name="parameters">Parameters, or null</param>
+    /// <param name="method">Method name</param>
+    /// <param name="notifications">Sender for one-way notifications on the calling connection</param>
+    /// <param name="cancellationToken">Cancelled when the peer cancels the request or the connection closes</param>
     Task<JsonElement> HandleAsync(
         string method,
         JsonElement? parameters,

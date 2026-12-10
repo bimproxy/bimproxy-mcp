@@ -18,6 +18,7 @@ using BIMproxy.Core.Expert;
 using BIMproxy.Core.Idempotency;
 using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Paging;
+using BIMproxy.Core.Presentation;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Updates;
@@ -68,10 +69,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Revit;
 
-/// <summary>
-/// The BIMproxy add-in, loaded by <c>BIMproxy.Revit.Loader</c>. Composition root only: no business logic here.
-/// Startup stays light: the IPC endpoint starts once Revit is fully initialized.
-/// </summary>
+/// <summary>The BIMproxy add-in, loaded by <c>BIMproxy.Revit.Loader</c>.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "Revit owns the add-in lifetime: resources are released in OnShutdown.")]
 public sealed partial class BimproxyApplication : IExternalApplication
 {
@@ -102,7 +100,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
         }
         catch
         {
-            // A partial start must not leave subscriptions, windows, an ExternalEvent or the services behind: release what exists, then let Revit report the failure.
+            // A partial start must not leave subscriptions, windows, an ExternalEvent or the services behind.
             ReleaseResources(application);
             throw;
         }
@@ -174,11 +172,13 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<ParameterCatalog>();
         services.AddSingleton<ParameterReader>();
         services.AddSingleton<ElementParameterResolver>();
+        services.AddSingleton<BIMproxy.Core.Rules.IFirmRulesLocator, BIMproxy.Core.Rules.NoFirmRulesLocator>();
         services.AddSingleton<BIMproxy.Revit.Rules.ProjectRulesProvider>();
         services.AddSingleton<ElementQueryExecutor>();
         services.AddSingleton<LiveViewController>();
         services.AddSingleton<ILiveViewHighlighter>(sp => sp.GetRequiredService<LiveViewController>());
         services.AddSingleton<WriteSafetyState>();
+        services.AddSingleton<BIMproxy.Revit.Verification.WriteCheckService>();
         services.AddSingleton<ToolHandlerServices>();
         services.AddSingleton<IRevitToolHandler, ListDocumentsHandler>();
         services.AddSingleton<IRevitToolHandler, GetDocumentInfoHandler>();
@@ -323,6 +323,13 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<ModifyLevelHandler>(services);
         AddWriteHandler<DeleteLevelHandler>(services);
         AddWriteHandler<CreateGridHandler>(services);
+        services.AddSingleton<PendingChanges>();
+        services.AddSingleton<IPendingChanges>(sp => sp.GetRequiredService<PendingChanges>());
+        services.AddSingleton(sp => new PendingChangesRecorder(
+            sp.GetRequiredService<PendingChanges>(),
+            sp.GetRequiredService<ModelVersionTracker>(),
+            sp.GetRequiredService<IUndoStore>(),
+            revit));
         services.AddSingleton<UndoApplier>();
         AddWriteHandler<UndoActionHandler>(services);
         AddWriteHandler<CreateWallHandler>(services);
@@ -333,12 +340,16 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<ExpertSession>();
         services.AddSingleton<DialogAnswerService>();
         services.AddSingleton<ExpertSettingsAuditor>();
+        services.AddSingleton<PrivacyLevelAuditor>();
         AddWriteHandler<ExecuteCsharpHandler>(services);
         services.AddSingleton<IRevitToolHandler, SetDialogAnswersHandler>();
         services.AddSingleton<BatchRunner>();
         services.AddSingleton<IRevitToolHandler, ExecuteBatchHandler>();
         services.AddSingleton<ToolDispatcher>();
         services.AddSingleton<IUndoActionRunner, UndoActionRunner>();
+        services.AddSingleton<IPendingPillSource>(sp => new PendingPillSource(
+            sp.GetRequiredService<IPendingChanges>(),
+            sp.GetRequiredService<IUndoActionRunner>()));
         services.AddSingleton<CircuitBreakerMonitor>();
         services.AddSingleton<IpcRequestHandler>();
         services.AddSingleton<AddinHost>();
@@ -376,11 +387,14 @@ public sealed partial class BimproxyApplication : IExternalApplication
 #endif
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
-        // The harvester and live-view server subscribe to Revit APIs: create/register them now, in the Revit API context.
+        // The harvester and live-view server subscribe to Revit APIs: create/register them now.
         _ = _services.GetRequiredService<SensitiveValueHarvester>();
         _liveView = _services.GetRequiredService<LiveViewController>();
         _liveView.Register();
         ILogger<BimproxyApplication> startupLogger = _services.GetRequiredService<ILogger<BimproxyApplication>>();
+
+        // Catches of the egress tripwire (a field without data class) reach the local log: field path and alias.
+        EgressFilter.UseTripwireLogger(_services.GetRequiredService<ILogger<EgressFilter>>());
         if (migration.Status == LegacyMigrationStatus.Failed)
         {
             LogMigrationFailed(startupLogger, string.Join(", ", migration.Problems));
@@ -394,8 +408,9 @@ public sealed partial class BimproxyApplication : IExternalApplication
         // Counts only: dictionary lines may be sensitive.
         LogDictionary(startupLogger, dictionary.Terms.Count, dictionary.Problems.Count);
 
-        // The audit journal records every change of the expert settings; "trust until Revit closes" ends with the session it was given in.
+        // The audit journal records every change of the expert settings.
         _ = _services.GetRequiredService<ExpertSettingsAuditor>();
+        _ = _services.GetRequiredService<PrivacyLevelAuditor>();
         BimproxySettingsStore expertSettingsStore = _services.GetRequiredService<BimproxySettingsStore>();
         if (expertSettingsStore.Current.EffectiveExpert.Mode == ExpertMode.TrustUntilRevitCloses)
         {
@@ -427,10 +442,10 @@ public sealed partial class BimproxyApplication : IExternalApplication
             _ribbonBadge = new RibbonBadgeController(ribbonButton, viewModel, _themeManager, uiDispatcher);
         }
 
-        // The ribbon button (a command of the loader) toggles the menu through the application domain data: both live in
-        // the same process, so no reference between the loader and this assembly is needed.
+        // The ribbon button (a command of the loader) toggles the menu through the application domain data.
         _anchorReader = _services.GetRequiredService<OverlayAnchorReader>();
         _overlay = _services.GetRequiredService<OverlayController>();
+        _overlay.AttachPending(_services.GetRequiredService<IPendingPillSource>());
         _overlay.Start();
         AppDomain.CurrentDomain.SetData(OverlayController.ToggleMenuKey, (Action)_overlay.ToggleMenu);
         application.ViewActivated += OnViewActivated;
@@ -454,8 +469,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
         return Result.Succeeded;
     }
 
-    // Shutdown order: flag first (no UI dispatch, no new connection), IPC host stopped, then the UI is disposed.
-    // Safe on a partial start: every resource is optional, and removing a handler that was never added does nothing.
+    // Shutdown order: flag first (no UI dispatch, no new connection), IPC host stopped.
     private void ReleaseResources(UIControlledApplication application)
     {
         BeginShutdown();
@@ -507,8 +521,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
     private static PushButton? CreateRibbon(UIControlledApplication application)
     {
         string folder = Path.GetDirectoryName(typeof(BimproxyApplication).Assembly.Location)!;
-        // A tab of its own next to Architecture, Modify... (like other professional add-ins), with a single button.
-        // CreateRibbonTab: since Revit 2014; it throws when a tab with this name already exists (reused then).
+        // A tab of its own next to Architecture, Modify...
         const string TabName = "BIMproxy";
         try
         {
@@ -554,7 +567,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
                 LogAuditFolderAclProblem(logger, aclProblem);
             }
 
-            // The retention purge and the chain verification run in the background: report once they are done (the journal itself keeps working meanwhile).
+            // The retention purge and the chain verification run in the background: report once they are done.
             _ = journal.MaintenanceTask?.ContinueWith(
                 _ => ReportAuditMaintenance(logger, journal),
                 System.Threading.CancellationToken.None,

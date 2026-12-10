@@ -67,9 +67,6 @@ public sealed record ModifyElementsRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>modify_elements</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Modified">Elements moved, rotated, mirrored, pinned, retyped, aligned or joined (those that changed).</param>
-/// <param name="Created">Copies created (copy, or mirror with keepOriginal), in creation order.</param>
 [Description("Result of modify_elements.")]
 public sealed record ModifyElementsResult(string Operation, IReadOnlyList<ElementRef> Modified, IReadOnlyList<ElementRef> Created);
 

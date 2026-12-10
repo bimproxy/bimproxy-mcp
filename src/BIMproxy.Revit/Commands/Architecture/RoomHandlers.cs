@@ -25,7 +25,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>Handler for <c>create_room</c> (architecture, Write): one room at a point, or one in every closed space of a level.</summary>
+/// <summary>Handler for <c>create_room</c> (architecture, Write): one room at a point.</summary>
 public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, CreateRoomResult>
 {
     private const int MaxTextLength = 100;
@@ -33,8 +33,6 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateRoomHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -115,10 +113,7 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
                 Math.Round(UnitUtils.ConvertFromInternalUnits(r.Area, UnitTypeId.SquareMeters), 3))).ToList());
     }
 
-    /// <summary>
-    /// Returns the phase new rooms of this level are placed in. Rooms belong to one phase only: the phase most rooms of the
-    /// level already use, else the phase of the first floor plan of the level (the phase the user sees), else the last phase.
-    /// </summary>
+    /// <summary>Returns the phase new rooms of this level are placed in.</summary>
     internal static Phase PhaseOfLevel(Document document, Level level)
     {
         using (var rooms = new FilteredElementCollector(document))
@@ -147,15 +142,10 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
             return fromPlan;
         }
 
-        // Document.Phases: since Revit 2013, in chronological order.
         return document.Phases.Cast<Phase>().Last();
     }
 
-    /// <summary>
-    /// Places a room in every closed circuit of the level that holds no room yet. A circuit counts as taken when it is
-    /// located in the phase or when its inside point is in an existing room of any phase (rooms of another phase than the
-    /// plans are common in real models; NewRooms2 would duplicate them).
-    /// </summary>
+    /// <summary>Places a room in every closed circuit of the level that holds no room yet.</summary>
     private static List<Room> PlaceInFreeCircuits(Document document, Level level, Phase phase)
     {
         List<Room> existing;
@@ -170,7 +160,6 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
         double z = level.Elevation + WallSupport.MetresToFeet(0.3);
         foreach (PlanCircuit circuit in document.get_PlanTopology(level, phase).Circuits)
         {
-            // PlanCircuit.GetPointInside: since Revit 2013.
             UV inside = circuit.GetPointInside();
             var point = new XYZ(inside.U, inside.V, z);
             if (circuit.IsRoomLocated || existing.Any(r => r.IsPointInRoom(point)))
@@ -188,9 +177,7 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
     /// <summary>Places a new room in the closed circuit of the level that contains the point, or returns null.</summary>
     private static Room? PlaceAt(Document document, Level level, Phase phase, XYZ point)
     {
-        // Document.PlanTopology(Level, Phase), PlanCircuit.IsRoomLocated, Creation.Document.NewRoom(Room, PlanCircuit) and
-        // Room.IsPointInRoom: since Revit 2013. A circuit has no containment test: each free circuit gets a room that is kept
-        // only if it contains the point.
+        // A circuit has no containment test: each free circuit gets a room that is kept only if it contains the point.
         foreach (PlanCircuit circuit in document.get_PlanTopology(level, phase).Circuits)
         {
             if (circuit.IsRoomLocated)
@@ -242,8 +229,7 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
         XYZ xy = projectToInternal.OfPoint(new XYZ(WallSupport.MetresToFeet(request.Point!.X), WallSupport.MetresToFeet(request.Point.Y), 0));
         var point = new XYZ(xy.X, xy.Y, level.Elevation + WallSupport.MetresToFeet(0.3));
 
-        // Room.IsPointInRoom: since Revit 2013. Every placed room of the level, whatever its phase (Document.GetRoomAtPoint
-        // only looks at one phase).
+        // Every placed room of the level, whatever its phase (Document.GetRoomAtPoint only looks at one phase).
         Room? existing;
         using (var rooms = new FilteredElementCollector(document))
         {
@@ -287,11 +273,10 @@ public sealed class CreateRoomHandler : RevitWriteHandler<CreateRoomRequest, Cre
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
 }
 
-/// <summary>Handler for <c>create_room_separator</c> (architecture, Write): room separation lines along a polyline of a plan.</summary>
+/// <summary>Handler for <c>create_room_separator</c> (architecture, Write)</summary>
 public sealed class CreateRoomSeparatorHandler : RevitWriteHandler<CreateRoomSeparatorRequest, CreateRoomSeparatorResult>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public CreateRoomSeparatorHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -326,7 +311,6 @@ public sealed class CreateRoomSeparatorHandler : RevitWriteHandler<CreateRoomSep
 
         List<Element> created = context.Transaction("BIMproxy: create room separators", () =>
         {
-            // SketchPlane.Create(Document, ElementId levelId): since Revit 2014.
             SketchPlane plane = SketchPlane.Create(document, level.Id);
             var curves = new CurveArray();
             foreach (Line line in lines)
@@ -334,7 +318,6 @@ public sealed class CreateRoomSeparatorHandler : RevitWriteHandler<CreateRoomSep
                 curves.Append(line);
             }
 
-            // Creation.Document.NewRoomBoundaryLines: since Revit 2013.
             ModelCurveArray separators = document.Create.NewRoomBoundaryLines(plane, curves, view);
             return separators.Cast<Element>().ToList();
         });
@@ -359,7 +342,6 @@ public sealed class CreateRoomSeparatorHandler : RevitWriteHandler<CreateRoomSep
                 "Call list_views with viewType 'FloorPlan'.");
         }
 
-        // Application.ShortCurveTolerance: since Revit 2014.
         double minSegmentMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
         IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(request.Points, request.Closed ?? false, minSegmentMetres);
         Transform projectToInternal = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse;
@@ -369,7 +351,6 @@ public sealed class CreateRoomSeparatorHandler : RevitWriteHandler<CreateRoomSep
             return new XYZ(p.X, p.Y, level.Elevation);
         }
 
-        // Line.CreateBound: since Revit 2014.
         List<Line> lines = segments.Select(s => Line.CreateBound(ToInternal(s.StartX, s.StartY), ToInternal(s.EndX, s.EndY))).ToList();
         return (view, level, lines);
     }

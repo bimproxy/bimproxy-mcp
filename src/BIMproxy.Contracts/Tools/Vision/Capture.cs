@@ -56,14 +56,15 @@ public static class OcrStatuses
 public abstract record CaptureRequest : DocumentRequest
 {
     /// <summary>Gets the image width in pixels.</summary>
-    [Description("Image width in pixels, 256-2048 (default 1024).")]
+    [Description("Image width in pixels (default 1024).")]
     [ValueRange(256, 2048)]
+    [DescribeOnly]
     public int? Width { get; init; }
 }
 
 /// <summary>
-/// Base of the capture tools that can keep their view in the model (<c>permanent</c>): adds the dry run and the idempotency key of the
-/// write tools. A dry run never keeps anything.
+/// Base of the capture tools that can keep their view in the model (<c>permanent</c>): adds the dry run and the
+/// idempotency key of the write tools. A dry run never keeps anything.
 /// </summary>
 public abstract record PermanentViewRequest : CaptureRequest
 {
@@ -80,7 +81,7 @@ public abstract record PermanentViewRequest : CaptureRequest
 public sealed record CaptureViewRequest : CaptureRequest
 {
     /// <summary>Gets the id of the view to capture.</summary>
-    [Description("ElementId of the view (from list_views). Required.")]
+    [Description("ElementId of the view (from list_views).")]
     public required long ViewId { get; init; }
 }
 
@@ -96,7 +97,7 @@ public sealed record CaptureSheetRequest : CaptureRequest
 public sealed record CaptureElementsRequest : CaptureRequest
 {
     /// <summary>Gets the ids of the elements to show.</summary>
-    [Description("1 to 200 ElementIds of model elements to isolate. Required.")]
+    [Description("ElementIds of model elements to isolate.")]
     [ItemCount(1, 200)]
     public required IReadOnlyList<long> Ids { get; init; }
 
@@ -187,42 +188,38 @@ public sealed record BoxRequest
 }
 
 /// <summary>The view that was captured.</summary>
-/// <param name="Element">The existing or permanent view; null for a temporary view.</param>
-/// <param name="Name">Name of the existing view (untrusted); null for a temporary view.</param>
-/// <param name="ViewType">Revit <c>ViewType</c> enum name.</param>
-/// <param name="Scale">Scale denominator (1:N), or null when not applicable.</param>
-/// <param name="Temporary">Whether the view existed only during the call.</param>
+/// <param name="Element">The existing or permanent view; null for a temporary view</param>
+/// <param name="Name">Name of the existing view (untrusted); null for a temporary view</param>
+/// <param name="Scale">Scale denominator (1:N), or null when not applicable</param>
+/// <param name="ViewType">Revit <c>ViewType</c> enum name</param>
+/// <param name="Temporary">Whether the view existed only during the call</param>
 [Description("The captured view.")]
 public sealed record CapturedView(ElementRef? Element, ModelText? Name, string ViewType, int? Scale, bool Temporary);
 
 /// <summary>Facts about the image.</summary>
-/// <param name="Format">"png" or "jpeg".</param>
-/// <param name="Width">Width in pixels.</param>
-/// <param name="Height">Height in pixels.</param>
-/// <param name="Bytes">Size in bytes.</param>
+/// <param name="Bytes">Size in bytes</param>
+/// <param name="Format">"png" or "jpeg"</param>
+/// <param name="Width">Width in pixels</param>
+/// <param name="Height">Height in pixels</param>
 [Description("Image format and size.")]
 public sealed record ImageFacts(string Format, int Width, int Height, int Bytes);
 
 /// <summary>Result of the local OCR check.</summary>
-/// <param name="Status">See <see cref="OcrStatuses"/>.</param>
-/// <param name="RedactedAreas">Number of areas covered by an opaque box.</param>
 [Description("Result of the local OCR check of the image.")]
 public sealed record OcrCheck(string Status, int RedactedAreas);
 
 /// <summary>A category visible in the captured view.</summary>
-/// <param name="Category">The category.</param>
-/// <param name="Count">Number of visible elements of this category.</param>
 [Description("Category visible in the captured view, with its element count.")]
 public sealed record VisibleCategory(CategoryRef Category, int Count);
 
 /// <summary>Result of every capture tool. The image itself follows as an MCP image block.</summary>
-/// <param name="View">The captured view.</param>
-/// <param name="Direction">View direction, for 3D captures.</param>
-/// <param name="SectionBox">Section box or section volume in project coordinates, when one was set.</param>
-/// <param name="Image">Image facts.</param>
-/// <param name="Masked">What was hidden before export (annotations, imports, rasterImages, titleBlocks, modelText).</param>
-/// <param name="Ocr">Result of the local OCR check.</param>
-/// <param name="VisibleCategories">Up to 20 categories with the most visible elements.</param>
+/// <param name="VisibleCategories">Up to 20 categories with the most visible elements</param>
+/// <param name="View">The captured view</param>
+/// <param name="Direction">View direction, for 3D captures</param>
+/// <param name="SectionBox">Section box or section volume in project coordinates, when one was set</param>
+/// <param name="Image">Image facts</param>
+/// <param name="Masked">What was hidden before export</param>
+/// <param name="Ocr">Result of the local OCR check</param>
 [Description("Description of a captured image of the model; the image follows as an image content block.")]
 public sealed record CaptureResult(
     CapturedView View,

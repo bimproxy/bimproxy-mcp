@@ -23,19 +23,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>
-/// Base of the sketch-based host tools (<c>create_floor</c>, <c>create_ceiling</c>, <c>create_roof</c>): outline from points or
-/// walls, validated before Revit, type and level resolution, result with area.
-/// </summary>
-/// <typeparam name="TRequest">Request type.</typeparam>
+/// <summary>Base of the sketch-based host tools (<c>create_floor</c>, <c>create_ceiling</c>, <c>create_roof</c>)</summary>
 public abstract class OutlineHostHandler<TRequest> : RevitWriteHandler<TRequest, OutlineHostResult>
     where TRequest : OutlineHostRequest
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     protected OutlineHostHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -59,23 +53,15 @@ public abstract class OutlineHostHandler<TRequest> : RevitWriteHandler<TRequest,
     protected abstract string CategoryId { get; }
 
     /// <summary>Returns whether <paramref name="type"/> is a type of this element.</summary>
-    /// <param name="type">Candidate type.</param>
     protected abstract bool IsAcceptedType(ElementType type);
 
     /// <summary>Gets the height offset from the level in metres.</summary>
-    /// <param name="request">The request.</param>
     protected abstract double OffsetMetres(TRequest request);
 
     /// <summary>Gets the slope in degrees, or null for elements without slope.</summary>
-    /// <param name="request">The request.</param>
     protected virtual double? SlopeDegrees(TRequest request) => null;
 
     /// <summary>Creates the element inside the transaction.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="outline">Outline at the level elevation, internal coordinates.</param>
-    /// <param name="level">Level.</param>
-    /// <param name="type">Type.</param>
-    /// <param name="request">The request.</param>
     protected abstract Element Create(Document document, IReadOnlyList<Curve> outline, Level level, ElementType type, TRequest request);
 
     /// <summary>Gets the parameter holding the offset from the level.</summary>
@@ -180,7 +166,6 @@ public abstract class OutlineHostHandler<TRequest> : RevitWriteHandler<TRequest,
                 ErrorDetails.Technical(("typeId", id.ToString(CultureInfo.InvariantCulture))));
         }
 
-        // Document.GetDefaultElementTypeId: since Revit 2014.
         ElementId defaultId = document.GetDefaultElementTypeId(DefaultTypeGroup);
         if (document.GetElement(defaultId) is ElementType defaultType && IsAcceptedType(defaultType))
         {
@@ -202,12 +187,8 @@ public abstract class OutlineHostHandler<TRequest> : RevitWriteHandler<TRequest,
 internal static class OutlineSupport
 {
     /// <summary>Builds the outline from points in project coordinates (metres), validated first.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="points">Points.</param>
-    /// <param name="elevationFeet">Elevation of the outline, internal feet.</param>
     public static IReadOnlyList<Curve> FromPoints(Document document, IReadOnlyList<IReadOnlyList<double>> points, double elevationFeet)
     {
-        // Application.ShortCurveTolerance: since Revit 2014.
         double minSegmentMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
         IReadOnlyList<Point2D> outline = OutlineValidator.Validate(points, minSegmentMetres);
         Transform projectToInternal = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse;
@@ -219,7 +200,6 @@ internal static class OutlineSupport
         var curves = new List<Curve>(internalPoints.Count);
         for (int i = 0; i < internalPoints.Count; i++)
         {
-            // Line.CreateBound: since Revit 2014.
             curves.Add(Line.CreateBound(internalPoints[i], internalPoints[(i + 1) % internalPoints.Count]));
         }
 
@@ -227,9 +207,6 @@ internal static class OutlineSupport
     }
 
     /// <summary>Builds the outline from the location lines of walls that form one closed loop.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="wallIds">Wall ids, in any order.</param>
-    /// <param name="elevationFeet">Elevation of the outline, internal feet.</param>
     public static IReadOnlyList<Curve> FromWalls(Document document, IReadOnlyList<long> wallIds, double elevationFeet)
     {
         if (wallIds.Count < 3 || wallIds.Count > OutlineValidator.MaxPoints)
@@ -249,7 +226,7 @@ internal static class OutlineSupport
                     ErrorDetails.Technical(("id", id.ToString(CultureInfo.InvariantCulture))));
             }
 
-            // Curve.CreateTransformed: since Revit 2014. Moves the wall line to the outline elevation.
+            // Moves the wall line to the outline elevation.
             remaining.Add(curve.CreateTransformed(Transform.CreateTranslation(new XYZ(0, 0, elevationFeet - curve.GetEndPoint(0).Z))));
         }
 
@@ -268,7 +245,6 @@ internal static class OutlineSupport
             Curve next = remaining[index];
             remaining.RemoveAt(index);
 
-            // Curve.CreateReversed: since Revit 2014.
             ordered.Add(next.GetEndPoint(0).DistanceTo(end) < tolerance ? next : next.CreateReversed());
         }
 

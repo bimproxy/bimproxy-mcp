@@ -12,28 +12,20 @@ using BIMproxy.Core.Privacy;
 
 namespace BIMproxy.Revit.Naming;
 
-/// <summary>
-/// Language-independent catalog of Revit <see cref="BuiltInCategory"/> identifiers.
-/// Built lazily on Revit's main thread by combining internal ids, current-session labels from
-/// <c>LabelUtils.GetLabelFor(BuiltInCategory)</c>, and embedded EN/FR label tables.
-/// </summary>
+/// <summary>Language-independent catalog of Revit <see cref="BuiltInCategory"/> identifiers.</summary>
 public sealed class CategoryCatalog
 {
     private NameResolver<BuiltInCategory>? _resolver;
     private Dictionary<BuiltInCategory, string>? _currentLabels;
 
     /// <summary>Resolves a category id or localized label (EN, FR, or running Revit language).</summary>
-    /// <param name="input">Internal id (e.g. <c>OST_Walls</c>) or localized label (e.g. <c>Walls</c>, <c>Murs</c>).</param>
-    /// <returns>The resolution result.</returns>
     public NameResolution<BuiltInCategory> Resolve(string? input)
     {
         EnsureInitialized();
         return _resolver!.Resolve(input);
     }
 
-    /// <summary>Resolves a category id or localized label, throwing a structured <c>BimproxyException</c> on failure.</summary>
-    /// <param name="input">Internal id or localized label.</param>
-    /// <returns>The resolved <see cref="BuiltInCategory"/>.</returns>
+    /// <summary>Resolves a category id or localized label.</summary>
     public BuiltInCategory ResolveOrThrow(string input)
     {
         NameResolution<BuiltInCategory> resolution = Resolve(input);
@@ -46,9 +38,7 @@ public sealed class CategoryCatalog
         return entry.Key;
     }
 
-    /// <summary>Gets the display label of a built-in category in the running Revit language, falling back to its internal id.</summary>
-    /// <param name="category">The built-in category.</param>
-    /// <returns>The localized display label or internal id.</returns>
+    /// <summary>Gets the display label of a built-in category in the running Revit language.</summary>
     public string GetCurrentLabel(BuiltInCategory category)
     {
         EnsureInitialized();
@@ -56,9 +46,6 @@ public sealed class CategoryCatalog
     }
 
     /// <summary>Creates a contract <see cref="CategoryRef"/> from a Revit category.</summary>
-    /// <param name="category">The Revit category.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The category reference with stable built-in id and localized display name.</returns>
     public static CategoryRef ToRef(Category category, ModelTextFactory text)
     {
         if (category is null)
@@ -79,9 +66,6 @@ public sealed class CategoryCatalog
     }
 
     /// <summary>Creates a contract <see cref="CategoryRef"/> from a <see cref="BuiltInCategory"/>.</summary>
-    /// <param name="category">The built-in category.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The category reference with stable built-in id and localized display name.</returns>
     public CategoryRef ToRef(BuiltInCategory category, ModelTextFactory text)
     {
         if (text is null)
@@ -137,9 +121,6 @@ public sealed class CategoryCatalog
     }
 
     /// <summary>Counts non-type element instances belonging to <paramref name="builtIn"/> using quick filters only.</summary>
-    /// <param name="document">The Revit document.</param>
-    /// <param name="builtIn">Built-in category to count.</param>
-    /// <returns>The number of non-type element instances.</returns>
     public static int CountInstances(Document document, BuiltInCategory builtIn)
     {
         if (document is null)
@@ -147,8 +128,7 @@ public sealed class CategoryCatalog
             throw new ArgumentNullException(nameof(document));
         }
 
-        // Quick filter pair (ElementCategoryFilter + inverted ElementIsElementTypeFilter) + GetElementCount():
-        // counts matching ids without expanding element geometry.
+        // Quick filter pair (ElementCategoryFilter + inverted ElementIsElementTypeFilter) + GetElementCount()
         using var collector = new FilteredElementCollector(document);
         return collector.OfCategory(builtIn).WhereElementIsNotElementType().GetElementCount();
     }

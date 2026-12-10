@@ -10,7 +10,9 @@
   in OnShutdown, which Revit reports with the dialog "Revit cannot run the external application BIMproxy").
 #>
 param(
-    [int]$TimeoutSeconds = 120
+    [int]$TimeoutSeconds = 120,
+    # Folder whose unmodified documents may be closed; default tests/models/.work (generate-large-model.ps1 uses its own).
+    [string]$SafeFolder = ''
 )
 
 . "$PSScriptRoot\common.ps1"
@@ -32,7 +34,7 @@ if ($revit.Count -gt 1) {
     exit 3
 }
 
-$code = Invoke-DevTool @('can-close', $WorkFolder)
+$code = Invoke-DevTool @('can-close', $(if ($SafeFolder) { $SafeFolder } else { $WorkFolder }))
 if ($code -eq 2) {
     # BIMproxy is not loaded in this Revit: only the home screen is considered safe.
     $title = $revit[0].MainWindowTitle

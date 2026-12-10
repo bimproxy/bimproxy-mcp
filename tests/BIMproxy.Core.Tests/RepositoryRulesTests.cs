@@ -306,6 +306,7 @@ public sealed class RepositoryRulesTests
         (string Name, Regex Pattern)[] rules =
         [
             ("planning reference", new Regex(@"\b(?:LOT[-_ ]?|Lot)\d+")),
+            ("lot reference", new Regex(@"\b(?:[Ll]ots? P-?\d+|LOT-P\d+|P-\d{2}[a-z]?)\b")),
             ("management role", new Regex(@"\bC" + "EO\\b")),
             ("agent name", new Regex("Anti" + "gravity", RegexOptions.IgnoreCase)),
             ("user path", new Regex(@"[A-Za-z]:\\+Users\\+(?!(" + fictionalProfiles + @")\\)(?!<)", RegexOptions.IgnoreCase)),
@@ -408,6 +409,80 @@ public sealed class RepositoryRulesTests
         }
 
         string.Join(Environment.NewLine, offenders).Should().BeEmpty("the test models are regenerated neutrally (relative link paths, no user path)");
+    }
+
+    [Fact]
+    public void Every_file_that_states_the_version_carries_the_version_of_the_build()
+    {
+        // Directory.Build.props is the only place that defines the version; every public file that repeats it must agree.
+        // The release of 0.2.0 missed CITATION.cff and packaging/README.txt, so this test replaces the checklist.
+        string props = File.ReadAllText(Path.Combine(Root, "Directory.Build.props"));
+        Match prefix = Regex.Match(props, @"<VersionPrefix>\s*(\d+\.\d+\.\d+)\s*</VersionPrefix>");
+        prefix.Success.Should().BeTrue("Directory.Build.props defines VersionPrefix");
+        string v = prefix.Groups[1].Value;
+        string name = Regex.Escape(v);
+        var problems = new List<string>();
+
+        void Require(string file, string pattern, string what)
+        {
+            string path = Path.Combine(Root, file.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path))
+            {
+                problems.Add(file + ": file not found");
+                return;
+            }
+
+            string text = File.ReadAllText(path);
+            if (!Regex.IsMatch(text, pattern, RegexOptions.Multiline))
+            {
+                problems.Add(file + ": " + what + " does not say " + v);
+            }
+        }
+
+        void NoOtherDownloadName(string file)
+        {
+            string text = File.ReadAllText(Path.Combine(Root, file.Replace('/', Path.DirectorySeparatorChar)));
+            foreach (Match m in Regex.Matches(text, @"bimproxy-(\d+\.\d+\.\d+)-(setup\.exe|win-x64\.zip)"))
+            {
+                if (m.Groups[1].Value != v)
+                {
+                    problems.Add(file + ": download name " + m.Value + " is not " + v);
+                }
+            }
+        }
+
+        foreach (string readme in new[] { "README.md", "README.fr.md" })
+        {
+            Require(readme, @"^Version " + name + @"\.", "the \"Version x.y.z\" line");
+            Require(readme, "bimproxy-" + name + "-setup.exe", "the installer name");
+            Require(readme, "bimproxy-" + name + "-win-x64.zip", "the zip name");
+            NoOtherDownloadName(readme);
+        }
+
+        foreach (string install in new[] { "docs/install.md", "docs/install.fr.md" })
+        {
+            Require(install, @"\A[^
+]*
+\s*
+BIMproxy " + name + " ", "the first lines");
+            Require(install, "bimproxy-" + name + "-setup.exe", "the installer name");
+            Require(install, "bimproxy-" + name + "-win-x64.zip", "the zip name");
+            NoOtherDownloadName(install);
+        }
+
+        Require("SECURITY.md", @"\(currently " + name + @"\)", "\"currently x.y.z\"");
+        Require("CITATION.cff", @"^version: " + name + @"\s*$", "version:");
+        Require("packaging/README.txt", @"\A﻿?BIMproxy " + name + " - ", "the English title line");
+        Require("packaging/README.txt", @"^BIMproxy " + name + " - gratuit", "the French title line");
+        Require("packaging/README.txt", "bimproxy-" + name + "-setup.exe", "the installer name");
+        Require("packaging/README.txt", "bimproxy-" + name + "-win-x64.zip", "the zip name");
+        NoOtherDownloadName("packaging/README.txt");
+        Require("ROADMAP.md", @"\A(?:(?!^## Released:).*
+)*^## Released: " + name + @"\s*$", "the latest Released heading");
+        Require("CHANGELOG.md", @"\A(?:(?!^## \[\d).*
+)*^## \[" + name + @"\] - \d{4}-\d{2}-\d{2}\s*$", "the latest dated heading");
+
+        string.Join(Environment.NewLine, problems).Should().BeEmpty("a release must carry its version in every file that states it (Directory.Build.props is the source)");
     }
 
     private static string ExclusionFile => Path.Combine(Root, "scripts", "public-" + "exclude.txt");

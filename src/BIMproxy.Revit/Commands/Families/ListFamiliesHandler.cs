@@ -26,10 +26,6 @@ namespace BIMproxy.Revit.Commands.Families;
 internal static class TypeReader
 {
     /// <summary>Reads the types of model and annotation categories, optionally of one category.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="categories">Category catalog.</param>
-    /// <param name="category">Requested category, or null.</param>
-    /// <returns>The types.</returns>
     public static List<ElementType> Read(Document document, CategoryCatalog categories, string? category)
     {
         BuiltInCategory? only = category is null ? null : categories.ResolveOrThrow(category);
@@ -47,8 +43,6 @@ internal static class TypeReader
     }
 
     /// <summary>Gets the ordering key of a category.</summary>
-    /// <param name="category">The category.</param>
-    /// <returns>Its built-in id.</returns>
     public static string CategoryKey(Category category) => category.BuiltInCategory.ToString();
 }
 
@@ -60,10 +54,6 @@ public sealed class ListFamiliesHandler : RevitToolHandler<ListFamiliesRequest, 
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public ListFamiliesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -113,10 +103,6 @@ public sealed class ListTypesHandler : RevitToolHandler<ListTypesRequest, ListTy
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public ListTypesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {

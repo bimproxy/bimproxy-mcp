@@ -390,7 +390,7 @@ public sealed class PlaceHostedInstanceInRevitTests
             createdIdsToCleanup.Add(batchWallId);
             createdIdsToCleanup.Add(batchDoorId);
 
-            // Verify the door was actually created and hosted on the batch wall.
+            // The door exists and is hosted on the batch wall.
             JsonElement batchDoorMeta = await CallSuccessAsync(client, "get_element", new Dictionary<string, object?>
             {
                 ["ids"] = new[] { batchDoorId },

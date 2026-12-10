@@ -1,0 +1,145 @@
+{
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "generator": "scripts/generate-modelling-model.ps1",
+  "one": 1,
+  "wallWidth": 0.1385,
+  "levels": 3,
+  "grids": 11,
+  "level1": {
+    "walls": 16,
+    "partitions": 8,
+    "partitionsByType": {
+      "PM Partition A": {
+        "count": 4,
+        "length": 31.8
+      },
+      "PM Partition B": {
+        "count": 4,
+        "length": 18.2
+      }
+    },
+    "doors": 1
+  },
+  "otherLevels": {
+    "walls": 8
+  },
+  "m1": {
+    "length": 6.0,
+    "lengthMin": 5.99,
+    "lengthMax": 6.01,
+    "wallsAfter": 1
+  },
+  "m2": {
+    "areaMin": 32.297,
+    "areaMax": 37.422,
+    "doorsAdded": 1
+  },
+  "m3": {
+    "columns": 28,
+    "intersections": 30,
+    "intersectionsInCore": 2
+  },
+  "m4": {
+    "areaMin": 769.579,
+    "areaMax": 779.9,
+    "areaWithoutOpening": 799.2
+  },
+  "m5": {
+    "partitionsA": 4,
+    "lengthA": 31.8,
+    "partitionsB": 4,
+    "lengthB": 18.2,
+    "lengthAMin": 31.79,
+    "lengthAMax": 31.81,
+    "pieces": [
+      {
+        "type": "PM Partition A",
+        "x0": 7.2,
+        "y0": 0.0,
+        "x1": 7.2,
+        "y1": 5.4,
+        "length": 5.4
+      },
+      {
+        "type": "PM Partition A",
+        "x0": 7.2,
+        "y0": 11.4,
+        "x1": 7.2,
+        "y1": 16.2,
+        "length": 4.8
+      },
+      {
+        "type": "PM Partition B",
+        "x0": 28.2,
+        "y0": 0.0,
+        "x1": 28.2,
+        "y1": 5.4,
+        "length": 5.4
+      },
+      {
+        "type": "PM Partition B",
+        "x0": 28.2,
+        "y0": 5.4,
+        "x1": 34.5,
+        "y1": 5.4,
+        "length": 6.3
+      },
+      {
+        "type": "PM Partition B",
+        "x0": 35.5,
+        "y0": 5.4,
+        "x1": 36.0,
+        "y1": 5.4,
+        "length": 0.5
+      },
+      {
+        "type": "PM Partition A",
+        "x0": 0.0,
+        "y0": 11.4,
+        "x1": 13.8,
+        "y1": 11.4,
+        "length": 13.8
+      },
+      {
+        "type": "PM Partition B",
+        "x0": 13.8,
+        "y0": 16.2,
+        "x1": 13.8,
+        "y1": 22.2,
+        "length": 6.0
+      },
+      {
+        "type": "PM Partition A",
+        "x0": 28.2,
+        "y0": 16.2,
+        "x1": 36.0,
+        "y1": 16.2,
+        "length": 7.8
+      }
+    ],
+    "lengthBMin": 18.19,
+    "lengthBMax": 18.21
+  },
+  "m6": {
+    "wallsOnLine": 4,
+    "wallsExistingBefore": 2,
+    "segmentsOf6": 2,
+    "length": 22.2,
+    "lengthMin": 22.19,
+    "lengthMax": 22.21
+  },
+  "m7": {
+    "areaMin": 38.295,
+    "areaMax": 44.226,
+    "maxWallsOnLevel1": 17,
+    "wallsBefore": 16,
+    "gap": 1.0,
+    "wallsInGapBoxMin": 2
+  },
+  "m8": {
+    "toCoreAxis": 20.0,
+    "toCoreFace": 19.8615,
+    "lengthMin": 19.8515,
+    "lengthMax": 20.01
+  }
+}

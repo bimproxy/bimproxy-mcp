@@ -28,10 +28,6 @@ public static class RibbonIconRenderer
     public const double LargeBadgeDiameter = 12.0;
 
     /// <summary>Renders the BIMproxy mark and optional state badge as a frozen <see cref="DrawingImage"/>.</summary>
-    /// <param name="badge">State badge kind.</param>
-    /// <param name="theme">Active theme mode (supplies token colours).</param>
-    /// <param name="size">Target size in DIPs (<see cref="LargeSize"/> or <see cref="SmallSize"/>).</param>
-    /// <returns>A frozen vector <see cref="DrawingImage"/> ready for <c>PushButton.LargeImage</c> or <c>Image</c>.</returns>
     public static DrawingImage Render(RibbonBadgeKind badge, BimproxyTheme theme, int size)
     {
         ResourceDictionary resources = ThemeManager.CreateThemeResources(theme);
@@ -41,13 +37,11 @@ public static class RibbonIconRenderer
 
         var group = new DrawingGroup();
 
-        // Transparent bounding box keeps the icon centered and prevents clipping.
         group.Children.Add(new GeometryDrawing(
             Brushes.Transparent,
             null,
             new RectangleGeometry(new Rect(0, 0, size, size))));
 
-        // Padlock cube mark: a filled shape, cropped to its content and centered in a box of 7/8 of the canvas.
         Rect bounds = cubeGeometry.Bounds;
         if (!bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0)
         {

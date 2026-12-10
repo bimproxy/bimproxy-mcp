@@ -18,11 +18,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>
-/// Reading of line styles and line patterns, and the undo of their changes (<see cref="UndoOperationKind.RestoreLineStyle"/>),
-/// shared by <c>list_line_styles</c> and <c>manage_line_styles</c>. A line style is a subcategory of the Lines category; the
-/// element that stands for it is its projection <see cref="GraphicsStyle"/>.
-/// </summary>
+/// <summary>Reading of line styles and line patterns.</summary>
 internal static class LineStyleSupport
 {
     /// <summary>Key: line colour (packed 0xRRGGBB in IntValue).</summary>
@@ -53,21 +49,15 @@ internal static class LineStyleSupport
     public const int MaxWeight = 16;
 
     /// <summary>Gets the Lines category.</summary>
-    /// <param name="document">Document.</param>
-    /// <returns>The category.</returns>
     public static Category GetLinesCategory(Document document) =>
-        // Categories.get_Item(BuiltInCategory): since Revit 2011.
         document.Settings.Categories.get_Item(BuiltInCategory.OST_Lines);
 
     /// <summary>Reads the line styles of the document.</summary>
-    /// <param name="document">Document.</param>
-    /// <returns>The styles, sorted by name.</returns>
     public static List<LineStyle> ReadStyles(Document document)
     {
         var styles = new List<LineStyle>();
         foreach (Category sub in GetLinesCategory(document).SubCategories)
         {
-            // Category.GetGraphicsStyle: since Revit 2011.
             if (sub.GetGraphicsStyle(GraphicsStyleType.Projection) is { } style)
             {
                 styles.Add(new LineStyle(sub, style));
@@ -78,9 +68,6 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Finds a line style by name (case-insensitive).</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="name">Style name.</param>
-    /// <returns>The style, or null.</returns>
     public static LineStyle? FindStyle(Document document, string name)
     {
         foreach (Category sub in GetLinesCategory(document).SubCategories)
@@ -95,8 +82,6 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Gets every line pattern of the document, except the solid one.</summary>
-    /// <param name="document">Document.</param>
-    /// <returns>The patterns, sorted by name.</returns>
     public static List<LinePatternElement> ReadPatterns(Document document)
     {
         using var collector = new FilteredElementCollector(document);
@@ -107,15 +92,10 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Finds a line pattern by name (case-insensitive), as the document names it.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="name">Pattern name.</param>
-    /// <returns>The pattern, or null.</returns>
     public static LinePatternElement? FindPattern(Document document, string name) =>
         ReadPatterns(document).FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Counts the curve elements that use each line style.</summary>
-    /// <param name="document">Document.</param>
-    /// <returns>Number of curve elements by id of the graphics style.</returns>
     public static Dictionary<long, int> CountUsage(Document document)
     {
         var counts = new Dictionary<long, int>();
@@ -131,9 +111,6 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Gets the curve elements that use a line style.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="style">The graphics style of the line style.</param>
-    /// <returns>The curve elements.</returns>
     public static List<CurveElement> CurvesUsing(Document document, GraphicsStyle style)
     {
         long wanted = RevitElements.ToInt64(style.Id);
@@ -141,9 +118,6 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Gets the name of a line pattern id.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="id">The id stored on a style.</param>
-    /// <returns>'Solid', the pattern name, or null when none is stored or it is not known.</returns>
     public static string? PatternName(Document document, ElementId id)
     {
         if (id is null || id == ElementId.InvalidElementId)
@@ -160,17 +134,12 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Reads the segments of a line pattern as contract values (metres).</summary>
-    /// <param name="pattern">The pattern element.</param>
-    /// <returns>The segments.</returns>
     public static List<LinePatternSegmentInfo> ReadSegments(LinePatternElement pattern) =>
         [.. pattern.GetLinePattern().GetSegments().Select(s => new LinePatternSegmentInfo(
             KindName(s.Type),
             s.Type == LinePatternSegmentType.Dot ? 0 : Math.Round(s.Length * ParameterWriteConverter.MetresPerFoot, 6)))];
 
     /// <summary>Converts segments of the contract to Revit segments (internal feet).</summary>
-    /// <param name="kinds">Kinds.</param>
-    /// <param name="lengthsInMetres">Lengths in metres (ignored for dots).</param>
-    /// <returns>The Revit segments.</returns>
     public static List<LinePatternSegment> ToSegments(IReadOnlyList<string> kinds, IReadOnlyList<double> lengthsInMetres)
     {
         var result = new List<LinePatternSegment>(kinds.Count);
@@ -184,33 +153,21 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Encodes segments for the undo record.</summary>
-    /// <param name="segments">The segments.</param>
-    /// <returns>The text.</returns>
     public static string EncodeSegments(IEnumerable<LinePatternSegment> segments) =>
         string.Join(";", segments.Select(s => KindName(s.Type) + ":" + s.Length.ToString("R", CultureInfo.InvariantCulture)));
 
     /// <summary>Formats a Revit colour as '#RRGGBB'.</summary>
-    /// <param name="color">The colour.</param>
-    /// <returns>The text.</returns>
     public static string ToHex(Color? color) =>
         color is null || !color.IsValid ? "#000000" : new HexColor(color.Red, color.Green, color.Blue).ToString();
 
     /// <summary>Gets the projection line weight of a style.</summary>
-    /// <param name="category">The subcategory.</param>
-    /// <returns>The weight, or null when none is stored.</returns>
     public static int? WeightOf(Category category)
     {
-        // Category.GetLineWeight: no <since> tag in the reference (old API); null when the category stores none.
         int? weight = category.GetLineWeight(GraphicsStyleType.Projection);
         return weight;
     }
 
     /// <summary>Projects a line style to its contract shape.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="style">The style.</param>
-    /// <param name="usage">Usage counts by graphics style id, or null when not counted.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The description.</returns>
     public static LineStyleInfo ToInfo(Document document, LineStyle style, IReadOnlyDictionary<long, int>? usage, ModelTextFactory text)
     {
         string? pattern = PatternName(document, style.Category.GetLinePatternId(GraphicsStyleType.Projection));
@@ -226,9 +183,6 @@ internal static class LineStyleSupport
     }
 
     /// <summary>Applies one recorded inverse operation of kind <see cref="UndoOperationKind.RestoreLineStyle"/>.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">The graphics style of a line style, or a line pattern.</param>
-    /// <param name="op">The operation.</param>
     public static void Undo(Document document, Element element, UndoOperation op)
     {
         string key = op.ParameterKey ?? string.Empty;
@@ -292,14 +246,7 @@ internal static class LineStyleSupport
         }
     }
 
-    /// <summary>
-    /// Renames a line style. <c>Category.Name</c> is read-only: the name is changed on the graphics style, and when Revit
-    /// refuses that, on the element that holds the subcategory.
-    /// </summary>
-    /// <param name="document">Document.</param>
-    /// <param name="category">The subcategory.</param>
-    /// <param name="style">The projection graphics style.</param>
-    /// <param name="newName">The new name.</param>
+    /// <summary>Renames a line style.</summary>
     public static void Rename(Document document, Category category, Element style, string newName)
     {
         try
@@ -318,7 +265,6 @@ internal static class LineStyleSupport
 
     private static void RenameCategoryElement(Document document, Category category, string newName, Exception first)
     {
-        // Element.Name (set) on the element of the subcategory id: old API; null when Revit has no such element.
         Element element = document.GetElement(category.Id)
             ?? throw new BimproxyException(
                 ErrorCodes.RevitFailure,
@@ -351,7 +297,6 @@ internal static class LineStyleSupport
     {
         try
         {
-            // CurveElement.LineStyle: no <since> tag in the reference (old API); it throws when the curve has no line style.
             return curve.LineStyle is { } style ? RevitElements.ToInt64(style.Id) : null;
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -387,11 +332,11 @@ internal static class LineStyleSupport
     };
 
     /// <summary>A line style: its subcategory and its projection graphics style.</summary>
-    /// <param name="Category">The subcategory of Lines.</param>
-    /// <param name="Style">The projection graphics style.</param>
     public sealed record LineStyle(Category Category, GraphicsStyle Style)
     {
-        /// <summary>Gets a value indicating whether Revit always has this style (a built-in category has a negative id).</summary>
+        /// <summary>
+        /// Gets a value indicating whether Revit always has this style (a built-in category has a negative id).
+        /// </summary>
         public bool IsBuiltIn => RevitElements.ToInt64(Category.Id) < 0;
     }
 }

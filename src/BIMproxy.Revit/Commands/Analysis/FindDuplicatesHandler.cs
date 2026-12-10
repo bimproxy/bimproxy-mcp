@@ -22,7 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>find_duplicates</c> (analysis, Read): elements of the same category and type at the same location.</summary>
+/// <summary>Handler for <c>find_duplicates</c> (analysis, Read)</summary>
 public sealed class FindDuplicatesHandler : RevitToolHandler<FindDuplicatesRequest, FindDuplicatesResult>
 {
     private readonly Paginator _paginator;
@@ -30,10 +30,6 @@ public sealed class FindDuplicatesHandler : RevitToolHandler<FindDuplicatesReque
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public FindDuplicatesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -142,14 +138,19 @@ public sealed class FindDuplicatesHandler : RevitToolHandler<FindDuplicatesReque
         return new FindDuplicatesResult(page.Items, page.TotalCount, page.NextCursor, candidates.Count, truncated);
     }
 
-    private static DuplicateCandidate? Candidate(Element element, Category category)
+    internal static DuplicateCandidate? Candidate(Element element, Category category)
     {
+        // Rooms, areas and spaces are not compared.
+        if (element is SpatialElement)
+        {
+            return null;
+        }
+
         long id = RevitElements.ToInt64(element.Id);
         long categoryId = RevitElements.ToInt64(category.Id);
         ElementId typeElementId = element.GetTypeId();
         long typeId = typeElementId == ElementId.InvalidElementId ? 0 : RevitElements.ToInt64(typeElementId);
 
-        // Element.DesignOption, CreatedPhaseId, DemolishedPhaseId: since Revit 2011; FamilyInstance.Mirrored: since Revit 2011.
         // Two elements in different design options or phases, or one mirrored, are not duplicates.
         long designOption = element.DesignOption is { } option ? RevitElements.ToInt64(option.Id) : 0;
         long createdPhase = element.CreatedPhaseId == ElementId.InvalidElementId ? 0 : RevitElements.ToInt64(element.CreatedPhaseId);
@@ -158,10 +159,8 @@ public sealed class FindDuplicatesHandler : RevitToolHandler<FindDuplicatesReque
         switch (element.Location)
         {
             case LocationPoint point:
-                // LocationPoint.Point and Rotation: since Revit 2011.
                 return new DuplicateCandidate(id, categoryId, typeId, false, point.Point.X, point.Point.Y, point.Point.Z, 0, 0, 0, point.Rotation, designOption, createdPhase, demolishedPhase, mirrored);
             case LocationCurve { Curve: { IsBound: true } curve }:
-                // Curve.GetEndPoint: since Revit 2011.
                 XYZ start = curve.GetEndPoint(0);
                 XYZ end = curve.GetEndPoint(1);
                 return new DuplicateCandidate(id, categoryId, typeId, true, start.X, start.Y, start.Z, end.X, end.Y, end.Z, 0, designOption, createdPhase, demolishedPhase, mirrored);

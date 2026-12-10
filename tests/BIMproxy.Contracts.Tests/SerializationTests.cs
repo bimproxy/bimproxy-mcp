@@ -723,6 +723,51 @@ public sealed class SerializationTests
     }
 
     [Fact]
+    public void Get_model_overview_grids_and_types_serialize_compactly_and_a_curved_grid_has_no_points()
+    {
+        var result = new ModelOverviewResult(
+            Document: null,
+            Coordinates: null,
+            Levels: null,
+            Phases: null,
+            Worksharing: null,
+            Links: null,
+            ElementCounts: null,
+            Views: null,
+            Sheets: null,
+            Rules: null,
+            Grids: new OverviewGrids(
+                2,
+                [
+                    new OverviewGridItem(new ElementRef(5, "g5"), new ModelText("A", false, DataClass.Technical), [0.0, 1.5], [10.0, 1.5]),
+                    new OverviewGridItem(new ElementRef(6, "g6"), new ModelText("C", false, DataClass.Technical), Curved: true),
+                ],
+                false),
+            Types:
+            [
+                new OverviewTypeGroup(
+                    new CategoryRef("OST_Walls", new ModelText("Walls", false, DataClass.Technical)),
+                    [new OverviewTypeItem(900, new ModelText("Generic - 200mm", false, DataClass.Technical), 3)],
+                    true),
+            ]);
+
+        var response = new ToolResponse<ModelOverviewResult>(
+            result,
+            new DocumentRef("abc", new ModelText("Model", false, DataClass.FilePath, Aliases.File), true),
+            "abc.e.3",
+            UnitsInfo.MetresProject,
+            GetModelOverviewTool.Descriptor.UntrustedFields,
+            []);
+        using IDisposable egress = ModelTextEgress.Enter(new ClearRenderer());
+        string json = JsonSerializer.Serialize(response, ContractsJsonContext.Default.ToolResponseModelOverviewResult);
+
+        json.Should().Contain(
+            "\"data\":{\"grids\":{\"count\":2,\"items\":[{\"element\":{\"id\":5,\"uniqueId\":\"g5\"},\"name\":\"A\",\"start\":[0,1.5],\"end\":[10,1.5]}," +
+            "{\"element\":{\"id\":6,\"uniqueId\":\"g6\"},\"name\":\"C\",\"curved\":true}],\"truncated\":false}," +
+            "\"types\":[{\"category\":{\"builtIn\":\"OST_Walls\",\"name\":\"Walls\"},\"items\":[{\"id\":900,\"name\":\"Generic - 200mm\",\"count\":3}],\"truncated\":true}]}");
+    }
+
+    [Fact]
     public void Get_model_overview_response_has_the_documented_shape_for_project_and_family()
     {
         var projectResponse = new ToolResponse<ModelOverviewResult>(
@@ -803,7 +848,7 @@ public sealed class SerializationTests
             "\"sheets\":2,\"rules\":{\"present\":false}}," +
             "\"document\":{\"documentId\":\"abc\",\"title\":\"Model\",\"isActive\":true}," +
             "\"modelVersion\":\"abc.e.3\",\"units\":{\"length\":\"m\",\"coordinates\":\"project\"}," +
-            "\"untrustedFields\":[\"document.title\",\"data.levels.items[].name\",\"data.rules.errors[]\",\"data.rules.guidance\",\"data.phases.items[]\",\"data.elementCounts[].category.name\"],\"warnings\":[]}");
+            "\"untrustedFields\":[\"document.title\",\"data.levels.items[].name\",\"data.rules.errors[]\",\"data.rules.guidance\",\"data.grids.items[].name\",\"data.types[].category.name\",\"data.types[].items[].name\",\"data.phases.items[]\",\"data.elementCounts[].category.name\"],\"warnings\":[]}");
 
         familyJson.Should().Be(
             "{\"data\":{\"document\":{\"kind\":\"family\",\"savedInRevitVersion\":\"2027\",\"isWorkshared\":false,\"isModified\":false,\"lengthUnit\":{\"lengthUnitId\":\"autodesk.unit.unit:millimeters-1.0.1\",\"lengthSymbol\":\"mm\"}}," +
@@ -811,7 +856,7 @@ public sealed class SerializationTests
             "\"elementCounts\":[]}," +
             "\"document\":{\"documentId\":\"fam\",\"title\":\"Door\",\"isActive\":true}," +
             "\"modelVersion\":\"fam.e.1\",\"units\":{\"length\":\"m\",\"coordinates\":\"project\"}," +
-            "\"untrustedFields\":[\"document.title\",\"data.levels.items[].name\",\"data.rules.errors[]\",\"data.rules.guidance\",\"data.phases.items[]\",\"data.elementCounts[].category.name\"]," +
+            "\"untrustedFields\":[\"document.title\",\"data.levels.items[].name\",\"data.rules.errors[]\",\"data.rules.guidance\",\"data.grids.items[].name\",\"data.types[].category.name\",\"data.types[].items[].name\",\"data.phases.items[]\",\"data.elementCounts[].category.name\"]," +
             "\"warnings\":[{\"code\":\"family_document\",\"message\":\"This is a family document: only document, levels and elementCounts are returned.\"}]}");
     }
 

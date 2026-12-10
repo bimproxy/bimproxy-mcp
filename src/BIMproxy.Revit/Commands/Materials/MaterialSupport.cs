@@ -41,21 +41,13 @@ internal static class MaterialSupport
     public const string PaintPrefix = "paint:";
 
     /// <summary>Returns the id as a 64-bit number, or null for the invalid id.</summary>
-    /// <param name="id">The element id.</param>
-    /// <returns>The number, or null.</returns>
     public static long? IdOrNull(ElementId? id) =>
         id is null || id == ElementId.InvalidElementId ? null : RevitElements.ToInt64(id);
 
     /// <summary>Builds an element id from a stored number (negative means no element).</summary>
-    /// <param name="value">The number.</param>
-    /// <returns>The element id.</returns>
     public static ElementId ToId(long value) => value < 0 ? ElementId.InvalidElementId : new ElementId(value);
 
     /// <summary>Gets a material of the document or throws an invalid-arguments error.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="id">Requested id.</param>
-    /// <param name="argument">Argument name for the message.</param>
-    /// <returns>The material.</returns>
     public static Material Require(Document document, long? id, string argument)
     {
         if (id is not { } value || value <= 0 || document.GetElement(new ElementId(value)) is not Material material)
@@ -70,11 +62,6 @@ internal static class MaterialSupport
     }
 
     /// <summary>Validates a new material name: valid for Revit and not used by another material.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="name">Requested name.</param>
-    /// <param name="argument">Argument name for the message.</param>
-    /// <param name="self">The material being renamed, or null.</param>
-    /// <returns>The trimmed name.</returns>
     public static string ValidateName(Document document, string? name, string argument, Material? self)
     {
         if (string.IsNullOrWhiteSpace(name) || !NamingUtils.IsValidName(name))
@@ -91,7 +78,6 @@ internal static class MaterialSupport
             return trimmed;
         }
 
-        // Material.IsNameUnique: since Revit 2015.
         if (!Material.IsNameUnique(document, trimmed))
         {
             throw new BimproxyException(
@@ -104,29 +90,18 @@ internal static class MaterialSupport
     }
 
     /// <summary>Packs a colour into 0xRRGGBB.</summary>
-    /// <param name="color">The colour, or null.</param>
-    /// <returns>The packed number, or -1 for none.</returns>
     public static int PackColor(Color? color) =>
         color is null || !color.IsValid ? -1 : (color.Red << 16) | (color.Green << 8) | color.Blue;
 
     /// <summary>Unpacks a colour stored by <see cref="PackColor"/>.</summary>
-    /// <param name="packed">Packed number.</param>
-    /// <returns>The colour.</returns>
     public static Color UnpackColor(int packed) =>
         new((byte)((packed >> 16) & 0xFF), (byte)((packed >> 8) & 0xFF), (byte)(packed & 0xFF));
 
     /// <summary>Formats a Revit colour as '#RRGGBB'.</summary>
-    /// <param name="color">The colour.</param>
-    /// <returns>The text.</returns>
     public static string ToHex(Color? color) =>
         color is null || !color.IsValid ? "#000000" : new HexColor(color.Red, color.Green, color.Blue).ToString();
 
     /// <summary>Projects a material to its contract shape.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="material">The material.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="assets">Reader of the asset values, or null to leave them out.</param>
-    /// <returns>The description.</returns>
     public static MaterialInfo ToInfo(Document document, Material material, ModelTextFactory text, MaterialAssetReader? assets = null)
     {
         long? surface = IdOrNull(material.SurfaceForegroundPatternId);
@@ -151,10 +126,7 @@ internal static class MaterialSupport
             assets?.Read(material));
     }
 
-    /// <summary>Gets the compound structure host type of a target: the element itself when it is a type, else its type.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">Wall, floor, roof or ceiling, or one of their types.</param>
-    /// <returns>The host type, or null when the element has none.</returns>
+    /// <summary>Gets the compound structure host type of a target: the element itself when it is a type.</summary>
     public static HostObjAttributes? HostTypeOf(Document document, Element element)
     {
         if (element is HostObjAttributes self)
@@ -167,8 +139,6 @@ internal static class MaterialSupport
     }
 
     /// <summary>Lists the faces of the solids of an element, in geometry order (the numbering of <c>faceIndex</c>).</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>The faces, with references.</returns>
     public static List<Face> FacesOf(Element element)
     {
         var faces = new List<Face>();
@@ -183,9 +153,6 @@ internal static class MaterialSupport
     }
 
     /// <summary>Applies one recorded inverse operation of kind <see cref="UndoOperationKind.RestoreMaterial"/>.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">Material, property set, type or painted element.</param>
-    /// <param name="op">The operation.</param>
     public static void Undo(Document document, Element element, UndoOperation op)
     {
         string key = op.ParameterKey ?? string.Empty;
@@ -334,12 +301,10 @@ internal static class MaterialSupport
 
         if (value < 0)
         {
-            // Material.ClearMaterialAspect: no <since> tag in the reference (old API).
             material.ClearMaterialAspect(aspect);
         }
         else
         {
-            // Material.SetMaterialAspectByPropertySet: no <since> tag in the reference (old API).
             material.SetMaterialAspectByPropertySet(aspect, new ElementId(value));
         }
     }
@@ -416,20 +381,15 @@ internal static class MaterialSupport
 
         if (materialId < 0)
         {
-            // Document.RemovePaint: since Revit 2014.
             document.RemovePaint(element.Id, faces[index]);
         }
         else
         {
-            // Document.Paint: since Revit 2014.
             document.Paint(element.Id, faces[index], new ElementId(materialId));
         }
     }
 
     /// <summary>Converts a thermal conductivity read from an asset to W/(m.K), for the change log.</summary>
-    /// <param name="internalValue">Internal value.</param>
-    /// <param name="key">Asset key.</param>
-    /// <returns>The value in SI units.</returns>
     public static double ToSi(string key, double internalValue) => key switch
     {
         KeyConductivity => MaterialAssetUnits.ConductivityFromInternal(internalValue),

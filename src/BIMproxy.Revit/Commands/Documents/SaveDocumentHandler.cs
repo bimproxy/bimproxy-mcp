@@ -21,19 +21,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Documents;
 
-/// <summary>
-/// Handler for <c>save_document</c> (toolset documents, risk Write, destructive hint): <c>save</c> writes the document to its own
-/// file, <c>save_as</c> writes it under a new name in an allowed folder. It does not derive from the write pipeline: Revit refuses
-/// to save while a transaction group is open, and nothing here changes the model. The safety rules are those of
-/// <see cref="DocumentSessionRules"/>; confirmation is always required (same policy and error as the pipeline).
-/// </summary>
+/// <summary>Handler for <c>save_document</c> (toolset documents, risk Write, destructive hint)</summary>
 public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, WriteResult<SaveDocumentResult>>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public SaveDocumentHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -108,7 +101,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
         using var dialogWatch = new CallDialogWatch(toolCall.Application, Services.Dialogs?.BeginCall(toolCall.CallId, toolCall.ToolName, toolCall.Egress));
         try
         {
-            // Document.Save: since Revit 2012 or earlier, no variant for 2024 to 2027.
+            // Revit 2027+
             document.Save();
         }
         catch (Exception ex) when (RevitRefusal.Is(ex))
@@ -142,8 +135,8 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
 
         string fileName = DocumentSessionRules.NormalizeModelFileName(request.FileName);
         AllowedFolders folders = DocumentFileSupport.Folders(Services);
-        string root = folders.Resolve(request.Folder, null, requireWrite: true);
-        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true);
+        string root = folders.Resolve(request.Folder, null, requireWrite: true, toolCall.Egress);
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true, toolCall.Egress);
         if (!Directory.Exists(root))
         {
             throw new BimproxyException(
@@ -153,7 +146,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
         }
 
         string relativeTarget = string.IsNullOrWhiteSpace(request.Subfolder) ? fileName : request.Subfolder!.Trim().TrimEnd('/', '\\') + "/" + fileName;
-        string target = folders.Resolve(request.Folder, relativeTarget, requireWrite: true);
+        string target = folders.Resolve(request.Folder, relativeTarget, requireWrite: true, toolCall.Egress);
         if (DocumentFileSupport.SamePath(target, document.PathName))
         {
             throw new BimproxyException(
@@ -190,7 +183,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
         if (request.DryRun)
         {
             return DocumentFileSupport.Result(
-                new SaveDocumentResult(SaveModes.SaveAs, false, toolCall.Document.Id, request.Folder, _text.Create(relativePath, DataClass.Technical), null, exists),
+                new SaveDocumentResult(SaveModes.SaveAs, false, toolCall.Document.Id, _text.Create(folders.Find(request.Folder, toolCall.Egress).Alias, DataClass.Technical), _text.Create(relativePath, DataClass.Technical), null, exists),
                 true,
                 Summary);
         }
@@ -206,7 +199,6 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
         using var dialogWatch = new CallDialogWatch(toolCall.Application, Services.Dialogs?.BeginCall(toolCall.CallId, toolCall.ToolName, toolCall.Egress));
         try
         {
-            // Document.SaveAs(string, SaveAsOptions) and SaveAsOptions.OverwriteExistingFile: since Revit 2012.
             document.SaveAs(target, new SaveAsOptions { OverwriteExistingFile = exists });
         }
         catch (Exception ex) when (RevitRefusal.Is(ex))
@@ -226,7 +218,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
             "document_moved",
             "The open document now points to the new file and its documentId changed with the path: use the returned documentId from now on. Undo records and modelVersion tokens of earlier calls on the old documentId no longer apply.");
         return DocumentFileSupport.Result(
-            new SaveDocumentResult(SaveModes.SaveAs, true, DocumentResolver.GetId(document), request.Folder, _text.Create(relativePath, DataClass.Technical), SizeOf(target), exists),
+            new SaveDocumentResult(SaveModes.SaveAs, true, DocumentResolver.GetId(document), _text.Create(folders.Find(request.Folder, toolCall.Egress).Alias, DataClass.Technical), _text.Create(relativePath, DataClass.Technical), SizeOf(target), exists),
             false,
             Summary);
     }
@@ -234,7 +226,7 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
     /// <inheritdoc />
     protected override ResolvedDocument ResolveAfterExecute(UIApplication app, ResolvedDocument document)
     {
-        // Save as changes the path and title, so the documentId: the envelope must describe the document under its new id.
+        // Save as changes the path and title, so the documentId.
         string current = DocumentResolver.GetId(document.Document);
         return string.Equals(current, document.Id, StringComparison.Ordinal) ? document : Services.Documents.Resolve(app, current);
     }
@@ -248,7 +240,6 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
 
         try
         {
-            // Document.GetWorksharingCentralModelPath: since Revit 2013; ModelPathUtils.ConvertModelPathToUserVisiblePath: 2012.
             using ModelPath? central = document.GetWorksharingCentralModelPath();
             return central is not null
                 && DocumentFileSupport.SamePath(ModelPathUtils.ConvertModelPathToUserVisiblePath(central), document.PathName);
@@ -268,7 +259,6 @@ public sealed class SaveDocumentHandler : RevitToolHandler<SaveDocumentRequest, 
 
         try
         {
-            // BasicFileInfo.Extract / IsSavedInCurrentVersion: since Revit 2013 (it reads the file header only).
             using BasicFileInfo info = BasicFileInfo.Extract(path);
             return !info.IsSavedInCurrentVersion && !info.IsSavedInLaterVersion;
         }

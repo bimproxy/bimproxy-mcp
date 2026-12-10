@@ -13,9 +13,8 @@ using BIMproxy.Core.Errors;
 namespace BIMproxy.Core.Privacy;
 
 /// <summary>
-/// Correspondence between sensitive values and their typed aliases (<c>PERSON_3</c>), stable for a project.
-/// Thread-safe. It is kept in memory.
-/// Every known sensitive value is propagated: it is replaced wherever it appears in any outgoing text.
+/// Sensitive values and their typed aliases (<c>PERSON_3</c>), stable for a project. In memory, thread-safe.
+/// Every known value is replaced wherever it appears in outgoing text.
 /// </summary>
 public sealed class AliasTable
 {
@@ -38,9 +37,6 @@ public sealed class AliasTable
     }
 
     /// <summary>Returns the alias of a sensitive value, creating it if needed.</summary>
-    /// <param name="value">The sensitive value (raw).</param>
-    /// <param name="category">Alias category (see <see cref="Aliases"/>).</param>
-    /// <returns>The alias.</returns>
     public string GetOrAdd(string value, string category)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -87,7 +83,6 @@ public sealed class AliasTable
     }
 
     /// <summary>Exports the table for persistence (pairs alias → value).</summary>
-    /// <returns>The entries, ordered by alias.</returns>
     public IReadOnlyList<AliasEntry> Export()
     {
         lock (_gate)
@@ -100,8 +95,6 @@ public sealed class AliasTable
     }
 
     /// <summary>Rebuilds a table from exported entries; malformed or conflicting entries are skipped.</summary>
-    /// <param name="entries">The entries.</param>
-    /// <returns>The table.</returns>
     public static AliasTable Import(IEnumerable<AliasEntry> entries)
     {
         if (entries is null)
@@ -143,7 +136,6 @@ public sealed class AliasTable
     }
 
     /// <summary>Returns the known sensitive values with their alias, longest first (for propagation).</summary>
-    /// <returns>A snapshot.</returns>
     public IReadOnlyList<KeyValuePair<string, string>> Snapshot()
     {
         lock (_gate)
@@ -155,13 +147,7 @@ public sealed class AliasTable
         }
     }
 
-    /// <summary>
-    /// Replaces every alias in a text written by the AI with the real value ("Project PROJECT_1 - Phase 2").
-    /// Used before writing to the model.
-    /// </summary>
-    /// <param name="text">Text written by the AI.</param>
-    /// <returns>The text with real values.</returns>
-    /// <exception cref="BimproxyException"><c>unknown_alias</c> when the text contains an alias BIMproxy never issued.</exception>
+    /// <summary>Replaces every alias in a text written by the AI with the real value ("Project PROJECT_1 - Phase 2").</summary>
     public string Rehydrate(string text)
     {
         if (text is null)
@@ -182,9 +168,6 @@ public sealed class AliasTable
     }
 
     /// <summary>Returns the real value of an alias issued by this table (local display only, never sent to the AI).</summary>
-    /// <param name="alias">The alias, such as <c>PROJECT_1</c>.</param>
-    /// <param name="value">The real value, when known.</param>
-    /// <returns>True when the alias is known.</returns>
     public bool TryResolve(string alias, out string value)
     {
         lock (_gate)
@@ -204,6 +187,4 @@ public sealed class AliasTable
 }
 
 /// <summary>A persisted alias: the alias and the real value it stands for.</summary>
-/// <param name="Alias">The alias, such as <c>PROJECT_1</c>.</param>
-/// <param name="Value">The real value.</param>
 public sealed record AliasEntry(string Alias, string Value);

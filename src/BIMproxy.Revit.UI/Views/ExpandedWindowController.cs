@@ -11,8 +11,8 @@ using BIMproxy.Revit.UI.Themes;
 namespace BIMproxy.Revit.UI.Views;
 
 /// <summary>
-/// Owns the lifecycle of the single modeless <see cref="ExpandedWindow"/>: opens/activates on demand,
-/// switches mode with Ctrl+E, acknowledges errors on open, and persists window geometry to <c>ui.json</c>.
+/// Owns the lifecycle of the single modeless <see cref="ExpandedWindow"/>: opens/activates on demand, switches
+/// mode with Ctrl+E, acknowledges errors on open, and persists window geometry to <c>ui.json</c>.
 /// </summary>
 public sealed class ExpandedWindowController : IDisposable
 {
@@ -23,9 +23,6 @@ public sealed class ExpandedWindowController : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="viewModel">Shared BIMproxy view model.</param>
-    /// <param name="themeManager">Theme manager.</param>
-    /// <param name="dispatcher">UI dispatcher (Revit main thread).</param>
     public ExpandedWindowController(PanelViewModel viewModel, ThemeManager themeManager, Dispatcher dispatcher)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
@@ -37,7 +34,6 @@ public sealed class ExpandedWindowController : IDisposable
     }
 
     /// <summary>Opens or activates the expanded window on the requested page.</summary>
-    /// <param name="page">Page to select.</param>
     public void Show(ExpandedPage page)
     {
         if (_disposed)

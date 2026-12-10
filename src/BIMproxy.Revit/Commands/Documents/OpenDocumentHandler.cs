@@ -21,19 +21,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Documents;
 
-/// <summary>
-/// Handler for <c>open_document</c> (toolset documents, risk Write): opens a <c>.rvt</c> from an allowed folder and activates it.
-/// It never attaches to a central model (workshared files are opened detached, never as a local copy), never opens a cloud file,
-/// refuses files saved by a newer Revit and files already open, and never answers a dialog. The decision rules are those of
-/// <see cref="DocumentSessionRules.PlanOpen"/>. It targets no document, so it works with no document open.
-/// </summary>
+/// <summary>Handler for <c>open_document</c> (toolset documents, risk Write)</summary>
 public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest, WriteResult<OpenDocumentResult>>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public OpenDocumentHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -56,7 +49,7 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
         OpenDocumentRequest request = call.Request;
         UIApplication app = call.Application;
         AllowedFolders folders = DocumentFileSupport.Folders(Services);
-        string full = folders.Resolve(request.Folder, request.Path, requireWrite: false);
+        string full = folders.Resolve(request.Folder, request.Path, requireWrite: false, call.Egress);
         if (!File.Exists(full))
         {
             throw new BimproxyException(
@@ -77,7 +70,7 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
         bool workshared;
         try
         {
-            // BasicFileInfo.Extract: since Revit 2013 (IsSavedInLaterVersion 2017, Format 2019). It reads the file header only.
+            // It reads the file header only.
             using BasicFileInfo info = BasicFileInfo.Extract(full);
             workshared = info.IsWorkshared;
             savedVersion = string.IsNullOrWhiteSpace(info.Format) ? null : info.Format;
@@ -116,13 +109,11 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
         var options = new OpenOptions { Audit = false };
         if (plan.Detach)
         {
-            // DetachFromCentralOption.DetachAndPreserveWorksets: since Revit 2013.
             options.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets;
         }
 
         if (workshared)
         {
-            // WorksetConfiguration(WorksetConfigurationOption): since Revit 2014; OpenOptions.SetOpenWorksetsConfiguration: 2014.
             options.SetOpenWorksetsConfiguration(new WorksetConfiguration(request.OpenAllWorksets == true ? WorksetConfigurationOption.OpenAllWorksets : WorksetConfigurationOption.CloseAllWorksets));
         }
 
@@ -130,7 +121,6 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
         using var dialogWatch = new CallDialogWatch(app, Services.Dialogs?.BeginCall(call.CallId, Descriptor.Name, null));
         try
         {
-            // ModelPathUtils.ConvertUserVisiblePathToModelPath: since Revit 2012; OpenAndActivateDocument(ModelPath, OpenOptions, bool): since 2013.
             // detachAndPrompt is false: Revit never asks the user whether to keep worksets.
             using ModelPath modelPath = ModelPathUtils.ConvertUserVisiblePathToModelPath(full);
             opened = app.OpenAndActivateDocument(modelPath, options, false);

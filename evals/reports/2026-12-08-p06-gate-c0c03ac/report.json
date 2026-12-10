@@ -1,0 +1,170 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "c0c03ac",
+    "serverVersion": "0.2.0-dev+c0c03acc01911240dc9cb1e333bf7bd98bec2f08",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 3,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 54-large-s5-* -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Passes 3 -Label p06-gate"
+  },
+  "runs": [
+    {
+      "Task": "54-large-s5-comment-empty-walls",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 9,
+      "ToolResultChars": 6677,
+      "Approvals": 1,
+      "Turns": 10,
+      "FirstTurnInputTokens": 9231,
+      "InputTokens": 97344,
+      "OutputTokens": 2791,
+      "CostUsd": 0.1850254,
+      "Seconds": 43,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "54-large-s5-comment-empty-walls",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 13,
+      "ToolResultChars": 11462,
+      "Approvals": 1,
+      "Turns": 14,
+      "FirstTurnInputTokens": 9256,
+      "InputTokens": 126347,
+      "OutputTokens": 3815,
+      "CostUsd": 0.23850439999999995,
+      "Seconds": 50,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "54-large-s5-comment-empty-walls",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 12,
+      "ToolResultChars": 9560,
+      "Approvals": 1,
+      "Turns": 13,
+      "FirstTurnInputTokens": 9256,
+      "InputTokens": 138307,
+      "OutputTokens": 4180,
+      "CostUsd": 0.216146,
+      "Seconds": 56,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "54-large-s5-comment-empty-walls",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 11.3333,
+          "Min": 9.0,
+          "Max": 13.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 12.3333,
+          "Min": 10.0,
+          "Max": 14.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9247.6667,
+          "Min": 9231.0,
+          "Max": 9256.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 120666.0,
+          "Min": 97344.0,
+          "Max": 138307.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 3595.3333,
+          "Min": 2791.0,
+          "Max": 4180.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 9233.0,
+          "Min": 6677.0,
+          "Max": 11462.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 49.6667,
+          "Min": 43.0,
+          "Max": 56.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.2132,
+          "Min": 0.1850254,
+          "Max": 0.23850439999999995
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 3,
+    "Passed": 3,
+    "CostUsd": 0.6397,
+    "InputTokens": 361998.0,
+    "OutputTokens": 10786.0,
+    "ToolCalls": 34.0,
+    "ToolResultChars": 27699.0
+  }
+}

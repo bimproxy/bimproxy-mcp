@@ -29,10 +29,10 @@ public sealed record ListLinksRequest : PagedDocumentRequest
 }
 
 /// <summary>Affine 3D transform of a Revit link instance in host project coordinates.</summary>
-/// <param name="Origin">Link origin <c>[x, y, z]</c> in metres, relative to the host project base point.</param>
-/// <param name="BasisX">Unit X axis direction vector <c>[x, y, z]</c> in host project coordinates.</param>
-/// <param name="BasisY">Unit Y axis direction vector <c>[x, y, z]</c> in host project coordinates.</param>
-/// <param name="BasisZ">Unit Z axis direction vector <c>[x, y, z]</c> in host project coordinates.</param>
+/// <param name="Origin">Link origin <c>[x, y, z]</c> in metres, relative to the host project base point</param>
+/// <param name="BasisX">Unit X axis direction vector <c>[x, y, z]</c> in host project coordinates</param>
+/// <param name="BasisY">Unit Y axis direction vector <c>[x, y, z]</c> in host project coordinates</param>
+/// <param name="BasisZ">Unit Z axis direction vector <c>[x, y, z]</c> in host project coordinates</param>
 [Description("Affine 3D placement transform of a Revit link in host project coordinates.")]
 public sealed record LinkTransform(
     IReadOnlyList<double> Origin,
@@ -41,17 +41,17 @@ public sealed record LinkTransform(
     IReadOnlyList<double> BasisZ);
 
 /// <summary>One Revit link or CAD link/import of the document.</summary>
-/// <param name="Kind">Link kind: <c>revit</c> or <c>cad</c>.</param>
-/// <param name="Instance">Element reference of the link instance.</param>
-/// <param name="Name">Link file name, read from the file (FilePath class, aliased as <c>FILE_n</c> by default; never a directory path).</param>
-/// <param name="Type">Element reference of the <c>RevitLinkType</c> (Revit links only).</param>
-/// <param name="LoadState">Load status of a Revit link in camelCase (e.g. <c>loaded</c>, <c>unloaded</c>, <c>notFound</c>); Revit links only.</param>
-/// <param name="IsNested">Whether the Revit link is nested inside another link (Revit links only).</param>
-/// <param name="Transform">Placement transform of the Revit link in host project coordinates (Revit links only).</param>
-/// <param name="SharedPositioning">Whether shared positioning is active on the Revit link instance, when available (Revit links only).</param>
-/// <param name="IsLinked">Whether the CAD instance is linked (true) rather than imported (false); CAD items only.</param>
-/// <param name="ViewSpecific">Whether the CAD instance is owned by a specific view (CAD items only).</param>
-/// <param name="OwnerView">Element reference of the owning view when <c>viewSpecific</c> is true (CAD items only).</param>
+/// <param name="Name">Link file name, read from the file</param>
+/// <param name="Kind">Link kind: <c>revit</c> or <c>cad</c></param>
+/// <param name="Instance">Element reference of the link instance</param>
+/// <param name="Type">Element reference of the <c>RevitLinkType</c> (Revit links only)</param>
+/// <param name="LoadState">Load status of a Revit link in camelCase</param>
+/// <param name="IsNested">Whether the Revit link is nested inside another link</param>
+/// <param name="Transform">Placement transform of the Revit link in host project coordinates</param>
+/// <param name="SharedPositioning">Whether shared positioning is active on the Revit link instance, when available</param>
+/// <param name="IsLinked">Whether the CAD instance is linked</param>
+/// <param name="ViewSpecific">Whether the CAD instance is owned by a specific view (CAD items only)</param>
+/// <param name="OwnerView">Element reference of the owning view when <c>viewSpecific</c> is true</param>
 [Description("A Revit link or CAD link/import in the Revit document.")]
 public sealed record LinkInfo(
     string Kind,

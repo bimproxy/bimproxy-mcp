@@ -23,16 +23,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>list_mep_systems</c> (mep, Read): duct systems, piping systems and electrical circuits, with the types the creation tools need.</summary>
+/// <summary>Handler for <c>list_mep_systems</c> (mep, Read): duct systems.</summary>
 public sealed class ListMepSystemsHandler : RevitToolHandler<ListMepSystemsRequest, ListMepSystemsResult>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListMepSystemsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {

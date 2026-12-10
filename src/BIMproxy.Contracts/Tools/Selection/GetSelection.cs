@@ -13,9 +13,9 @@ namespace BIMproxy.Contracts.Tools.Selection;
 public sealed record GetSelectionRequest : PagedDocumentRequest;
 
 /// <summary>Current selection of the active Revit UI document.</summary>
-/// <param name="Items">Selected element references on this page, ordered by 64-bit id.</param>
-/// <param name="Count">Total number of elements currently selected in the active UI document.</param>
-/// <param name="NextCursor">Cursor to pass as <c>cursor</c> to get the next page; null on the last page.</param>
+/// <param name="NextCursor">Cursor to pass as <c>cursor</c> to get the next page; null on the last page</param>
+/// <param name="Items">Selected element references on this page, ordered by 64-bit id</param>
+/// <param name="Count">Total number of elements currently selected in the active UI document</param>
 [Description("Current selection of the active Revit UI document.")]
 public sealed record SelectionResult(
     IReadOnlyList<ElementRef> Items,

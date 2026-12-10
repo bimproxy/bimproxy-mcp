@@ -22,9 +22,6 @@ public sealed class GetProjectRulesHandler : RevitToolHandler<GetProjectRulesReq
     private readonly ProjectRulesProvider _rules;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="rules">Project rules provider.</param>
     public GetProjectRulesHandler(ToolHandlerServices services, ModelTextFactory text, ProjectRulesProvider rules)
         : base(services)
     {
@@ -44,7 +41,7 @@ public sealed class GetProjectRulesHandler : RevitToolHandler<GetProjectRulesReq
     /// <inheritdoc />
     protected override ProjectRulesResult Execute(ToolCall<GetProjectRulesRequest> toolCall)
     {
-        ProjectRulesParseResult? result = _rules.Get(toolCall.Document.Document);
+        (ProjectRulesParseResult? result, MergedProjectRules? merged) = _rules.GetMerged(toolCall.Document.Document);
         if (result is null)
         {
             return new ProjectRulesResult(false, false, [], [], [], null);
@@ -62,12 +59,18 @@ public sealed class GetProjectRulesHandler : RevitToolHandler<GetProjectRulesReq
             rules.Naming.Select(r => new NamingRuleInfo(
                 r.Kind,
                 r.Target,
-                r.ViewType,
+                r.ViewType is null ? null : _text.Create(r.ViewType, DataClass.Technical),
                 r.Category is null ? null : Free(r.Category),
                 Free(r.Pattern),
                 r.Example is null ? null : Free(r.Example))).ToList(),
             rules.RequiredParameters.Select(r => new RequiredParametersInfo(Free(r.Category), r.Parameters.Select(Free).ToList())).ToList(),
-            rules.Guidance is null ? null : Free(rules.Guidance));
+            rules.Guidance is null ? null : Free(rules.Guidance),
+            rules.AllowedTypes.Count == 0 ? null : rules.AllowedTypes.Select(t => new AllowedTypesInfo(Free(t.Category), t.Allowed.Names.Select(Free).ToList(), t.Allowed.Pattern is null ? null : Free(t.Allowed.Pattern))).ToList(),
+            rules.AllowedViewTemplates is null ? null : new AllowedViewTemplatesInfo(rules.AllowedViewTemplates.Names.Select(Free).ToList(), rules.AllowedViewTemplates.Pattern is null ? null : Free(rules.AllowedViewTemplates.Pattern)),
+            merged?.NamingSource,
+            merged?.RequiredParametersSource,
+            merged?.AllowedTypesSource,
+            merged?.AllowedViewTemplatesSource);
     }
 
     private Contracts.Model.ModelText Free(string value) => _text.Create(value, DataClass.FreeText);

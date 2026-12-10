@@ -18,17 +18,12 @@ using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Execution;
+using BIMproxy.Revit.Geometry;
+using BIMproxy.Revit.Verification;
 
 namespace BIMproxy.Revit.Tools;
 
-/// <summary>
-/// Base class of every write, destructive and script tool (docs/adr/0020-write-pipeline.md §1).
-/// Enforces the shared write pipeline: alias rehydration hook, <c>modelVersion</c> concurrency check,
-/// <c>Plan</c>, policy hook, one assimilated <c>TransactionGroup</c> (<c>BIMproxy: &lt;tool&gt; #&lt;callId&gt;</c>),
-/// dry run via rollback, <c>DocumentChanged</c> collection, and <see cref="WriteResult{TData}"/> envelope.
-/// </summary>
-/// <typeparam name="TRequest">Write request type.</typeparam>
-/// <typeparam name="TData">Tool-specific result data type.</typeparam>
+/// <summary>Base class of every write, destructive and script tool (docs/adr/0020-write-pipeline.md §1).</summary>
 public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TRequest, WriteResult<TData>>, IBatchWriteStep
     where TRequest : WriteRequest
 {
@@ -36,7 +31,6 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     public const string ModelVersionNotCheckedWarning = "model_version_not_checked";
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     protected RevitWriteHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -46,44 +40,29 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     /// Step 4 (ADR 0020 §1.4): validates arguments against the model without changing it and returns the expected impact.
     /// Opening transactions inside <c>Plan</c> is forbidden and refused at runtime.
     /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>The validated write plan.</returns>
     protected abstract WritePlan Plan(WriteContext<TRequest> context);
 
     /// <summary>
-    /// Step 6 (ADR 0020 §1.6): applies the change through one or more <see cref="WriteContext{TRequest}.Transaction(string, Action)"/>
-    /// calls inside the handler's assimilated <c>TransactionGroup</c>.
+    /// Step 6 (ADR 0020 §1.6): applies the change through one or more
+    /// <see cref="WriteContext{TRequest}.Transaction(string, Action)"/> calls inside the handler's assimilated
+    /// <c>TransactionGroup</c>.
     /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>Tool-specific data for the response.</returns>
     protected abstract TData Apply(WriteContext<TRequest> context);
 
     /// <summary>
     /// Step 2 hook (ADR 0020 §1.2): rehydrates BIMproxy aliases in request properties marked with
     /// <see cref="Contracts.Privacy.ModelTextInputAttribute"/>.
     /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>The rehydrated request.</returns>
     protected virtual TRequest RehydrateHook(WriteContext<TRequest> context) =>
         AliasRehydrator.Rehydrate(context.Request, RequestTypeInfo, context.Egress);
 
     /// <summary>
-    /// Step 5 hook (ADR 0020 §1.5): evaluates thresholds and confirmation policy before writing.
-    /// Never called on a dry run.
+    /// Step 5 hook (ADR 0020 §1.5): evaluates thresholds and confirmation policy before writing. Never called on a dry run.
     /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="plan">The plan returned by <see cref="Plan"/>.</param>
-    /// <returns>The policy decision (carrying effective risk if upgraded).</returns>
     protected virtual PolicyDecision PolicyHook(WriteContext<TRequest> context, WritePlan plan) =>
         EvaluatePolicy(context, plan, DeclaredRiskHook(context, plan));
 
-    /// <summary>
-    /// Gets the risk the policy evaluates for this call: the declared risk of the tool, or a higher one when the call does more than
-    /// the tool usually does (see <see cref="RiskForFileOverwrite"/>). <c>execute_batch</c> asks every step and takes the maximum.
-    /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="plan">The plan returned by <see cref="Plan"/>.</param>
-    /// <returns>The risk to evaluate.</returns>
+    /// <summary>Gets the risk the policy evaluates for this call: the declared risk of the tool.</summary>
     protected virtual RiskLevel DeclaredRiskHook(WriteContext<TRequest> context, WritePlan plan) => Descriptor.Risk;
 
     /// <summary>
@@ -92,22 +71,13 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     /// </summary>
     protected virtual bool UsesCumulativeThresholds => true;
 
-    /// <summary>
-    /// Gets the risk to evaluate for a call that may overwrite an existing file on disk. The AI sets <c>confirm</c> itself, so
-    /// overwriting a file is treated like a destructive write: with approval mode on for destructive writes, the user decides.
-    /// </summary>
-    /// <param name="overwritesFile">True when this call overwrites a file that exists.</param>
-    /// <returns>The declared risk, or <see cref="RiskLevel.Destructive"/> when overwriting under approval mode.</returns>
+    /// <summary>Gets the risk to evaluate for a call that may overwrite an existing file on disk.</summary>
     protected RiskLevel RiskForFileOverwrite(bool overwritesFile) =>
         overwritesFile && Services.Settings.Current.EffectiveApprovalMode.RequiresApproval(RiskLevel.Destructive)
             ? RiskLevel.Destructive
             : Descriptor.Risk;
 
     /// <summary>Evaluates thresholds and confirmation policy for the specified declared risk level.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="plan">The plan returned by <see cref="Plan"/>.</param>
-    /// <param name="declaredRisk">Risk level to evaluate against (for example upgraded when a batch includes destructive steps).</param>
-    /// <returns>The policy decision.</returns>
     protected PolicyDecision EvaluatePolicy(WriteContext<TRequest> context, WritePlan plan, RiskLevel declaredRisk)
     {
         var planImpact = new WriteImpact(
@@ -116,13 +86,13 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             plan.DeleteCount,
             ToSensitiveKinds(plan.DeletedKinds),
             plan.Summary,
-            plan.AlwaysConfirm);
+            plan.AlwaysConfirm,
+            plan.OffCharterTypeName);
 
         WriteThresholds thresholds = Services.Settings.Current.EffectiveThresholds;
         ApprovalModeSettings approvalMode = Services.Settings.Current.EffectiveApprovalMode;
 
-        // Deletions and modifications that earlier calls made on this document within the window count too, so that a big change
-        // split into many small calls is still confirmed (ADR 0020 §3).
+        // Deletions and modifications that earlier calls made on this document within the window count too.
         WriteSafetyState? safety = Services.Safety;
         int recentModify = 0;
         int recentDelete = 0;
@@ -149,8 +119,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             approvalMode: approvalMode,
             approvedInRevit: approvedInRevit);
 
-        // Earlier deletions in the window count for the thresholds, not for this call: what this call does is reversible
-        // unless its own plan deletes.
+        // Earlier deletions in the window count for the thresholds, not for this call.
         decision = decision with { Reversible = plan.DeleteCount == 0 };
 
         if (decision.Action == PolicyAction.Refuse)
@@ -170,8 +139,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
                 thresholds.CumulativeWindowMinutes)
             : string.Empty;
 
-        // The plan the user is asked about is remembered, under the call (a confirmation replays the same call) and under the
-        // request (an AI that retries with confirm starts a new call): a confirmation never covers a larger plan (ADR 0020 §4).
+        // The plan the user is asked about is remembered, under the call.
         PlanFingerprint fingerprint = PlanFingerprint.From(planImpact);
         if (decision.Action == PolicyAction.Confirm)
         {
@@ -272,71 +240,42 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             ErrorDetails.Technical(detailPairs.ToArray()));
     }
 
-    /// <summary>
-    /// Transaction configuration hook (ADR 0020 §5): attaches the BIMproxy failures preprocessor.
-    /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="transaction">Started sub-transaction.</param>
+    /// <summary>Transaction configuration hook (ADR 0020 §5): attaches the BIMproxy failures preprocessor.</summary>
     protected virtual void ConfigureTransactionHook(WriteContext<TRequest> context, Transaction transaction)
     {
     }
 
-    /// <summary>
-    /// Returns the Revit <c>TransactionGroup</c> name used for this call (default <c>BIMproxy: &lt;tool&gt; #&lt;callId&gt;</c>).
-    /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>The group name.</returns>
+    /// <summary>Returns the Revit <c>TransactionGroup</c> name used for this call.</summary>
     protected virtual string GetTransactionGroupName(WriteContext<TRequest> context) =>
         "BIMproxy: " + Descriptor.Name + " #" + context.CallId;
 
     /// <summary>Called once after the transaction group was assimilated (never on dry runs, errors or rollbacks).</summary>
-    /// <param name="context">Write context.</param>
     protected virtual void OnCommitted(WriteContext<TRequest> context)
     {
     }
 
-    /// <summary>
-    /// Gets whether <see cref="Apply"/> runs inside the call's <c>TransactionGroup</c> (the default). A handler returns false
-    /// for an operation that Revit refuses while any transaction phase is open (reloading or unloading a Revit link, for
-    /// example): <see cref="Apply"/> then runs with no group and no transaction, nothing is rolled back (a dry run must not
-    /// change the model), and no undo record is saved. It never runs inside <c>execute_batch</c>.
-    /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>True to run in a transaction group.</returns>
+    /// <summary>Gets whether <see cref="Apply"/> runs inside the call's <c>TransactionGroup</c> (the default).</summary>
     protected virtual bool UsesTransactionGroup(WriteContext<TRequest> context) => true;
 
     /// <summary>
-    /// Gets whether a rollback of the call's group that does not end in <c>RolledBack</c> fails the call with <c>revit_failure</c> instead of being ignored
-    /// (a script in read mode: the guarantee that it changed nothing).
+    /// Gets whether a rollback of the call's group that does not end in <c>RolledBack</c> fails the call with
+    /// <c>revit_failure</c> instead of being ignored (a script in read mode: the guarantee that it changed nothing).
     /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>True to verify the rollback.</returns>
     protected virtual bool RequiresVerifiedRollback(WriteContext<TRequest> context) => false;
 
     /// <summary>
-    /// Gets whether a call that should be committed (a script in write mode) fails with <c>revit_failure</c> when its group is no longer open at
-    /// the end, instead of being returned as if all went well. A refused assimilation already fails every call.
+    /// Gets whether a call that should be committed (a script in write mode) fails with <c>revit_failure</c> when its group is
+    /// no longer open at the end, instead of being returned as if all went well.
     /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <returns>True to verify the commit.</returns>
     protected virtual bool RequiresVerifiedCommit(WriteContext<TRequest> context) => false;
 
     /// <summary>Gets a value indicating whether this handler persists an <see cref="UndoRecord"/> on real commits.</summary>
     protected virtual bool ShouldSaveUndoRecord => true;
 
-    /// <summary>Gets whether this call persists an <see cref="UndoRecord"/> on a real commit; override when the answer depends on state of the call, which then lives in <see cref="WriteContext{TRequest}.HandlerState"/> and never in a field of the singleton handler.</summary>
-    /// <param name="context">Write context of the call.</param>
-    /// <returns>True to save the undo record.</returns>
+    /// <summary>Gets whether this call persists an <see cref="UndoRecord"/> on a real commit.</summary>
     protected virtual bool ShouldSaveUndoRecordFor(WriteContext<TRequest> context) => ShouldSaveUndoRecord;
 
-    /// <summary>
-    /// Tells why this step, applied inside <c>execute_batch</c>, makes the whole batch impossible to undo automatically: the reason
-    /// of <see cref="BuildUndoHook"/> when it reports undo as unavailable for something other than "no change", or a generic reason
-    /// when the handler does not save an undo record.
-    /// </summary>
-    /// <param name="context">Step context.</param>
-    /// <param name="changes">Changes of the step.</param>
-    /// <returns>The blocking reason, or null when the step does not block undo.</returns>
+    /// <summary>Tells why this step, applied inside <c>execute_batch</c>.</summary>
     private string? DescribeUndoBlock(WriteContext<TRequest> context, WriteChangeSnapshot changes)
     {
         UndoAvailability availability = BuildUndoHook(context, changes);
@@ -349,12 +288,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         return ShouldSaveUndoRecord ? null : "not_undoable";
     }
 
-    /// <summary>
-    /// Undo availability hook (ADR 0020 §7).
-    /// </summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="changes">Committed (or dry-run) change snapshot.</param>
-    /// <returns>The undo availability reported in the response.</returns>
+    /// <summary>Undo availability hook (ADR 0020 §7).</summary>
     protected virtual UndoAvailability BuildUndoHook(WriteContext<TRequest> context, WriteChangeSnapshot changes)
     {
         if (context.IsDryRun)
@@ -363,8 +297,6 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         }
 
         // Tools that delete on purpose (delete_elements, delete_level, a batch with such a step) override this hook.
-        // Here deletions are Revit's own side effects (for example internal room boundary data dropped when a wall
-        // stops bounding rooms): restoring the values brings them back, so they do not block undo.
         if (Descriptor.Risk is RiskLevel.Destructive && changes.Deleted.Count > 0)
         {
             return UndoAvailability.Unavailable(UndoUnavailableReasons.ContainsDeletions);
@@ -393,7 +325,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         WriteContext<TRequest>? context = null;
         context = new WriteContext<TRequest>(toolCall, tx => ConfigureTransactionHook(context!, tx), dialogWatch);
 
-        // Everything after the context exists is reported to the last-write log (failures and warnings of the last write).
+        // Everything after the context exists is reported to the last-write log.
         try
         {
             WriteResult<TData> result = ExecuteInContext(toolCall, context, dialogWatch);
@@ -402,7 +334,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         }
         catch (Exception ex) when (RevitRefusal.Is(ex))
         {
-            // A Revit refusal nobody anticipated: actionable revit_failure for the AI, recorded as such in the last-write report.
+            // A Revit refusal nobody anticipated: actionable revit_failure for the AI.
             BimproxyException refusal = RevitRefusal.ToException(ex);
             TryRecordLastWrite(context, toolCall.CallId, refusal);
             throw refusal;
@@ -458,6 +390,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     {
         // Step 2: Rehydrate aliases.
         context.Request = RehydrateHook(context);
+        context.Request = PointReferenceResolver.Resolve(context.Request, RequestTypeInfo, context.Document.Document, context.Egress, context);
 
         // Step 3: Check modelVersion concurrency token.
         CheckModelVersion(context);
@@ -480,7 +413,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             context.CancellationToken.ThrowIfCancellationRequested();
         }
 
-        // Steps 6, 7, 8: Execute inside one TransactionGroup; assimilate on commit, roll back on dry run / error / cancel.
+        // Steps 6, 7, 8: Execute inside one TransactionGroup; assimilate on commit.
         string groupName = GetTransactionGroupName(context);
         if (!UsesTransactionGroup(context))
         {
@@ -489,6 +422,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
 
         TData data;
         WriteChangeSnapshot snapshot;
+        WriteCheck? check;
         bool committed = false;
 
         using (WriteTrackingScope tracking = Services.Versions.BeginWriteScope(context.Document.Id, context.ApplyDocumentChanges))
@@ -524,6 +458,9 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             }
 
             snapshot = context.ChangeLog.Snapshot();
+
+            // The check reads the state this call produces, before the group is rolled back (dry run) or kept.
+            check = ComputeCheck(context, snapshot);
 
             if (context.IsDryRun || context.CommittedTransactionCount == 0)
             {
@@ -561,8 +498,8 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             }
         }
 
-        // Step 9: Persist UndoRecord (when committed), record live-view highlight, and build WriteResult<TData>.
-        // The change is committed: nothing below may turn it into an error. A failure of a post-commit step is a warning.
+        // Step 9: Persist UndoRecord (when committed), record live-view highlight, and build WriteResult<TData>. The change is
+        // committed: nothing below may turn it into an error.
         UndoAvailability undo = BuildUndoSafely(context, snapshot);
         if (committed)
         {
@@ -577,6 +514,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
                 }
             }
 
+            Services.Pending?.OnWriteCommitted(context.Document, context.CallId, Descriptor.Name, snapshot);
             RecordCumulative(context, plan, snapshot);
             IReadOnlyList<ElementRef> highlighted = LiveViewSelector.SelectForWrite(
                 snapshot.Created,
@@ -585,17 +523,24 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             toolCall.RecordLiveViewHighlight(highlighted);
         }
 
+        // Only the response is cut (ADR 0031 section 7): undo, live view.
+        CutLists cut = WriteResultLimits.Cut(snapshot.Created, snapshot.Modified, snapshot.Deleted);
         return new WriteResult<TData>(
             data,
             context.IsDryRun,
             plan.Summary,
-            snapshot.Created,
-            snapshot.Modified,
-            snapshot.Deleted,
+            cut.Created,
+            cut.Modified,
+            cut.Deleted,
             snapshot.Changes,
             snapshot.TotalChanges,
             undo,
-            EffectiveRisk: effectiveRisk);
+            EffectiveRisk: effectiveRisk,
+            Check: check,
+            CreatedTotal: cut.CreatedTotal,
+            ModifiedTotal: cut.ModifiedTotal,
+            DeletedTotal: cut.DeletedTotal,
+            Resolved: PointReferenceResolver.ResolvedOf(context));
     }
 
     private WriteResult<TData> ExecuteWithoutGroup(
@@ -607,6 +552,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     {
         TData data;
         WriteChangeSnapshot snapshot;
+        WriteCheck? check;
         using (WriteTrackingScope tracking = Services.Versions.BeginWriteScope(context.Document.Id, context.ApplyDocumentChanges))
         {
             context.BeginApply();
@@ -641,6 +587,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             }
 
             snapshot = context.ChangeLog.Snapshot();
+            check = ComputeCheck(context, snapshot);
             if (!context.IsDryRun)
             {
                 tracking.Commit(groupName);
@@ -654,17 +601,36 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             RecordCumulative(context, plan, snapshot);
         }
 
+        // Only the response is cut (ADR 0031 section 7): undo, live view.
+        CutLists cut = WriteResultLimits.Cut(snapshot.Created, snapshot.Modified, snapshot.Deleted);
         return new WriteResult<TData>(
             data,
             context.IsDryRun,
             plan.Summary,
-            snapshot.Created,
-            snapshot.Modified,
-            snapshot.Deleted,
+            cut.Created,
+            cut.Modified,
+            cut.Deleted,
             snapshot.Changes,
             snapshot.TotalChanges,
             undo,
-            EffectiveRisk: effectiveRisk);
+            EffectiveRisk: effectiveRisk,
+            Check: check,
+            CreatedTotal: cut.CreatedTotal,
+            ModifiedTotal: cut.ModifiedTotal,
+            DeletedTotal: cut.DeletedTotal,
+            Resolved: PointReferenceResolver.ResolvedOf(context));
+    }
+
+    /// <summary>Computes the check of this call (ADR 0031), the one place where it is done.</summary>
+    private WriteCheck? ComputeCheck(WriteContext<TRequest> context, WriteChangeSnapshot snapshot)
+    {
+        WriteCheckService? checks = Services.Checks;
+        if (checks is null || !WriteCheckGuard.Applies(context.IsInBatch, context.CommittedTransactionCount, context.RaisedFailures.Count))
+        {
+            return null;
+        }
+
+        return WriteCheckGuard.Run(() => checks.Compute(context.Document.Document, snapshot, context.RaisedFailures));
     }
 
     /// <summary>Reason reported when the undo record of a committed call could not be stored.</summary>
@@ -726,7 +692,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
 
     private void RecordCumulative(WriteContext<TRequest> context, WritePlan plan, WriteChangeSnapshot snapshot)
     {
-        // What the user was asked about and confirmed is not counted again: the window is for changes nobody was asked about.
+        // What the user was asked about and confirmed is not counted again.
         if (Services.Safety is null || !UsesCumulativeThresholds || context.UserConfirmed)
         {
             return;
@@ -740,15 +706,22 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
 
     private void SaveUndoRecord(WriteContext<TRequest> context, WriteChangeSnapshot snapshot, bool keepDeletions)
     {
-        if (snapshot.Created.Count == 0 && context.UndoOperations.Count == 0 && (!keepDeletions || snapshot.Deleted.Count == 0))
+        if (snapshot.Created.Count == 0 && (snapshot.InternalCreated?.Count ?? 0) == 0 && context.UndoOperations.Count == 0 && (!keepDeletions || snapshot.Deleted.Count == 0))
         {
             return;
         }
 
-        var created = new UndoCreatedElement[snapshot.Created.Count];
+        // The internal elements Revit created stay in the record (the filter only hides what is shown and counted).
+        IReadOnlyList<ElementRef> internalCreated = snapshot.InternalCreated ?? [];
+        var created = new UndoCreatedElement[snapshot.Created.Count + internalCreated.Count];
         for (int i = 0; i < snapshot.Created.Count; i++)
         {
             created[i] = new UndoCreatedElement(snapshot.Created[i].Id, snapshot.Created[i].UniqueId);
+        }
+
+        for (int i = 0; i < internalCreated.Count; i++)
+        {
+            created[snapshot.Created.Count + i] = new UndoCreatedElement(internalCreated[i].Id, internalCreated[i].UniqueId);
         }
 
         var deleted = new long[keepDeletions ? snapshot.Deleted.Count : 0];
@@ -865,6 +838,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             hostContext.DialogWatch);
 
         stepContext.Request = RehydrateHook(stepContext);
+        stepContext.Request = PointReferenceResolver.Resolve(stepContext.Request, RequestTypeInfo, stepContext.Document.Document, stepContext.Egress, stepContext);
         return new PreparedBatchStep(this, stepContext, hostContext);
     }
 
@@ -926,8 +900,8 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
                 snapshot.TotalChanges,
                 UndoAvailability.Unavailable("managed_by_batch"));
 
-            // Filter the step's WriteResult through EgressFilter so later $<step>.<path> references
-            // only ever see anonymized model text (never bypassing ADR 0016).
+            // Filter the step's WriteResult through EgressFilter so later $<step>.<path> references only ever see anonymized
+            // model text (never bypassing ADR 0016).
             var stepEnvelope = new ToolResponse<WriteResult<TData>>(
                 stepWriteResult,
                 _context.Document.Reference,

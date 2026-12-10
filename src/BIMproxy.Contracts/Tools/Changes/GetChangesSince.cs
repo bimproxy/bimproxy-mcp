@@ -18,14 +18,14 @@ public sealed record GetChangesSinceRequest : PagedDocumentRequest
 }
 
 /// <summary>Merged changes in a document since a previous model version token.</summary>
-/// <param name="Added">Elements added since <paramref name="FromVersion"/> in this page, ordered by id.</param>
-/// <param name="Modified">Elements modified since <paramref name="FromVersion"/> in this page, ordered by id.</param>
-/// <param name="Deleted">Elements deleted since <paramref name="FromVersion"/> in this page, ordered by id.</param>
-/// <param name="TransactionNames">Names of the Revit transactions applied since <paramref name="FromVersion"/>, read from the file (untrusted).</param>
-/// <param name="FromVersion">The starting model version token supplied in the request.</param>
-/// <param name="ToVersion">The current model version token covered by this result.</param>
-/// <param name="TotalCount">Total number of changed elements (added + modified + deleted) across all pages.</param>
-/// <param name="NextCursor">Cursor to pass as <c>cursor</c> to get the next page; null on the last page.</param>
+/// <param name="NextCursor">Cursor to pass as <c>cursor</c> to get the next page; null on the last page</param>
+/// <param name="Added">Elements added since <paramref name="FromVersion"/> in this page</param>
+/// <param name="Modified">Elements modified since <paramref name="FromVersion"/> in this page</param>
+/// <param name="Deleted">Elements deleted since <paramref name="FromVersion"/> in this page</param>
+/// <param name="TransactionNames">Names of the Revit transactions applied since <paramref name="FromVersion"/></param>
+/// <param name="FromVersion">The starting model version token supplied in the request</param>
+/// <param name="ToVersion">The current model version token covered by this result</param>
+/// <param name="TotalCount">Total number of changed elements</param>
 [Description("Merged element changes in the Revit document since a previous model version token.")]
 public sealed record ChangesSinceResult(
     IReadOnlyList<ElementRef> Added,

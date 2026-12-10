@@ -57,3 +57,13 @@ every Revit API member against the 2027 reference and down to Revit 2024.
 ## Rejected options
 - Accepting both forms in the schema (`oneOf`): longer schemas for every point, and the AI still has to choose.
 - Objects `{x, y}` everywhere: more tokens in every call and every response, for no gain in clarity.
+
+## Amendment: listed and full input schemas (2026-12-07)
+- The conventions of this ADR (points as `[x, y]`, typed arguments, bounds as schema keywords) apply to the **full** schema
+  returned by `describe_tool` and to the **listed** schema of `tools/list` alike; the tests run on both.
+- An optional argument is documented as `"type": "string"` and not `["string", "null"]`: leave it out instead of sending null
+  (the server still accepts null). A required argument keeps its union where null has a meaning (`set_parameters` value).
+- An argument text does not repeat what the schema says: no `Required.`, no range already present as `minimum`/`maximum` or
+  `minItems`/`maxItems`.
+- Arguments of a core tool that only fine-tune the common use (offsets, flips, curtain-wall grids, rarely used output
+  options) carry `[DescribeOnly]`; see the amendment of ADR 0022.

@@ -9,7 +9,10 @@ using BIMproxy.Core.Presentation;
 
 namespace BIMproxy.Revit.UI.Controls;
 
-/// <summary>Top card of the compact panel showing connection summary and the one-click AI access switch (docs/ui-design.md §3, §8).</summary>
+/// <summary>
+/// Top card of the compact panel showing connection summary and the one-click AI access switch
+/// (docs/ui-design.md §3, §8).
+/// </summary>
 public partial class AccessSwitch : UserControl
 {
     /// <summary>Identifies the <see cref="Title"/> dependency property.</summary>

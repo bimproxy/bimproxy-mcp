@@ -35,16 +35,16 @@ public sealed record CreateStairsRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_stairs</c>.</summary>
-/// <param name="Stairs">The stairs.</param>
-/// <param name="Type">Stairs type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Risers">Number of risers.</param>
-/// <param name="RiserHeight">Riser height in metres.</param>
-/// <param name="TreadDepth">Tread depth in metres.</param>
-/// <param name="Width">Run width in metres.</param>
-/// <param name="Runs">Runs, in walking order.</param>
-/// <param name="Landings">Landings (one for an L-shaped stairs).</param>
-/// <param name="Railings">Railings Revit added automatically.</param>
+/// <param name="RiserHeight">Riser height in metres</param>
+/// <param name="TreadDepth">Tread depth in metres</param>
+/// <param name="Width">Run width in metres</param>
+/// <param name="Stairs">The stairs</param>
+/// <param name="Type">Stairs type</param>
+/// <param name="TypeName">Type name (untrusted)</param>
+/// <param name="Risers">Number of risers</param>
+/// <param name="Runs">Runs, in walking order</param>
+/// <param name="Landings">Landings (one for an L-shaped stairs)</param>
+/// <param name="Railings">Railings Revit added automatically</param>
 [Description("Stairs created by create_stairs.")]
 public sealed record CreateStairsResult(
     ElementRef Stairs,

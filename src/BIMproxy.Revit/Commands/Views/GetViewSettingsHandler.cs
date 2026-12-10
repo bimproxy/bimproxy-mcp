@@ -24,19 +24,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// Handler for <c>get_view_settings</c> (views, Read): the settings of a view, the visibility and overrides of its categories
-/// and the current print setup. Never changes the model.
-/// </summary>
+/// <summary>Handler for <c>get_view_settings</c> (views, Read): the settings of a view.</summary>
 public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsRequest, GetViewSettingsResult>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public GetViewSettingsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -104,7 +98,6 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
             return ViewWriteHelpers.ResolveView(document, id, allowTemplates: true);
         }
 
-        // Document.ActiveView: old API, null when the document has no window.
         View? active = document.ActiveView;
         if (active is null || active is ViewSheet || ViewWriteHelpers.IsExcludedViewType(active.ViewType))
         {
@@ -121,7 +114,6 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
 
     private static List<Category> ListCategories(Document document, View view)
     {
-        // View.AreGraphicsOverridesAllowed: since Revit 2013; false for schedules, legends and the like.
         if (!view.AreGraphicsOverridesAllowed())
         {
             return [];
@@ -148,7 +140,6 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
         var filters = new List<AppliedViewFilter>();
         if (withFilters && overrides)
         {
-            // View.GetOrderedFilters: since Revit 2021.
             foreach (ElementId id in view.GetOrderedFilters())
             {
                 if (document.GetElement(id) is FilterElement filter)
@@ -235,7 +226,7 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
 
     private static GraphicOverrides? ToOverrides(OverrideGraphicSettings settings)
     {
-        // OverrideGraphicSettings getters: since Revit 2014 (pattern colours 2019). Unset colours are invalid, unset weights are -1.
+        // Unset colours are invalid, unset weights are -1.
         var overrides = new GraphicOverrides
         {
             LineColor = Hex(settings.ProjectionLineColor),
@@ -259,7 +250,6 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
     {
         try
         {
-            // Document.PrintManager, PrintManager.PrintSetup, PrintSetup.CurrentPrintSetting, IPrintSetting.PrintParameters: since Revit 2011.
             PrintManager manager = document.PrintManager;
             IPrintSetting setting = manager.PrintSetup.CurrentPrintSetting;
             PrintParameters p = setting.PrintParameters;

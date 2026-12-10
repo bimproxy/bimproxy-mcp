@@ -63,6 +63,7 @@ public sealed partial class PanelViewModel
             {
                 _approvalModeEnabled = value;
                 OnPropertyChanged();
+                NotifyProtection();
                 PersistApprovalMode();
             }
         }
@@ -286,8 +287,9 @@ public sealed partial class PanelViewModel
     /// <summary>Gets a value indicating whether a circuit breaker validation error is currently displayed.</summary>
     public bool HasCircuitBreakerValidationError => !string.IsNullOrEmpty(_circuitBreakerValidationError);
 
-    /// <summary>Attaches the live <see cref="BimproxySettingsStore"/> so Settings edits persist and take effect immediately.</summary>
-    /// <param name="store">Settings store.</param>
+    /// <summary>
+    /// Attaches the live <see cref="BimproxySettingsStore"/> so Settings edits persist and take effect immediately.
+    /// </summary>
     public void AttachSettings(BimproxySettingsStore store)
     {
         if (_settingsStore is not null)
@@ -297,6 +299,7 @@ public sealed partial class PanelViewModel
         }
 
         _settingsStore = store ?? throw new ArgumentNullException(nameof(store));
+        _privacyChoice = null;
         _settingsStore.Changed += OnSettingsStoreChanged;
         _settingsStore.ExpertSigningFailed += OnExpertSigningFailed;
         _ = _settingsStore.EnsureDefaultFolder();
@@ -319,6 +322,8 @@ public sealed partial class PanelViewModel
             {
                 return;
             }
+
+            NotifyPrivacy();
 
             if (_liveViewEnabled != updated.LiveViewEnabled)
             {
@@ -351,6 +356,7 @@ public sealed partial class PanelViewModel
                 OnPropertyChanged(nameof(ApprovalModeScript));
             }
 
+            OnPropertyChanged(nameof(SettingsSafetyLimitsSummary));
             RefreshExpertFromSettings();
         });
 

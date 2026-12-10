@@ -24,7 +24,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class AnonymizationInRevitTests
 {
-    private const string SetProjectInfoMethod = IpcProtocol.DevMethodPrefix + "setProjectInfo";
     private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const int MaxMessageBytes = 16 * 1024 * 1024;
 
@@ -36,10 +35,9 @@ public sealed class AnonymizationInRevitTests
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
 
-        await dev.Connection.SendRequestAsync(
-            SetProjectInfoMethod,
-            Json("{\"clientName\":\"Canary Client SA\",\"projectName\":\"Canary Tower\",\"address\":\"1 rue du Canari 75001 Paris\",\"author\":\"Jean Canari\"}"),
-            TestContext.Current.CancellationToken);
+        await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(
+            dev,
+            "{\"clientName\":\"Canary Client SA\",\"projectName\":\"Canary Tower\",\"address\":\"1 rue du Canari 75001 Paris\",\"author\":\"Jean Canari\"}");
         JsonElement created = await dev.Connection.SendRequestAsync(
             MutateLevelMethod,
             Json("{\"action\":\"create\",\"name\":\"L01 Canary Tower\",\"elevationMetres\":31.5}"),
@@ -124,6 +122,63 @@ public sealed class AnonymizationInRevitTests
                 Json("{\"action\":\"delete\",\"id\":" + levelId.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}"),
                 TestContext.Current.CancellationToken);
             await dev.Connection.SendRequestAsync(MutateLevelMethod, Json("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task A_folder_alias_that_contains_a_project_value_is_sent_replaced_and_accepted_back_in_that_form()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+
+        // A single-token project name, so that it can sit inside an alias (an alias has no spaces).
+        await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(
+            dev,
+            "{\"clientName\":\"Canary Client SA\",\"projectName\":\"CanaryTower\",\"address\":\"1 rue du Canari 75001 Paris\",\"author\":\"Jean Canari\"}");
+        string folder = Path.Combine(Path.GetTempPath(), "bimproxy-p08-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(folder);
+        string previous = await AcceptanceSupport.SetFoldersAsync(
+            dev,
+            "[{\"alias\":\"CanaryTower-docs\",\"path\":" + JsonSerializer.Serialize(folder) + ",\"write\":true}]");
+
+        try
+        {
+            // 1. The alias as the AI receives it: the project value is replaced, and no canary is anywhere.
+            string settings = await CallRawAsync(client, "list_export_settings", new Dictionary<string, object?>());
+            settings.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
+            using JsonDocument settingsJson = JsonDocument.Parse(settings);
+            string received = settingsJson.RootElement.GetProperty("data").GetProperty("folders").EnumerateArray()
+                .Select(f => f.GetProperty("alias").GetString()!)
+                .Single(a => a.EndsWith("-docs", StringComparison.Ordinal));
+            received.Should().MatchRegex("^PROJECT_[0-9]+-docs$");
+
+            // 2. The AI sends that form back: every tool that takes a folder alias finds the folder, and echoes it the same way.
+            string checkpoints = await CallRawAsync(client, "checkpoint", new Dictionary<string, object?> { ["operation"] = "list", ["folder"] = received });
+            checkpoints.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
+            using (JsonDocument checkpointsJson = JsonDocument.Parse(checkpoints))
+            {
+                checkpointsJson.RootElement.GetProperty("data").GetProperty("data").GetProperty("folder").GetString().Should().Be(received);
+            }
+
+            string families = await CallRawAsync(client, "list_family_files", new Dictionary<string, object?> { ["folder"] = received });
+            families.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
+
+            // 3. The alias as typed by the user also still works.
+            _ = await CallRawAsync(client, "list_family_files", new Dictionary<string, object?> { ["folder"] = "CanaryTower-docs" });
+
+            // 4. An alias nobody issued is refused with the existing error, without a canary.
+            CallToolResult refused = await client.CallToolRoutedAsync(
+                "list_family_files",
+                new Dictionary<string, object?> { ["folder"] = "PROJECT_9999-docs" },
+                cancellationToken: TestContext.Current.CancellationToken);
+            refused.IsError.Should().BeTrue();
+            string refusedText = refused.Content.OfType<TextContentBlock>().Single().Text;
+            refusedText.Should().Contain("folder_not_allowed").And.NotContainEquivalentOf("Canary");
+        }
+        finally
+        {
+            _ = await dev.Connection.SendRequestAsync(IpcProtocol.DevMethodPrefix + "files", Json("{\"folders\":" + previous + "}"), TestContext.Current.CancellationToken);
+            Directory.Delete(folder, recursive: true);
         }
     }
 

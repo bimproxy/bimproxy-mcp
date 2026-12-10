@@ -12,21 +12,14 @@ using BIMproxy.Core.Units;
 namespace BIMproxy.Revit.Geometry;
 
 /// <summary>
-/// Extracts compact geometry summaries (bounding box, location, simplified coarse curves) for a Revit element
-/// in a resolved coordinate frame, never emitting raw meshes or faces.
+/// Extracts compact geometry summaries (bounding box, location, simplified coarse curves) for a Revit element in a resolved
+/// coordinate frame, never emitting raw meshes or faces.
 /// </summary>
 internal static class ElementGeometryExtractor
 {
     private const int MaxInstanceDepth = 16;
 
     /// <summary>Extracts the requested geometric detail for <paramref name="element"/>.</summary>
-    /// <param name="element">Revit element.</param>
-    /// <param name="frame">Resolved coordinate frame.</param>
-    /// <param name="detail">Canonical detail level (<c>box</c>, <c>location</c>, or <c>curves</c>).</param>
-    /// <param name="maxCurvesPerElement">Maximum simplified curves to emit when <paramref name="detail"/> is <c>curves</c>.</param>
-    /// <param name="truncated">Set to true when this element's curves exceeded <paramref name="maxCurvesPerElement"/>.</param>
-    /// <param name="reason">Populated when the returned summary is null.</param>
-    /// <returns>The geometry summary, or null when the element has no geometry.</returns>
     public static ElementGeometrySummary? Extract(
         Element element,
         ResolvedCoordinateFrame frame,
@@ -196,8 +189,8 @@ internal static class ElementGeometryExtractor
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException)
         {
-            // Revit throws InvalidOperationException on LocationPoint.Rotation for element types that
-            // do not support rotation (e.g. Room, Group, AssemblyInstance, SpotDimension).
+            // Revit throws InvalidOperationException on LocationPoint.Rotation for element types that do not support rotation
+            // (e.g. Room, Group, AssemblyInstance, SpotDimension).
             return null;
         }
     }

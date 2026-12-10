@@ -16,17 +16,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// Handler for <c>rename_view</c> (core, Write): renames an existing view, refusing duplicate names within
-/// the same view type and recording an inverse undo operation.
-/// </summary>
+/// <summary>Handler for <c>rename_view</c> (core, Write): renames an existing view.</summary>
 public sealed class RenameViewHandler : RevitWriteHandler<RenameViewRequest, RenameViewResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public RenameViewHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {

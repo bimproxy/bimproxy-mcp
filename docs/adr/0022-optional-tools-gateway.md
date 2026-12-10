@@ -79,3 +79,23 @@ Rules:
   `idempotencyKey`, `confirm`) are one short sentence defined once in `RequestBases.cs`.
 - `execute_batch` accepts any tool of any toolset, optional write tools included (unit-tested).
 - **Fewer calls**: `describe_tool` also takes `tools` (1 to 10 names, one call, `data` is an array; one unknown name fails the call with `tool_not_found`), and `describe_capabilities` with a `toolset` adds a one-sentence `summary` per tool (the full list stays without). An error raised before the document is resolved still masks every detail, except a technical JSON path of the request (`$.modelVersion`).
+
+## Amendment: short schemas in `tools/list`, full schemas in `describe_tool` (2026-12-07, decision D-6)
+- The input schemas were about 24 000 of the 40 000 characters of `tools/list`. A new contract attribute,
+  `DescribeOnly`, marks an optional argument of a core tool as accepted and documented but not listed. `tools/list`
+  shows the **listed** schema (those arguments left out); `describe_tool` returns the **full** schema, for core and
+  optional tools alike. The server accepts every argument exactly as before and still refuses an unknown one.
+- The root of a listed schema has no `additionalProperties: false` when at least one argument is left out, so a client
+  that validates against it can still send that argument. Nested objects stay closed. A core tool with no omitted
+  argument keeps a closed root. The description of a tool with omitted arguments ends with `More arguments: describe_tool.`,
+  and the server instructions gain one sentence saying that core tools list their common arguments.
+- Never omitted: a required argument, `confirm`, `dryRun`, `modelVersion`, `limit`, `cursor`, and any argument named in the
+  server instructions, a prompt or resource text, another core tool description, or the checks of `evals/tasks`
+  (a test fails if the attribute is put on a required argument).
+- Lossless savings: `["x", "null"]` is no longer written on optional arguments (the argument is simply left out; the server
+  still accepts an explicit null), and argument texts no longer repeat `Required.` or the bounds the schema already carries.
+- Measured size of `tools/list` (budget-test measure): 39 989 characters before, 35 743 after (-10.6 %). The budget test is
+  lowered to 36 000 for the list, 2 900 per tool and 1 900 for `query_elements`.
+- Gate (decision D-6), reduced to save quota: smoke level, eager tool loading, 1 pass, before and after the lot. Success 4/5 before, 5/5 after;
+  first-turn input tokens 21 862-21 942 before, 20 049-20 134 after, lower on every task (about -8 %). Verdict: kept. A full 49-task run was not made,
+  and with one pass per side the total input tokens per task (higher after on two tasks) are run variance that this sample cannot separate from an effect.

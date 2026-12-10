@@ -27,16 +27,14 @@ using ContractParameterValue = BIMproxy.Contracts.Model.ParameterValue;
 namespace BIMproxy.Revit.Query;
 
 /// <summary>Outcome of executing a validated element query in Revit.</summary>
-/// <param name="Result">Contract result page.</param>
-/// <param name="PartialScan">True when the main-thread scan budget was reached before finishing.</param>
 public sealed record ElementQueryExecutionResult(
     QueryElementsResult Result,
     bool PartialScan);
 
 /// <summary>
-/// Translates a pure <see cref="ValidatedElementQuery"/> into a Revit <see cref="FilteredElementCollector"/> pipeline:
-/// quick filters first, then <see cref="ParameterFilterRuleFactory"/> rules where possible, then in-memory filters on
-/// the reduced candidate set, ordered by ascending 64-bit ElementId under a 2-second main-thread time budget.
+/// Translates a pure <see cref="ValidatedElementQuery"/> into a Revit <see cref="FilteredElementCollector"/> pipeline: quick
+/// filters first, then <see cref="ParameterFilterRuleFactory"/> rules where possible, then in-memory filters on the reduced
+/// candidate set, ordered by ascending 64-bit ElementId under a 2-second main-thread time budget.
 /// </summary>
 public sealed class ElementQueryExecutor
 {
@@ -48,10 +46,6 @@ public sealed class ElementQueryExecutor
     private readonly SortedIdCache _sortedIds = new();
 
     /// <summary>Initializes a new instance with the default 2-second scan budget.</summary>
-    /// <param name="categories">Language-independent category catalog.</param>
-    /// <param name="parameters">Language-independent built-in parameter catalog.</param>
-    /// <param name="parameterReader">Typed parameter value reader.</param>
-    /// <param name="text">Model text factory.</param>
     public ElementQueryExecutor(
         CategoryCatalog categories,
         ParameterCatalog parameters,
@@ -76,11 +70,6 @@ public sealed class ElementQueryExecutor
     }
 
     /// <summary>Executes <paramref name="query"/> against <paramref name="doc"/> on Revit's main thread.</summary>
-    /// <param name="doc">Target Revit document.</param>
-    /// <param name="query">Validated pure query specification.</param>
-    /// <param name="cancellationToken">Cancellation token observed between candidates.</param>
-    /// <param name="modelVersion">Current model version token of the document; when given, the sorted candidate ids of a query are reused by the next pages while the model does not change.</param>
-    /// <returns>The execution result page and partial-scan flag.</returns>
     public ElementQueryExecutionResult Execute(
         Document doc,
         ValidatedElementQuery query,
@@ -99,7 +88,7 @@ public sealed class ElementQueryExecutor
 
         var stopwatch = Stopwatch.StartNew();
 
-        // 1. Resolve all document-level references and fail fast on invalid/ambiguous names.
+        // Resolve all document-level references and fail fast on invalid/ambiguous names.
         List<BuiltInCategory> resolvedCategories = ResolveCategories(query.Categories);
         List<RevitElementClassMapping> classMappings = query.Classes.Select(c => ElementClassRegistry.Get(c.Name)).ToList();
         Level? level = ResolveLevel(doc, query.LevelId);
@@ -136,7 +125,7 @@ public sealed class ElementQueryExecutor
             }
         }
 
-        // 2. Pre-resolve familyName / typeName via one quick ElementType pass (avoids N+1 GetElement(typeId) calls).
+        // Pre-resolve familyName / typeName via one quick ElementType pass (avoids N+1 GetElement(typeId) calls).
         HashSet<long>? matchingTypeIds = null;
         if (query.FamilyName is not null || query.TypeName is not null)
         {
@@ -149,7 +138,7 @@ public sealed class ElementQueryExecutor
             }
         }
 
-        // The sorted ids of a page-after-page walk are computed once: same query and same model version give the same ids.
+        // The sorted ids of a page-after-page walk are computed once.
         string? cacheKey = modelVersion is null ? null : SortedIdCache.KeyOf(modelVersion, query);
         var inMemoryParamFilters = new List<ResolvedParameterFilter>();
         List<long>? sortedIds = null;
@@ -175,7 +164,7 @@ public sealed class ElementQueryExecutor
             }
         }
 
-        // 6. Time-sliced keyset scan with lazy field projection.
+        // Time-sliced keyset scan with lazy field projection.
         bool requiresClassSubtypeCheck = classMappings.Any(m => m.RequiresRuntimeSubtypeCheck);
         bool hasInMemoryFilter = requiresClassSubtypeCheck || matchingTypeIds is not null || inMemoryParamFilters.Count > 0;
         bool needsProjectBase = query.Fields.IncludeBoundingBox || query.Fields.IncludeLocation;
@@ -250,7 +239,6 @@ public sealed class ElementQueryExecutor
         List<ResolvedParameterFilter> inMemoryParamFilters,
         CancellationToken cancellationToken)
     {
-        // 3. Build FilteredElementCollector with QUICK filters first, then directly pushable ParameterFilterRuleFactory rules.
         var deferredFilters = new List<ResolvedParameterFilter>();
         ICollection<ElementId> candidateIds;
         using (FilteredElementCollector collector = CreateBaseCollector(doc, view))
@@ -272,7 +260,7 @@ public sealed class ElementQueryExecutor
 
             if (!hasFilter)
             {
-                // Revit throws if ToElementIds() is called on a collector with no filter (e.g. includeTypes: true with no other filters).
+                // Revit throws if ToElementIds() is called on a collector with no filter.
                 collector.WherePasses(new LogicalOrFilter(
                     new ElementIsElementTypeFilter(inverted: false),
                     new ElementIsElementTypeFilter(inverted: true)));
@@ -286,8 +274,7 @@ public sealed class ElementQueryExecutor
             return [];
         }
 
-        // 4. For deferred parameter filters (typically BuiltInParameter doubles needing SpecTypeId probe),
-        //    probe one element to discover storage type & SI unit, then push down via ParameterFilterRuleFactory where possible.
+        // For deferred parameter filters (typically BuiltInParameter doubles needing SpecTypeId probe)
         foreach (ResolvedParameterFilter deferred in deferredFilters)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -304,7 +291,7 @@ public sealed class ElementQueryExecutor
             }
         }
 
-        // 5. Sort candidate 64-bit ids ascending for deterministic keyset pagination.
+        // Sort candidate 64-bit ids ascending for deterministic keyset pagination.
         var sortedIds = new List<long>(candidateIds.Count);
         foreach (ElementId id in candidateIds)
         {
@@ -590,7 +577,7 @@ public sealed class ElementQueryExecutor
         Parameter? sample = ProbeSampleParameter(doc, candidateIds, rf.Parameter);
         if (sample is null)
         {
-            // No candidate has this parameter: validate if storage kind was unknown, and leave for in-memory evaluation (which yields 0 matches).
+            // No candidate has this parameter: validate if storage kind was unknown, and leave for in-memory evaluation.
             return false;
         }
 
@@ -643,7 +630,7 @@ public sealed class ElementQueryExecutor
             }
         }
 
-        // Fallback: inspect up to 16 candidates directly (covers parameters whose value is currently unset on every element).
+        // Fallback: inspect up to 16 candidates directly.
         int inspected = 0;
         foreach (ElementId id in candidateIds)
         {
@@ -1187,16 +1174,10 @@ public sealed class ElementQueryExecutor
         Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(internalPoint.Z - projectBasePosition.Z, UnitTypeId.Meters)),
     ];
 
-    /// <summary>Sorted candidate ids of one query at one model version, and the parameter filters left to evaluate in memory.</summary>
-    /// <param name="Version">Model version the ids were collected at.</param>
-    /// <param name="Ids">Candidate ids, ascending.</param>
-    /// <param name="InMemoryFilters">Filters that could not be pushed down to Revit.</param>
+    /// <summary>Sorted candidate ids of one query at one model version.</summary>
     private sealed record SortedIdEntry(string Version, List<long> Ids, List<ResolvedParameterFilter> InMemoryFilters);
 
-    /// <summary>
-    /// Small bounded cache of sorted candidate ids, keyed by the query (without paging and field selection) and the model
-    /// version: the next pages of a query reuse the ids while the model does not change. Oldest entries leave first.
-    /// </summary>
+    /// <summary>Small bounded cache of sorted candidate ids.</summary>
     private sealed class SortedIdCache
     {
         private const int MaxEntries = 4;
@@ -1206,9 +1187,6 @@ public sealed class ElementQueryExecutor
         private readonly List<(string Key, SortedIdEntry Entry)> _entries = [];
 
         /// <summary>Builds the cache key of a query at a model version; paging and projected fields are not part of it.</summary>
-        /// <param name="modelVersion">Model version token.</param>
-        /// <param name="query">Validated query.</param>
-        /// <returns>The key.</returns>
         public static string KeyOf(string modelVersion, ValidatedElementQuery query)
         {
             var key = new StringBuilder(modelVersion);
@@ -1252,9 +1230,6 @@ public sealed class ElementQueryExecutor
         }
 
         /// <summary>Looks an entry up.</summary>
-        /// <param name="key">Cache key.</param>
-        /// <param name="entry">The entry when found.</param>
-        /// <returns>True when found.</returns>
         public bool TryGet(string key, out SortedIdEntry entry)
         {
             lock (_gate)
@@ -1274,8 +1249,6 @@ public sealed class ElementQueryExecutor
         }
 
         /// <summary>Adds an entry, dropping the oldest ones; lists that are too large are not kept.</summary>
-        /// <param name="key">Cache key.</param>
-        /// <param name="entry">The entry.</param>
         public void Add(string key, SortedIdEntry entry)
         {
             if (entry.Ids.Count > MaxIdsPerEntry)

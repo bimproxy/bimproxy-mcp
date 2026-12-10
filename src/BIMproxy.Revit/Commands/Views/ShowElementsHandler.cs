@@ -21,16 +21,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// <c>show_elements</c> (views, View risk): brings elements into frame in the Revit window and selects them, optionally
-/// opening a view first (or only opening a view when no element is given). Never modifies the model, never opens a transaction or a dialog.
-/// </summary>
+/// <summary><c>show_elements</c> (views, View risk)</summary>
 public sealed class ShowElementsHandler : RevitToolHandler<ShowElementsRequest, ShowElementsResult>
 {
     private const int MaxElements = 1000;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public ShowElementsHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -108,7 +104,6 @@ public sealed class ShowElementsHandler : RevitToolHandler<ShowElementsRequest, 
                 ErrorDetails.Technical(("invalidIds", Join(unknown))));
         }
 
-        // ElementIdSetFilter: since Revit 2021.
         using var collector = new FilteredElementCollector(document, view.Id);
         var visible = new HashSet<long>(collector.WherePasses(new ElementIdSetFilter(ids)).ToElementIds().Select(RevitElements.ToInt64));
         List<long> hidden = ids.Select(RevitElements.ToInt64).Where(id => !visible.Contains(id)).ToList();
@@ -127,7 +122,6 @@ public sealed class ShowElementsHandler : RevitToolHandler<ShowElementsRequest, 
         {
             if (uiDocument.ActiveView.Id != view.Id)
             {
-                // UIDocument.ActiveView setter: since Revit 2012; needs no open transaction.
                 uiDocument.ActiveView = view;
             }
 
@@ -167,7 +161,6 @@ public sealed class ShowElementsHandler : RevitToolHandler<ShowElementsRequest, 
         {
             if (uiDocument.ActiveView.Id != view.Id)
             {
-                // UIDocument.ActiveView setter: since Revit 2012; needs no open transaction.
                 uiDocument.ActiveView = view;
             }
         }

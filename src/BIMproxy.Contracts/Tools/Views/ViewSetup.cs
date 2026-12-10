@@ -197,12 +197,12 @@ public sealed record SetViewPropertiesRequest : WriteRequest
 }
 
 /// <summary>State of one view after <c>set_view_properties</c>.</summary>
-/// <param name="View">The view.</param>
-/// <param name="Scale">Scale denominator, or null when the view has no scale.</param>
-/// <param name="DetailLevel">Detail level (coarse, medium or fine), or null when not applicable.</param>
-/// <param name="VisualStyle">Visual style, or null when not applicable.</param>
-/// <param name="SectionBox">Whether the section box is active (3D views), or null.</param>
-/// <param name="Changed">Properties that changed (empty when the view already had the requested values).</param>
+/// <param name="Scale">Scale denominator, or null when the view has no scale</param>
+/// <param name="DetailLevel">Detail level (coarse, medium or fine), or null when not applicable</param>
+/// <param name="VisualStyle">Visual style, or null when not applicable</param>
+/// <param name="SectionBox">Whether the section box is active (3D views), or null</param>
+/// <param name="Changed">Properties that changed (empty when the view already had the requested values)</param>
+/// <param name="View">The view</param>
 [Description("A view after set_view_properties.")]
 public sealed record ViewPropertiesState(
     ElementRef View,
@@ -213,7 +213,7 @@ public sealed record ViewPropertiesState(
     IReadOnlyList<string> Changed);
 
 /// <summary>Result of <c>set_view_properties</c>.</summary>
-/// <param name="Views">One entry per view, in request order.</param>
+/// <param name="Views">One entry per view, in request order</param>
 [Description("Views changed by set_view_properties.")]
 public sealed record SetViewPropertiesResult(IReadOnlyList<ViewPropertiesState> Views);
 
@@ -260,10 +260,10 @@ public sealed record ManageViewTemplatesRequest : WriteRequest
 }
 
 /// <summary>Result of <c>manage_view_templates</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Template">The template (null after a deletion).</param>
-/// <param name="Name">Template name (untrusted), or null after a deletion.</param>
-/// <param name="ViewsUsingTemplate">Number of views using the template (before a deletion; they lose it).</param>
+/// <param name="Template">The template (null after a deletion)</param>
+/// <param name="Name">Template name (untrusted), or null after a deletion</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="ViewsUsingTemplate">Number of views using the template (before a deletion; they lose it)</param>
 [Description("Outcome of manage_view_templates.")]
 public sealed record ManageViewTemplatesResult(
     string Operation,
@@ -320,8 +320,8 @@ public sealed record CreateViewSpecialRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_view_special</c>.</summary>
-/// <param name="View">The created view.</param>
-/// <param name="Parent">The parent plan of a callout, or null.</param>
+/// <param name="Parent">The parent plan of a callout, or null</param>
+/// <param name="View">The created view</param>
 [Description("View created by create_view_special.")]
 public sealed record CreateViewSpecialResult(ViewInfo View, ElementRef? Parent);
 
@@ -343,9 +343,6 @@ public sealed record ShowElementsRequest : DocumentRequest
 }
 
 /// <summary>Result of <c>show_elements</c>.</summary>
-/// <param name="View">The view now open in Revit.</param>
-/// <param name="ShownCount">Number of elements brought into frame.</param>
-/// <param name="Selected">Whether the elements are selected.</param>
 [Description("What show_elements did in the Revit window (shownCount 0 and selected false when it only opened the view).")]
 public sealed record ShowElementsResult(ElementRef View, int ShownCount, bool Selected);
 

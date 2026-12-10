@@ -10,10 +10,9 @@ using BIMproxy.Contracts.Privacy;
 namespace BIMproxy.Core.Privacy;
 
 /// <summary>
-/// Detects personal and identifying data in free texts by patterns (French and English): e-mail addresses, phone numbers,
-/// URLs, IBANs, SIREN/SIRET numbers, French social security numbers (NIR), street addresses and postal codes with city.
-/// Checksums are validated where they exist. Patterns have bounded quantifiers and a match timeout (no catastrophic
-/// backtracking); a timeout makes the result incomplete, and the caller must then treat the whole text as sensitive.
+/// Detects personal and identifying data in free texts by patterns (French and English): e-mail addresses, phone
+/// numbers, URLs, IBANs, SIREN/SIRET numbers, French social security numbers (NIR), street addresses and postal codes
+/// with city.
 /// </summary>
 internal static class PiiDetector
 {
@@ -41,8 +40,6 @@ internal static class PiiDetector
     ];
 
     /// <summary>Finds personal data spans, ordered by position, non-overlapping (leftmost, then longest).</summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The spans and whether the scan completed.</returns>
     public static PiiScanResult Find(string text)
     {
         if (text is null)
@@ -98,8 +95,6 @@ internal static class PiiDetector
     }
 
     /// <summary>IBAN check: length 15..34 and ISO 13616 mod 97 = 1.</summary>
-    /// <param name="candidate">Candidate, spaces allowed.</param>
-    /// <returns>Whether it is a valid IBAN.</returns>
     public static bool IsValidIban(string candidate)
     {
         string iban = Compact(candidate).ToUpperInvariant();
@@ -131,8 +126,6 @@ internal static class PiiDetector
     }
 
     /// <summary>SIREN (9 digits) or SIRET (14 digits) Luhn check, including the La Poste SIRET exception.</summary>
-    /// <param name="candidate">Candidate, spaces or dots allowed.</param>
-    /// <returns>Whether it is valid.</returns>
     public static bool IsValidSirenOrSiret(string candidate)
     {
         string digits = Compact(candidate).Replace(".", string.Empty);
@@ -156,8 +149,6 @@ internal static class PiiDetector
     }
 
     /// <summary>French NIR check: key = 97 - (number mod 97), Corsica 2A → 19, 2B → 18.</summary>
-    /// <param name="candidate">Candidate (13 characters + 2-digit key), spaces allowed.</param>
-    /// <returns>Whether it is valid.</returns>
     public static bool IsValidNir(string candidate)
     {
         string nir = Compact(candidate).ToUpperInvariant();
@@ -176,8 +167,6 @@ internal static class PiiDetector
     }
 
     /// <summary>Luhn checksum over decimal digits.</summary>
-    /// <param name="digits">Digits only.</param>
-    /// <returns>Whether the checksum is valid.</returns>
     public static bool Luhn(string digits)
     {
         int sum = 0;
@@ -240,12 +229,7 @@ internal static class PiiDetector
 }
 
 /// <summary>A personal data span in a text.</summary>
-/// <param name="Start">Start index.</param>
-/// <param name="Length">Length.</param>
-/// <param name="Category">Alias category (see <c>Aliases</c>).</param>
 internal readonly record struct PiiSpan(int Start, int Length, string Category);
 
 /// <summary>Result of a personal data scan.</summary>
-/// <param name="Spans">Spans found, ordered and non-overlapping.</param>
-/// <param name="IsComplete">False when a detector timed out: treat the whole text as sensitive.</param>
 internal sealed record PiiScanResult(IReadOnlyList<PiiSpan> Spans, bool IsComplete);

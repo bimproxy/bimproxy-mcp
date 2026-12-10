@@ -19,7 +19,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Sheets;
 
-/// <summary>Handler for <c>place_view_on_sheet</c> (sheets, Write): places a view as a viewport, or a schedule, on a sheet.</summary>
+/// <summary>Handler for <c>place_view_on_sheet</c> (sheets, Write): places a view as a viewport, or a schedule.</summary>
 public sealed class PlaceViewOnSheetHandler : RevitWriteHandler<PlaceViewOnSheetRequest, PlaceViewOnSheetResult>
 {
     private const string ViewportKind = "viewport";
@@ -28,8 +28,6 @@ public sealed class PlaceViewOnSheetHandler : RevitWriteHandler<PlaceViewOnSheet
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public PlaceViewOnSheetHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -70,9 +68,7 @@ public sealed class PlaceViewOnSheetHandler : RevitWriteHandler<PlaceViewOnSheet
 
         Element placement = context.Transaction("BIMproxy: place view on sheet", () =>
             isSchedule
-                // ScheduleSheetInstance.Create: since Revit 2014.
                 ? ScheduleSheetInstance.Create(document, sheet.Id, view.Id, point)
-                // Viewport.Create: since Revit 2013.
                 : (Element)Viewport.Create(document, sheet.Id, view.Id, point));
 
         context.RecordCreated(placement);
@@ -126,7 +122,7 @@ public sealed class PlaceViewOnSheetHandler : RevitWriteHandler<PlaceViewOnSheet
             return (sheet, view);
         }
 
-        // Viewport.CanAddViewToSheet: since Revit 2013. A legend can be on many sheets, but only once on each.
+        // A legend can be on many sheets, but only once on each.
         if (!Viewport.CanAddViewToSheet(document, sheet.Id, view.Id))
         {
             if (view.ViewType == ViewType.Legend)

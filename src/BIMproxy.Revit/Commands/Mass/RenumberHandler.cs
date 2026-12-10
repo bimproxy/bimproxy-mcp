@@ -27,8 +27,6 @@ public sealed class RenumberHandler : RevitWriteHandler<RenumberRequest, Renumbe
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public RenumberHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {

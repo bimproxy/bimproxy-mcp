@@ -10,29 +10,25 @@ namespace BIMproxy.Core.Privacy;
 /// <summary>
 /// Compiled multi-term matcher (Aho-Corasick automaton) over normalized text (see <see cref="TextNormalizer"/>):
 /// finds the leftmost-longest, non-overlapping occurrences of thousands of sensitive terms in one pass, case- and
-/// accent-insensitively, on word boundaries (never inside a longer word), and maps them back to the original text. Immutable and thread-safe once built.
+/// accent-insensitively, on word boundaries (never inside a longer word), and maps them back to the original text.
 /// </summary>
 internal sealed class MultiTermMatcher
 {
-    /// <summary>
-    /// Terms shorter than this (normalized) are ignored. One character: short values are kept because every match
-    /// requires whole-word boundaries (a term never matches inside a longer word).
-    /// </summary>
+    /// <summary>Terms shorter than this (normalized) are ignored.</summary>
     public const int MinimumTermLength = 1;
 
     private const int NoTerm = -1;
 
-    // Transitions: dense table for the root; for other nodes a compact edge list sorted by character
-    // (edges of node n are _edgeChar/_edgeTarget[_edgeStart[n] .. _edgeStart[n + 1])).
+    // Transitions: dense table for the root; other nodes use an edge list sorted by character
+    // (_edgeChar/_edgeTarget[_edgeStart[n] .. _edgeStart[n + 1])).
     private readonly int[] _rootChildren;
     private readonly int[] _edgeStart;
     private readonly char[] _edgeChar;
     private readonly int[] _edgeTarget;
 
-    // Complete transition table (deterministic automaton) for the shallowest nodes, over the alphabet of the terms:
-    // next = _delta[_deltaRow[node] * _alphabetSize + _alphabet[c]]; column 0 is "a character no term contains".
-    // Rows exist for the first nodes in breadth-first order, within MaxDeltaCells (8 MB); deeper nodes use the sparse
-    // edges and failure links until they fall back to a node with a row.
+    // Full DFA table for the shallowest nodes (breadth-first, within MaxDeltaCells, 8 MB): next =
+    // _delta[_deltaRow[node] * _alphabetSize + _alphabet[c]]; column 0 is an unknown char. Deeper nodes use sparse
+    // edges and failure links.
     private const int MaxDeltaCells = 2 * 1024 * 1024;
     private readonly ushort[] _alphabet;
     private readonly int _alphabetSize;
@@ -43,6 +39,9 @@ internal sealed class MultiTermMatcher
     private readonly int[] _dictionaryLink;  // nearest node on the failure chain that ends a term, or 0
     private readonly int[] _termLength;      // normalized length of each term
     private readonly string[] _replacements;
+
+    // ASCII chars starting a term: at the root, others are skipped without a lookup.
+    private readonly bool[] _startsTermAscii;
 
     private MultiTermMatcher(
         int[] rootChildren,
@@ -57,7 +56,8 @@ internal sealed class MultiTermMatcher
         int[] termAtNode,
         int[] dictionaryLink,
         int[] termLength,
-        string[] replacements)
+        string[] replacements,
+        bool[] startsTermAscii)
     {
         _rootChildren = rootChildren;
         _edgeStart = edgeStart;
@@ -72,6 +72,7 @@ internal sealed class MultiTermMatcher
         _dictionaryLink = dictionaryLink;
         _termLength = termLength;
         _replacements = replacements;
+        _startsTermAscii = startsTermAscii;
     }
 
     /// <summary>Gets an empty matcher.</summary>
@@ -80,11 +81,7 @@ internal sealed class MultiTermMatcher
     /// <summary>Gets the number of distinct terms compiled.</summary>
     public int TermCount => _termLength.Length;
 
-    /// <summary>
-    /// Builds the automaton. When two terms normalize to the same text, the first one wins.
-    /// </summary>
-    /// <param name="terms">Pairs (sensitive term, replacement).</param>
-    /// <returns>The matcher.</returns>
+    /// <summary>Builds the automaton. When two terms normalize to the same text, the first one wins.</summary>
     public static MultiTermMatcher Build(IEnumerable<KeyValuePair<string, string>> terms)
     {
         if (terms is null)
@@ -95,7 +92,7 @@ internal sealed class MultiTermMatcher
         var children = new Dictionary<long, int>();
         var rootChildren = new int[char.MaxValue + 1];
 
-        // First characters of the terms: the later passes walk this short list instead of the whole 64k table.
+        // First characters of the terms, so later passes skip the 64k table.
         var rootChars = new List<char>();
         var termAtNode = new List<int> { NoTerm };
         var termLength = new List<int>();
@@ -149,7 +146,7 @@ internal sealed class MultiTermMatcher
         int[] dictionaryLink = new int[nodeCount];
         int[] termAt = termAtNode.ToArray();
 
-        // Breadth-first construction of failure and dictionary links. The child index lists every node's children once.
+        // Breadth-first failure and dictionary links.
         var childrenOf = new List<(char Char, int Node)>[nodeCount];
         rootChars.Sort();
         foreach (char c in rootChars)
@@ -224,7 +221,7 @@ internal sealed class MultiTermMatcher
 
         edgeStart[nodeCount] = offset;
 
-        // Complete transition table for the shallowest nodes (breadth-first prefix).
+        // Full table for the shallowest nodes.
         var distinct = new SortedSet<char>(rootChars);
 
         foreach (char c in edgeChar)
@@ -267,11 +264,22 @@ internal sealed class MultiTermMatcher
                 continue;
             }
 
-            // Start from the failure target's row (shallower, so earlier in breadth-first order), then own edges.
+            // Start from the failure target's row, then own edges.
             Array.Copy(delta, deltaRow[fail[n]] * alphabetSize, delta, row, alphabetSize);
             for (int e = edgeStart[n]; e < edgeStart[n + 1]; e++)
             {
                 delta[row + alphabet[edgeChar[e]]] = edgeTarget[e];
+            }
+        }
+
+        var startsTermAscii = new bool[128];
+        foreach (char c in rootChars)
+        {
+            // Terms are upper-case normalized; the text is matched case-insensitively.
+            if (c < 128)
+            {
+                startsTermAscii[c] = true;
+                startsTermAscii[char.ToLowerInvariant(c)] = true;
             }
         }
 
@@ -288,21 +296,17 @@ internal sealed class MultiTermMatcher
             termAt,
             dictionaryLink,
             termLength.ToArray(),
-            replacements.ToArray());
+            replacements.ToArray(),
+            startsTermAscii);
     }
 
     /// <summary>Replaces every match with its replacement; returns the same instance when nothing matches.</summary>
-    /// <param name="text">The original text.</param>
-    /// <returns>The text with replacements.</returns>
     public string Replace(string text) => Replace(text, skipReplacements: null);
 
     /// <summary>
-    /// Replaces every match with its replacement except matches whose replacement is in <paramref name="skipReplacements"/>
-    /// (used for one-shot reveal of explicitly authorized aliases).
+    /// Replaces every match with its replacement except matches whose replacement is in <paramref
+    /// name="skipReplacements"/>.
     /// </summary>
-    /// <param name="text">The original text.</param>
-    /// <param name="skipReplacements">Replacements to leave in clear text, or null.</param>
-    /// <returns>The text with replacements.</returns>
     public string Replace(string text, ISet<string>? skipReplacements)
     {
         if (text is null)
@@ -339,8 +343,6 @@ internal sealed class MultiTermMatcher
     }
 
     /// <summary>Finds the leftmost-longest non-overlapping matches, as ranges of the original text.</summary>
-    /// <param name="text">The original text.</param>
-    /// <returns>Matches ordered by position.</returns>
     public List<Match> FindMatches(string text)
     {
         if (text is null)
@@ -353,7 +355,7 @@ internal sealed class MultiTermMatcher
             return [];
         }
 
-        // ASCII-only texts (the common case) are scanned in place: normalized index = original index.
+        // ASCII texts are scanned in place: normalized index = original index.
         char[]? normalized = null;
         int[]? sourceIndex = null;
         int normalizedLength = text.Length;
@@ -366,7 +368,7 @@ internal sealed class MultiTermMatcher
             }
         }
 
-        // Every occurrence (start, length, term) found; usually few, so no per-position arrays.
+        // All occurrences (start, length, term); usually few.
         var candidates = new List<Match>();
         int node = 0;
         for (int i = 0; i < normalizedLength; i++)
@@ -374,6 +376,20 @@ internal sealed class MultiTermMatcher
             char c;
             if (normalized is null)
             {
+                if (node == 0)
+                {
+                    // Prefilter: at the root, skip chars that cannot start a term.
+                    while (i < normalizedLength && !_startsTermAscii[text[i]])
+                    {
+                        i++;
+                    }
+
+                    if (i >= normalizedLength)
+                    {
+                        break;
+                    }
+                }
+
                 c = text[i];
                 if (c is >= 'a' and <= 'z')
                 {
@@ -447,26 +463,25 @@ internal sealed class MultiTermMatcher
             int originalStart = sourceIndex is null ? start : sourceIndex[start];
             int originalEnd = (sourceIndex is null ? start + length - 1 : sourceIndex[start + length - 1]) + 1;
 
-            // Combining marks that follow the last matched character belong to it (decomposed input such as "e" + U+0301).
+            // Combining marks after the last matched char belong to it.
             while (originalEnd < text.Length && TextNormalizer.IsCombiningMark(text[originalEnd]))
             {
                 originalEnd++;
             }
 
-            // A supplementary character is mapped on its high surrogate: take the low one too.
+            // A supplementary char maps to its high surrogate: take the low one too.
             if (originalEnd < text.Length && char.IsHighSurrogate(text[originalEnd - 1]) && char.IsLowSurrogate(text[originalEnd]))
             {
                 originalEnd++;
             }
 
-            // A match starting inside a character already consumed (decomposition into several letters) is skipped.
+            // Match starting inside an already consumed char is skipped.
             if (result.Count > 0 && originalStart < result[result.Count - 1].End)
             {
                 continue;
             }
 
-            // Whole-word matching: a letter or digit right next to a term edge that is itself a letter or digit
-            // means the candidate is part of a longer word ("Ann" in "Channel"): not a match.
+            // Whole-word: a letter or digit next to a term edge that is itself one means a longer word ("Ann" in "Channel").
             if (!OnWordBoundaries(text, originalStart, originalEnd))
             {
                 continue;
@@ -489,7 +504,7 @@ internal sealed class MultiTermMatcher
         return !(IsWordChar(text[end - 1]) && end < text.Length && IsWordChar(text[end]));
     }
 
-    // Letters, digits and combining marks. Surrogates count as non-word: an unknown symbol never prevents masking.
+    // Letters, digits, combining marks. Surrogates are non-word so an unknown symbol never prevents masking.
     private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || TextNormalizer.IsCombiningMark(c);
 
     private int Step(int node, char c)
@@ -541,8 +556,8 @@ internal sealed class MultiTermMatcher
     }
 
     /// <summary>A match: range [Start, End) of the original text and the term id.</summary>
-    /// <param name="Start">Start index in the original text.</param>
-    /// <param name="End">End index (exclusive) in the original text.</param>
-    /// <param name="Term">Term id.</param>
+    /// <param name="Start">Start index in the original text</param>
+    /// <param name="End">End index (exclusive) in the original text</param>
+    /// <param name="Term">Term id</param>
     internal readonly record struct Match(int Start, int End, int Term);
 }

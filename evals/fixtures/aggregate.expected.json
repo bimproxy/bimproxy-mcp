@@ -1,0 +1,39 @@
+{
+  "Tasks": [
+    {
+      "Task": "fx-count", "Runs": 2, "Passed": 2,
+      "Stats": {
+        "FirstTurnInputTokens": { "Mean": 2010, "Min": 2010, "Max": 2010 },
+        "InputTokens": { "Mean": 4075, "Min": 4075, "Max": 4075 },
+        "CostUsd": { "Mean": 0.0123, "Min": 0.0123, "Max": 0.0123 },
+        "Seconds": { "Mean": 12, "Min": 10, "Max": 14 },
+        "NewIssues": { "Mean": 1, "Min": 0, "Max": 2 },
+        "ResolvedIssues": { "Mean": 0.5, "Min": 0, "Max": 1 },
+        "Leaks": { "Mean": 0, "Min": 0, "Max": 0 }
+      }
+    },
+    {
+      "Task": "fx-multi", "Runs": 1, "Passed": 1,
+      "Stats": {
+        "FirstTurnInputTokens": { "Mean": 18003, "Min": 18003, "Max": 18003 },
+        "InputTokens": { "Mean": 54275, "Min": 54275, "Max": 54275 },
+        "CostUsd": { "Mean": 0.2, "Min": 0.2, "Max": 0.2 },
+        "Seconds": { "Mean": 20, "Min": 20, "Max": 20 },
+        "NewIssues": { "Mean": 1, "Min": 1, "Max": 1 },
+        "ResolvedIssues": { "Mean": 3, "Min": 3, "Max": 3 },
+        "Leaks": { "Mean": 0, "Min": 0, "Max": 0 }
+      }
+    },
+    {
+      "Task": "fx-leak", "Runs": 1, "Passed": 0,
+      "Stats": {
+        "FirstTurnInputTokens": { "Mean": 1502, "Min": 1502, "Max": 1502 },
+        "InputTokens": { "Mean": 3035, "Min": 3035, "Max": 3035 },
+        "CostUsd": { "Mean": 0.01, "Min": 0.01, "Max": 0.01 },
+        "Seconds": { "Mean": 12, "Min": 12, "Max": 12 },
+        "Leaks": { "Mean": 2, "Min": 2, "Max": 2 }
+      }
+    }
+  ],
+  "Totals": { "Runs": 4, "Passed": 3, "CostUsd": 0.2346, "InputTokens": 65460, "OutputTokens": 302, "ToolCalls": 6, "ToolResultChars": 106 }
+}

@@ -21,19 +21,15 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Server.Expert;
 
 /// <summary>Where the server asks Revit to run a compiled script (the call to the add-in, with the deadline of the bridge).</summary>
-/// <param name="Arguments">Arguments of <c>execute_csharp</c> for the add-in.</param>
-/// <param name="CancellationToken">Cancellation token.</param>
 internal delegate Task<ToolCallResult> RunInRevit(JsonElement Arguments, CancellationToken CancellationToken);
 
-/// <summary>Shows the approval card in the BIMproxy window (non-blocking for Revit) and waits for the decision, with the timeout of every approval.</summary>
-/// <param name="Request">What the card shows.</param>
-/// <param name="CancellationToken">Cancellation token.</param>
+/// <summary>Shows the approval card in the BIMproxy window (non-blocking for Revit) and waits for the decision.</summary>
 internal delegate Task<ApprovalWaitOutcome> RequestScriptApproval(ApprovalRequestMessage Request, CancellationToken CancellationToken);
 
 /// <summary>
-/// Server side of <c>execute_csharp</c> (ADR 0027): checks that expert mode is on, compiles and checks the code with Roslyn against the
-/// Revit installation, answers the AI itself for a dry run, a compile error or a refusal, and otherwise sends the sealed assembly to Revit.
-/// The settings are read from what the user chose; the add-in checks them again (it holds the live settings, the server only a copy).
+/// Server side of <c>execute_csharp</c> (ADR 0027): checks that expert mode is on, compiles and checks the code
+/// with Roslyn against the Revit installation, answers the AI itself for a dry run, a compile error or a
+/// refusal, and otherwise sends the sealed assembly to Revit
 /// </summary>
 internal sealed class ExpertScriptService
 {
@@ -43,10 +39,10 @@ internal sealed class ExpertScriptService
     private readonly EgressFilter _egress;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="settings">Reads the expert settings the user chose (the settings file of the user).</param>
-    /// <param name="session">Gets the session of the Revit the server talks to (its token, process id and version).</param>
-    /// <param name="compilerFor">Gets the compiler for a Revit session and year, or null when its installation cannot be found.</param>
-    /// <param name="egress">The server's egress filter (errors and dry runs never contain model text).</param>
+    /// <param name="compilerFor">Gets the compiler for a Revit session and year</param>
+    /// <param name="egress">The server's egress filter (errors and dry runs never contain model text)</param>
+    /// <param name="settings">Reads the expert settings the user chose</param>
+    /// <param name="session">Gets the session of the Revit the server talks to</param>
     public ExpertScriptService(
         Func<ExpertSettings> settings,
         Func<CancellationToken, Task<SessionInfo>> session,
@@ -60,13 +56,12 @@ internal sealed class ExpertScriptService
     }
 
     /// <summary>Runs a script call.</summary>
-    /// <param name="arguments">Arguments given by the AI.</param>
-    /// <param name="callId">Correlation id.</param>
-    /// <param name="clientName">Raw MCP client name, shown on the approval card.</param>
-    /// <param name="runInRevit">Sends the arguments built for the add-in.</param>
-    /// <param name="requestApproval">Shows the approval card and waits; null refuses every script that needs approval.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The result for the AI.</returns>
+    /// <param name="requestApproval">Shows the approval card and waits; null refuses every script that needs approval</param>
+    /// <param name="arguments">Arguments given by the AI</param>
+    /// <param name="callId">Correlation id</param>
+    /// <param name="clientName">Raw MCP client name, shown on the approval card</param>
+    /// <param name="runInRevit">Sends the arguments built for the add-in</param>
+    /// <param name="cancellationToken">Cancellation token</param>
     public async Task<ToolCallResult> ExecuteAsync(
         JsonElement arguments,
         string callId,
@@ -98,7 +93,6 @@ internal sealed class ExpertScriptService
         int timeout = request.TimeoutSeconds ?? ExecuteCsharpTool.DefaultTimeoutSeconds;
         Validate(request, timeout);
 
-        // Off is the first answer: nothing is compiled, nothing is shown to the user, nothing reaches Revit.
         ExpertSettings settings = _settings();
         if (!settings.ScriptsEnabled)
         {
@@ -161,8 +155,6 @@ internal sealed class ExpertScriptService
             return result;
         }
 
-        // "Ask each time": the card of the BIMproxy window shows the purpose and, on demand, the code. Revit stays free while the user reads
-        // (the call is not running in Revit meanwhile). Only the user's click issues the grant the add-in checks when the call is replayed.
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var card = new ApprovalRequestMessage(
             ApprovalId: Guid.NewGuid().ToString("N"),
@@ -209,18 +201,11 @@ internal sealed class ExpertScriptService
         }
         catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or missing value).",
-                "Pass 'code', 'purpose' and 'mode' ('read' or 'write'); get the schema with describe_tool.",
-                ErrorDetails.Technical(("path", ex.Path ?? "$")));
+            throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.ExecuteCsharpRequest, ExecuteCsharpTool.Name);
         }
     }
 
-    // Invisible and direction-changing characters let the code shown to the user differ from the code that runs. The text is read one Unicode scalar at a
-    // time (a tag character is a surrogate pair in UTF-16): Cf and Cc except tab, CR and LF (zero-width, bidi controls, tag characters U+E0000-E007F), the
-    // blank fillers (Hangul fillers U+115F, U+1160, U+3164, U+FFA0, Braille blank U+2800, Khmer inherent vowels U+17B4-17B5, combining grapheme joiner
-    // U+034F), the variation selectors (U+FE00-FE0F, U+E0100-E01EF, Mongolian U+180B-180F), and a lone surrogate (read as U+FFFD).
+    // Invisible and direction-changing characters let the code shown to the user differ from the code that runs.
     private static bool HasInvisibleCharacters(string text)
     {
         foreach (Rune rune in text.EnumerateRunes())

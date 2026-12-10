@@ -15,7 +15,9 @@ public static class AnalysisLimits
     /// <summary>Maximum number of elements on each side of <c>find_clashes</c>.</summary>
     public const int MaxClashElementsPerSide = 2000;
 
-    /// <summary>Maximum number of bounding-box overlapping pairs whose solids <c>find_clashes</c> intersects in one call.</summary>
+    /// <summary>
+    /// Maximum number of bounding-box overlapping pairs whose solids <c>find_clashes</c> intersects in one call.
+    /// </summary>
     public const int MaxClashCandidatePairs = 20000;
 
     /// <summary>Maximum number of elements of <c>measure</c>.</summary>
@@ -98,12 +100,12 @@ public sealed record FindClashesRequest : PagedDocumentRequest
 }
 
 /// <summary>One clash between two elements.</summary>
-/// <param name="A">First element (from set a).</param>
-/// <param name="B">Second element.</param>
-/// <param name="CategoryA">Category of the first element (untrusted).</param>
-/// <param name="CategoryB">Category of the second element (untrusted).</param>
-/// <param name="VolumeM3">Volume of the intersection in cubic metres.</param>
-/// <param name="Point">Centre of the intersection as [x, y, z] in metres, project coordinates.</param>
+/// <param name="B">Second element</param>
+/// <param name="CategoryB">Category of the second element (untrusted)</param>
+/// <param name="VolumeM3">Volume of the intersection in cubic metres</param>
+/// <param name="Point">Centre of the intersection as [x, y, z] in metres, project coordinates</param>
+/// <param name="A">First element (from set a)</param>
+/// <param name="CategoryA">Category of the first element (untrusted)</param>
 [Description("A clash: two elements whose solids intersect.")]
 public sealed record ClashPair(
     ElementRef A,
@@ -114,13 +116,13 @@ public sealed record ClashPair(
     IReadOnlyList<double> Point);
 
 /// <summary>Result of <c>find_clashes</c>.</summary>
-/// <param name="Items">Clashes of the page, sorted by element ids.</param>
-/// <param name="TotalCount">Total number of clashes.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
-/// <param name="ElementsA">Number of elements tested in set a.</param>
-/// <param name="ElementsB">Number of elements tested in set b (same as a when b is omitted).</param>
-/// <param name="TestedPairs">Number of pairs whose solids were intersected.</param>
-/// <param name="Truncated">True when the work cap was reached: narrow the sets.</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="Items">Clashes of the page, sorted by element ids</param>
+/// <param name="TotalCount">Total number of clashes</param>
+/// <param name="ElementsA">Number of elements tested in set a</param>
+/// <param name="ElementsB">Number of elements tested in set b (same as a when b is omitted)</param>
+/// <param name="TestedPairs">Number of pairs whose solids were intersected</param>
+/// <param name="Truncated">True when the work cap was reached: narrow the sets</param>
 [Description("Clashes between elements, paginated.")]
 public sealed record FindClashesResult(
     IReadOnlyList<ClashPair> Items,
@@ -160,8 +162,6 @@ public sealed record FindElementsInVolumeRequest : PagedDocumentRequest
 }
 
 /// <summary>An element found in a volume.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Category">Category (untrusted).</param>
 [Description("An element found in the volume.")]
 public sealed record VolumeHit(ElementRef Element, ModelText Category);
 
@@ -209,16 +209,16 @@ public sealed record MeasureRequest : DocumentRequest
 }
 
 /// <summary>Measures of one element.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="BoxMin">Minimum corner of the bounding box [x, y, z] in metres, or null without geometry.</param>
-/// <param name="BoxMax">Maximum corner of the bounding box.</param>
-/// <param name="BoxCenter">Centre of the bounding box.</param>
-/// <param name="Centroid">Centroid of the solids, or null without solids.</param>
-/// <param name="SolidCount">Number of solids.</param>
-/// <param name="VolumeM3">Volume of the solids in cubic metres.</param>
-/// <param name="SurfaceAreaM2">Surface area of the solids in square metres.</param>
-/// <param name="ParameterAreaM2">Revit area parameter in square metres, when present.</param>
-/// <param name="ParameterVolumeM3">Revit volume parameter in cubic metres, when present.</param>
+/// <param name="BoxMin">Minimum corner of the bounding box [x, y, z] in metres, or null without geometry</param>
+/// <param name="BoxMax">Maximum corner of the bounding box</param>
+/// <param name="Centroid">Centroid of the solids, or null without solids</param>
+/// <param name="VolumeM3">Volume of the solids in cubic metres</param>
+/// <param name="SurfaceAreaM2">Surface area of the solids in square metres</param>
+/// <param name="ParameterAreaM2">Revit area parameter in square metres, when present</param>
+/// <param name="ParameterVolumeM3">Revit volume parameter in cubic metres, when present</param>
+/// <param name="Element">Element reference</param>
+/// <param name="BoxCenter">Centre of the bounding box</param>
+/// <param name="SolidCount">Number of solids</param>
 [Description("Geometric measures of one element.")]
 public sealed record MeasuredElement(
     ElementRef Element,
@@ -233,23 +233,23 @@ public sealed record MeasuredElement(
     double? ParameterVolumeM3);
 
 /// <summary>One element hit by a ray.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Category">Category (untrusted).</param>
-/// <param name="DistanceM">Distance from the origin in metres.</param>
-/// <param name="Point">Hit point [x, y, z] in metres, project coordinates.</param>
+/// <param name="DistanceM">Distance from the origin in metres</param>
+/// <param name="Point">Hit point [x, y, z] in metres, project coordinates</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Category">Category (untrusted)</param>
 [Description("An element hit by a ray.")]
 public sealed record RayHit(ElementRef Element, ModelText Category, double DistanceM, IReadOnlyList<double> Point);
 
 /// <summary>Result of <c>measure</c>; only the members of the requested kind are present.</summary>
-/// <param name="Kind">Kind that ran.</param>
-/// <param name="DistanceM">distance, project_point: distance in metres.</param>
-/// <param name="From">distance: start point [x, y, z] in metres.</param>
-/// <param name="To">distance: end point; project_point: the closest point.</param>
-/// <param name="Intersecting">distance between elements: true when the solids intersect (distance 0).</param>
-/// <param name="Method">distance, project_point: how the distance was computed.</param>
-/// <param name="Normal">project_point: normal of the face at the closest point.</param>
-/// <param name="Elements">box_centroid, area_volume: measures per element.</param>
-/// <param name="Hits">ray: elements hit, nearest first.</param>
+/// <param name="DistanceM">distance, project_point: distance in metres</param>
+/// <param name="From">distance: start point [x, y, z] in metres</param>
+/// <param name="Intersecting">distance between elements: true when the solids intersect (distance 0)</param>
+/// <param name="Elements">box_centroid, area_volume: measures per element</param>
+/// <param name="Kind">Kind that ran</param>
+/// <param name="To">distance: end point; project_point: the closest point</param>
+/// <param name="Method">distance, project_point: how the distance was computed</param>
+/// <param name="Normal">project_point: normal of the face at the closest point</param>
+/// <param name="Hits">ray: elements hit, nearest first</param>
 [Description("Result of a measure; only the members of the requested kind are present.")]
 public sealed record MeasureResult(
     string Kind,
@@ -276,45 +276,41 @@ public sealed record ModelStatisticsRequest : DocumentRequest
 }
 
 /// <summary>A count of elements per group.</summary>
-/// <param name="Id">Element id of the group (category, level, type, workset), or null.</param>
-/// <param name="Name">Name of the group (untrusted).</param>
-/// <param name="Count">Number of elements.</param>
+/// <param name="Id">Element id of the group (category, level, type, workset), or null</param>
+/// <param name="Name">Name of the group (untrusted)</param>
+/// <param name="Count">Number of elements</param>
 [Description("Number of elements of a group.")]
 public sealed record CountEntry(long? Id, ModelText Name, int Count);
 
 /// <summary>A group of identical warnings.</summary>
-/// <param name="Description">Warning text (untrusted).</param>
-/// <param name="Count">Number of warnings with this text.</param>
-/// <param name="FirstIds">Ids of the first elements concerned (at most 3).</param>
+/// <param name="FirstIds">Ids of the first elements concerned (at most 3)</param>
+/// <param name="Description">Warning text (untrusted)</param>
+/// <param name="Count">Number of warnings with this text</param>
 [Description("Warnings with the same text.")]
 public sealed record WarningGroup(ModelText Description, int Count, IReadOnlyList<long> FirstIds);
 
 /// <summary>An element with its geometry weight.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Category">Category (untrusted).</param>
-/// <param name="Faces">Number of faces of its solids.</param>
-/// <param name="Edges">Number of edges of its solids.</param>
 [Description("Geometry weight of an element.")]
 public sealed record ComplexityEntry(ElementRef Element, ModelText Category, int Faces, int Edges);
 
 /// <summary>Result of <c>model_statistics</c>.</summary>
-/// <param name="ElementCount">Number of model elements (instances, without types).</param>
-/// <param name="ByCategory">Counts per category, largest first.</param>
-/// <param name="ByFamily">Counts per family.</param>
-/// <param name="ByType">Counts per type.</param>
-/// <param name="ByLevel">Counts per level.</param>
-/// <param name="WithoutLevel">Number of elements without level.</param>
-/// <param name="ByWorkset">Counts per workset, or null when the model is not workshared.</param>
-/// <param name="WarningCount">Total number of Revit warnings.</param>
-/// <param name="Warnings">Warnings grouped by text, most frequent first.</param>
-/// <param name="InPlaceInstanceCount">Number of in-place family elements.</param>
-/// <param name="InPlaceFamilies">In-place families with their element count.</param>
-/// <param name="ImportedCadCount">Number of imported (not linked) CAD instances.</param>
-/// <param name="LinkedCadCount">Number of linked CAD instances.</param>
-/// <param name="GroupCount">Number of model and detail groups placed.</param>
-/// <param name="GroupTypeCount">Number of group types.</param>
-/// <param name="FileSizeBytes">Size of the file on disk, or null when unsaved.</param>
-/// <param name="Complexity">Elements with the most faces, when requested.</param>
+/// <param name="ByCategory">Counts per category, largest first</param>
+/// <param name="ByFamily">Counts per family</param>
+/// <param name="ByType">Counts per type</param>
+/// <param name="ByLevel">Counts per level</param>
+/// <param name="ByWorkset">Counts per workset, or null when the model is not workshared</param>
+/// <param name="FileSizeBytes">Size of the file on disk, or null when unsaved</param>
+/// <param name="ElementCount">Number of model elements (instances, without types)</param>
+/// <param name="WithoutLevel">Number of elements without level</param>
+/// <param name="WarningCount">Total number of Revit warnings</param>
+/// <param name="Warnings">Warnings grouped by text, most frequent first</param>
+/// <param name="InPlaceInstanceCount">Number of in-place family elements</param>
+/// <param name="InPlaceFamilies">In-place families with their element count</param>
+/// <param name="ImportedCadCount">Number of imported (not linked) CAD instances</param>
+/// <param name="LinkedCadCount">Number of linked CAD instances</param>
+/// <param name="GroupCount">Number of model and detail groups placed</param>
+/// <param name="GroupTypeCount">Number of group types</param>
+/// <param name="Complexity">Elements with the most faces, when requested</param>
 [Description("Statistics of the model: counts, warnings, in-place families, CAD imports, groups.")]
 public sealed record ModelStatisticsResult(
     int ElementCount,
@@ -354,17 +350,17 @@ public sealed record AuditFamiliesRequest : DocumentRequest
 }
 
 /// <summary>Audit of one loaded family.</summary>
-/// <param name="Family">Family element reference.</param>
-/// <param name="Name">Family name (untrusted).</param>
-/// <param name="Category">Category (untrusted), or null.</param>
-/// <param name="TypeCount">Number of types.</param>
-/// <param name="InstanceCount">Number of placed instances.</param>
-/// <param name="UnusedTypeCount">Number of types without instance.</param>
-/// <param name="UnusedTypes">Ids of the first unused types (at most 10).</param>
-/// <param name="InPlace">True for an in-place family.</param>
-/// <param name="Shared">True for a shared family (counted separately when nested).</param>
-/// <param name="NestedInstanceCount">Number of instances placed as components of another family instance.</param>
-/// <param name="ManyTypes">True when the family has more types than the threshold.</param>
+/// <param name="Category">Category (untrusted), or null</param>
+/// <param name="UnusedTypes">Ids of the first unused types (at most 10)</param>
+/// <param name="Family">Family element reference</param>
+/// <param name="Name">Family name (untrusted)</param>
+/// <param name="TypeCount">Number of types</param>
+/// <param name="InstanceCount">Number of placed instances</param>
+/// <param name="UnusedTypeCount">Number of types without instance</param>
+/// <param name="InPlace">True for an in-place family</param>
+/// <param name="Shared">True for a shared family (counted separately when nested)</param>
+/// <param name="NestedInstanceCount">Number of instances placed as components of another family instance</param>
+/// <param name="ManyTypes">True when the family has more types than the threshold</param>
 [Description("Audit of a loaded family.")]
 public sealed record FamilyAudit(
     ElementRef Family,
@@ -380,12 +376,6 @@ public sealed record FamilyAudit(
     bool ManyTypes);
 
 /// <summary>Result of <c>audit_families</c>.</summary>
-/// <param name="FamilyCount">Number of loaded families.</param>
-/// <param name="TypeCount">Total number of family types.</param>
-/// <param name="UnusedTypeCount">Total number of types without instance.</param>
-/// <param name="InPlaceCount">Number of in-place families.</param>
-/// <param name="ManyTypesCount">Number of families flagged 'manyTypes'.</param>
-/// <param name="Items">The top families, in the requested order.</param>
 [Description("Audit of the loaded families.")]
 public sealed record AuditFamiliesResult(
     int FamilyCount,

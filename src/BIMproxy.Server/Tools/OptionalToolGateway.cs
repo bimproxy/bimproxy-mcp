@@ -12,18 +12,15 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Server.Tools;
 
 /// <summary>
-/// Unwraps <c>run_tool</c> and <c>run_write_tool</c> calls into the call of the optional tool they name (ADR 0022).
-/// The inner call then follows the same path as a direct call.
+/// Unwraps <c>run_tool</c> and <c>run_write_tool</c> calls into the call of the optional tool they name (ADR
+/// 0022). The inner call then follows the same path as a direct call.
 /// </summary>
 internal static class OptionalToolGateway
 {
     private const string ToolProperty = "tool";
     private const string ArgumentsProperty = "arguments";
 
-    /// <summary>
-    /// Returns how a tool is called: directly, through <c>run_tool</c> (pure reads) or through <c>run_write_tool</c> (writes, and
-    /// <c>view</c> tools that write files or change what the user sees); null when it cannot be called.
-    /// </summary>
+    /// <summary>Returns how a tool is called: directly, through <c>run_tool</c>.</summary>
     public static string? CallWith(ToolDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
@@ -41,7 +38,7 @@ internal static class OptionalToolGateway
         };
     }
 
-    /// <summary>Returns the exact gateway call that runs an optional tool, for the hint of a direct call refused with <c>tool_not_found</c>.</summary>
+    /// <summary>Returns the exact gateway call that runs an optional tool.</summary>
     public static string CallHint(ToolDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);

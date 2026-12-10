@@ -29,8 +29,6 @@ public sealed class AuditFamiliesHandler : RevitToolHandler<AuditFamiliesRequest
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public AuditFamiliesHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -61,9 +59,7 @@ public sealed class AuditFamiliesHandler : RevitToolHandler<AuditFamiliesRequest
         var instancesByType = new Dictionary<long, int>();
         var nestedByFamily = new Dictionary<long, int>();
 
-        // A type is used when any element that is not a type has it as its type: family instances, but also tags, symbols
-        // of annotation families and other elements typed by a family symbol. Types referenced only by a type parameter
-        // are not detected.
+        // A type is used when any element that is not a type has it as its type: family instances, but also tags.
         var usedTypes = new HashSet<long>();
         int visited = 0;
         using (var collector = new FilteredElementCollector(document))
@@ -102,7 +98,6 @@ public sealed class AuditFamiliesHandler : RevitToolHandler<AuditFamiliesRequest
         {
             foreach (Family family in collector.OfClass(typeof(Family)).Cast<Family>())
             {
-                // Family.GetFamilySymbolIds and Family.IsInPlace: since Revit 2010.
                 List<long> typeIds = family.GetFamilySymbolIds().Select(RevitElements.ToInt64).OrderBy(id => id).ToList();
                 List<long> unused = typeIds.Where(id => !usedTypes.Contains(id)).ToList();
                 long familyId = RevitElements.ToInt64(family.Id);

@@ -27,7 +27,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Sheets;
 
-/// <summary>Handler for <c>manage_sheets</c> (sheets, Write): duplicate, placeholders, title block parameters and viewport alignment.</summary>
+/// <summary>Handler for <c>manage_sheets</c> (sheets, Write): duplicate, placeholders.</summary>
 public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest, ManageSheetsResult>
 {
     private const int MaxItems = 50;
@@ -36,9 +36,6 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
     private readonly ElementParameterResolver _resolver;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
     public ManageSheetsHandler(ToolHandlerServices services, ModelTextFactory text, ElementParameterResolver resolver)
         : base(services)
     {
@@ -121,7 +118,6 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
             ElementId newId;
             try
             {
-                // ViewSheet.Duplicate and SheetDuplicateOption: since Revit 2023.
                 newId = source.Duplicate(option);
             }
             catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
@@ -179,7 +175,6 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
             var sheets = new List<ViewSheet>(specs.Count);
             foreach (PlaceholderSpec spec in specs)
             {
-                // ViewSheet.CreatePlaceholder: since Revit 2011.
                 ViewSheet placeholder = ViewSheet.CreatePlaceholder(document);
                 placeholder.SheetNumber = spec.Number.Trim();
                 placeholder.Name = spec.Name;
@@ -241,7 +236,6 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
             {
                 ViewSetupSupport.RecordViewportCenter(context, move.Viewport);
 
-                // Viewport.SetBoxCenter: since Revit 2014.
                 move.Viewport.SetBoxCenter(move.NewCentre);
             }
         });
@@ -516,7 +510,6 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
 
     internal static SheetRect RectOf(Viewport viewport)
     {
-        // Viewport.GetBoxOutline: since Revit 2013.
         Outline outline = viewport.GetBoxOutline();
         return new SheetRect(
             SheetWriteHelpers.ToMetres(outline.MinimumPoint.X),

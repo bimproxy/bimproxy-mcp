@@ -15,6 +15,7 @@ using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Graphics;
 using BIMproxy.Core.Materials;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
@@ -22,12 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Materials;
 
-/// <summary>
-/// <c>manage_materials</c> 'set_appearance': edits the common properties of the appearance asset of a material (colour,
-/// transparency, glossiness, colour texture file) through <see cref="AppearanceAssetEditScope"/> in the transaction of the call.
-/// An asset shared with other materials is duplicated first so that they do not change silently. Every previous value is
-/// recorded as an inverse operation of kind <see cref="UndoOperationKind.RestoreMaterial"/> (keys <c>appearance.*</c>).
-/// </summary>
+/// <summary><c>manage_materials</c> 'set_appearance'.</summary>
 internal static class MaterialAppearanceEditor
 {
     public const string KeyColor = "appearance.color";
@@ -41,18 +37,13 @@ internal static class MaterialAppearanceEditor
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".tga"];
 
     /// <summary>Validates the request without changing the model.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="request">The request.</param>
-    /// <param name="folders">Allowed folders.</param>
-    /// <param name="reader">Asset reader (usage counts).</param>
-    /// <returns>The plan.</returns>
-    public static AppearancePlan Prepare(Document document, ManageMaterialsRequest request, AllowedFolders folders, MaterialAssetReader reader)
+    public static AppearancePlan Prepare(Document document, ManageMaterialsRequest request, AllowedFolders folders, MaterialAssetReader reader, EgressFilter egress)
     {
         Material material = MaterialSupport.Require(document, request.MaterialId, "materialId");
         HexColor? color = request.AppearanceColor is null ? null : HexColor.Parse(request.AppearanceColor, "appearanceColor");
         double? transparency = Fraction(request.AppearanceTransparency, "appearanceTransparency");
         double? glossiness = Fraction(request.Glossiness, "glossiness");
-        string? texture = ResolveTexture(request, folders);
+        string? texture = ResolveTexture(request, folders, egress);
         if (color is null && transparency is null && glossiness is null && texture is null)
         {
             throw new BimproxyException(
@@ -69,7 +60,6 @@ internal static class MaterialAppearanceEditor
                 "Copy an appearance asset from another material first (set_assets with 'fromMaterialId' and aspects ['appearance']).");
         }
 
-        // AppearanceAssetElement.GetRenderingAsset: since Revit 2014; empty for a library preset never edited.
         Asset asset = element.GetRenderingAsset();
         Require(asset, color is not null || texture is not null, AppearanceProperties.Color, "colour");
         Require(asset, transparency is not null, AppearanceProperties.Transparency, "transparency");
@@ -99,12 +89,6 @@ internal static class MaterialAppearanceEditor
     }
 
     /// <summary>Applies a validated plan inside the open transaction of the write context.</summary>
-    /// <param name="context">The write context.</param>
-    /// <param name="document">Document.</param>
-    /// <param name="plan">The plan.</param>
-    /// <param name="folders">Allowed folders, to alias the texture in the change log.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The number of values changed (an asset duplicated counts for one).</returns>
     public static int Apply(WriteContext<ManageMaterialsRequest> context, Document document, AppearancePlan plan, AllowedFolders folders, ModelTextFactory text)
     {
         AppearanceAssetElement target = plan.Asset;
@@ -112,7 +96,6 @@ internal static class MaterialAppearanceEditor
         int changed = 0;
         if (plan.Shared)
         {
-            // AppearanceAssetElement.Duplicate(string): since Revit 2018.1.
             AppearanceAssetElement copy = plan.Asset.Duplicate(UniqueName(document, plan.Material.Name));
             context.RecordCreated(copy);
             long before = RevitElements.ToInt64(plan.Asset.Id);
@@ -129,7 +112,6 @@ internal static class MaterialAppearanceEditor
             changed++;
         }
 
-        // AppearanceAssetEditScope: since Revit 2018.1; the transaction of the call is open.
         var scope = new AppearanceAssetEditScope(document);
         bool committed = false;
         try
@@ -170,10 +152,6 @@ internal static class MaterialAppearanceEditor
     }
 
     /// <summary>Applies one recorded inverse operation on an appearance asset (keys <c>appearance.*</c>).</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">The appearance asset element.</param>
-    /// <param name="key">The operation key.</param>
-    /// <param name="op">The recorded operation.</param>
     public static void Undo(Document document, AppearanceAssetElement element, string key, UndoOperation op)
     {
         var scope = new AppearanceAssetEditScope(document);
@@ -239,7 +217,6 @@ internal static class MaterialAppearanceEditor
         }
         else if (colorProperty.NumberOfConnectedProperties > 0)
         {
-            // AssetProperty.RemoveConnectedAsset: since Revit 2018.1.
             colorProperty.RemoveConnectedAsset();
         }
     }
@@ -257,7 +234,7 @@ internal static class MaterialAppearanceEditor
             return 0;
         }
 
-        // The exact stored doubles (alpha included) are kept for undo: a round trip through bytes would lose precision.
+        // The exact stored doubles (alpha included) are kept for undo.
         double[] before = property.GetValueAsDoubles().ToArray();
         Record(
             context,
@@ -315,7 +292,6 @@ internal static class MaterialAppearanceEditor
         RecordFile(context, text, folders, target, beforePath, path, undo);
         if (connected is null)
         {
-            // AssetProperty.AddConnectedAsset(string): since Revit 2018.1; creates an empty image asset.
             colorProperty.AddConnectedAsset(ImageSchema);
             connected = AppearanceProperties.Connected(colorProperty);
         }
@@ -391,7 +367,7 @@ internal static class MaterialAppearanceEditor
         return value / 100.0;
     }
 
-    private static string? ResolveTexture(ManageMaterialsRequest request, AllowedFolders folders)
+    private static string? ResolveTexture(ManageMaterialsRequest request, AllowedFolders folders, EgressFilter egress)
     {
         if (string.IsNullOrWhiteSpace(request.TexturePath) && string.IsNullOrWhiteSpace(request.TextureFolder))
         {
@@ -406,11 +382,11 @@ internal static class MaterialAppearanceEditor
                 "Pass the alias of an allowed folder and the path of the image below it.");
         }
 
-        // Resolve first (folder alias, characters, '..', reparse points), then check the extension of the resolved path.
+        // Resolve first (folder alias, characters, '..', reparse points)
         string full;
         try
         {
-            full = folders.Resolve(request.TextureFolder, request.TexturePath, requireWrite: false);
+            full = folders.Resolve(request.TextureFolder, request.TexturePath, requireWrite: false, egress);
             if (!ImageExtensions.Contains(Path.GetExtension(full).ToLowerInvariant()))
             {
                 throw new BimproxyException(
@@ -460,13 +436,6 @@ internal static class MaterialAppearanceEditor
 }
 
 /// <summary>A validated <c>set_appearance</c> request.</summary>
-/// <param name="Material">The material.</param>
-/// <param name="Asset">Its appearance asset element.</param>
-/// <param name="Shared">True when other materials use the asset (a copy is edited).</param>
-/// <param name="Color">New colour, or null.</param>
-/// <param name="Transparency">New transparency as a fraction 0 to 1, or null.</param>
-/// <param name="Glossiness">New glossiness as a fraction 0 to 1, or null.</param>
-/// <param name="TexturePath">Full path of the new colour texture inside an allowed folder, or null (never leaves BIMproxy).</param>
 internal sealed record AppearancePlan(
     Material Material,
     AppearanceAssetElement Asset,

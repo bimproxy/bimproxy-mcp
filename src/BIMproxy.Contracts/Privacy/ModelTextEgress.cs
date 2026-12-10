@@ -10,8 +10,6 @@ namespace BIMproxy.Contracts.Privacy;
 public interface IModelTextRenderer
 {
     /// <summary>Renders a value for the AI.</summary>
-    /// <param name="text">The model text, with its raw value and data class.</param>
-    /// <returns>The string to send.</returns>
     string Render(ModelText text);
 }
 
@@ -28,8 +26,6 @@ public static class ModelTextEgress
     public static IModelTextRenderer? Current => _current;
 
     /// <summary>Activates a renderer for the current thread until the returned scope is disposed.</summary>
-    /// <param name="renderer">The renderer.</param>
-    /// <returns>The scope.</returns>
     public static IDisposable Enter(IModelTextRenderer renderer)
     {
         IModelTextRenderer? previous = _current;

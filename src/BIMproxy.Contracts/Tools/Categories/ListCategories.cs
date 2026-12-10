@@ -30,21 +30,22 @@ public sealed record ListCategoriesRequest : PagedDocumentRequest
     /// <summary>Gets the optional category kind filter.</summary>
     [Description("'model', 'annotation', 'analytical' or 'internal'. Default: all but internal.")]
     [AllowedStringValues(CategoryKinds.Model, CategoryKinds.Annotation, CategoryKinds.Analytical, CategoryKinds.Internal)]
+    [DescribeOnly]
     public string? Kind { get; init; }
 
     /// <summary>Gets an optional category id or display name to resolve (e.g. 'OST_Walls', 'Walls', 'Murs').</summary>
     [Description("Category id or EN/FR/Revit name (e.g. 'OST_Walls', 'Walls', 'Murs'): resolves one category.")]
     public string? Category { get; init; }
 
-    /// <summary>Gets a value indicating whether to check if each returned category contains at least one non-type element.</summary>
+    /// <summary>
+    /// Gets a value indicating whether to check if each returned category contains at least one non-type element.
+    /// </summary>
     [Description("Add 'hasElements' per category (one count each: keep limit modest on large models). Default false.")]
+    [DescribeOnly]
     public bool IncludeCounts { get; init; }
 }
 
 /// <summary>One category of the document.</summary>
-/// <param name="Category">Category reference (stable built-in id and localized display name).</param>
-/// <param name="Kind">Category kind: <c>model</c>, <c>annotation</c>, <c>analytical</c>, or <c>internal</c>.</param>
-/// <param name="HasElements">Whether the document contains at least one non-type element in this category; present only when <c>includeCounts</c> is true.</param>
 [Description("A category of the Revit document.")]
 public sealed record CategoryInfo(CategoryRef Category, string Kind, bool? HasElements);
 

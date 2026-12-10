@@ -11,7 +11,9 @@ using BIMproxy.Contracts.Tools.Annotation;
 
 namespace BIMproxy.Contracts.Tools.Architecture;
 
-/// <summary>Common arguments of the sketch-based host tools (<c>create_floor</c>, <c>create_ceiling</c>, <c>create_roof</c>).</summary>
+/// <summary>
+/// Common arguments of the sketch-based host tools (<c>create_floor</c>, <c>create_ceiling</c>, <c>create_roof</c>).
+/// </summary>
 public abstract record OutlineHostRequest : WriteRequest
 {
     /// <summary>Gets the outline points.</summary>
@@ -65,14 +67,14 @@ public sealed record CreateRoofRequest : OutlineHostRequest
 }
 
 /// <summary>Result of <c>create_floor</c>, <c>create_ceiling</c> and <c>create_roof</c>.</summary>
-/// <param name="Element">The element created.</param>
-/// <param name="Type">Its type.</param>
-/// <param name="TypeName">Type name, read from the file (untrusted).</param>
-/// <param name="Level">Its level.</param>
-/// <param name="Offset">Height offset from the level in metres.</param>
-/// <param name="Area">Area in square metres, as computed by Revit (null when Revit gives none).</param>
-/// <param name="EdgeCount">Number of edges of the outline.</param>
-/// <param name="SlopeDegrees">Slope of the edges in degrees (roofs only), otherwise null.</param>
+/// <param name="Offset">Height offset from the level in metres</param>
+/// <param name="Area">Area in square metres, as computed by Revit (null when Revit gives none)</param>
+/// <param name="SlopeDegrees">Slope of the edges in degrees (roofs only), otherwise null</param>
+/// <param name="Element">The element created</param>
+/// <param name="Type">Its type</param>
+/// <param name="TypeName">Type name, read from the file (untrusted)</param>
+/// <param name="Level">Its level</param>
+/// <param name="EdgeCount">Number of edges of the outline</param>
 [Description("A floor, ceiling or roof created from an outline.")]
 public sealed record OutlineHostResult(
     ElementRef Element,
@@ -106,8 +108,8 @@ public sealed record CreateReferencePlaneRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_reference_plane</c>.</summary>
-/// <param name="Plane">The reference plane created.</param>
-/// <param name="Length">Length between the start and end points in metres.</param>
+/// <param name="Length">Length between the start and end points in metres</param>
+/// <param name="Plane">The reference plane created</param>
 [Description("Reference plane created by create_reference_plane.")]
 public sealed record CreateReferencePlaneResult(ElementRef Plane, double Length);
 

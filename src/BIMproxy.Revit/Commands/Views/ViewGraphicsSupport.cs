@@ -21,7 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>Shared helpers of the view graphics tools: overrides, template control, categories and undo snapshots.</summary>
+/// <summary>Shared helpers of the view graphics tools: overrides, template control.</summary>
 internal static class ViewGraphicsSupport
 {
     /// <summary>Undo key of a view's view range.</summary>
@@ -37,10 +37,6 @@ internal static class ViewGraphicsSupport
         [PlanViewPlane.TopClipPlane, PlanViewPlane.CutPlane, PlanViewPlane.BottomClipPlane, PlanViewPlane.ViewDepthPlane];
 
     /// <summary>Merges requested overrides into existing settings.</summary>
-    /// <param name="document">Document (for the solid fill pattern).</param>
-    /// <param name="settings">Current settings, modified in place.</param>
-    /// <param name="overrides">Requested overrides, or null.</param>
-    /// <returns>The settings.</returns>
     public static OverrideGraphicSettings Merge(Document document, OverrideGraphicSettings settings, GraphicOverrides? overrides)
     {
         if (overrides is null)
@@ -48,7 +44,6 @@ internal static class ViewGraphicsSupport
             return settings;
         }
 
-        // OverrideGraphicSettings setters: since Revit 2019 (pattern colours and visibility since 2019.1).
         if (overrides.LineColor is { } lineColor)
         {
             _ = settings.SetProjectionLineColor(ToColor(lineColor, "overrides.lineColor"));
@@ -104,7 +99,6 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Validates overrides without a document (for the write plan).</summary>
-    /// <param name="overrides">Requested overrides, or null.</param>
     public static void Validate(GraphicOverrides? overrides)
     {
         if (overrides is null)
@@ -143,10 +137,6 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Refuses a change that the view's template controls.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="view">Target view.</param>
-    /// <param name="parameter">Template parameter of the setting.</param>
-    /// <param name="what">Name of the setting, for the message.</param>
     public static void EnsureNotControlledByTemplate(Document document, View view, BuiltInParameter parameter, string what)
     {
         if (view.IsTemplate || view.ViewTemplateId == ElementId.InvalidElementId || document.GetElement(view.ViewTemplateId) is not View template)
@@ -154,7 +144,6 @@ internal static class ViewGraphicsSupport
             return;
         }
 
-        // View.GetTemplateParameterIds and GetNonControlledTemplateParameterIds: since Revit 2016.
         var id = new ElementId(parameter);
         bool included = template.GetTemplateParameterIds().Contains(id);
         bool notControlled = template.GetNonControlledTemplateParameterIds().Contains(id);
@@ -169,11 +158,6 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Resolves a list of categories that exist in the document.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="catalog">Category catalog.</param>
-    /// <param name="inputs">Category ids or names.</param>
-    /// <param name="parameterName">Argument name.</param>
-    /// <returns>Distinct categories, in input order.</returns>
     public static List<Category> ResolveCategories(Document document, CategoryCatalog catalog, IReadOnlyList<string>? inputs, string parameterName)
     {
         if (inputs is null || inputs.Count == 0)
@@ -191,7 +175,6 @@ internal static class ViewGraphicsSupport
         {
             BuiltInCategory builtIn = catalog.ResolveOrThrow(input);
 
-            // Category.GetCategory(Document, BuiltInCategory): since Revit 2016.
             Category category = Category.GetCategory(document, builtIn)
                 ?? throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
@@ -207,10 +190,6 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Resolves up to 1000 element ids.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="ids">Element ids.</param>
-    /// <param name="parameterName">Argument name.</param>
-    /// <returns>The elements, in input order.</returns>
     public static List<Element> ResolveElements(Document document, IReadOnlyList<long>? ids, string parameterName)
     {
         if (ids is null || ids.Count == 0)
@@ -245,20 +224,13 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Gets the category references.</summary>
-    /// <param name="categories">Categories.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>References.</returns>
     public static IReadOnlyList<CategoryRef> ToRefs(IEnumerable<Category> categories, ModelTextFactory text) =>
         categories.Select(c => CategoryCatalog.ToRef(c, text)).ToList();
 
     /// <summary>Records the current state of a filter in a view, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="view">View.</param>
-    /// <param name="filterId">Filter id.</param>
     public static void RecordFilter<TRequest>(WriteContext<TRequest> context, View view, ElementId filterId)
         where TRequest : Contracts.Requests.WriteRequest
     {
-        // View.IsFilterApplied, GetFilterVisibility, GetFilterOverrides: since Revit 2014; GetIsFilterEnabled: since 2021.
         bool applied = view.IsFilterApplied(filterId);
         var state = new JsonObject { ["applied"] = applied };
         if (applied)
@@ -272,36 +244,25 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Records the overrides and visibility of an element in a view, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="view">View.</param>
-    /// <param name="element">Element.</param>
     public static void RecordElement<TRequest>(WriteContext<TRequest> context, View view, Element element)
         where TRequest : Contracts.Requests.WriteRequest
     {
-        // Element.IsHidden and View.GetElementOverrides: since Revit 2014.
         var state = new JsonObject { ["hidden"] = element.IsHidden(view), ["ogs"] = Save(view.GetElementOverrides(element.Id)) };
         Record(context, view, "element:" + Id(element.Id), state);
     }
 
     /// <summary>Records the overrides and visibility of a category in a view, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="view">View.</param>
-    /// <param name="category">Category.</param>
     public static void RecordCategory<TRequest>(WriteContext<TRequest> context, View view, Category category)
         where TRequest : Contracts.Requests.WriteRequest
     {
-        // View.GetCategoryHidden: since Revit 2018; GetCategoryOverrides: since 2014.
         var state = new JsonObject { ["hidden"] = view.GetCategoryHidden(category.Id), ["ogs"] = Save(view.GetCategoryOverrides(category.Id)) };
         Record(context, view, "category:" + Id(category.Id), state);
     }
 
     /// <summary>Records the view range of a plan, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="plan">Plan.</param>
     public static void RecordViewRange<TRequest>(WriteContext<TRequest> context, ViewPlan plan)
         where TRequest : Contracts.Requests.WriteRequest
     {
-        // ViewPlan.GetViewRange: since Revit 2014.
         PlanViewRange range = plan.GetViewRange();
         var planes = new JsonArray();
         foreach (PlanViewPlane plane in Planes)
@@ -313,12 +274,9 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Records the crop region of a view, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="view">View.</param>
     public static void RecordCrop<TRequest>(WriteContext<TRequest> context, View view)
         where TRequest : Contracts.Requests.WriteRequest
     {
-        // View.CropBox, CropBoxActive and CropBoxVisible: since Revit 2013.
         BoundingBoxXYZ box = view.CropBox;
         var state = new JsonObject
         {
@@ -331,10 +289,6 @@ internal static class ViewGraphicsSupport
     }
 
     /// <summary>Restores one piece of view graphics captured by the Record methods.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">The view.</param>
-    /// <param name="key">Undo key.</param>
-    /// <param name="json">Captured state.</param>
     public static void Restore(Document document, Element element, string key, string json)
     {
         if (ViewSetupSupport.TryRestore(document, element, key, json))
@@ -545,8 +499,7 @@ internal static class ViewGraphicsSupport
 
     private static ElementId SolidFill(Document document)
     {
-        // FillPatternElement.GetFillPattern and FillPattern.IsSolidFill: since Revit 2013. The name of the solid fill
-        // depends on the Revit language, so it is found by its property.
+        // The name of the solid fill depends on the Revit language, so it is found by its property.
         using var collector = new FilteredElementCollector(document);
         FillPatternElement? solid = collector
             .OfClass(typeof(FillPatternElement))

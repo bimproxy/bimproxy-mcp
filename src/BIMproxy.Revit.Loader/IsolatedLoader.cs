@@ -11,8 +11,8 @@ namespace BIMproxy.Revit.Loader;
 
 /// <summary>
 /// Loads the add-in assembly. On .NET (Revit 2025+), in a dedicated <c>AssemblyLoadContext</c> that resolves
-/// BIMproxy's own dependencies from the add-in folder and leaves the Revit API to the default context.
-/// On .NET Framework (Revit 2024) isolation is not available: the assembly is loaded normally.
+/// BIMproxy's own dependencies from the add-in folder and leaves the Revit API to the default context. On .NET
+/// Framework (Revit 2024) isolation is not available: the assembly is loaded normally.
 /// </summary>
 internal static class IsolatedLoader
 {
@@ -39,8 +39,7 @@ internal static class IsolatedLoader
 
         protected override Assembly? Load(AssemblyName assemblyName)
         {
-            // Revit API assemblies are compile-time references only: they are not in the deps file,
-            // so the resolver returns null and the default context (Revit's copy) is used.
+            // Revit API assemblies are compile-time references only.
             string? path = _resolver.ResolveAssemblyToPath(assemblyName);
             return path is null ? null : LoadFromAssemblyPath(path);
         }

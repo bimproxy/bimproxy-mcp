@@ -8,9 +8,9 @@ using System.Text.RegularExpressions;
 namespace BIMproxy.Core.Exports;
 
 /// <summary>
-/// Protects a CSV text that another program wrote (for example a Revit schedule export): every cell that a spreadsheet would run
-/// as a formula gets an apostrophe in front, exactly as <see cref="CsvWriter"/> does for the files BIMproxy writes itself.
-/// Plain numbers (<c>-12.5</c>, <c>+3</c>, <c>-4 m</c>) are left alone: they are not formulas and must stay numbers.
+/// Protects a CSV text that another program wrote (for example a Revit schedule export): every cell that a
+/// spreadsheet would run as a formula gets an apostrophe in front, exactly as <see cref="CsvWriter"/> does for the
+/// files BIMproxy writes itself.
 /// </summary>
 public static class CsvFormulaGuard
 {
@@ -20,9 +20,6 @@ public static class CsvFormulaGuard
         TimeSpan.FromMilliseconds(100));
 
     /// <summary>Protects the cells of a CSV text, keeping quoting, delimiters and line breaks as they are.</summary>
-    /// <param name="csv">The CSV text (comma, semicolon or tab separated, quotes doubled).</param>
-    /// <param name="delimiter">The field delimiter.</param>
-    /// <returns>The same CSV with the dangerous cells guarded.</returns>
     public static string Neutralize(string csv, char delimiter)
     {
         if (csv is null)
@@ -79,7 +76,7 @@ public static class CsvFormulaGuard
                 value.Append(csv[i++]);
             }
 
-            // Anything between the closing quote and the end of the field is kept as it is.
+            // Anything between the closing quote and the end of the field is kept as is.
             while (i < csv.Length && csv[i] != delimiter && csv[i] != '\r' && csv[i] != '\n')
             {
                 trailing.Append(csv[i++]);

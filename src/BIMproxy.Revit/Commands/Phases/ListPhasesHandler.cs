@@ -25,9 +25,6 @@ public sealed class ListPhasesHandler : RevitToolHandler<ListPhasesRequest, Page
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListPhasesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {

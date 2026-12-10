@@ -17,6 +17,7 @@ using BIMproxy.Contracts.Tools.Coordination;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Coordination;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
@@ -24,19 +25,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Coordination;
 
-/// <summary>
-/// <c>manage_links</c> (coordination, Write): links Revit models and links or imports CAD files from allowed folders, reloads,
-/// unloads and removes links. New links are undone by deleting them. Reload, reload from and unload run without a transaction
-/// group, because Revit refuses them while any transaction phase is open, and clear Revit's undo list. Files are only read, and
-/// every path goes through <see cref="AllowedFolders.Resolve"/> (with its reparse-point checks).
-/// </summary>
+/// <summary><c>manage_links</c> (coordination, Write)</summary>
 public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, ManageLinksResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageLinksHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -209,7 +203,6 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             LinkLoadResult load;
             try
             {
-                // RevitLinkType.Create(Document, ModelPath, RevitLinkOptions): since Revit 2013; absolute path stored.
                 load = RevitLinkType.Create(document, path, new RevitLinkOptions(false));
             }
             catch (Exception ex) when (RevitRefusal.Is(ex))
@@ -229,7 +222,6 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             RevitLinkInstance instance;
             try
             {
-                // RevitLinkInstance.Create(Document, ElementId, ImportPlacement): since Revit 2018 (origin or shared only).
                 instance = RevitLinkInstance.Create(
                     document,
                     type.Id,
@@ -270,11 +262,9 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             return;
         }
 
-        // BasePoint.GetProjectBasePoint: since Revit 2020.2.
         XYZ delta = BasePoint.GetProjectBasePoint(host).Position - BasePoint.GetProjectBasePoint(linked).Position;
         if (delta.GetLength() > 1e-9)
         {
-            // ElementTransformUtils.MoveElement: since Revit 2012.
             ElementTransformUtils.MoveElement(host, instance.Id, delta);
         }
     }
@@ -300,7 +290,6 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             bool done;
             try
             {
-                // Document.Link / Document.Import with DWGImportOptions: since Revit 2013 (the view argument may be null).
                 done = link
                     ? document.Link(prepared.FullPath!, options, prepared.View, out id)
                     : document.Import(prepared.FullPath!, options, prepared.View, out id);
@@ -343,7 +332,6 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         string previousName = StripDirectory(type.Name);
         try
         {
-            // RevitLinkType.Reload: since Revit 2015. LoadFrom(ModelPath, WorksetConfiguration): since Revit 2014; null keeps the worksets.
             // Revit refuses both while a transaction phase is open, so this handler runs with no transaction group.
             result = fromFile
                 ? type.LoadFrom(ModelPathUtils.ConvertUserVisiblePathToModelPath(prepared.FullPath!), (WorksetConfiguration?)null)
@@ -382,8 +370,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         {
             try
             {
-                // RevitLinkType.Unload(ISaveSharedCoordinatesCallback): since Revit 2014. A null callback never prompts and
-                // discards unsaved shared coordinate changes of the link.
+                // A null callback never prompts and discards unsaved shared coordinate changes of the link.
                 type.Unload(null);
             }
             catch (Exception ex) when (RevitRefusal.Is(ex))
@@ -440,7 +427,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         if (args.Folder is not null)
         {
             var folders = new AllowedFolders(Services.Settings.Current.EffectiveFiles);
-            fullPath = ResolveFile(folders, args);
+            fullPath = ResolveFile(folders, args, context.Egress);
             if (!File.Exists(fullPath))
             {
                 throw new BimproxyException(
@@ -487,7 +474,6 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
                     removed.AddRange(InstancesOf(document, target.Id).Select(RevitElements.ToRef));
                 }
 
-                // Element.GetDependentElements(ElementFilter): since Revit 2012; null returns all of them.
                 var known = new HashSet<long>(removed.Select(r => r.Id));
                 dependents = target.GetDependentElements(null).Count(id => !known.Contains(RevitElements.ToInt64(id)));
                 break;
@@ -506,7 +492,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
     {
         try
         {
-            // BasicFileInfo.Extract: since Revit 2013 (IsSavedInLaterVersion 2017). It reads the file header only.
+            // It reads the file header only.
             using BasicFileInfo info = BasicFileInfo.Extract(fullPath);
             if (info.IsSavedInLaterVersion)
             {
@@ -534,7 +520,6 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
 
         foreach (Element element in InstancesOf(document, type.Id))
         {
-            // RevitLinkInstance.GetLinkDocument: since Revit 2014.
             if (element is RevitLinkInstance instance && instance.GetLinkDocument() is { IsModified: true })
             {
                 throw new BimproxyException(
@@ -545,13 +530,13 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         }
     }
 
-    private string ResolveFile(AllowedFolders folders, ManageLinksPlan args)
+    private string ResolveFile(AllowedFolders folders, ManageLinksPlan args, EgressFilter egress)
     {
         string? relative = args.Path;
         if (relative is null)
         {
             // No path given: the folder itself must hold exactly one file of the right type.
-            string root = folders.Resolve(args.Folder, null, requireWrite: false);
+            string root = folders.Resolve(args.Folder, null, requireWrite: false, egress);
             string[] extensions = args.Operation is ManageLinkOperations.LinkCad or ManageLinkOperations.ImportCad
                 ? [CoordinationRules.DwgExtension, CoordinationRules.DxfExtension]
                 : [CoordinationRules.RevitExtension];
@@ -587,7 +572,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             relative = found[0];
         }
 
-        return folders.Resolve(args.Folder, relative, requireWrite: false);
+        return folders.Resolve(args.Folder, relative, requireWrite: false, egress);
     }
 
     private static View? GuideView(Document document, ManageLinksPlan args)

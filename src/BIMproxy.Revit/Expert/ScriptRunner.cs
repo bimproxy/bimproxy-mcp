@@ -20,14 +20,6 @@ using BIMproxy.Revit.Expert.Compatibility;
 namespace BIMproxy.Revit.Expert;
 
 /// <summary>What a script did, as seen by the add-in.</summary>
-/// <param name="ResultJson">What the script returned with <c>ctx.Return</c>, as JSON, or null.</param>
-/// <param name="Logs">Lines written with <c>ctx.Log</c>.</param>
-/// <param name="Duration">Time the script took.</param>
-/// <param name="WarningsDeleted">Revit warnings dismissed during the script.</param>
-/// <param name="ErrorsRolledBack">Transactions rolled back because of a Revit error during the script.</param>
-/// <param name="Unloadable">Whether the assembly of the script was unloaded (Revit 2025 and later).</param>
-/// <param name="FamilyDocumentsClosed">Family documents the script opened (EditFamily) and left open, closed without saving after the run.</param>
-/// <param name="FamilyDocumentsLeftOpen">Family documents the script opened that Revit refused to close.</param>
 internal sealed record ScriptRunOutcome(
     string? ResultJson,
     IReadOnlyList<string> Logs,
@@ -39,9 +31,8 @@ internal sealed record ScriptRunOutcome(
     int FamilyDocumentsLeftOpen);
 
 /// <summary>
-/// Loads a compiled script and runs it on Revit's main thread (ADR 0027 §2). The call is already inside one <c>TransactionGroup</c> of the write
-/// pipeline; the script opens its own transactions. The time limit is a cancellation token the script can observe, plus a check after it returns:
-/// a script that never returns cannot be stopped (documented limit).
+/// Loads a compiled script and runs it on Revit's main thread (ADR 0027 §2). The call is already inside one
+/// <c>TransactionGroup</c> of the write pipeline; the script opens its own transactions.
 /// </summary>
 internal static class ScriptRunner
 {
@@ -51,15 +42,6 @@ internal static class ScriptRunner
     private const int MaxLogLineLength = 2000;
 
     /// <summary>Runs a script.</summary>
-    /// <param name="app">Revit application.</param>
-    /// <param name="document">The document the script works on.</param>
-    /// <param name="assembly">The compiled assembly.</param>
-    /// <param name="timeout">Time limit.</param>
-    /// <param name="maxResultBytes">Maximum size of the returned JSON.</param>
-    /// <param name="aliasMap">Alias to real value for ONLY the tokens found in the string literals of the code: a plain dictionary, never an object of BIMproxy.</param>
-    /// <param name="filterLeaf">Filters every leaf string of the result as free text (egress), before serialization.</param>
-    /// <param name="callToken">Cancellation token of the call (the user can cancel in the panel).</param>
-    /// <returns>The outcome.</returns>
     public static ScriptRunOutcome Run(UIApplication app, Document document, byte[] assembly, TimeSpan timeout, int maxResultBytes, IReadOnlyDictionary<string, string> aliasMap, Func<string, string> filterLeaf, CancellationToken callToken)
     {
         using LoadedScript loaded = LoadedScript.Load(assembly);
@@ -101,8 +83,8 @@ internal static class ScriptRunner
             object? target = entry.IsStatic ? null : Activator.CreateInstance(entry.DeclaringType!);
             _ = entry.Invoke(target, [context]);
 
-            // What the script returned is read and serialized INSIDE the guarded block (getters of its own types run script code): a failure or a
-            // slow getter is a script failure or a timeout, never an internal error.
+            // What the script returned is read and serialized INSIDE the guarded block (getters of its own types run script
+            // code): a failure or a slow getter is a script failure or a timeout, never an internal error.
             bool hasReturned = contextType.GetProperty("HasReturned")!.GetValue(context) is true;
             json = hasReturned
                 ? ScriptResultSerializer.Serialize(contextType.GetProperty("ReturnedValue")!.GetValue(context), script, maxResultBytes, filterLeaf)
@@ -136,7 +118,7 @@ internal static class ScriptRunner
         }
         finally
         {
-            // A script may open a family document with EditFamily (a script cannot close it: Document.Close is refused); it must not stay open.
+            // A script may open a family document with EditFamily (a script cannot close it: Document.Close is refused)
             familyDocuments = CloseFamilyDocumentsOpenedSince(app, openBefore);
         }
 
@@ -255,7 +237,7 @@ internal static class ScriptRunner
             {
                 ["exception"] = new ModelText(exception.GetType().FullName ?? exception.GetType().Name, false, DataClass.Technical),
 
-                // Exception text can carry names and local paths of the model: free text, with the local paths masked first.
+                // Exception text can carry names and local paths of the model: free text.
                 ["message"] = new ModelText(EgressFilter.MaskLocalPaths(exception.Message), false, DataClass.FreeText),
             });
 

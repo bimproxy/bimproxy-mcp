@@ -8,9 +8,6 @@ using System.Linq;
 namespace BIMproxy.Contracts.Tools;
 
 /// <summary>Static metadata of a toolset.</summary>
-/// <param name="Name">Stable lowercase toolset identifier.</param>
-/// <param name="Description">One-line description of what the toolset covers.</param>
-/// <param name="AlwaysEnabled">Whether the toolset is listed directly by tools/list (only core).</param>
 public sealed record ToolsetDefinition(string Name, string Description, bool AlwaysEnabled);
 
 /// <summary>Declares the allowed string values of a request property, emitted as JSON Schema <c>enum</c>.</summary>
@@ -18,7 +15,6 @@ public sealed record ToolsetDefinition(string Name, string Description, bool Alw
 public sealed class AllowedStringValuesAttribute : Attribute
 {
     /// <summary>Initializes a new instance with the allowed string values.</summary>
-    /// <param name="values">Allowed string values in schema order.</param>
     public AllowedStringValuesAttribute(params string[] values)
     {
         Values = values ?? throw new ArgumentNullException(nameof(values));
@@ -28,16 +24,28 @@ public sealed class AllowedStringValuesAttribute : Attribute
     public IReadOnlyList<string> Values { get; }
 }
 
-/// <summary>Names and descriptions of the toolsets. Only the core toolset is listed by tools/list; the others are reached through the gateway (ADR 0022).</summary>
+/// <summary>
+/// Names and descriptions of the toolsets. Only the core toolset is listed by tools/list; the others are
+/// reached through the gateway (ADR 0022).
+/// </summary>
 public static class Toolsets
 {
-    /// <summary>The 26 tools listed directly: overview, discovery, generic queries, parameters, selection, view and element captures, delete, undo, batch, levels, walls and hosted instances, plus the gateway (describe_capabilities, describe_tool, run_tool, run_write_tool) that reaches every other toolset.</summary>
+    /// <summary>
+    /// The 27 tools listed directly: overview, discovery, generic queries, parameters, selection, view and element
+    /// captures, delete, undo, batch, levels.
+    /// </summary>
     public const string Core = "core";
 
-    /// <summary>Operations on existing elements: move, copy, rotate, mirror, pin, change type, rename and renumber in bulk, element geometry.</summary>
+    /// <summary>
+    /// Operations on existing elements: move, copy, rotate, mirror, pin, change type, rename and renumber in bulk,
+    /// element geometry.
+    /// </summary>
     public const string Elements = "elements";
 
-    /// <summary>Views: create, rename and duplicate views, sections and 3D views with a section box, view templates, filters and graphic overrides.</summary>
+    /// <summary>
+    /// Views: create, rename and duplicate views, sections and 3D views with a section box, view templates, filters
+    /// and graphic overrides.
+    /// </summary>
     public const string Views = "views";
 
     /// <summary>Sheets: list sheets, capture a sheet, create sheets, viewports, view placement and title blocks.</summary>
@@ -46,7 +54,10 @@ public static class Toolsets
     /// <summary>Schedule creation, fields, filters, sorting and tabular export.</summary>
     public const string Schedules = "schedules";
 
-    /// <summary>Architectural modeling: grids, phases, level changes, wall changes, floors, roofs, ceilings, doors, windows, rooms and stairs.</summary>
+    /// <summary>
+    /// Architectural modeling: grids, phases, level changes, wall changes, floors, roofs, ceilings, doors, windows,
+    /// rooms and stairs.
+    /// </summary>
     public const string Architecture = "architecture";
 
     /// <summary>Structural modeling: columns, beams, framing, foundations and structural grids.</summary>
@@ -61,7 +72,10 @@ public static class Toolsets
     /// <summary>Quality assurance checks: warnings, rooms, duplicate marks, unused types and rule compliance.</summary>
     public const string Qa = "qa";
 
-    /// <summary>Expert mode: free C# scripts and answers to Revit dialogs (high risk, off until the user turns it on in the BIMproxy panel).</summary>
+    /// <summary>
+    /// Expert mode: free C# scripts and answers to Revit dialogs (high risk, off until the user turns it on in the
+    /// BIMproxy panel).
+    /// </summary>
     public const string Expert = "expert";
 
     /// <summary>Materials: list, create, duplicate, modify, assign, paint and material take-off.</summary>
@@ -75,12 +89,21 @@ public static class Toolsets
     /// <summary>Project, shared and global parameter definitions: creating, binding, unbinding and associating.</summary>
     public const string Parameters = "parameters";
 
-    /// <summary>Analysis: changes since a model version, clashes, volume queries, measurements, model statistics and family audit.</summary>
+    /// <summary>
+    /// Analysis: changes since a model version, clashes, volume queries, measurements, model statistics and family
+    /// audit.
+    /// </summary>
     public const string Analysis = "analysis";
-    /// <summary>Document session: list running Revit instances, saving, checkpoints, opening models from allowed folders, project information and saved selections.</summary>
+    /// <summary>
+    /// Document session: list running Revit instances, saving, checkpoints, opening models from allowed folders,
+    /// project information and saved selections.
+    /// </summary>
     public const string Documents = "documents";
 
-    /// <summary>Coordination: list links and worksets, Revit and CAD links, project coordinates, base and survey points, true north and worksets.</summary>
+    /// <summary>
+    /// Coordination: list links and worksets, Revit and CAD links, project coordinates, base and survey points, true
+    /// north and worksets.
+    /// </summary>
     public const string Coordination = "coordination";
 
     /// <summary>Gets all known toolsets in canonical order.</summary>

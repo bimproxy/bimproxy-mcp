@@ -28,25 +28,19 @@ public sealed record FindAnnotationGapsRequest : PagedDocumentRequest
 }
 
 /// <summary>One element missing an annotation.</summary>
-/// <param name="Element">The element.</param>
-/// <param name="Gap">Which annotation is missing: <c>untagged</c> or <c>undimensioned</c>.</param>
-/// <param name="Category">Built-in category id of the element, for example <c>OST_Doors</c>.</param>
 [Description("An element without a tag or without a dimension in the view.")]
 public sealed record AnnotationGap(ElementRef Element, string Gap, string Category);
 
 /// <summary>Number of gaps of one kind in one category.</summary>
-/// <param name="Gap">Which annotation is missing: <c>untagged</c> or <c>undimensioned</c>.</param>
-/// <param name="Category">Built-in category id, for example <c>OST_Doors</c>.</param>
-/// <param name="Count">Elements of the category with this gap, over all pages.</param>
 [Description("Gap count of one kind in one category.")]
 public sealed record GapCategoryCount(string Gap, string Category, int Count);
 
 /// <summary>Result of <c>find_annotation_gaps</c>.</summary>
-/// <param name="UntaggedCount">Total elements without a tag (0 when the check did not run).</param>
-/// <param name="UndimensionedCount">Total walls, grids, doors, windows and openings without a dimension (0 when the check did not run).</param>
-/// <param name="ByCategory">Totals per gap kind and category over all pages (not only the current page).</param>
-/// <param name="Items">Elements of the page.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
+/// <param name="UntaggedCount">Total elements without a tag (0 when the check did not run)</param>
+/// <param name="UndimensionedCount">Total walls, grids, doors, windows and openings without a dimension</param>
+/// <param name="ByCategory">Totals per gap kind and category over all pages (not only the current page)</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="Items">Elements of the page</param>
 [Description("Elements of a view without tag or dimension, paginated.")]
 public sealed record FindAnnotationGapsResult(int UntaggedCount, int UndimensionedCount, IReadOnlyList<GapCategoryCount> ByCategory, IReadOnlyList<AnnotationGap> Items, string? NextCursor);
 
@@ -64,10 +58,10 @@ public sealed record CleanAnnotationsRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>clean_annotations</c>.</summary>
-/// <param name="OrphanTags">Orphan tags found (deleted unless dry run).</param>
-/// <param name="EmptyTextNotes">Empty text notes found (deleted unless dry run).</param>
-/// <param name="DeletedCount">Elements deleted by this call (0 on a dry run).</param>
-/// <param name="Ids">Ids of the elements found (deleted unless dry run), at most 200.</param>
+/// <param name="EmptyTextNotes">Empty text notes found (deleted unless dry run)</param>
+/// <param name="DeletedCount">Elements deleted by this call (0 on a dry run)</param>
+/// <param name="Ids">Ids of the elements found (deleted unless dry run), at most 200</param>
+/// <param name="OrphanTags">Orphan tags found (deleted unless dry run)</param>
 [Description("Annotations removed by clean_annotations.")]
 public sealed record CleanAnnotationsResult(int OrphanTags, int EmptyTextNotes, int DeletedCount, IReadOnlyList<long> Ids);
 

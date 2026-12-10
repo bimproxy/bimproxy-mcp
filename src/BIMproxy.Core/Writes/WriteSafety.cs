@@ -13,20 +13,12 @@ using BIMproxy.Core.Idempotency;
 namespace BIMproxy.Core.Writes;
 
 /// <summary>
-/// Compact description of the plan a user confirmed or approved (ADR 0020 §4): the expected counts, the sensitive deleted kinds
-/// and a hash of the plan summary. When the call is replayed with the confirmation and its new plan <see cref="Exceeds"/> the
-/// approved one, the user is asked again.
+/// Compact description of the plan a user confirmed or approved (ADR 0020 §4): the expected counts, the sensitive
+/// deleted kinds and a hash of the plan summary.
 /// </summary>
-/// <param name="Create">Elements created.</param>
-/// <param name="Modify">Elements modified.</param>
-/// <param name="Delete">Elements deleted.</param>
-/// <param name="Kinds">Sensitive element kinds among the deletions.</param>
-/// <param name="SummaryHash">First 8 hexadecimal characters of the SHA-256 of the plan summary.</param>
 public sealed record PlanFingerprint(int Create, int Modify, int Delete, SensitiveDeletedKinds Kinds, string SummaryHash)
 {
     /// <summary>Builds the fingerprint of a counted impact.</summary>
-    /// <param name="impact">The impact of the plan (without cumulative additions).</param>
-    /// <returns>The fingerprint.</returns>
     public static PlanFingerprint From(WriteImpact impact)
     {
         if (impact is null)
@@ -38,8 +30,6 @@ public sealed record PlanFingerprint(int Create, int Modify, int Delete, Sensiti
     }
 
     /// <summary>Tells whether this plan is larger than the one that was approved.</summary>
-    /// <param name="approved">The approved fingerprint.</param>
-    /// <returns>True when any count is larger or a sensitive kind of deletion was added.</returns>
     public bool Exceeds(PlanFingerprint approved)
     {
         if (approved is null)
@@ -72,9 +62,8 @@ public sealed record PlanFingerprint(int Create, int Modify, int Delete, Sensiti
 }
 
 /// <summary>
-/// Remembers, for a short time, the plan the user was asked to confirm, under the call id (a confirmation replays the same call)
-/// and under a hash of the arguments (an AI that retries with <c>confirm: true</c> starts a new call). The first key that is known
-/// wins when the confirmation is checked.
+/// Remembers, for a short time, the plan the user was asked to confirm, under the call id (a confirmation replays the
+/// same call) and under a hash of the arguments.
 /// </summary>
 public sealed class PlanApprovalLedger
 {
@@ -89,8 +78,6 @@ public sealed class PlanApprovalLedger
     private readonly TimeSpan _lifetime;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="utcNow">Optional clock for tests.</param>
-    /// <param name="lifetime">Optional lifetime of a recorded plan.</param>
     public PlanApprovalLedger(Func<DateTimeOffset>? utcNow = null, TimeSpan? lifetime = null)
     {
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
@@ -98,21 +85,16 @@ public sealed class PlanApprovalLedger
     }
 
     /// <summary>Builds the key of a call.</summary>
-    /// <param name="callId">Call id.</param>
-    /// <returns>The key.</returns>
     public static string CallKey(string callId) => "call:" + callId;
 
     /// <summary>Builds the key of a request.</summary>
-    /// <param name="documentId">Document id.</param>
-    /// <param name="tool">Tool name.</param>
-    /// <param name="canonicalRequestHash">Hash of the canonical request without <c>confirm</c>, <c>idempotencyKey</c> and <c>modelVersion</c>.</param>
-    /// <returns>The key.</returns>
     public static string ArgumentsKey(string documentId, string tool, string canonicalRequestHash) =>
         "args:" + documentId + ":" + tool + ":" + canonicalRequestHash;
 
-    /// <summary>Hashes a request so that a retry of the same change gives the same value whatever its confirmation or model version.</summary>
-    /// <param name="request">The request as JSON.</param>
-    /// <returns>The first 16 hexadecimal characters of the SHA-256 of the canonical request.</returns>
+    /// <summary>
+    /// Hashes a request so that a retry of the same change gives the same value whatever its confirmation or model
+    /// version.
+    /// </summary>
     public static string HashRequest(JsonElement request)
     {
         string canonical = IdempotencyCoordinator.CanonicalizeArguments(request, "modelVersion", "dryRun");
@@ -128,8 +110,6 @@ public sealed class PlanApprovalLedger
     }
 
     /// <summary>Records the plan the user is asked to confirm.</summary>
-    /// <param name="fingerprint">The plan.</param>
-    /// <param name="keys">Keys to record it under.</param>
     public void Record(PlanFingerprint fingerprint, params string[] keys)
     {
         if (fingerprint is null)
@@ -202,11 +182,7 @@ public sealed class PlanApprovalLedger
     private sealed record Entry(PlanFingerprint Fingerprint, DateTimeOffset ExpiresAtUtc);
 }
 
-/// <summary>
-/// Rolling per-document window of the deletions and modifications that writes already made (ADR 0020 §3). They are added to the
-/// plan of the next call before the thresholds are applied, so a big change split into many small calls still asks for
-/// confirmation.
-/// </summary>
+/// <summary>Rolling per-document window of the deletions and modifications that writes already made (ADR 0020 §3).</summary>
 public sealed class CumulativeWriteTracker
 {
     private const int MaxEntriesPerDocument = 1000;
@@ -218,16 +194,12 @@ public sealed class CumulativeWriteTracker
     private readonly Func<DateTimeOffset> _utcNow;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="utcNow">Optional clock for tests.</param>
     public CumulativeWriteTracker(Func<DateTimeOffset>? utcNow = null)
     {
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
     }
 
     /// <summary>Records the elements a committed write modified and deleted.</summary>
-    /// <param name="documentId">Document id.</param>
-    /// <param name="modified">Elements modified.</param>
-    /// <param name="deleted">Elements deleted.</param>
     public void Record(string documentId, int modified, int deleted)
     {
         if (string.IsNullOrEmpty(documentId) || (modified <= 0 && deleted <= 0))
@@ -255,9 +227,6 @@ public sealed class CumulativeWriteTracker
     }
 
     /// <summary>Returns the modifications and deletions recorded within the window.</summary>
-    /// <param name="documentId">Document id.</param>
-    /// <param name="window">Length of the window.</param>
-    /// <returns>The sums.</returns>
     public (int Modified, int Deleted) GetRecent(string documentId, TimeSpan window)
     {
         lock (_gate)
@@ -293,7 +262,6 @@ public sealed class CumulativeWriteTracker
     }
 
     /// <summary>Forgets the history of a document (closed document).</summary>
-    /// <param name="documentId">Document id.</param>
     public void Clear(string documentId)
     {
         lock (_gate)
@@ -325,8 +293,6 @@ public sealed class OpenGenerationRegistry
     private readonly Dictionary<string, string> _generations = new(StringComparer.Ordinal);
 
     /// <summary>Starts a new generation for a document that was just opened.</summary>
-    /// <param name="documentId">Document id.</param>
-    /// <returns>The new generation.</returns>
     public string Open(string documentId)
     {
         string generation = NewGeneration();
@@ -339,8 +305,6 @@ public sealed class OpenGenerationRegistry
     }
 
     /// <summary>Returns the generation of a document, starting one when the document was opened before BIMproxy was watching.</summary>
-    /// <param name="documentId">Document id.</param>
-    /// <returns>The generation.</returns>
     public string Get(string documentId)
     {
         lock (_gate)
@@ -357,7 +321,6 @@ public sealed class OpenGenerationRegistry
     }
 
     /// <summary>Forgets the generation of a closed document, so that the next open starts a new one.</summary>
-    /// <param name="documentId">Document id.</param>
     public void Close(string documentId)
     {
         lock (_gate)

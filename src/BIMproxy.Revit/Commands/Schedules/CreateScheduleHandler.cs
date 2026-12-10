@@ -25,7 +25,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
-/// <summary>Handler for <c>create_schedule</c> (schedules, Write): creates a schedule with fields, filters and sort keys.</summary>
+/// <summary>Handler for <c>create_schedule</c> (schedules, Write): creates a schedule with fields.</summary>
 public sealed class CreateScheduleHandler : RevitWriteHandler<CreateScheduleRequest, CreateScheduleResult>
 {
     private const int MaxFields = 30;
@@ -37,10 +37,6 @@ public sealed class CreateScheduleHandler : RevitWriteHandler<CreateScheduleRequ
     private readonly ParameterCatalog _parameters;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category resolver.</param>
-    /// <param name="parameters">Parameter resolver.</param>
     public CreateScheduleHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories, ParameterCatalog parameters)
         : base(services)
     {
@@ -80,11 +76,10 @@ public sealed class CreateScheduleHandler : RevitWriteHandler<CreateScheduleRequ
 
         (ViewSchedule schedule, List<ScheduleField> fields) = context.Transaction("BIMproxy: create schedule", () =>
         {
-            // ViewSchedule.CreateSchedule: since Revit 2014.
             ViewSchedule created = ViewSchedule.CreateSchedule(document, new ElementId(validated.Category));
             ViewWriteHelpers.SetViewName(created, validated.Name);
 
-            // New schedules may show the first phase; show the last one, where current work is modelled (as the plans do).
+            // New schedules may show the first phase; show the last one, where current work is modelled.
             if (document.Phases.Size > 0 && created.get_Parameter(BuiltInParameter.VIEW_PHASE) is { IsReadOnly: false } phase)
             {
                 if (!phase.Set(document.Phases.get_Item(document.Phases.Size - 1).Id))
@@ -164,7 +159,6 @@ public sealed class CreateScheduleHandler : RevitWriteHandler<CreateScheduleRequ
                 "Reduce the number of filters or sort keys.");
         }
 
-        // ViewSchedule.IsValidCategoryForSchedule: since Revit 2014.
         if (!ViewSchedule.IsValidCategoryForSchedule(new ElementId(category)))
         {
             throw new BimproxyException(

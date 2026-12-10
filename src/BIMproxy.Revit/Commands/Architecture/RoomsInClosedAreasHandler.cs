@@ -21,14 +21,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>Handler for <c>create_rooms_in_closed_areas</c> (architecture, Write): <c>NewRooms2</c> on a level and phase.</summary>
+/// <summary>Handler for <c>create_rooms_in_closed_areas</c> (architecture, Write)</summary>
 public sealed class CreateRoomsInClosedAreasHandler : RevitWriteHandler<CreateRoomsInClosedAreasRequest, CreateRoomsInClosedAreasResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateRoomsInClosedAreasHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -80,23 +78,20 @@ public sealed class CreateRoomsInClosedAreasHandler : RevitWriteHandler<CreateRo
         int deletedZeroArea = 0;
         List<Room> created = context.Transaction("BIMproxy: create rooms in closed areas", () =>
         {
-            // Creation.Document.NewRooms2(Level, Phase): since Revit 2013.
             ICollection<ElementId>? ids = document.Create.NewRooms2(level, phase);
             document.Regenerate();
             List<Room> rooms = (ids ?? []).Select(id => document.GetElement(id)).OfType<Room>().ToList();
 
-            // A circuit that is not properly enclosed (for example a chain of walls that does not close) gets a room without area:
-            // Revit reports "not in a properly enclosed region" for it. Such rooms are not closed areas: remove them again.
+            // A circuit that is not properly enclosed (for example a chain of walls that does not close) gets a room without
+            // area: Revit reports "not in a properly enclosed region" for it.
             List<ElementId> notEnclosed = rooms.Where(r => r.Area <= 0).Select(r => r.Id).ToList();
             if (notEnclosed.Count > 0)
             {
-                // Document.Delete(ICollection<ElementId>): old API.
                 _ = document.Delete(notEnclosed);
                 deletedZeroArea = notEnclosed.Count;
                 rooms = rooms.Where(r => r.IsValidObject).ToList();
             }
 
-            // NewRooms2 places one room in each circuit of the requested phase that has none (the same circuits as Plan counts).
             // Rooms of other phases are independent of them and are never deleted.
             Number(rooms, existing, request.StartNumber, prefix);
             document.Regenerate();

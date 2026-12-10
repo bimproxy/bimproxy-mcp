@@ -20,7 +20,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>Handler for <c>create_rebar</c> (structure, Write): straight bar sets and stirrups in a concrete host.</summary>
+/// <summary>Handler for <c>create_rebar</c> (structure, Write)</summary>
 public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, CreateRebarResult>
 {
     private const double DefaultCoverMetres = 0.03;
@@ -29,8 +29,6 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateRebarHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -120,16 +118,13 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
 
         try
         {
-            // Rebar.GetShapeDrivenAccessor: since Revit 2018.
             RebarShapeDrivenAccessor accessor = rebar.GetShapeDrivenAccessor();
             if (layout.Count is { } count)
             {
-                // RebarShapeDrivenAccessor.SetLayoutAsNumberWithSpacing: since Revit 2018.
                 accessor.SetLayoutAsNumberWithSpacing(count, layout.SpacingFeet, true, true, true);
             }
             else
             {
-                // RebarShapeDrivenAccessor.SetLayoutAsMaximumSpacing: since Revit 2018.
                 accessor.SetLayoutAsMaximumSpacing(layout.SpacingFeet, layout.LengthFeet, true, true, true);
             }
         }
@@ -165,7 +160,6 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'hostId' is not an element of this document.", "Pass a beam, column, wall, floor or foundation id.");
         }
 
-        // RebarHostData.IsValidHost(Element): since Revit 2015.
         if (!RebarHostData.IsValidHost(host))
         {
             throw new BimproxyException(
@@ -287,7 +281,9 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
         return new Validated(host, barType, RebarStyle.StirrupTie, axis, curves, new Layout(null, WallSupport.MetresToFeet(spacing), arrayLength));
     }
 
-    /// <summary>Finds the axis of a beam or column and the extents of its section in a frame (u, v) perpendicular to the axis.</summary>
+    /// <summary>
+    /// Finds the axis of a beam or column and the extents of its section in a frame (u, v) perpendicular to the axis.
+    /// </summary>
     private static (XYZ Origin, XYZ Axis, double Length, XYZ U, XYZ V, double UMin, double UMax, double VMin, double VMax) Section(Element host)
     {
         XYZ origin;
@@ -409,7 +405,6 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
 internal static class RebarSupport
 {
     /// <summary>Gets the layout rule as a snake_case name.</summary>
-    /// <param name="rebar">The rebar.</param>
     public static string LayoutName(Rebar rebar) => rebar.LayoutRule switch
     {
         RebarLayoutRule.Single => "single",
@@ -421,13 +416,11 @@ internal static class RebarSupport
     };
 
     /// <summary>Gets the spacing in metres for the layouts that have one, else null.</summary>
-    /// <param name="rebar">The rebar.</param>
     public static double? SpacingMetres(Rebar rebar) =>
         rebar.LayoutRule is RebarLayoutRule.MaximumSpacing or RebarLayoutRule.NumberWithSpacing
             ? WallSupport.FeetToRoundedMetres(rebar.MaxSpacing)
             : null;
 
     /// <summary>Gets the total length of the bars in metres.</summary>
-    /// <param name="rebar">The rebar.</param>
     public static double TotalLengthMetres(Rebar rebar) => WallSupport.FeetToRoundedMetres(rebar.TotalLength);
 }

@@ -10,8 +10,8 @@ using System.Windows.Media.Animation;
 namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
-/// Thin progress bar of the current AI action: fills from 0 to 1 when the progress is known, otherwise a short segment
-/// slides along the track. With reduced motion the segment stays still. No spinner.
+/// Thin progress bar of the current AI action: fills from 0 to 1 when the progress is known, otherwise a short
+/// segment slides along the track. With reduced motion the segment stays still. No spinner.
 /// </summary>
 public sealed class ActivityBar : Grid
 {

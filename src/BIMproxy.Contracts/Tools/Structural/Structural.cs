@@ -7,7 +7,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
 using BIMproxy.Contracts.Responses;
-using BIMproxy.Contracts.Tools.Annotation;
+using BIMproxy.Contracts.Tools.Geometry;
 
 namespace BIMproxy.Contracts.Tools.Structural;
 
@@ -52,16 +52,13 @@ public sealed record CreateColumnRequest : WriteRequest
 }
 
 /// <summary>One column created.</summary>
-/// <param name="Element">The column.</param>
-/// <param name="X">X of its axis in metres (project coordinates).</param>
-/// <param name="Y">Y of its axis in metres (project coordinates).</param>
+/// <param name="X">X of its axis in metres (project coordinates)</param>
+/// <param name="Y">Y of its axis in metres (project coordinates)</param>
+/// <param name="Element">The column</param>
 [Description("A column created by create_column.")]
 public sealed record CreatedColumn(ElementRef Element, double X, double Y);
 
 /// <summary>Result of <c>create_column</c>.</summary>
-/// <param name="Type">Column type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Columns">Columns created.</param>
 [Description("Columns created by create_column.")]
 public sealed record CreateColumnResult(ElementRef Type, ModelText TypeName, IReadOnlyList<CreatedColumn> Columns);
 
@@ -69,12 +66,12 @@ public sealed record CreateColumnResult(ElementRef Type, ModelText TypeName, IRe
 public sealed record CreateBeamRequest : WriteRequest
 {
     /// <summary>Gets the start point.</summary>
-    [Description("Start point [x, y] in project coordinates (metres). Pass 'start' and 'end', or 'alongGridId' and 'betweenGridIds'.")]
-    public PlanPoint? Start { get; init; }
+    [Description("Start point [x, y] in project coordinates (metres), or " + PointReferenceText.Forms + " Pass 'start' and 'end', or 'alongGridId' and 'betweenGridIds'.")]
+    public PlanPointInput? Start { get; init; }
 
     /// <summary>Gets the end point.</summary>
-    [Description("End point [x, y] in project coordinates (metres).")]
-    public PlanPoint? End { get; init; }
+    [Description("End point [x, y] in project coordinates (metres), or a reference as 'start'.")]
+    public PlanPointInput? End { get; init; }
 
     /// <summary>Gets the grid the beam runs along.</summary>
     [Description("Grid the beam runs along (from list_grids), between its intersections with the two 'betweenGridIds'.")]
@@ -98,10 +95,10 @@ public sealed record CreateBeamRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_beam</c>.</summary>
-/// <param name="Beam">The beam created.</param>
-/// <param name="Type">Beam type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Length">Length in metres between the two ends.</param>
+/// <param name="Length">Length in metres between the two ends</param>
+/// <param name="Beam">The beam created</param>
+/// <param name="Type">Beam type</param>
+/// <param name="TypeName">Type name (untrusted)</param>
 [Description("Beam created by create_beam.")]
 public sealed record CreateBeamResult(ElementRef Beam, ElementRef Type, ModelText TypeName, double Length);
 
@@ -132,8 +129,8 @@ public sealed record PlaceInstanceRequest : WriteRequest
     public required long TypeId { get; init; }
 
     /// <summary>Gets the position.</summary>
-    [Description("Position [x, y] in project coordinates (metres).")]
-    public required PlanPoint Point { get; init; }
+    [Description("Position [x, y] in project coordinates (metres), or " + PointReferenceText.Forms)]
+    public required PlanPointInput Point { get; init; }
 
     /// <summary>Gets the level id.</summary>
     [Description("64-bit ElementId of the level (from list_levels).")]
@@ -158,11 +155,11 @@ public sealed record PlaceInstanceRequest : WriteRequest
 }
 
 /// <summary>Result of <c>place_instance</c>.</summary>
-/// <param name="Instance">The instance placed.</param>
-/// <param name="Type">Its type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Host">The host element, or null for a level-based family.</param>
-/// <param name="Face">Face selector used on the host, or null for a level-based family.</param>
+/// <param name="Host">The host element, or null for a level-based family</param>
+/// <param name="Face">Face selector used on the host, or null for a level-based family</param>
+/// <param name="Instance">The instance placed</param>
+/// <param name="Type">Its type</param>
+/// <param name="TypeName">Type name (untrusted)</param>
 [Description("Instance placed by place_instance.")]
 public sealed record PlaceInstanceResult(ElementRef Instance, ElementRef Type, ModelText TypeName, ElementRef? Host, string? Face = null);
 

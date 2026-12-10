@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The BIMproxy Authors
+  SPDX-License-Identifier: Apache-2.0
+
+  SignPath artifact configuration "setup" (second signing request of .github/workflows/release.yml): the setup .exe,
+  compiled from the signed payload and the signed uninstaller. Paste this file into the SignPath project; keep both
+  in step.
+  release.yml sends the version (VersionPrefix). The setup must carry the product name BIMproxy and that version
+  (SignPath Foundation rule). Inno Setup pads its strings with spaces ("BIMproxy" followed by spaces, 60 characters);
+  SignPath ignores the padding.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="bimproxy-${version}-setup.exe" product-name="BIMproxy" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

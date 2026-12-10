@@ -14,9 +14,9 @@ using BIMproxy.Transport.Security;
 namespace BIMproxy.Transport.Discovery;
 
 /// <summary>
-/// Per-user folder of session files (<c>%LOCALAPPDATA%\BIMproxy\sessions</c>), readable by the current user only.
-/// Hosts publish one file per process; servers list them to discover instances. Stale files (dead process,
-/// reused PID) are ignored and removed.
+/// Per-user folder of session files (<c>%LOCALAPPDATA%\BIMproxy\sessions</c>), readable by the current user
+/// only. Hosts publish one file per process; servers list them to discover instances. Stale files (dead
+/// process, reused PID) are ignored and removed.
 /// </summary>
 public sealed class SessionStore
 {
@@ -29,7 +29,7 @@ public sealed class SessionStore
     private readonly bool _isDefaultDirectory;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="directory">Sessions folder; null for the default (or the override variable).</param>
+    /// <param name="directory">Sessions folder; null for the default (or the override variable)</param>
     public SessionStore(string? directory = null)
     {
         string? overridden = directory ?? Environment.GetEnvironmentVariable(DirectoryOverrideVariable);
@@ -42,8 +42,6 @@ public sealed class SessionStore
     public string Directory { get; }
 
     /// <summary>Writes the session file of the current host, readable by the current user only.</summary>
-    /// <param name="session">The session.</param>
-    /// <returns>The path of the file.</returns>
     public string Publish(SessionInfo session)
     {
         if (session is null)
@@ -51,8 +49,7 @@ public sealed class SessionStore
             throw new ArgumentNullException(nameof(session));
         }
 
-        // The user-only ACL is applied to the default folder, or to a folder this call creates. An overridden folder
-        // that already exists (a variable pointing at a shared or personal folder) is never re-secured.
+        // The user-only ACL is applied to the default folder, or to a folder this call creates.
         bool existed = System.IO.Directory.Exists(Directory);
         DirectoryInfo directory = System.IO.Directory.CreateDirectory(Directory);
         if (_isDefaultDirectory || !existed)
@@ -73,7 +70,6 @@ public sealed class SessionStore
 
         if (File.Exists(path))
         {
-            // Atomic: readers never see a missing or half-written file.
             File.Replace(temporary, path, destinationBackupFileName: null);
         }
         else
@@ -85,7 +81,6 @@ public sealed class SessionStore
     }
 
     /// <summary>Removes the session file of an instance, if present.</summary>
-    /// <param name="instanceId">Instance id.</param>
     public void Remove(string instanceId)
     {
         string path = GetPath(instanceId);
@@ -95,8 +90,7 @@ public sealed class SessionStore
         }
     }
 
-    /// <summary>Lists the sessions of running hosts. Unreadable or stale files are skipped.</summary>
-    /// <returns>Live sessions, most recently started first.</returns>
+    /// <summary>Lists the sessions of running hosts.</summary>
     public IReadOnlyList<SessionInfo> ListLive()
     {
         var result = new List<SessionInfo>();

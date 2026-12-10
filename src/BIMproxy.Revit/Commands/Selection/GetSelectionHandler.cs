@@ -18,17 +18,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Selection;
 
-/// <summary>
-/// <c>get_selection</c>: returns the user's current selection in the active Revit UI document,
-/// ordered by element id, capped at 1000 elements, paginated, with the total selection count.
-/// </summary>
+/// <summary><c>get_selection</c>: returns the user's current selection in the active Revit UI document.</summary>
 public sealed class GetSelectionHandler : RevitToolHandler<GetSelectionRequest, SelectionResult>
 {
     private readonly Paginator _paginator;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
     public GetSelectionHandler(ToolHandlerServices services, Paginator paginator)
         : base(services)
     {

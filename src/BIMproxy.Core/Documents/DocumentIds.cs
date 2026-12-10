@@ -8,17 +8,10 @@ using System.Text;
 
 namespace BIMproxy.Core.Documents;
 
-/// <summary>
-/// Opaque document identifiers given to the AI. Derived from the document creation GUID and its path,
-/// so two copies of the same model open at once get different ids, and the id never reveals the path.
-/// </summary>
+/// <summary>Opaque document identifiers given to the AI.</summary>
 public static class DocumentIds
 {
     /// <summary>Computes the id of a document.</summary>
-    /// <param name="creationGuid">Document creation GUID.</param>
-    /// <param name="pathName">Full path of the document; empty for a document never saved.</param>
-    /// <param name="title">Document title, used when the document was never saved.</param>
-    /// <returns>A 16-character lowercase hexadecimal id.</returns>
     public static string Compute(Guid creationGuid, string? pathName, string? title)
     {
         string location = string.IsNullOrEmpty(pathName) ? "unsaved:" + title : pathName!.ToUpperInvariant();

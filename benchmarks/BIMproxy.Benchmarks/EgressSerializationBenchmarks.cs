@@ -28,6 +28,7 @@ public class EgressSerializationBenchmarks
 {
     private EgressFilter _filter = null!;
     private ToolResponse<Page<LevelInfo>> _response = null!;
+    private EgressFilter _populatedFilter = null!;
 
     /// <summary>Gets or sets the number of levels in the response page (100 or 500).</summary>
     [Params(100, 500)]
@@ -72,6 +73,20 @@ public class EgressSerializationBenchmarks
 
         var aliases = new AliasTable();
         _filter = new EgressFilter(Level, aliases);
+
+        // A project that already knows its sensitive values (identity, people, addresses, several hundred in a real project):
+        // the egress tripwire then scans every string of the response.
+        var populated = new AliasTable();
+        _ = populated.GetOrAdd("AcmeTower", Aliases.Project);
+        _ = populated.GetOrAdd("Acme Holding SA", Aliases.Client);
+        _ = populated.GetOrAdd("Jean Canari", Aliases.Person);
+        _ = populated.GetOrAdd("1 rue du Canari 75001 Paris", Aliases.Address);
+        for (int i = 0; i < 300; i++)
+        {
+            _ = populated.GetOrAdd(string.Create(CultureInfo.InvariantCulture, $"Contractor {i:D3} Ltd"), Aliases.Client);
+        }
+
+        _populatedFilter = new EgressFilter(Level, populated);
     }
 
     /// <summary>Serializes the <c>list_levels</c> response through <see cref="EgressFilter.Success{T}"/>.</summary>
@@ -79,4 +94,13 @@ public class EgressSerializationBenchmarks
     [Benchmark]
     public ToolCallResult SerializeListLevels() =>
         _filter.Success(_response, ContractsJsonContext.Default.ToolResponsePageLevelInfo);
+
+    /// <summary>
+    /// Serializes the same response with a populated alias table: the cost of the egress tripwire (a last scan of every string of
+    /// the response, at the Protected level; none at the Open level).
+    /// </summary>
+    /// <returns>The anonymized MCP tool call result.</returns>
+    [Benchmark]
+    public ToolCallResult SerializeListLevelsPopulatedTable() =>
+        _populatedFilter.Success(_response, ContractsJsonContext.Default.ToolResponsePageLevelInfo);
 }

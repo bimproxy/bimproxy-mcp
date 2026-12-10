@@ -64,8 +64,6 @@ public sealed record SetProjectInfoRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>set_project_info</c>.</summary>
-/// <param name="Fields">Names of the fields that changed (e.g. <c>number</c>, <c>status</c>).</param>
-/// <param name="Unchanged">Names of the fields already holding the requested value.</param>
 [Description("Result of set_project_info: which Project Information fields changed. The values are in 'changes'.")]
 public sealed record SetProjectInfoResult(IReadOnlyList<string> Fields, IReadOnlyList<string> Unchanged);
 

@@ -17,10 +17,6 @@ public sealed record DeleteLevelRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>delete_level</c>.</summary>
-/// <param name="Level">Reference of the deleted level.</param>
-/// <param name="DeletedCount">Total number of elements deleted (the level plus all cascading dependents).</param>
-/// <param name="ViewsCount">Number of associated views deleted with the level.</param>
-/// <param name="HostedElementsCount">Number of hosted model elements deleted with the level.</param>
 [Description("Summary of a level deletion call, including dependent views and hosted elements.")]
 public sealed record DeleteLevelResult(
     ElementRef Level,

@@ -20,18 +20,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Coordination;
 
-/// <summary>
-/// <c>set_coordinates</c> (coordination, Write): moves the project base point or the survey point, sets the angle to true north,
-/// acquires the coordinates of a link or publishes them to a link. Moves and true north are undone through the undo record;
-/// acquiring and publishing are transactional in Revit only (Ctrl+Z). A dry run changes nothing for the link operations and is
-/// rolled back for the others.
-/// </summary>
+/// <summary><c>set_coordinates</c> (coordination, Write): moves the project base point or the survey point.</summary>
 public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequest, SetCoordinatesResult>
 {
     private const double EpsilonFeet = 1e-9;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public SetCoordinatesHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -49,7 +43,7 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
 
     /// <inheritdoc />
     protected override RiskLevel DeclaredRiskHook(WriteContext<SetCoordinatesRequest> context, WritePlan plan) =>
-        // Publishing changes another file of the user (once they save it): with approval mode on, the user decides, as for an overwrite.
+        // Publishing changes another file of the user (once they save it): with approval mode on, the user decides.
         RiskForFileOverwrite(context.Request.Operation == CoordinateOperations.PublishToLink);
 
     /// <inheritdoc />
@@ -115,10 +109,16 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
                 break;
         }
 
+        bool withhold = CoordinationSupport.Withholds(context.Egress.Level);
+        if (withhold)
+        {
+            CoordinationSupport.WarnWithheld(context.Warn);
+        }
+
         return new SetCoordinatesResult(
             args.Operation,
-            CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document)),
-            CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document)),
+            CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document), withhold),
+            CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document), withhold),
             CoordinationSupport.AngleToTrueNorth(document));
     }
 
@@ -147,7 +147,12 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
         }
 
         context.RecordModified(point);
-        context.RecordChange(point.Id, field, ParameterData.FromDouble(CoordinationSupport.Metres(before)), ParameterData.FromDouble(CoordinationSupport.Metres(after)));
+
+        // The before and after values of a shared coordinate are real-world coordinates.
+        if (!CoordinationSupport.Withholds(context.Egress.Level))
+        {
+            context.RecordChange(point.Id, field, ParameterData.FromDouble(CoordinationSupport.Metres(before)), ParameterData.FromDouble(CoordinationSupport.Metres(after)));
+        }
     }
 
     private static void Move(WriteContext<SetCoordinatesRequest> context, Prepared prepared)
@@ -190,9 +195,15 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
                 context.RecordUndoOperation(operation);
             }
 
-            // ElementTransformUtils.MoveElement: since Revit 2012 (a base point moves like any element).
             ElementTransformUtils.MoveElement(context.Document.Document, point.Id, delta);
             context.RecordModified(point);
+
+            // The internal position of the survey point is the offset of the site: not echoed below the Open level.
+            if (point.IsShared && CoordinationSupport.Withholds(context.Egress.Level))
+            {
+                return;
+            }
+
             XYZ now = point.Position;
             context.RecordChange(point.Id, "position.x", ParameterData.FromDouble(CoordinationSupport.Metres(before.X)), ParameterData.FromDouble(CoordinationSupport.Metres(now.X)));
             context.RecordChange(point.Id, "position.y", ParameterData.FromDouble(CoordinationSupport.Metres(before.Y)), ParameterData.FromDouble(CoordinationSupport.Metres(now.Y)));
@@ -235,7 +246,6 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
         {
             try
             {
-                // Document.AcquireCoordinates(ElementId): since Revit 2018.
                 document.AcquireCoordinates(prepared.Link!.Id);
             }
             catch (Exception ex) when (RevitRefusal.Is(ex))
@@ -261,7 +271,6 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
         {
             try
             {
-                // Document.PublishCoordinates(LinkElementId): since Revit 2018; the location is the active one of the link.
                 document.PublishCoordinates(new LinkElementId(link.Id, linked.ActiveProjectLocation.Id));
             }
             catch (Exception ex) when (RevitRefusal.Is(ex))

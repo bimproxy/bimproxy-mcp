@@ -13,19 +13,16 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace BIMproxy.Server.Expert;
 
 /// <summary>
-/// Makes the aliases the AI wrote inside C# string literals (<c>PROJECT_1</c>, <c>PERSON_3</c>) come back to their real value WHEN THE SCRIPT RUNS, never
-/// in the server (ADR 0016, ADR 0027 §2): each literal that contains an alias-shaped token is wrapped in <c>ScriptContext.Restore(...)</c>, which the add-in
-/// fills with the alias table of the document. For an interpolated string only its text parts are wrapped. The syntax tree is walked: identifiers, comments
-/// and every other part of the code are never touched. A literal in a constant position (const field, attribute argument, case label, default value) cannot
-/// take a call and is left unchanged.
+/// Makes the aliases the AI wrote inside C# string literals (<c>PROJECT_1</c>, <c>PERSON_3</c>) come back to
+/// their real value WHEN THE SCRIPT RUNS, never in the server (ADR 0016, ADR 0027 §2): each literal that
+/// contains an alias-shaped token is wrapped in <c>ScriptContext.Restore(...)</c>, which the add-in fills with
+/// the alias table of the document
 /// </summary>
 internal static class ScriptLiteralAliases
 {
     private const string Call = "ScriptContext.Restore(";
 
     /// <summary>Finds the alias-shaped tokens written inside the string literals of a script.</summary>
-    /// <param name="code">The code of the AI.</param>
-    /// <returns>The distinct tokens.</returns>
     public static IReadOnlyList<string> FindTokens(string code)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.CSharp12));
@@ -38,9 +35,6 @@ internal static class ScriptLiteralAliases
     }
 
     /// <summary>Rewrites the string literals that contain alias-shaped tokens.</summary>
-    /// <param name="code">The code of the AI.</param>
-    /// <param name="constantsSkipped">True when a literal with an alias was left unchanged because it is in a constant position.</param>
-    /// <returns>The code to compile.</returns>
     public static string Rewrite(string code, out bool constantsSkipped)
     {
         constantsSkipped = false;
@@ -108,7 +102,6 @@ internal static class ScriptLiteralAliases
         return false;
     }
 
-    // The text part of an interpolated string as a string literal of its own, from its source text (escapes stay valid) with the doubled braces undone.
     private static string PartLiteral(SyntaxToken token, InterpolatedStringExpressionSyntax interpolated)
     {
         string text = token.Text.Replace("{{", "{", StringComparison.Ordinal).Replace("}}", "}", StringComparison.Ordinal);

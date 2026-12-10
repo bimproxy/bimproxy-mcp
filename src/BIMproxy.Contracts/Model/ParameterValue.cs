@@ -12,7 +12,10 @@ namespace BIMproxy.Contracts.Model;
 /// <summary>Stable storage type names exposed for Revit parameters.</summary>
 public static class ParameterStorageTypes
 {
-    /// <summary>String parameter value (serialized as untrusted <see cref="ModelText"/> with <see cref="DataClass.FreeText"/>).</summary>
+    /// <summary>
+    /// String parameter value (serialized as untrusted <see cref="ModelText"/> with <see
+    /// cref="DataClass.FreeText"/>).
+    /// </summary>
     public const string Text = "string";
 
     /// <summary>Integer parameter value (includes Yes/No and enumeration integers).</summary>
@@ -49,8 +52,8 @@ public enum ParameterValueKind
 
 /// <summary>
 /// Typed payload of a Revit parameter value. Serializes directly as a JSON string (through the egress filter),
-/// integer, number, or <see cref="ElementRef"/> object depending on <see cref="Kind"/>.
-/// String values always pass through <see cref="ModelTextEgress"/> (fail-closed) and are never exposed by <see cref="ToString"/>.
+/// integer, number, or <see cref="ElementRef"/> object depending on <see cref="Kind"/>. String values always
+/// pass through <see cref="ModelTextEgress"/> (fail-closed) and are never exposed by <see cref="ToString"/>.
 /// </summary>
 [JsonConverter(typeof(ParameterDataJsonConverter))]
 public readonly struct ParameterData : IEquatable<ParameterData>
@@ -72,36 +75,38 @@ public readonly struct ParameterData : IEquatable<ParameterData>
     /// <summary>Gets the kind of value stored.</summary>
     public ParameterValueKind Kind { get; }
 
-    /// <summary>Gets the text value when <see cref="Kind"/> is <see cref="ParameterValueKind.Text"/>; otherwise null.</summary>
+    /// <summary>
+    /// Gets the text value when <see cref="Kind"/> is <see cref="ParameterValueKind.Text"/>; otherwise null.
+    /// </summary>
     public ModelText? TextValue => Kind == ParameterValueKind.Text ? _text : null;
 
-    /// <summary>Gets the integer value when <see cref="Kind"/> is <see cref="ParameterValueKind.WholeNumber"/>; otherwise null.</summary>
+    /// <summary>
+    /// Gets the integer value when <see cref="Kind"/> is <see cref="ParameterValueKind.WholeNumber"/>; otherwise
+    /// null.
+    /// </summary>
     public int? IntegerValue => Kind == ParameterValueKind.WholeNumber ? _integer : null;
 
-    /// <summary>Gets the numeric value when <see cref="Kind"/> is <see cref="ParameterValueKind.RealNumber"/>; otherwise null.</summary>
+    /// <summary>
+    /// Gets the numeric value when <see cref="Kind"/> is <see cref="ParameterValueKind.RealNumber"/>; otherwise null.
+    /// </summary>
     public double? DoubleValue => Kind == ParameterValueKind.RealNumber ? _number : null;
 
-    /// <summary>Gets the element reference when <see cref="Kind"/> is <see cref="ParameterValueKind.ElementId"/>; otherwise null.</summary>
+    /// <summary>
+    /// Gets the element reference when <see cref="Kind"/> is <see cref="ParameterValueKind.ElementId"/>; otherwise
+    /// null.
+    /// </summary>
     public ElementRef? ElementValue => Kind == ParameterValueKind.ElementId ? _element : null;
 
     /// <summary>Creates a text parameter value.</summary>
-    /// <param name="text">Model text (typically <see cref="DataClass.FreeText"/>).</param>
-    /// <returns>A text <see cref="ParameterData"/>.</returns>
     public static ParameterData FromText(ModelText text) => new(ParameterValueKind.Text, text, 0, 0, null);
 
     /// <summary>Creates an integer parameter value.</summary>
-    /// <param name="value">Integer value.</param>
-    /// <returns>An integer <see cref="ParameterData"/>.</returns>
     public static ParameterData FromInteger(int value) => new(ParameterValueKind.WholeNumber, default, value, 0, null);
 
     /// <summary>Creates a double parameter value.</summary>
-    /// <param name="value">Converted numeric value.</param>
-    /// <returns>A double <see cref="ParameterData"/>.</returns>
     public static ParameterData FromDouble(double value) => new(ParameterValueKind.RealNumber, default, 0, value, null);
 
     /// <summary>Creates an element reference parameter value.</summary>
-    /// <param name="element">Referenced element.</param>
-    /// <returns>An element reference <see cref="ParameterData"/>.</returns>
     public static ParameterData FromElement(ElementRef element)
     {
         if (element is null)
@@ -137,25 +142,18 @@ public readonly struct ParameterData : IEquatable<ParameterData>
     };
 
     /// <summary>Returns a placeholder without leaking model text.</summary>
-    /// <returns>A safe placeholder string naming the kind.</returns>
     public override string ToString() => "<parameter data: " + Kind + ">";
 
     /// <summary>Equality operator.</summary>
-    /// <param name="left">Left operand.</param>
-    /// <param name="right">Right operand.</param>
-    /// <returns>True when equal.</returns>
     public static bool operator ==(ParameterData left, ParameterData right) => left.Equals(right);
 
     /// <summary>Inequality operator.</summary>
-    /// <param name="left">Left operand.</param>
-    /// <param name="right">Right operand.</param>
-    /// <returns>True when different.</returns>
     public static bool operator !=(ParameterData left, ParameterData right) => !left.Equals(right);
 }
 
 /// <summary>
-/// Serializes <see cref="ParameterData"/> as a plain JSON value. String payloads are rendered through the ambient
-/// <see cref="ModelTextEgress"/> renderer and throw outside the egress filter (fail-closed).
+/// Serializes <see cref="ParameterData"/> as a plain JSON value. String payloads are rendered through the
+/// ambient <see cref="ModelTextEgress"/> renderer and throw outside the egress filter (fail-closed).
 /// </summary>
 public sealed class ParameterDataJsonConverter : JsonConverter<ParameterData>
 {
@@ -268,14 +266,14 @@ public sealed class ParameterDataJsonConverter : JsonConverter<ParameterData>
 }
 
 /// <summary>One parameter of a Revit element, with its stable reference, typed value, unit and metadata.</summary>
-/// <param name="Parameter">Parameter reference (built-in id and/or shared GUID plus display name).</param>
-/// <param name="StorageType">Revit storage type: <c>string</c>, <c>integer</c>, <c>double</c>, <c>elementId</c>, or <c>none</c>.</param>
-/// <param name="Value">Typed parameter value (string as <see cref="DataClass.FreeText"/>, integer, double in explicit unit, or <see cref="ElementRef"/>); null when unset.</param>
-/// <param name="Unit">ForgeTypeId unit identifier for numeric values (e.g. <c>autodesk.unit.unit:meters-1.0.1</c>); null when unitless or non-double.</param>
-/// <param name="DisplayValue">Formatted Revit display string (<c>AsValueString</c>, <see cref="DataClass.Technical"/>) for non-string values; null when unavailable or for string parameters.</param>
-/// <param name="IsReadOnly">Whether the parameter cannot be modified through the Revit API.</param>
-/// <param name="IsShared">Whether the parameter is a shared parameter.</param>
-/// <param name="IsInstance">True when the parameter belongs to the element instance; false when it belongs to the element type.</param>
+/// <param name="Value">Typed parameter value</param>
+/// <param name="Unit">ForgeTypeId unit identifier for numeric values</param>
+/// <param name="DisplayValue">Formatted Revit display string (<c>AsValueString</c>); null when unavailable</param>
+/// <param name="Parameter">Parameter reference (built-in id and/or shared GUID plus display name)</param>
+/// <param name="StorageType">Revit storage type</param>
+/// <param name="IsReadOnly">Whether the parameter cannot be modified through the Revit API</param>
+/// <param name="IsShared">Whether the parameter is a shared parameter</param>
+/// <param name="IsInstance">True when the parameter belongs to the element instance</param>
 [Description("A Revit element parameter with its typed value, explicit unit, and metadata.")]
 public sealed record ParameterValue(
     ParameterRef Parameter,

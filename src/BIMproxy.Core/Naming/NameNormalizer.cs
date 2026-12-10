@@ -8,18 +8,17 @@ using System.Text;
 namespace BIMproxy.Core.Naming;
 
 /// <summary>
-/// Case-, accent- and whitespace-insensitive text normalization and Levenshtein edit distance
-/// for resolving localized Revit category and parameter names.
+/// Case-, accent- and whitespace-insensitive text normalization and Levenshtein edit distance for resolving localized
+/// Revit category and parameter names.
 /// </summary>
 public static class NameNormalizer
 {
     /// <summary>
-    /// Normalizes a name for language-independent lookup: trims and collapses whitespace,
-    /// strips combining diacritics (Unicode FormD), expands common Latin ligatures (<c>œ</c>/<c>æ</c>),
-    /// and folds to invariant uppercase.
+    /// Normalizes a name for language-independent lookup: trims and collapses whitespace, strips combining diacritics
+    /// (Unicode FormD), expands common Latin ligatures (<c>œ</c>/<c>æ</c>), and folds to invariant uppercase.
     /// </summary>
-    /// <param name="text">The raw name or identifier, or null.</param>
-    /// <returns>The normalized string, or empty when <paramref name="text"/> is null or whitespace.</returns>
+    /// <param name="text">The raw name or identifier, or null</param>
+    /// <returns>The normalized string, or empty</returns>
     public static string Normalize(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -74,9 +73,9 @@ public static class NameNormalizer
     }
 
     /// <summary>Computes the Levenshtein edit distance between two strings.</summary>
-    /// <param name="left">First string.</param>
-    /// <param name="right">Second string.</param>
-    /// <returns>The minimum number of single-character insertions, deletions or substitutions.</returns>
+    /// <param name="left">First string</param>
+    /// <param name="right">Second string</param>
+    /// <returns>The minimum number of single-character insertions</returns>
     public static int EditDistance(string left, string right)
     {
         if (left is null)
@@ -99,7 +98,7 @@ public static class NameNormalizer
             return left.Length;
         }
 
-        // Keep the shorter string across the columns to minimize row allocation.
+        // Keep the shorter string across the columns to limit row allocation.
         if (left.Length < right.Length)
         {
             (left, right) = (right, left);

@@ -18,11 +18,6 @@ public sealed record ListFamiliesRequest : PagedDocumentRequest
 }
 
 /// <summary>One family of the document: a loadable family or a system family (walls, floors...).</summary>
-/// <param name="Name">Family name, read from the file (untrusted).</param>
-/// <param name="Category">Category of the family, when it has one.</param>
-/// <param name="IsLoadable">True for a loadable family (.rfa), false for a system family.</param>
-/// <param name="Element">The Family element, for loadable families only.</param>
-/// <param name="TypeCount">Number of types of the family in the document.</param>
 [Description("A family of the Revit document.")]
 public sealed record FamilyInfo(ModelText Name, CategoryRef? Category, bool IsLoadable, ElementRef? Element, int TypeCount);
 
@@ -40,22 +35,19 @@ public sealed record ListTypesRequest : PagedDocumentRequest
 
     /// <summary>Gets the optional family filter by id.</summary>
     [Description("ElementId of a loadable family (its 'element' in list_families): its types only.")]
+    [DescribeOnly]
     public long? FamilyId { get; init; }
 }
 
 /// <summary>One element type of the document.</summary>
-/// <param name="Element">Element reference of the type (64-bit id only).</param>
-/// <param name="Name">Type name, read from the file (untrusted).</param>
-/// <param name="FamilyName">Family name, read from the file (untrusted).</param>
-/// <param name="CategoryId">64-bit id of the category of the type (built-in id and name in the response <c>categories</c>), when it has one.</param>
 [Description("An element type of the Revit document.")]
 public sealed record TypeInfo(CompactElementRef Element, ModelText Name, ModelText FamilyName, long? CategoryId);
 
 /// <summary>Result of <c>list_types</c>: one page of types and the categories they reference.</summary>
-/// <param name="Items">Types of this page.</param>
-/// <param name="TotalCount">Total number of types across all pages.</param>
-/// <param name="NextCursor">Cursor to pass as <c>cursor</c> to get the next page; null on the last page.</param>
-/// <param name="Categories">Built-in ids and names of the categories referenced by <c>categoryId</c> on this page, keyed by category id.</param>
+/// <param name="NextCursor">Cursor to pass as <c>cursor</c> to get the next page; null on the last page</param>
+/// <param name="Items">Types of this page</param>
+/// <param name="TotalCount">Total number of types across all pages</param>
+/// <param name="Categories">Built-in ids and names of the categories referenced by <c>categoryId</c> on this page</param>
 [Description("One page of types and the categories dictionary of the page.")]
 public sealed record ListTypesResult(
     IReadOnlyList<TypeInfo> Items,

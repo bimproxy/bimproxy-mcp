@@ -60,11 +60,11 @@
   <!--
     Product version: the ONLY place to change it is VersionPrefix below.
     scripts/package.ps1 reads it from here (and passes the same value to the build and to packaging/BIMproxy.iss).
-    Release builds have no suffix (0.2.0); Debug and other development builds carry "dev" (0.2.0-dev).
-    A pre-release is built with -p:VersionSuffix=rc.1 (0.2.0-rc.1).
+    Release builds have no suffix (0.3.0); Debug and other development builds carry "dev" (0.3.0-dev).
+    A pre-release is built with -p:VersionSuffix=rc.1 (0.3.0-rc.1).
   -->
   <PropertyGroup>
-    <VersionPrefix>0.2.0</VersionPrefix>
+    <VersionPrefix>0.3.0</VersionPrefix>
     <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(BimproxyIsRelease)' != 'true'">dev</VersionSuffix>
   </PropertyGroup>
 

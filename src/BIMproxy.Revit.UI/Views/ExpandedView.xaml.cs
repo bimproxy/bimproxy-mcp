@@ -11,7 +11,10 @@ using BIMproxy.Revit.UI.ViewModels;
 
 namespace BIMproxy.Revit.UI.Views;
 
-/// <summary>Main content of the expanded BIMproxy window: navigation rail + pages. Also rendered off-screen for screenshots.</summary>
+/// <summary>
+/// Main content of the expanded BIMproxy window: navigation rail + pages. Also rendered off-screen for
+/// screenshots.
+/// </summary>
 public partial class ExpandedView : UserControl
 {
     private static readonly TimeSpan HighlightDebounce = TimeSpan.FromMilliseconds(350);
@@ -52,8 +55,7 @@ public partial class ExpandedView : UserControl
             return;
         }
 
-        // Enter and Space choose an entry at once; arrows only move through the list, so the highlight in Revit waits until
-        // the user stops (one highlight per pause, not one per key press).
+        // Enter and Space choose an entry at once; arrows only move through the list.
         _highlightTimer?.Stop();
         if (e.Key is Key.Enter or Key.Space)
         {

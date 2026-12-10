@@ -6,14 +6,7 @@ using System.Globalization;
 
 namespace BIMproxy.Core.Documents;
 
-/// <summary>
-/// Model version token returned in every response: <c>{documentId}.{epoch}.{counter}</c>.
-/// The epoch changes with each Revit session, the counter with each committed, undone or redone transaction.
-/// A write carrying an older token is reported or refused. See docs/adr/0006-tool-contract-model.md.
-/// </summary>
-/// <param name="DocumentId">Document id.</param>
-/// <param name="Epoch">Host session epoch.</param>
-/// <param name="Counter">Change counter of the document.</param>
+/// <summary>Model version token returned in every response: <c>{documentId}.{epoch}.{counter}</c>.</summary>
 public readonly record struct ModelVersionToken(string DocumentId, string Epoch, long Counter)
 {
     /// <inheritdoc />
@@ -21,9 +14,6 @@ public readonly record struct ModelVersionToken(string DocumentId, string Epoch,
         DocumentId + "." + Epoch + "." + Counter.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Parses a token supplied by the AI.</summary>
-    /// <param name="value">The token.</param>
-    /// <param name="token">The parsed token.</param>
-    /// <returns>True when the token is well formed.</returns>
     public static bool TryParse(string? value, out ModelVersionToken token)
     {
         token = default;
@@ -44,8 +34,6 @@ public readonly record struct ModelVersionToken(string DocumentId, string Epoch,
     }
 
     /// <summary>Tells whether this token is older than <paramref name="current"/> for the same document.</summary>
-    /// <param name="current">The current token.</param>
-    /// <returns>True when the model changed since this token was issued.</returns>
     public bool IsStaleComparedTo(ModelVersionToken current) =>
         !string.Equals(DocumentId, current.DocumentId, StringComparison.Ordinal)
         || !string.Equals(Epoch, current.Epoch, StringComparison.Ordinal)

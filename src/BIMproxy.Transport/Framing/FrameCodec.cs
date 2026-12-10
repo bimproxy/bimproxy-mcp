@@ -11,20 +11,19 @@ using System.Threading.Tasks;
 namespace BIMproxy.Transport.Framing;
 
 /// <summary>
-/// Length-prefixed framing: a 4-byte little-endian unsigned length, then that many bytes of UTF-8 JSON.
-/// The length is validated before any allocation, so a hostile peer cannot make us allocate more than the limit.
+/// Length-prefixed framing: a 4-byte little-endian unsigned length, then that many bytes of UTF-8 JSON. The
+/// length is validated before any allocation, so a hostile peer cannot make us allocate more than the limit.
 /// </summary>
 public static class FrameCodec
 {
     /// <summary>Size of the length header, in bytes.</summary>
     public const int HeaderSize = 4;
 
-    /// <summary>Writes one frame. Callers serialize concurrent writes.</summary>
-    /// <param name="stream">Destination stream.</param>
-    /// <param name="payload">Frame payload.</param>
-    /// <param name="maxMessageBytes">Maximum payload size.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task completed when the frame is written and flushed.</returns>
+    /// <summary>Writes one frame.</summary>
+    /// <param name="maxMessageBytes">Maximum payload size</param>
+    /// <param name="stream">Destination stream</param>
+    /// <param name="payload">Frame payload</param>
+    /// <param name="cancellationToken">Cancellation token</param>
     public static async Task WriteAsync(Stream stream, ArraySegment<byte> payload, int maxMessageBytes, CancellationToken cancellationToken)
     {
         if (stream is null)
@@ -52,11 +51,10 @@ public static class FrameCodec
     }
 
     /// <summary>Reads one frame.</summary>
-    /// <param name="stream">Source stream.</param>
-    /// <param name="maxMessageBytes">Maximum accepted payload size.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The frame, or null when the peer closed the stream cleanly between two frames.</returns>
-    /// <exception cref="TransportException">On a truncated frame, a zero length or a length above the limit.</exception>
+    /// <param name="maxMessageBytes">Maximum accepted payload size</param>
+    /// <returns>The frame, or null when the peer closed the stream cleanly between two frames</returns>
+    /// <param name="stream">Source stream</param>
+    /// <param name="cancellationToken">Cancellation token</param>
     public static async Task<RentedFrame?> ReadAsync(Stream stream, int maxMessageBytes, CancellationToken cancellationToken)
     {
         if (stream is null)

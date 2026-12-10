@@ -11,13 +11,7 @@ using BIMproxy.Contracts.Tools;
 
 namespace BIMproxy.Core.Writes;
 
-/// <summary>
-/// Settings for optional "Approve in Revit" mode (docs/adr/0007-permissions-thresholds.md §5). Disabled by default.
-/// </summary>
-/// <param name="Enabled">Whether approval in the BIMproxy window is required for selected risk levels (default false).</param>
-/// <param name="Write">Require approval for <see cref="RiskLevel.Write"/> operations when <paramref name="Enabled"/> is true.</param>
-/// <param name="Destructive">Require approval for <see cref="RiskLevel.Destructive"/> operations when <paramref name="Enabled"/> is true.</param>
-/// <param name="Script">Require approval for <see cref="RiskLevel.Script"/> operations when <paramref name="Enabled"/> is true.</param>
+/// <summary>Settings for optional "Approve in Revit" mode (docs/adr/0007-permissions-thresholds.md §5).</summary>
 public sealed record ApprovalModeSettings(
     bool Enabled = false,
     bool Write = true,
@@ -31,8 +25,6 @@ public sealed record ApprovalModeSettings(
     public static ApprovalModeSettings Default { get; } = new();
 
     /// <summary>Returns whether a write operation with the specified effective risk requires approval in the BIMproxy window.</summary>
-    /// <param name="effectiveRisk">Effective risk level after policy threshold evaluation.</param>
-    /// <returns>True when approval in Revit is required.</returns>
     public bool RequiresApproval(RiskLevel effectiveRisk)
     {
         if (!Enabled)
@@ -70,18 +62,6 @@ public enum ApprovalStatus
 }
 
 /// <summary>A pending write operation awaiting approval in the BIMproxy window (technical data only; never model text).</summary>
-/// <param name="ApprovalId">Unique identifier of this approval prompt.</param>
-/// <param name="CallId">Correlation id of the originating tool call.</param>
-/// <param name="Tool">MCP tool name (e.g. <c>create_wall</c>, <c>execute_batch</c>).</param>
-/// <param name="Summary">One-line technical summary of what will change.</param>
-/// <param name="CreateCount">Expected number of elements created.</param>
-/// <param name="ModifyCount">Expected number of elements modified.</param>
-/// <param name="DeleteCount">Expected number of elements deleted.</param>
-/// <param name="Reversible">True when automatic undo is available; false when deletions require Ctrl+Z.</param>
-/// <param name="EffectiveRisk">Effective risk wire name (<c>write</c>, <c>destructive</c>, <c>script</c>).</param>
-/// <param name="Reason">Optional technical policy reason.</param>
-/// <param name="RequestedAtUtc">UTC timestamp when the approval was requested.</param>
-/// <param name="ExpiresAtUtc">UTC timestamp when the approval automatically expires.</param>
 public sealed record PendingApproval(
     string ApprovalId,
     string CallId,
@@ -99,7 +79,10 @@ public sealed record PendingApproval(
     /// <summary>Gets the IPC connection the request came from; its approvals are cancelled when it closes.</summary>
     public string? OriginConnectionId { get; init; }
 
-    /// <summary>Gets the raw MCP client name of the call that asked (shown through <c>ClientDisplayName</c>), or null when unknown.</summary>
+    /// <summary>
+    /// Gets the raw MCP client name of the call that asked (shown through <c>ClientDisplayName</c>), or null when
+    /// unknown.
+    /// </summary>
     public string? ClientName { get; init; }
 
     /// <summary>Gets the full C# code of a script waiting for approval (expert mode, ADR 0027), or null for any other request.</summary>
@@ -112,8 +95,6 @@ public sealed record PendingApproval(
     public string? CodeHash { get; init; }
 
     /// <summary>Converts an IPC request message into a <see cref="PendingApproval"/>.</summary>
-    /// <param name="message">The IPC payload.</param>
-    /// <returns>The pending approval record.</returns>
     public static PendingApproval FromMessage(ApprovalRequestMessage message)
     {
         if (message is null)
@@ -144,12 +125,6 @@ public sealed record PendingApproval(
 }
 
 /// <summary>Final outcome recorded when a <see cref="PendingApproval"/> leaves the <see cref="ApprovalStatus.Pending"/> state.</summary>
-/// <param name="ApprovalId">Approval prompt identifier.</param>
-/// <param name="CallId">Originating tool call identifier.</param>
-/// <param name="Tool">MCP tool name.</param>
-/// <param name="EffectiveRisk">Effective risk wire name.</param>
-/// <param name="Status">Terminal status.</param>
-/// <param name="Approved">True only when <paramref name="Status"/> is <see cref="ApprovalStatus.Approved"/>.</param>
 public sealed record ApprovalResolution(
     string ApprovalId,
     string CallId,
@@ -158,12 +133,7 @@ public sealed record ApprovalResolution(
     ApprovalStatus Status,
     bool Approved);
 
-/// <summary>
-/// Pure, thread-safe, clock-injected state machine for "Approve in Revit" requests.
-/// Tracks pending approvals shown in the BIMproxy window, enforces expiration timeouts, and issues
-/// single-use execution grants consumed by <c>RevitWriteHandler</c> on the approved replay so an AI client
-/// cannot bypass window approval by sending <c>confirm: true</c>.
-/// </summary>
+/// <summary>Pure, thread-safe, clock-injected state machine for "Approve in Revit" requests.</summary>
 public sealed class ApprovalStateMachine
 {
     /// <summary>Maximum lifetime of an unconsumed single-use approval grant.</summary>
@@ -175,7 +145,7 @@ public sealed class ApprovalStateMachine
     private readonly Dictionary<string, GrantedApproval> _grants = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="utcNow">Optional UTC clock for deterministic unit tests; defaults to <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="utcNow">Optional UTC clock for deterministic unit tests</param>
     public ApprovalStateMachine(Func<DateTimeOffset>? utcNow = null)
     {
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
@@ -240,7 +210,6 @@ public sealed class ApprovalStateMachine
     }
 
     /// <summary>Submits a new approval request to the window queue.</summary>
-    /// <param name="request">Pending approval details.</param>
     public void Submit(PendingApproval request)
     {
         if (request is null)
@@ -274,13 +243,10 @@ public sealed class ApprovalStateMachine
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    /// Resolves a pending approval with the user's decision (Approve or Refuse).
-    /// When approved, records a single-use grant for <c>(CallId, Tool)</c>.
-    /// </summary>
-    /// <param name="approvalId">Identifier of the pending approval.</param>
-    /// <param name="approved">True to approve, false to refuse.</param>
-    /// <returns>The terminal resolution when the approval was still pending and not expired; otherwise null.</returns>
+    /// <summary>Resolves a pending approval with the user's decision (Approve or Refuse).</summary>
+    /// <param name="approvalId">Identifier of the pending approval</param>
+    /// <param name="approved">True to approve, false to refuse</param>
+    /// <returns>The terminal resolution when the approval was still pending and not expired</returns>
     public ApprovalResolution? Decide(string approvalId, bool approved)
     {
         if (string.IsNullOrWhiteSpace(approvalId))
@@ -326,9 +292,9 @@ public sealed class ApprovalStateMachine
     }
 
     /// <summary>Cancels or expires a pending approval (for example on server-side timeout or MCP client cancellation).</summary>
-    /// <param name="approvalId">Identifier of the pending approval.</param>
-    /// <param name="timedOut">True when the 2-minute approval timeout elapsed; false for cancellation.</param>
-    /// <returns>The terminal resolution when the approval was still pending; otherwise null.</returns>
+    /// <param name="approvalId">Identifier of the pending approval</param>
+    /// <param name="timedOut">True when the 2-minute approval timeout elapsed; false for cancellation</param>
+    /// <returns>The terminal resolution when the approval was still pending</returns>
     public ApprovalResolution? Cancel(string approvalId, bool timedOut = false)
     {
         if (string.IsNullOrWhiteSpace(approvalId))
@@ -371,8 +337,6 @@ public sealed class ApprovalStateMachine
     /// Cancels every pending approval that came from <paramref name="connectionId"/>: when the AI client goes away
     /// (Claude closed, server stopped), nobody waits for the answer any more, so the card must not stay on screen.
     /// </summary>
-    /// <param name="connectionId">Closed IPC connection identifier.</param>
-    /// <returns>The number of approvals cancelled.</returns>
     public int CancelFromConnection(string connectionId)
     {
         if (string.IsNullOrWhiteSpace(connectionId))
@@ -402,7 +366,6 @@ public sealed class ApprovalStateMachine
     }
 
     /// <summary>Sweeps and expires any pending approvals whose <see cref="PendingApproval.ExpiresAtUtc"/> has passed.</summary>
-    /// <returns>The resolutions of all expired approvals.</returns>
     public IReadOnlyList<ApprovalResolution> ExpireDue()
     {
         List<ApprovalResolution>? expired;
@@ -418,11 +381,9 @@ public sealed class ApprovalStateMachine
     }
 
     /// <summary>
-    /// Records a single-use grant for an action that the user started in the BIMproxy window itself (the History Undo button): the
-    /// click is the approval, so the call must not wait for another one.
+    /// Records a single-use grant for an action that the user started in the BIMproxy window itself (the History Undo
+    /// button): the click is the approval, so the call must not wait for another one.
     /// </summary>
-    /// <param name="callId">Correlation id of the call the window is about to dispatch.</param>
-    /// <param name="tool">MCP tool name.</param>
     public void GrantUserInitiated(string callId, string tool)
     {
         if (string.IsNullOrWhiteSpace(callId) || string.IsNullOrWhiteSpace(tool))
@@ -438,13 +399,13 @@ public sealed class ApprovalStateMachine
         }
     }
 
-    /// <summary>
-    /// Atomically consumes a one-shot window approval grant for the specified call and tool.
-    /// Returns true at most once per user-approved request.
-    /// </summary>
+    /// <summary>Atomically consumes a one-shot window approval grant for the specified call and tool.</summary>
     /// <param name="callId">Correlation id of the call.</param>
     /// <param name="tool">MCP tool name.</param>
-    /// <param name="codeHash">SHA-256 of the sealed code of a script (expert mode): the grant must have been issued for exactly this code; null for every other tool.</param>
+    /// <param name="codeHash">
+    /// SHA-256 of the sealed code of a script (expert mode): the grant must have been issued for exactly this code;
+    /// null for every other tool.
+    /// </param>
     /// <returns>True when a valid unconsumed grant existed and has now been consumed.</returns>
     public bool TryConsumeGrant(string callId, string tool, string? codeHash = null)
     {
@@ -471,7 +432,6 @@ public sealed class ApprovalStateMachine
     }
 
     /// <summary>Returns a snapshot of all currently pending non-expired approvals.</summary>
-    /// <returns>Ordered pending approvals (oldest first).</returns>
     public IReadOnlyList<PendingApproval> SnapshotPending()
     {
         List<ApprovalResolution>? expired;
@@ -574,17 +534,16 @@ public sealed class ApprovalStateMachine
 public interface IApprovalResponder
 {
     /// <summary>Records the user's decision and sends it back to the waiting MCP server over IPC.</summary>
-    /// <param name="approvalId">Pending approval identifier.</param>
-    /// <param name="approved">True when approved; false when refused.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when the pending approval was still active and the decision was recorded.</returns>
     Task<bool> DecideAsync(string approvalId, bool approved, CancellationToken cancellationToken);
 }
 
 /// <summary>Internal IPC method names for "Approve in Revit" dialog-free round-trips (reuses the existing pipe channel).</summary>
 public static class ApprovalProtocol
 {
-    /// <summary>Server-to-Revit request displaying an approval card in the BIMproxy window without entering Revit's main thread queue.</summary>
+    /// <summary>
+    /// Server-to-Revit request displaying an approval card in the BIMproxy window without entering Revit's main
+    /// thread queue.
+    /// </summary>
     public const string RequestMethod = "bimproxy/approval/request";
 
     /// <summary>Server-to-Revit request dismissing a pending approval card on timeout or MCP cancellation.</summary>
@@ -632,22 +591,19 @@ public sealed record ApprovalRequestMessage(
     string? Purpose = null,
     string? CodeHash = null);
 
-/// <summary>Acknowledgement returned by Revit for <see cref="ApprovalProtocol.RequestMethod"/> and <see cref="ApprovalProtocol.CancelMethod"/>.</summary>
-/// <param name="Received">Always true.</param>
+/// <summary>
+/// Acknowledgement returned by Revit for <see cref="ApprovalProtocol.RequestMethod"/> and <see
+/// cref="ApprovalProtocol.CancelMethod"/>.
+/// </summary>
 public sealed record ApprovalAck(bool Received);
 
 /// <summary>Server-to-Revit payload cancelling a pending approval card.</summary>
-/// <param name="ApprovalId">Prompt id to dismiss.</param>
-/// <param name="Reason"><c>timeout</c> or <c>cancelled</c>.</param>
 public sealed record ApprovalCancelMessage(string ApprovalId, string Reason);
 
 /// <summary>Revit-to-Server payload reporting the user's Approve or Refuse click.</summary>
-/// <param name="ApprovalId">Prompt id.</param>
-/// <param name="Approved">True when approved; false when refused.</param>
 public sealed record ApprovalDecisionMessage(string ApprovalId, bool Approved);
 
 /// <summary>Acknowledgement returned by the server for <see cref="ApprovalProtocol.DecideMethod"/>.</summary>
-/// <param name="Accepted">True when the server matched an active waiting approval.</param>
 public sealed record ApprovalDecisionAck(bool Accepted);
 
 /// <summary>Source-generated JSON context for approval mode IPC payloads.</summary>

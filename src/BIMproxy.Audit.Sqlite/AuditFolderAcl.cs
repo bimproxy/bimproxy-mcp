@@ -9,9 +9,9 @@ using System.Runtime.InteropServices;
 namespace BIMproxy.Audit.Sqlite;
 
 /// <summary>
-/// Restricts the audit folder to the current Windows user and SYSTEM (protected DACL, no inheritance from the parent, the user's SID
-/// granted explicitly), like the pipe and the session file. Only a folder that is new or owned by the current user is changed. Done with the Windows security API directly: the project targets netstandard2.0, which has
-/// no file ACL types. Does nothing on other systems.
+/// Restricts the audit folder to the current Windows user and SYSTEM (protected DACL, no inheritance from the
+/// parent, the user's SID granted explicitly), like the pipe and the session file. Only a folder that is new or
+/// owned by the current user is changed.
 /// </summary>
 internal static class AuditFolderAcl
 {
@@ -24,9 +24,7 @@ internal static class AuditFolderAcl
     private const uint ProtectedDaclSecurityInformation = 0x80000000;
 
     /// <summary>Restricts <paramref name="directory"/> and what it contains to the current user and SYSTEM.</summary>
-    /// <param name="directory">An existing folder.</param>
-    /// <param name="folderIsNew">True when the folder was created just now by the journal; a folder that already existed is changed only when the current user owns it.</param>
-    /// <returns>Null when done (or not Windows), otherwise a short description of the problem (never a model value).</returns>
+    /// <returns>Null when done (or not Windows), otherwise a short description of the problem</returns>
     internal static string? TryRestrictToCurrentUser(string directory, bool folderIsNew)
     {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
@@ -48,7 +46,7 @@ internal static class AuditFolderAcl
                 return "The audit folder already existed and belongs to another account: its access list was left unchanged.";
             }
 
-            // The user's own SID, never OWNER RIGHTS: a folder owned by Administrators must not lock its user out. SY = SYSTEM.
+            // The user's own SID, never OWNER RIGHTS: a folder owned by Administrators must not lock its user out.
             string sddl = "D:PAI(A;OICI;FA;;;" + user + ")(A;OICI;FA;;;SY)";
             if (!NativeMethods.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, out descriptor, out _))
             {
@@ -91,7 +89,6 @@ internal static class AuditFolderAcl
         }
     }
 
-    // The owner of the folder is the user, or the default owner of the user's token (Administrators for an elevated user).
     private static bool IsOwnedBy(string directory, string user, string? defaultOwner)
     {
         IntPtr ownerSid = IntPtr.Zero;
@@ -116,7 +113,6 @@ internal static class AuditFolderAcl
         }
     }
 
-    // The SID (text form) of the user or the default owner in the token of this process. Both TOKEN_USER and TOKEN_OWNER start with a pointer to the SID.
     private static string? CurrentTokenSid(int informationClass)
     {
         IntPtr token = IntPtr.Zero;

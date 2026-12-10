@@ -15,29 +15,25 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Execution;
 
 /// <summary>Immutable snapshot of the Revit application states observed by the state monitor.</summary>
-/// <param name="ActiveDialogId">Technical identifier of the open modal dialog, or null when none is known.</param>
-/// <param name="SynchronizingDocumentIds">Opaque ids of documents currently synchronizing with central.</param>
+/// <param name="ActiveDialogId">Technical identifier of the open modal dialog, or null when none is known</param>
+/// <param name="SynchronizingDocumentIds">Opaque ids of documents currently synchronizing with central</param>
 public sealed record RevitStateSnapshot(string? ActiveDialogId, IReadOnlyCollection<string> SynchronizingDocumentIds)
 {
     /// <summary>Gets an empty snapshot representing an idle Revit session.</summary>
     public static RevitStateSnapshot Idle { get; } = new(null, Array.Empty<string>());
 
-    /// <summary>Gets a value indicating whether a modal dialog is currently known to be open.</summary>
+    /// <summary>Whether a modal dialog is currently known to be open.</summary>
     public bool HasActiveDialog => !string.IsNullOrEmpty(ActiveDialogId);
 
-    /// <summary>Gets a value indicating whether at least one document is currently synchronizing with central.</summary>
+    /// <summary>Whether at least one document is currently synchronizing with central.</summary>
     public bool IsAnyDocumentSynchronizing => SynchronizingDocumentIds.Count > 0;
 
     /// <summary>Returns whether the given document is currently synchronizing with central.</summary>
-    /// <param name="documentId">Opaque document id.</param>
-    /// <returns>True when the document is synchronizing.</returns>
     public bool IsDocumentSynchronizing(string documentId) =>
         SynchronizingDocumentIds.Contains(documentId, StringComparer.Ordinal);
 }
 
-/// <summary>
-/// Thread-safe, Revit-independent state tracker fed by Revit events (dialogs, idling, worksharing sync).
-/// </summary>
+/// <summary>Thread-safe, Revit-independent state tracker fed by Revit events (dialogs, idling, worksharing sync).</summary>
 public sealed class RevitStateTracker
 {
     private const int MaxTechnicalIdLength = 128;
@@ -46,7 +42,7 @@ public sealed class RevitStateTracker
     private readonly Dictionary<string, int> _synchronizing = new(StringComparer.Ordinal);
     private string? _activeDialogId;
 
-    /// <summary>Gets a value indicating whether a modal dialog is currently recorded as open.</summary>
+    /// <summary>Whether a modal dialog is currently recorded as open.</summary>
     public bool HasActiveDialog
     {
         get
@@ -59,8 +55,8 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Records that Revit is showing a modal dialog.</summary>
-    /// <param name="dialogId">Technical dialog identifier reported by Revit, or null/empty when unavailable.</param>
-    /// <param name="fallbackId">Technical fallback identifier used when <paramref name="dialogId"/> is empty.</param>
+    /// <param name="dialogId">Technical dialog identifier reported by Revit</param>
+    /// <param name="fallbackId">Technical fallback identifier used</param>
     public void RecordDialog(string? dialogId, string fallbackId = "UnknownDialog")
     {
         string sanitized = SanitizeTechnicalId(dialogId, fallbackId);
@@ -80,7 +76,6 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Marks a document as currently synchronizing with central (reference-counted for overlapping operations).</summary>
-    /// <param name="documentId">Opaque document id.</param>
     public void BeginSynchronizing(string documentId)
     {
         if (string.IsNullOrEmpty(documentId))
@@ -95,7 +90,6 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Marks one synchronizing operation for a document as finished.</summary>
-    /// <param name="documentId">Opaque document id.</param>
     public void EndSynchronizing(string documentId)
     {
         if (string.IsNullOrEmpty(documentId))
@@ -122,7 +116,6 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Clears all tracked per-document state when a document closes.</summary>
-    /// <param name="documentId">Opaque document id.</param>
     public void ClearDocument(string documentId)
     {
         if (string.IsNullOrEmpty(documentId))
@@ -137,8 +130,6 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Returns whether a specific document is currently synchronizing.</summary>
-    /// <param name="documentId">Opaque document id.</param>
-    /// <returns>True when synchronizing.</returns>
     public bool IsDocumentSynchronizing(string documentId)
     {
         if (string.IsNullOrEmpty(documentId))
@@ -153,7 +144,6 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Returns an immutable snapshot of the current tracked state.</summary>
-    /// <returns>The snapshot.</returns>
     public RevitStateSnapshot Snapshot()
     {
         lock (_gate)
@@ -166,9 +156,6 @@ public sealed class RevitStateTracker
     }
 
     /// <summary>Sanitizes a technical identifier (strips control characters, trims, bounds length).</summary>
-    /// <param name="raw">Raw technical identifier.</param>
-    /// <param name="fallback">Fallback identifier when <paramref name="raw"/> is empty.</param>
-    /// <returns>A non-empty technical string.</returns>
     public static string SanitizeTechnicalId(string? raw, string fallback)
     {
         string safeFallback = string.IsNullOrWhiteSpace(fallback) ? "UnknownDialog" : fallback.Trim();
@@ -197,11 +184,11 @@ public sealed class RevitStateTracker
 }
 
 /// <summary>Document-level state read on Revit's main thread right before running a tool handler.</summary>
-/// <param name="DocumentId">Opaque document id.</param>
-/// <param name="IsFamilyDocument">Whether the document is a Revit family (<c>.rfa</c>).</param>
-/// <param name="IsReadOnly">Whether Revit reports <c>Document.IsReadOnly</c>.</param>
-/// <param name="ActiveEditMode">Technical edit mode name (e.g. <c>Sketch</c>, <c>Group</c>), or null when none.</param>
-/// <param name="IsSynchronizing">Whether the document is currently synchronizing with central.</param>
+/// <param name="DocumentId">Opaque document id</param>
+/// <param name="IsFamilyDocument">Whether the document is a Revit family (<c>.rfa</c>)</param>
+/// <param name="IsReadOnly">Whether Revit reports <c>Document.IsReadOnly</c></param>
+/// <param name="ActiveEditMode">Technical edit mode name (e.g. <c>Sketch</c>, <c>Group</c>), or null when none</param>
+/// <param name="IsSynchronizing">Whether the document is currently synchronizing with central</param>
 public sealed record DocumentStateSnapshot(
     string DocumentId,
     bool IsFamilyDocument,
@@ -209,10 +196,7 @@ public sealed record DocumentStateSnapshot(
     string? ActiveEditMode,
     bool IsSynchronizing);
 
-/// <summary>
-/// Pure decision and error-mapping rules for incompatible Revit states.
-/// Never includes model text in messages, hints, or waiting causes.
-/// </summary>
+/// <summary>Pure decision and error-mapping rules for incompatible Revit states.</summary>
 public static class RevitStatePolicy
 {
     /// <summary>Default waiting cause published when no more specific Revit state is known.</summary>
@@ -222,8 +206,6 @@ public static class RevitStatePolicy
     public const string SynchronizingCause = "Document synchronizing with central";
 
     /// <summary>Returns the technical waiting cause to publish in <see cref="Activity.ActivityState.WaitingForRevit"/>.</summary>
-    /// <param name="state">Current Revit state snapshot.</param>
-    /// <returns>Technical cause text (dialog id, sync status, or <see cref="DefaultBusyCause"/>).</returns>
     public static string DescribeWaitingCause(RevitStateSnapshot state)
     {
         if (state is null)
@@ -245,9 +227,6 @@ public static class RevitStatePolicy
     }
 
     /// <summary>Builds the structured error when a queued work item cannot start in time.</summary>
-    /// <param name="state">Current Revit state snapshot.</param>
-    /// <param name="messageOverride">Optional custom technical message.</param>
-    /// <returns>A <see cref="BimproxyException"/> with the most specific known error code.</returns>
     public static BimproxyException CreateQueueTimeoutError(RevitStateSnapshot state, string? messageOverride = null)
     {
         if (state is null)
@@ -283,7 +262,9 @@ public static class RevitStatePolicy
     /// <summary>Checks whether a tool may run on a resolved document; throws <see cref="BimproxyException"/> when not.</summary>
     /// <param name="document">Resolved document state.</param>
     /// <param name="descriptor">Tool descriptor.</param>
-    /// <param name="ignoreReadOnly">True for tools that never modify this document (they target no document): a read-only document is accepted.</param>
+    /// <param name="ignoreReadOnly">
+    /// True for tools that never modify this document (they target no document): a read-only document is accepted.
+    /// </param>
     public static void EnsureDocumentReady(DocumentStateSnapshot document, ToolDescriptor descriptor, bool ignoreReadOnly = false)
     {
         BimproxyException? failure = ValidateDocument(document, descriptor, ignoreReadOnly);
@@ -296,7 +277,9 @@ public static class RevitStatePolicy
     /// <summary>Evaluates document compatibility rules and returns the refusal error, or null when allowed.</summary>
     /// <param name="document">Resolved document state.</param>
     /// <param name="descriptor">Tool descriptor.</param>
-    /// <param name="ignoreReadOnly">True for tools that never modify this document (they target no document): a read-only document is accepted.</param>
+    /// <param name="ignoreReadOnly">
+    /// True for tools that never modify this document (they target no document): a read-only document is accepted.
+    /// </param>
     /// <returns>A <see cref="BimproxyException"/> if the document state is incompatible; otherwise null.</returns>
     public static BimproxyException? ValidateDocument(DocumentStateSnapshot document, ToolDescriptor descriptor, bool ignoreReadOnly = false)
     {

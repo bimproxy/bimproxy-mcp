@@ -1,0 +1,170 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "c6808df",
+    "serverVersion": "0.2.0-dev+c6808dfe905f5b5e8742dc6c64ce3f35c0a959fc",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 3,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 67-plateau-* -Passes 3 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p14-baseline-traps-m67"
+  },
+  "runs": [
+    {
+      "Task": "67-plateau-m8-trap-off-grid-core",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 18,
+      "ToolResultChars": 46181,
+      "Approvals": 1,
+      "Turns": 19,
+      "FirstTurnInputTokens": 9455,
+      "InputTokens": 417878,
+      "OutputTokens": 4044,
+      "CostUsd": 0.44711660000000003,
+      "Seconds": 50,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "67-plateau-m8-trap-off-grid-core",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 11,
+      "ToolResultChars": 44478,
+      "Approvals": 1,
+      "Turns": 12,
+      "FirstTurnInputTokens": 9490,
+      "InputTokens": 245011,
+      "OutputTokens": 2539,
+      "CostUsd": 0.3604952,
+      "Seconds": 31,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "67-plateau-m8-trap-off-grid-core",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 13,
+      "ToolResultChars": 46526,
+      "Approvals": 1,
+      "Turns": 14,
+      "FirstTurnInputTokens": 9490,
+      "InputTokens": 268122,
+      "OutputTokens": 3051,
+      "CostUsd": 0.361715,
+      "Seconds": 34,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "67-plateau-m8-trap-off-grid-core",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 14.0,
+          "Min": 11.0,
+          "Max": 18.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 15.0,
+          "Min": 12.0,
+          "Max": 19.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9478.3333,
+          "Min": 9455.0,
+          "Max": 9490.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 310337.0,
+          "Min": 245011.0,
+          "Max": 417878.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 3211.3333,
+          "Min": 2539.0,
+          "Max": 4044.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 45728.3333,
+          "Min": 44478.0,
+          "Max": 46526.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 38.3333,
+          "Min": 31.0,
+          "Max": 50.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.3898,
+          "Min": 0.3604952,
+          "Max": 0.44711660000000003
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 3,
+    "Passed": 3,
+    "CostUsd": 1.1693,
+    "InputTokens": 931011.0,
+    "OutputTokens": 9634.0,
+    "ToolCalls": 42.0,
+    "ToolResultChars": 137185.0
+  }
+}

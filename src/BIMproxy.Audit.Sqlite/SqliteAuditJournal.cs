@@ -17,9 +17,9 @@ using Microsoft.Data.Sqlite;
 namespace BIMproxy.Audit.Sqlite;
 
 /// <summary>
-/// Persistent, append-only SQLite audit journal with hash chain verification, JSON Lines export,
-/// write idempotency store (<c>idempotency</c> table), and per-call undo records (<c>undo_records</c>).
-/// See <c>docs/adr/0009-audit-journal.md</c> and <c>docs/adr/0020-write-pipeline.md</c>.
+/// Persistent, append-only SQLite audit journal with hash chain verification, JSON Lines export, write
+/// idempotency store (<c>idempotency</c> table), and per-call undo records (<c>undo_records</c>). See
+/// <c>docs/adr/0009-audit-journal.md</c> and <c>docs/adr/0020-write-pipeline.md</c>.
 /// </summary>
 public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndoStore, IDisposable
 {
@@ -45,40 +45,31 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
     /// <summary>Gets the SQLite database file path used by this journal.</summary>
     public string DatabasePath { get; }
 
-    /// <summary>
-    /// Gets the path where a damaged journal file was set aside (kept, never deleted) before a fresh journal was started,
-    /// or null when the journal is healthy. Set at open, or when a write or a read meets a damaged file.
-    /// </summary>
+    /// <summary>Gets the path where a damaged journal file was set aside (kept, never deleted) before a fresh journal was started, or null when the journal is healthy.</summary>
     public string? SetAsideCorruptFile { get; private set; }
 
     /// <summary>Gets the result of the startup verification of the hash chain (see <see cref="RunMaintenance"/>).</summary>
     public AuditChainStatus ChainStatus => (AuditChainStatus)Volatile.Read(ref _chainStatus);
 
-    /// <summary>Gets the sequence of the first invalid record when <see cref="ChainStatus"/> is <see cref="AuditChainStatus.Broken"/>.</summary>
+    /// <summary>
+    /// Gets the sequence of the first invalid record when <see cref="ChainStatus"/> is
+    /// <see cref="AuditChainStatus.Broken"/>.
+    /// </summary>
     public long? ChainBrokenAtSequence => ChainStatus == AuditChainStatus.Broken ? Interlocked.Read(ref _chainBrokenAt) : null;
 
     /// <summary>Gets the problem found when the audit folder could not be restricted to the current user, or null.</summary>
     public string? FolderAclProblem { get; private set; }
 
-    /// <summary>Gets the task of the startup maintenance (retention purge, then chain verification), or null when it was not started.</summary>
+    /// <summary>Gets the task of the startup maintenance (retention purge, then chain verification)</summary>
     public Task? MaintenanceTask => _maintenance;
 
     /// <summary>Opens or creates the SQLite audit journal at <paramref name="databasePath"/> with the default options.</summary>
-    /// <param name="databasePath">Path to the SQLite database file.</param>
-    /// <exception cref="AuditJournalUnavailableException">Thrown when the database cannot be created, opened or initialized.</exception>
     public SqliteAuditJournal(string databasePath)
         : this(databasePath, new AuditJournalOptions())
     {
     }
 
     /// <summary>Opens or creates the SQLite audit journal at <paramref name="databasePath"/>.</summary>
-    /// <param name="databasePath">Path to the SQLite database file.</param>
-    /// <param name="options">Retention, folder protection and startup maintenance options.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="databasePath"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="databasePath"/> is empty or whitespace.</exception>
-    /// <exception cref="AuditJournalUnavailableException">
-    /// Thrown when the database cannot be created, opened, or initialized (locked, corrupted, insufficient permissions, or unsupported schema).
-    /// </exception>
     public SqliteAuditJournal(string databasePath, AuditJournalOptions options)
     {
         if (databasePath is null)
@@ -332,10 +323,8 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
         SetAsideCorruptFile = target;
     }
 
-    /// <summary>
-    /// Verifies the entire hash chain from sequence 1 to the end, streaming in pages of 1000 records.
-    /// </summary>
-    /// <returns>The sequence number of the first invalid record, or <see langword="null"/> when the chain is intact.</returns>
+    /// <summary>Verifies the entire hash chain from sequence 1 to the end, streaming in pages of 1000 records.</summary>
+    /// <returns>The sequence number of the first invalid record</returns>
     public long? VerifyAll()
     {
         lock (_gate)
@@ -353,12 +342,7 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
         }
     }
 
-    /// <summary>
-    /// Startup maintenance, meant to run off the Revit startup thread (it does so by default, see
-    /// <see cref="AuditJournalOptions.RunMaintenanceInBackground"/>): the retention purge, then the verification of the
-    /// whole hash chain on a separate read connection, so that tool calls are never blocked while it reads.
-    /// The outcome is in <see cref="ChainStatus"/>.
-    /// </summary>
+    /// <summary>Startup maintenance, meant to run off the Revit startup thread (it does so by default, see <see cref="AuditJournalOptions.RunMaintenanceInBackground"/>): the retention purge, then the verification of the whole hash chain on a separate read connection, so that tool calls are never blocked while it reads.</summary>
     public void RunMaintenance()
     {
         try
@@ -403,7 +387,6 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
 
         using SqliteConnection connection = OpenReadConnection();
 
-        // One read transaction: a consistent snapshot while the add-in keeps appending.
         using SqliteTransaction snapshot = connection.BeginTransaction(deferred: true); // Deferred: a read snapshot, never a write lock (WAL lets writers continue).
         long? broken;
         try
@@ -429,12 +412,8 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
 
     /// <summary>
     /// Retention purge (ADR 0009): removes the entries older than <paramref name="cutoffUtc"/> and the undo records
-    /// created before it. The newest entry is always kept. The hash of the last removed entry is stored in the purge
-    /// checkpoint, so the remaining chain stays verifiable. When the part to remove does not verify, nothing is removed
-    /// (the evidence stays) and <see cref="AuditPurgeResult.Skipped"/> is true.
+    /// created before it.
     /// </summary>
-    /// <param name="cutoffUtc">Entries with an older timestamp are removed.</param>
-    /// <returns>What was removed.</returns>
     public AuditPurgeResult PurgeOlderThan(DateTimeOffset cutoffUtc)
     {
         CancellationToken cancellation;
@@ -444,7 +423,6 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
             cancellation = _cancellation.Token;
         }
 
-        // The expired part is verified on a separate read connection, outside the gate: tool calls are never blocked while it reads.
         ExpiredPrefix prefix;
         try
         {
@@ -461,7 +439,6 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
             return new AuditPurgeResult(0, 0, false);
         }
 
-        // The gate is held only for the delete.
         lock (_gate)
         {
             ThrowIfDisposed();
@@ -507,7 +484,6 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
     {
         using SqliteConnection connection = OpenReadConnection();
 
-        // One read transaction: a consistent snapshot while the add-in keeps appending.
         using SqliteTransaction snapshot = connection.BeginTransaction(deferred: true); // Deferred: a read snapshot, never a write lock (WAL lets writers continue).
         (long checkpointSequence, string checkpointHash) = ReadCheckpoint(connection);
         long newest;
@@ -552,7 +528,7 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
 
     private AuditPurgeResult ApplyPurgeLocked(ExpiredPrefix prefix, DateTimeOffset cutoffUtc)
     {
-        // Another purge may have moved the checkpoint since the prefix was verified: then the verified part no longer starts where the checkpoint is.
+        // Another purge may have moved the checkpoint since the prefix was verified.
         bool stale = ReadCheckpoint(_connection).Sequence != prefix.CheckpointSequence;
         AuditRecord? last = stale ? null : prefix.Last;
         bool skipped = prefix.Skipped;
@@ -618,14 +594,7 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
         "CREATE TRIGGER IF NOT EXISTS entries_no_delete BEFORE DELETE ON entries " +
         "BEGIN SELECT RAISE(ABORT, 'BIMproxy audit journal is append-only'); END;";
 
-    /// <summary>
-    /// Exports every record in sequence order as UTF-8 JSON Lines (<c>\n</c>-terminated), streaming in pages.
-    /// Each line has the form <c>{"sequence":...,"previousHash":...,"hash":...,"entry":{...}}</c>.
-    /// </summary>
-    /// <param name="output">Writable destination stream (left open by this method).</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="output"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="output"/> is not writable.</exception>
-    /// <exception cref="InvalidDataException">Thrown when a stored entry cannot be deserialized.</exception>
+    /// <summary>Exports every record in sequence order as UTF-8 JSON Lines (<c>\n</c>-terminated), streaming in pages.</summary>
     public void ExportJsonLines(Stream output)
     {
         if (output is null)
@@ -953,7 +922,6 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
             _connection.Dispose();
         }
 
-        // The maintenance takes the gate, so it is awaited outside it. It sees the cancellation at the next record and ends at once; wait at most 2 seconds.
         bool finished = _maintenance?.Wait(TimeSpan.FromSeconds(2)) ?? true;
         if (finished)
         {
@@ -969,7 +937,6 @@ public sealed class SqliteAuditJournal : IAuditJournal, IIdempotencyStore, IUndo
         }
     }
 
-    // The purge checkpoint: sequence and hash of the last removed entry (single row), so the remaining chain verifies.
     private const string CheckpointDdl =
         "CREATE TABLE IF NOT EXISTS audit_checkpoint (" +
         "id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL, hash TEXT NOT NULL, " +

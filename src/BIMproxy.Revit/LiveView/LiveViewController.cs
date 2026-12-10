@@ -19,11 +19,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Revit.LiveView;
 
-/// <summary>
-/// Manages registration, settings, auto-clear timer (4 s), and Revit view refreshes for the
-/// DirectContext3D live-view highlight server (docs/adr/0021-live-view.md).
-/// Never modifies any document and never alters the user's selection.
-/// </summary>
+/// <summary>Manages registration, settings, auto-clear timer (4 s)</summary>
 public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposable
 {
     // Accent colors from docs/ui-design.md §2 (Bn.Accent: Light #0067C0, Dark #4CC2FF).
@@ -43,10 +39,6 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="settings">Live settings store (monitors <see cref="BimproxySettings.LiveViewEnabled"/>).</param>
-    /// <param name="executor">Revit main-thread execution queue (for async view refresh on expiry and history clicks).</param>
-    /// <param name="logger">Logger.</param>
-    /// <param name="themeManager">Optional theme manager (selects light/dark accent color).</param>
     public LiveViewController(
         BimproxySettingsStore settings,
         IRevitExecutor executor,
@@ -65,10 +57,7 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
     /// <summary>Gets a value indicating whether the DirectContext3D server is registered with Revit.</summary>
     public bool IsRegistered => _registered;
 
-    /// <summary>
-    /// Registers the <see cref="LiveViewServer"/> with Revit's DirectContext3D external service.
-    /// Must be called on Revit's main thread during add-in startup.
-    /// </summary>
+    /// <summary>Registers the <see cref="LiveViewServer"/> with Revit's DirectContext3D external service.</summary>
     public void Register()
     {
         if (_disposed || _registered)
@@ -76,8 +65,6 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
             return;
         }
 
-        // ExternalServiceRegistry.GetService / MultiServerService: since Revit 2013.
-        // BuiltInExternalServices.DirectContext3DService: since Revit 2017.
         if (ExternalServiceRegistry.GetService(ExternalServices.BuiltInExternalServices.DirectContext3DService) is not MultiServerService service)
         {
             LogServiceUnavailable(_logger);
@@ -100,10 +87,7 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
         _registered = true;
     }
 
-    /// <summary>
-    /// Unregisters the <see cref="LiveViewServer"/> from Revit's DirectContext3D external service.
-    /// Must be called on Revit's main thread during add-in shutdown.
-    /// </summary>
+    /// <summary>Unregisters the <see cref="LiveViewServer"/> from Revit's DirectContext3D external service.</summary>
     public void Unregister()
     {
         if (!_registered)
@@ -143,13 +127,7 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
         }
     }
 
-    /// <summary>
-    /// Highlights <paramref name="elements"/> in <paramref name="document"/> for 4 seconds, replacing any
-    /// previous highlight. Must be called on Revit's main thread inside a Revit API context.
-    /// </summary>
-    /// <param name="app">Revit UI application.</param>
-    /// <param name="document">Target resolved document.</param>
-    /// <param name="elements">Candidate element references (capped at 200).</param>
+    /// <summary>Highlights <paramref name="elements"/> in <paramref name="document"/> for 4 seconds.</summary>
     public void HighlightElements(UIApplication app, ResolvedDocument document, IReadOnlyList<ElementRef> elements)
     {
         if (app is null)
@@ -196,10 +174,7 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
         _ = ApplyHighlightOnMainThread(app, doc, document.Id, resolved);
     }
 
-    /// <summary>
-    /// Immediately clears any active highlight and refreshes views when <paramref name="app"/> is provided.
-    /// </summary>
-    /// <param name="app">Optional Revit UI application (when already on Revit's main thread).</param>
+    /// <summary>Immediately clears any active highlight and refreshes views when <paramref name="app"/> is provided.</summary>
     public void Clear(UIApplication? app = null)
     {
         CancelTimer();
@@ -251,7 +226,6 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
     }
 
     /// <summary>Returns a diagnostic snapshot of the live-view server state.</summary>
-    /// <returns>The live-view status.</returns>
     public LiveViewStatus GetStatus() => _server.GetStatus(_registered);
 
     /// <inheritdoc />
@@ -456,12 +430,11 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
 
         try
         {
-            // UIDocument.UpdateAllOpenViews: since Revit 2018; documented for IDirectContext3DServer redraws.
             uiDoc.UpdateAllOpenViews();
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException)
         {
-            // Fallback to RefreshActiveView (since Revit 2011) if UpdateAllOpenViews cannot run in the current UI state.
+            // Fallback to RefreshActiveView if UpdateAllOpenViews cannot run in the current UI state.
             try
             {
                 uiDoc.RefreshActiveView();

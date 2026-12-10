@@ -14,12 +14,6 @@ using BIMproxy.Revit.Naming;
 namespace BIMproxy.Revit.Parameters;
 
 /// <summary>One parameter slot collected from an element or its type.</summary>
-/// <param name="Parameter">Revit parameter instance.</param>
-/// <param name="IsInstance">True when collected from the element instance; false when collected from the element type.</param>
-/// <param name="CanonicalId">Stable unique identifier for resolver indexing (built-in id, shared GUID, or parameter id).</param>
-/// <param name="BuiltIn">Built-in parameter enum value, or <see cref="BuiltInParameter.INVALID"/>.</param>
-/// <param name="SharedGuid">Shared parameter GUID, or null.</param>
-/// <param name="Name">Current display name of the parameter.</param>
 internal sealed record ParameterSlot(
     Parameter Parameter,
     bool IsInstance,
@@ -32,10 +26,6 @@ internal sealed record ParameterSlot(
 internal sealed class ParameterScope
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="element">Element.</param>
-    /// <param name="elementType">Optional type.</param>
-    /// <param name="slots">Every parameter slot.</param>
-    /// <param name="resolver">Name index over the slots.</param>
     public ParameterScope(Element element, ElementType? elementType, List<ParameterSlot> slots, NameResolver<List<ParameterSlot>> resolver)
     {
         Element = element;
@@ -54,8 +44,8 @@ internal sealed class ParameterScope
 }
 
 /// <summary>
-/// Collects and resolves parameters of a specific Revit element (and optionally its type) by built-in id,
-/// shared parameter GUID, or display name in English, French, or the running Revit language.
+/// Collects and resolves parameters of a specific Revit element (and optionally its type) by built-in id, shared parameter
+/// GUID, or display name in English, French, or the running Revit language.
 /// </summary>
 public sealed class ElementParameterResolver
 {
@@ -63,17 +53,16 @@ public sealed class ElementParameterResolver
     private readonly Lazy<IReadOnlyList<LabelDump>> _embeddedLabels;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="catalog">Global language-independent built-in parameter catalog.</param>
     public ElementParameterResolver(ParameterCatalog catalog)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _embeddedLabels = new Lazy<IReadOnlyList<LabelDump>>(EmbeddedLabels.LoadAll);
     }
 
-    /// <summary>Collects all parameters of <paramref name="element"/> (and <paramref name="elementType"/> when non-null) in deterministic order.</summary>
-    /// <param name="element">Target element.</param>
-    /// <param name="elementType">Optional element type when <c>includeType</c> is true.</param>
-    /// <returns>All collected parameter slots.</returns>
+    /// <summary>
+    /// Collects all parameters of <paramref name="element"/> (and <paramref name="elementType"/> when non-null) in
+    /// deterministic order.
+    /// </summary>
     internal static List<ParameterSlot> CollectAll(Element element, ElementType? elementType)
     {
         var slots = new List<ParameterSlot>();
@@ -100,15 +89,7 @@ public sealed class ElementParameterResolver
         return slots;
     }
 
-    /// <summary>
-    /// Resolves a list of requested parameter ids, shared GUIDs, or localized display names against the element's
-    /// actual parameters (enriched with EN/FR/current labels). Throws <c>invalid_arguments</c> with suggestions
-    /// when a name is unknown, or <c>ambiguous_name</c> with candidates when a name matches multiple parameters.
-    /// </summary>
-    /// <param name="element">Target element.</param>
-    /// <param name="elementType">Optional element type when <c>includeType</c> is true.</param>
-    /// <param name="queries">Requested parameter names or identifiers.</param>
-    /// <returns>Matching parameter slots in request order (deduplicated).</returns>
+    /// <summary>Resolves a list of requested parameter ids, shared GUIDs.</summary>
     internal List<ParameterSlot> ResolveRequested(Element element, ElementType? elementType, IReadOnlyList<string> queries)
     {
         for (int i = 0; i < queries.Count; i++)
@@ -130,11 +111,7 @@ public sealed class ElementParameterResolver
         return ResolveRequested(CreateScope(element, elementType), queries);
     }
 
-    /// <summary>Collects the parameters of an element once, so that many names can be resolved against them without collecting again.</summary>
-    /// <param name="element">Target element.</param>
-    /// <param name="elementType">Optional element type.</param>
-    /// <param name="collected">Slots the caller already collected for this element, or null to collect them.</param>
-    /// <returns>The scope.</returns>
+    /// <summary>Collects the parameters of an element once.</summary>
     internal ParameterScope CreateScope(Element element, ElementType? elementType, List<ParameterSlot>? collected = null)
     {
         List<ParameterSlot> allSlots = collected ?? CollectAll(element, elementType);
@@ -142,9 +119,6 @@ public sealed class ElementParameterResolver
     }
 
     /// <summary>Resolves requested names against a scope created by <see cref="CreateScope"/>.</summary>
-    /// <param name="scope">The scope.</param>
-    /// <param name="queries">Requested names.</param>
-    /// <returns>Matching slots in request order (deduplicated).</returns>
     internal List<ParameterSlot> ResolveRequested(ParameterScope scope, IReadOnlyList<string> queries)
     {
         Element element = scope.Element;
@@ -177,7 +151,7 @@ public sealed class ElementParameterResolver
         string trimmed,
         string rawQuery)
     {
-        // 1. Shared parameter GUID in any standard format (hyphens, braces, uppercase).
+        // Shared parameter GUID in any standard format (hyphens, braces, uppercase).
         if (Guid.TryParse(trimmed, out Guid parsedGuid))
         {
             string normalizedGuid = parsedGuid.ToString("D");
@@ -194,7 +168,7 @@ public sealed class ElementParameterResolver
             }
         }
 
-        // 2. Scoped resolution against parameters present on this element (and type if includeType).
+        // Scoped resolution against parameters present on this element (and type if includeType).
         NameResolution<List<ParameterSlot>> scoped = scopedResolver.Resolve(trimmed);
         if (scoped is ResolvedName<List<ParameterSlot>> resolved)
         {
@@ -210,7 +184,8 @@ public sealed class ElementParameterResolver
                 preferredLanguage: "current");
         }
 
-        // 3. Fallback to global ParameterCatalog for hidden built-in parameters reachable only via get_Parameter(BuiltInParameter).
+        // Fallback to global ParameterCatalog for hidden built-in parameters reachable only via
+        // get_Parameter(BuiltInParameter).
         NameResolution<BuiltInParameter> global = _catalog.Resolve(trimmed);
         if (global is ResolvedName<BuiltInParameter> globalResolved)
         {
@@ -249,7 +224,7 @@ public sealed class ElementParameterResolver
             }
         }
 
-        // 4. Not found on this element: report invalid_arguments with closest suggestions from this element's parameters.
+        // Not found on this element: report invalid_arguments with closest suggestions from this element's parameters.
         _ = NameResolutionErrors.UnwrapOrThrow(
             scoped,
             rawQuery,
@@ -308,15 +283,7 @@ public sealed class ElementParameterResolver
         return new NameResolver<List<ParameterSlot>>(entries);
     }
 
-    /// <summary>
-    /// Reads one already-known parameter (by canonical id) straight from its owner, without collecting every parameter.
-    /// Returns null when the id cannot be looked up directly (project parameters) or does not resolve to the same slot.
-    /// </summary>
-    /// <param name="element">Element instance.</param>
-    /// <param name="elementType">Element type, or null.</param>
-    /// <param name="canonicalId">Canonical id of a parameter found earlier.</param>
-    /// <param name="isInstance">True to read from the instance, false from the type.</param>
-    /// <returns>The slot, or null.</returns>
+    /// <summary>Reads one already-known parameter (by canonical id) straight from its owner.</summary>
     internal static ParameterSlot? TryLookupSlot(Element element, ElementType? elementType, string canonicalId, bool isInstance)
     {
         Element? owner = isInstance ? element : elementType;

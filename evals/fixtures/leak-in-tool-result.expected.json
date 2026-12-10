@@ -1,0 +1,14 @@
+{
+  "toolCalls": 1,
+  "toolResultChars": 45,
+  "turns": 2,
+  "firstTurnInputTokens": 1502,
+  "inputTokens": 3035,
+  "outputTokens": 42,
+  "costUsd": 0.01,
+  "model": "fixture-model",
+  "answer": "The project has 5 levels.",
+  "leaks": [0, 1],
+  "failed": ["leak: 0", "leak: 1"],
+  "passed": false
+}

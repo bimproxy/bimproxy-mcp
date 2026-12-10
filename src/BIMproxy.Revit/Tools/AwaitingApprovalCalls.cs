@@ -7,17 +7,9 @@ using System.Collections.Generic;
 namespace BIMproxy.Revit.Tools;
 
 /// <summary>What the audit journal needs to know about a call that waits for the user's approval in Revit.</summary>
-/// <param name="ArgumentsJson">Arguments of the call, already redacted for the journal.</param>
-/// <param name="DocumentId">The <c>documentId</c> the call named, or null for the active document.</param>
-/// <param name="ProjectKey">Project the call was made for, or null when unknown.</param>
-/// <param name="ClientName">Raw MCP client name, or null.</param>
 public sealed record AwaitingApprovalCall(string ArgumentsJson, string? DocumentId, string? ProjectKey, string? ClientName);
 
-/// <summary>
-/// Remembers, per call id, the arguments and document of the calls that wait for approval in Revit, so that a refusal, a timeout
-/// or a cancellation (resolved by the approval window, outside the call) is journaled with the real call and not an empty one.
-/// Bounded: the oldest entries are dropped.
-/// </summary>
+/// <summary>Remembers, per call id, the arguments and document of the calls that wait for approval in Revit.</summary>
 public sealed class AwaitingApprovalCalls
 {
     private const int Capacity = 128;
@@ -27,8 +19,6 @@ public sealed class AwaitingApprovalCalls
     private long _sequence;
 
     /// <summary>Remembers a call that waits for approval.</summary>
-    /// <param name="callId">Correlation id of the call.</param>
-    /// <param name="call">What to journal for it.</param>
     public void Remember(string callId, AwaitingApprovalCall call)
     {
         if (string.IsNullOrEmpty(callId) || call is null)
@@ -63,8 +53,6 @@ public sealed class AwaitingApprovalCalls
     }
 
     /// <summary>Removes and returns what was remembered for a call.</summary>
-    /// <param name="callId">Correlation id of the call.</param>
-    /// <returns>The remembered call, or null when nothing was remembered.</returns>
     public AwaitingApprovalCall? Take(string callId)
     {
         lock (_gate)

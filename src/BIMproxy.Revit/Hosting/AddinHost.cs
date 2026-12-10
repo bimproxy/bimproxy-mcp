@@ -16,10 +16,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Revit.Hosting;
 
-/// <summary>
-/// Lifecycle of the IPC endpoint of this Revit session: generates the token and pipe name, publishes the
-/// session file (current user only), serves the pipe, and removes the session file on shutdown.
-/// </summary>
+/// <summary>Lifecycle of the IPC endpoint of this Revit session: generates the token and pipe name.</summary>
 public sealed partial class AddinHost : IDisposable
 {
     private readonly HostIdentity _identity;
@@ -38,14 +35,6 @@ public sealed partial class AddinHost : IDisposable
     private Task? _run;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="identity">Host identity.</param>
-    /// <param name="handler">Request handler.</param>
-    /// <param name="activity">Activity feed.</param>
-    /// <param name="limits">Limits.</param>
-    /// <param name="sessions">Session store.</param>
-    /// <param name="logger">Logger.</param>
-    /// <param name="sessionTracker">Optional session tracker for MCP-session-scoped one-shot reveals.</param>
-    /// <param name="expertSession">Optional expert mode session: it receives the session token that seals compiled scripts.</param>
     public AddinHost(HostIdentity identity, IpcRequestHandler handler, IActivityFeed activity, BimproxyLimits limits, SessionStore sessions, ILogger<AddinHost> logger, McpSessionTracker? sessionTracker = null, BIMproxy.Revit.Expert.ExpertSession? expertSession = null)
     {
         _expertSession = expertSession;
@@ -113,10 +102,6 @@ public sealed partial class AddinHost : IDisposable
     }
 
     /// <summary>Sends a JSON-RPC request to all connected MCP server clients.</summary>
-    /// <param name="method">Method name.</param>
-    /// <param name="parameters">Parameters payload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Number of clients that acknowledged the request.</returns>
     public Task<int> SendRequestToAllAsync(string method, JsonElement parameters, CancellationToken cancellationToken)
     {
         PipeHost? host = _pipeHost;
@@ -125,10 +110,7 @@ public sealed partial class AddinHost : IDisposable
             : host.SendRequestToAllAsync(method, parameters, cancellationToken);
     }
 
-    /// <summary>
-    /// Stops accepting connections, closes the served ones and removes the session file. Idempotent. Called first when
-    /// Revit closes, before any UI is disposed.
-    /// </summary>
+    /// <summary>Stops accepting connections, closes the served ones and removes the session file. Idempotent.</summary>
     public void Stop()
     {
         lock (_stopLock)

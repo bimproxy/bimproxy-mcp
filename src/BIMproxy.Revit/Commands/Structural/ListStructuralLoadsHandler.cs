@@ -14,16 +14,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>Handler for <c>list_structural_loads</c> (structure, Read): loads, load cases, natures and combinations.</summary>
+/// <summary>Handler for <c>list_structural_loads</c> (structure, Read): loads, load cases.</summary>
 public sealed class ListStructuralLoadsHandler : RevitToolHandler<ListStructuralLoadsRequest, StructuralLoadsResult>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListStructuralLoadsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {

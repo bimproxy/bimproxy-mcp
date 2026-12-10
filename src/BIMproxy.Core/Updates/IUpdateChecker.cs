@@ -26,7 +26,5 @@ public enum UpdateCheckOutcome
 public interface IUpdateChecker
 {
     /// <summary>Checks now (never on Revit's main thread). Does nothing when the notice is off.</summary>
-    /// <param name="cancellationToken">Cancellation.</param>
-    /// <returns>The outcome; never throws for a network problem.</returns>
     Task<UpdateCheckOutcome> CheckNowAsync(CancellationToken cancellationToken);
 }

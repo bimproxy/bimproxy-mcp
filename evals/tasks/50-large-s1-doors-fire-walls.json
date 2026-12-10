@@ -1,0 +1,28 @@
+{
+  "id": "50-large-s1-doors-fire-walls",
+  "model": "BIMproxy-Test-Large.rvt",
+  "prompt": "Combien de portes sans degré coupe-feu (paramètre de type « Fire Rating » / « Degré coupe-feu » vide) sont posées dans des murs de type « LM Fire Wall 200 » ? Ne modifie rien et donne le nombre.",
+  "checks": [
+    {
+      "description": "The answer is the number of doors without fire rating hosted in LM Fire Wall 200 walls (generator fact)",
+      "answerNumber": {
+        "fact": "s1.doorsWithoutFireRatingInWallType"
+      }
+    },
+    {
+      "description": "Nothing was added or removed: doors",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

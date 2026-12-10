@@ -14,10 +14,15 @@ using Microsoft.CodeAnalysis;
 
 namespace BIMproxy.Server.Expert;
 
-/// <summary>The assemblies a script is compiled against: the Revit API of the user's installation and the framework Revit runs on.</summary>
+/// <summary>
+/// The assemblies a script is compiled against: the Revit API of the user's installation and the framework
+/// Revit runs on.
+/// </summary>
 internal sealed class ScriptReferenceSet
 {
-    /// <summary>Assemblies that are never given to a script (dynamic binding would hide what it calls from the static checks).</summary>
+    /// <summary>
+    /// Assemblies that are never given to a script (dynamic binding would hide what it calls from the static checks).
+    /// </summary>
     private static readonly string[] Excluded = ["Microsoft.CSharp"];
 
     private ScriptReferenceSet(IReadOnlyList<MetadataReference> references, IReadOnlyList<string> files)
@@ -32,9 +37,9 @@ internal sealed class ScriptReferenceSet
     /// <summary>Gets the files the references come from (for diagnostics and tests).</summary>
     public IReadOnlyList<string> Files { get; }
 
-    /// <summary>Creates a set from assembly files; files that are not managed assemblies are skipped and names are unique.</summary>
-    /// <param name="files">Paths of assemblies.</param>
-    /// <returns>The set.</returns>
+    /// <summary>
+    /// Creates a set from assembly files; files that are not managed assemblies are skipped and names are unique.
+    /// </summary>
     public static ScriptReferenceSet FromFiles(IEnumerable<string> files)
     {
         if (files is null)
@@ -61,8 +66,7 @@ internal sealed class ScriptReferenceSet
     }
 
     /// <summary>Returns the simple name of a managed assembly file, or null when the file is not a managed assembly.</summary>
-    /// <param name="file">Path of the file.</param>
-    /// <returns>The name, or null.</returns>
+    /// <returns>The name, or null</returns>
     internal static string? TryReadAssemblyName(string file)
     {
         try
@@ -84,16 +88,18 @@ internal sealed class ScriptReferenceSet
     }
 }
 
-/// <summary>Finds the assemblies of the running Revit: its API, and the framework it really runs on (read from its loaded modules).</summary>
+/// <summary>
+/// Finds the assemblies of the running Revit: its API, and the framework it really runs on (read from its
+/// loaded modules).
+/// </summary>
 internal sealed class RevitRuntimeLocator
 {
     private readonly ConcurrentDictionary<int, ScriptReferenceSet> _cache = new();
 
     /// <summary>Gets the references of the Revit process, or null with a reason when its installation cannot be found.</summary>
-    /// <param name="processId">Process id of Revit.</param>
-    /// <param name="revitYear">Revit year, for example 2027.</param>
-    /// <param name="problem">Technical reason when null is returned.</param>
-    /// <returns>The references.</returns>
+    /// <param name="problem">Technical reason when null is returned</param>
+    /// <param name="processId">Process id of Revit</param>
+    /// <param name="revitYear">Revit year, for example 2027</param>
     public ScriptReferenceSet? Locate(int processId, int revitYear, out string? problem)
     {
         problem = null;
@@ -124,10 +130,10 @@ internal sealed class RevitRuntimeLocator
     }
 
     /// <summary>Builds the references from the loaded modules of Revit (testable without a Revit process).</summary>
-    /// <param name="modules">Full paths of the loaded modules.</param>
-    /// <param name="revitYear">Revit year.</param>
-    /// <param name="problem">Technical reason when null is returned.</param>
-    /// <returns>The references, or null.</returns>
+    /// <param name="problem">Technical reason when null is returned</param>
+    /// <returns>The references, or null</returns>
+    /// <param name="modules">Full paths of the loaded modules</param>
+    /// <param name="revitYear">Revit year</param>
     internal static ScriptReferenceSet? FromModules(IReadOnlyList<string> modules, int revitYear, out string? problem)
     {
         problem = null;

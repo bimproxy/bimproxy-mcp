@@ -32,10 +32,6 @@ public sealed class ListSheetsHandler : RevitToolHandler<ListSheetsRequest, Page
     private readonly ParameterReader _reader;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="reader">Typed parameter value reader.</param>
     public ListSheetsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, ParameterReader reader)
         : base(services)
     {

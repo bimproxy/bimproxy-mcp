@@ -23,16 +23,14 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Walls;
 
 /// <summary>
-/// <c>modify_wall</c> (core, Write): modifies 1 to 500 existing basic walls (type, height/top level, base/top offsets,
-/// flip) in one atomic transaction, recording inverse undo operations and before/after changes.
+/// <c>modify_wall</c> (core, Write): modifies 1 to 500 existing basic walls (type, height/top level, base/top offsets, flip) in
+/// one atomic transaction, recording inverse undo operations and before/after changes.
 /// </summary>
 public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, ModifyWallResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ModifyWallHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -105,7 +103,7 @@ public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, Mod
         return new ModifyWallResult(CoordinateFrames.Project, summaries);
     }
 
-    // 1. Wall type change.
+    // Wall type change.
     private static bool ApplyTypeChange(WriteContext<ModifyWallRequest> context, ValidatedModifyPlan validated, Wall wall)
     {
         if (validated.TargetType is not { } targetType || wall.GetTypeId() == targetType.Id)
@@ -117,7 +115,6 @@ public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, Mod
         context.RecordUndoTypeId(wall);
         try
         {
-            // Element.ChangeTypeId: since Revit 2011.
             _ = wall.ChangeTypeId(targetType.Id);
         }
         catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -137,7 +134,7 @@ public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, Mod
         return true;
     }
 
-    // 2. Base offset change.
+    // Base offset change.
     private static bool ApplyBaseOffset(WriteContext<ModifyWallRequest> context, ValidatedModifyPlan validated, Wall wall)
     {
         if (validated.BaseOffsetMetres is not { } newBaseOffsetMetres)
@@ -163,9 +160,8 @@ public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, Mod
         return true;
     }
 
-    // 3. Height / top constraint / top offset changes.
-    // Undo operations are recorded so reverse playback restores WALL_HEIGHT_TYPE before the dependent
-    // parameter (WALL_TOP_OFFSET or WALL_USER_HEIGHT_PARAM), keeping every parameter writable during undo.
+    // Undo operations are recorded so reverse playback restores WALL_HEIGHT_TYPE before the dependent parameter
+    // (WALL_TOP_OFFSET or WALL_USER_HEIGHT_PARAM), keeping every parameter writable during undo.
     private static bool ApplyTopChange(WriteContext<ModifyWallRequest> context, ValidatedModifyPlan validated, Wall wall)
     {
         Document document = context.Document.Document;
@@ -301,7 +297,7 @@ public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, Mod
         return true;
     }
 
-    // 4. Flip wall orientation.
+    // Flip wall orientation.
     private static bool ApplyFlip(WriteContext<ModifyWallRequest> context, Wall wall)
     {
         if (!context.Request.Flip)
@@ -311,7 +307,6 @@ public sealed class ModifyWallHandler : RevitWriteHandler<ModifyWallRequest, Mod
 
         bool beforeFlipped = wall.Flipped;
         context.RecordUndoFlipWall(wall);
-        // Wall.Flip: pre-2024 API.
         wall.Flip();
         context.RecordChange(
             wall.Id,

@@ -1,0 +1,267 @@
+# Copyright 2026 The BIMproxy Authors
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release rehearsal
+
+# Plays the signed release of release.yml from start to end, with a throwaway test certificate in place of SignPath,
+# so that the signing path is proven before a real release depends on it (docs/code-signing.md):
+# - the same steps as release.yml (scripts/package.ps1 phases, scripts/release-signing.ps1 steps);
+# - the payload and the setup are signed through the include patterns of the SignPath artifact configurations
+#   (.signpath/artifact-configurations), with their parameters, match counts and product name and version checks;
+# - a test build of the setup, made from the signed payload, is installed and uninstalled in a test folder: the
+#   installed uninstaller, scripts and binaries must carry the signature, and the signed scripts must run.
+# A second job builds the unsigned package in one run, as release.yml does before SignPath is set up.
+# Runs in the public repository only (the development repository has no Actions minutes), when the packaging or signing
+# files change on main, and by hand. Nothing is published; the test certificate is created
+# on the runner and never leaves it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/**'
+      - 'scripts/package.ps1'
+      - 'scripts/release-signing.ps1'
+      - 'scripts/common.ps1'
+      - '.signpath/**'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/release-rehearsal.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  CI: 'true'
+
+jobs:
+  # The unsigned build of release.yml (before SignPath is set up, and every local build): package.ps1 in one run.
+  unsigned:
+    name: Unsigned package in one run
+    if: github.repository == 'bimproxy/bimproxy-mcp'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Inno Setup
+        run: |
+          $candidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          "BIMPROXY_ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Package (unsigned)
+        run: ./scripts/package.ps1 -Release
+
+      - name: Check the package
+        run: |
+          $props = Get-Content Directory.Build.props -Raw
+          $version = [regex]::Match($props, '<VersionPrefix>(\d+\.\d+\.\d+)</VersionPrefix>').Groups[1].Value
+          foreach ($name in "bimproxy-$version-setup.exe", "bimproxy-$version-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md') {
+            if (-not (Test-Path "artifacts/$name")) { throw "Missing: $name" }
+          }
+          foreach ($left in 'stage', 'setup-files', 'uninstaller') {
+            if (Test-Path "artifacts/$left") { throw "Left behind: artifacts/$left" }
+          }
+          $lines = @(Get-Content artifacts/SHA256SUMS.txt | Where-Object { $_ })
+          if ($lines.Count -ne 2) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 2." }
+          foreach ($line in $lines) {
+            $hash, $name = $line -split '  ', 2
+            if ((Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) { throw "Checksum mismatch for $name." }
+          }
+          Get-ChildItem artifacts -File | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.Name }
+
+  rehearsal:
+    name: Signed release with a test certificate
+    if: github.repository == 'bimproxy/bimproxy-mcp'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Version
+        run: |
+          $props = Get-Content Directory.Build.props -Raw
+          $version = [regex]::Match($props, '<VersionPrefix>(\d+\.\d+\.\d+)</VersionPrefix>').Groups[1].Value
+          if (-not $version) { throw 'VersionPrefix not found in Directory.Build.props.' }
+          $commit = "$(git rev-parse HEAD)".Trim()
+          if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Unexpected commit id '$commit'." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "COMMIT=$commit" >> $env:GITHUB_ENV
+
+      - name: Inno Setup
+        run: |
+          $candidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          Write-Host "Inno Setup $((Get-Item $iscc).VersionInfo.ProductVersion): $iscc"
+          "BIMPROXY_ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Test certificate (this runner only)
+        run: |
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=BIMproxy release rehearsal (test only)' `
+            -CertStoreLocation Cert:\CurrentUser\My -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(1)
+          $cer = Join-Path $env:RUNNER_TEMP 'rehearsal.cer'
+          Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+          # Trusted on this throwaway runner only, so that the signature checks pass as they will with SignPath.
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+          "TEST_CERT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+
+      # --- The steps of release.yml, SignPath replaced by TestSign ---
+      - name: Build the payload
+        run: ./scripts/package.ps1 -Release -Phase Stage
+
+      - name: Write the unsigned uninstaller
+        run: |
+          ./scripts/package.ps1 -Release -Phase Uninstaller
+          ./scripts/release-signing.ps1 -Step PrepareUninstaller
+
+      - name: Sign the payload (test certificate, payload.xml)
+        run: |
+          # What SignPath receives and returns: the three folders at the root of the artifact.
+          $copy = 'artifacts/signed-payload'
+          New-Item -ItemType Directory $copy | Out-Null
+          foreach ($dir in 'stage', 'setup-files', 'uninstaller') { Copy-Item "artifacts/$dir" "$copy/$dir" -Recurse }
+          ./scripts/release-signing.ps1 -Step TestSign -Configuration .signpath/artifact-configurations/payload.xml -Root $copy -CertificateThumbprint $env:TEST_CERT `
+            -Parameter "version=$env:VERSION", "commit=$env:COMMIT"
+
+      - name: Put the signed payload in place
+        run: |
+          ./scripts/release-signing.ps1 -Step PlaceSignedPayload -SignedDir artifacts/signed-payload
+          # For the install test below (the Package phase removes these folders).
+          Copy-Item artifacts/setup-files (Join-Path $env:RUNNER_TEMP 'setup-files') -Recurse
+
+      - name: Package from the signed payload
+        run: ./scripts/package.ps1 -Release -Phase Package -SignedUninstallerDir artifacts/uninstaller
+
+      - name: Sign the setup (test certificate, setup.xml)
+        run: |
+          $copy = 'artifacts/signed-setup'
+          New-Item -ItemType Directory $copy | Out-Null
+          Copy-Item "artifacts/bimproxy-$env:VERSION-setup.exe" $copy
+          ./scripts/release-signing.ps1 -Step TestSign -Configuration .signpath/artifact-configurations/setup.xml -Root $copy -CertificateThumbprint $env:TEST_CERT `
+            -Parameter "version=$env:VERSION"
+
+      - name: Check the signatures and write the checksums
+        run: ./scripts/release-signing.ps1 -Step PlaceSignedSetup -SignedDir artifacts/signed-setup -Version $env:VERSION
+
+      # --- Checks of the result ---
+      - name: Checksums match the files
+        run: |
+          # Every file release.yml attaches to the draft release.
+          foreach ($name in "bimproxy-$env:VERSION-setup.exe", "bimproxy-$env:VERSION-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md') {
+            if (-not (Test-Path "artifacts/$name")) { throw "Missing release file: $name" }
+          }
+          $lines = @(Get-Content artifacts/SHA256SUMS.txt | Where-Object { $_ })
+          if ($lines.Count -ne 2) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 2." }
+          foreach ($line in $lines) {
+            $hash, $name = $line -split '  ', 2
+            $actual = (Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $hash) { throw "Checksum mismatch for $name." }
+          }
+          Get-Content artifacts/SHA256SUMS.txt
+
+      - name: Install and uninstall a signed test build
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'install-test'
+          $payload = Join-Path $work 'payload'
+          $zip = (Resolve-Path "artifacts/bimproxy-$env:VERSION-win-x64.zip").Path
+          Expand-Archive $zip $payload
+          # The test build (its own AppId, test folder) embeds a signed uninstaller like the release setup.
+          $uninstallers = Join-Path $work 'uninstaller'
+          New-Item -ItemType Directory $uninstallers | Out-Null
+          Copy-Item artifacts/uninstaller/uninst-* $uninstallers
+          $guid = [guid]::NewGuid().ToString().ToUpperInvariant()
+          $iscc = @('/Qp', '/DTestBuild', "/DTestAppGuid=$guid", "/DAppVersion=$env:VERSION", "/DNumericVersion=$env:VERSION.0",
+            "/DPayloadDir=$payload", "/DPayloadZip=$zip", "/DSetupFilesDir=$(Join-Path $env:RUNNER_TEMP 'setup-files')",
+            "/DOutputDir=$(Join-Path $work 'out')", "/DSignedUninstallerDir=$uninstallers", (Resolve-Path packaging/BIMproxy.iss).Path)
+          $known = @(Get-ChildItem $uninstallers -File | ForEach-Object Name)
+          & $env:BIMPROXY_ISCC @iscc | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            # The test build has another uninstaller (other title): Inno Setup wrote it unsigned and stopped. Sign it, compile again.
+            $new = @(Get-ChildItem $uninstallers -File | Where-Object { $known -notcontains $_.Name })
+            if ($new.Count -ne 1) { throw "The test setup failed to compile (exit code $LASTEXITCODE)." }
+            $exe = Join-Path $work 'uninstaller.exe'
+            Copy-Item $new[0].FullName $exe
+            $cert = Get-Item "Cert:\CurrentUser\My\$env:TEST_CERT"
+            if ((Set-AuthenticodeSignature $exe -Certificate $cert -HashAlgorithm SHA256).Status -ne 'Valid') { throw 'Signing the test uninstaller failed.' }
+            Copy-Item $exe $new[0].FullName -Force
+            & $env:BIMPROXY_ISCC @iscc
+            if ($LASTEXITCODE -ne 0) { throw "The test setup failed to compile with the signed uninstaller (exit code $LASTEXITCODE)." }
+          }
+          $setup = Get-ChildItem (Join-Path $work 'out') -Filter '*.exe' | Select-Object -First 1
+
+          $root = Join-Path $work 'root'
+          New-Item -ItemType Directory (Join-Path $root 'Addins\2027') -Force | Out-Null
+          # Another server in the Claude config: the uninstall removes only BIMproxy (a config that held only BIMproxy is deleted).
+          $config = Join-Path $root 'claude_desktop_config.json'
+          Set-Content $config '{ "mcpServers": { "other": { "command": "o" } } }'
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$guid}_is1"
+          try {
+            $install = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/BIMPROXYTESTROOT=`"$root`"" -Wait -PassThru
+            if ($install.ExitCode -ne 0) { throw "The signed test setup failed (exit code $($install.ExitCode))." }
+
+            # What the user gets on disk carries the signature: uninstaller, scripts, add-in, server.
+            $installed = @('BIMproxy\setup\unins000.exe', 'BIMproxy\setup\uninstall.ps1', 'BIMproxy\setup\install-lib.ps1',
+              'BIMproxy\setup\restart-claude.ps1', 'BIMproxy\server\BIMproxy.Server.exe', 'Addins\2027\BIMproxy\BIMproxy.Revit.Loader.dll')
+            foreach ($relative in $installed) {
+              $path = Join-Path $root $relative
+              if (-not (Test-Path $path)) { throw "Not installed: $relative" }
+              $signature = Get-AuthenticodeSignature $path
+              if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:TEST_CERT) {
+                throw "Not signed after install: $relative ($($signature.Status))"
+              }
+              Write-Host "Signed: $relative"
+            }
+            $text = Get-Content $config -Raw
+            if ($text -notmatch 'bimproxy' -or $text -notmatch '"other"') { throw "install.ps1 did not register BIMproxy next to the other server: $text" }
+
+            $uninstall = Start-Process (Join-Path $root 'BIMproxy\setup\unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/BIMPROXYTESTROOT=`"$root`"" -Wait -PassThru
+            if ($uninstall.ExitCode -ne 0) { throw "The signed uninstaller failed (exit code $($uninstall.ExitCode))." }
+            # The uninstaller hands over to a copy of itself: wait until it is done.
+            $deadline = (Get-Date).AddMinutes(2)
+            while ((Test-Path (Join-Path $root 'BIMproxy\setup')) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+            foreach ($relative in 'BIMproxy\setup', 'BIMproxy\server', 'Addins\2027\BIMproxy', 'Addins\2027\BIMproxy.addin') {
+              if (Test-Path (Join-Path $root $relative)) { throw "Left after uninstall: $relative" }
+            }
+            $text = Get-Content $config -Raw
+            if ($text -match 'bimproxy' -or $text -notmatch '"other"') { throw "uninstall.ps1 did not remove only BIMproxy: $text" }
+            Write-Host 'The signed test build installs and uninstalls.'
+          }
+          finally {
+            Remove-Item $key -Recurse -Force -ErrorAction SilentlyContinue
+          }

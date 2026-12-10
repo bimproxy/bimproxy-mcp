@@ -525,7 +525,7 @@ public sealed class ServerFileLoggerTests : IDisposable
             .Success(canaryResponse, ContractsJsonContext.Default.ToolResponsePageLevelInfo);
         string responseJson = canaryResult.Content[0].Text!;
 
-        // Extract the generated file alias (e.g. CHEMIN_1 / FILE_1) so we assert neither raw text nor aliases appear in logs.
+        // Extract the generated file alias (e.g. CHEMIN_1 / FILE_1) to assert that neither raw text nor aliases appear in logs.
         string documentAlias;
         using (JsonDocument doc = JsonDocument.Parse(responseJson))
         {

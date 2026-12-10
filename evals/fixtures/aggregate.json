@@ -1,0 +1,8 @@
+{
+  "runs": [
+    { "fixture": "clean-one-turn", "task": "fx-count", "seconds": 10, "newIssues": 0, "resolvedIssues": 1 },
+    { "fixture": "clean-one-turn", "task": "fx-count", "seconds": 14, "newIssues": 2, "resolvedIssues": 0 },
+    { "fixture": "clean-multi-turn", "task": "fx-multi", "seconds": 20, "newIssues": 1, "resolvedIssues": 3 },
+    { "fixture": "leak-in-tool-result", "task": "fx-leak", "seconds": 12 }
+  ]
+}

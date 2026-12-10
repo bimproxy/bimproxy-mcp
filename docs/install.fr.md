@@ -1,6 +1,6 @@
 # Installer BIMproxy
 
-BIMproxy 0.2.0 s'installe par utilisateur, sans droits administrateur et sans accès réseau (installation et usage),
+BIMproxy 0.3.0 s'installe par utilisateur, sans droits administrateur et sans accès réseau (installation et usage),
 sauf l'avis de nouvelle version si vous l'activez (voir plus bas).
 Tous les chemins ci-dessous installent exactement les mêmes fichiers.
 
@@ -15,14 +15,14 @@ en anglais).
 
 Téléchargez depuis la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.2.0-setup.exe` : l'installeur (recommandé, chemin 3 ci-dessous).
-- `bimproxy-0.2.0-win-x64.zip` : les mêmes fichiers pour une installation manuelle (chemin 2).
+- `bimproxy-0.3.0-setup.exe` : l'installeur (recommandé, chemin 3 ci-dessous).
+- `bimproxy-0.3.0-win-x64.zip` : les mêmes fichiers pour une installation manuelle (chemin 2).
 - `SHA256SUMS.txt` : le SHA-256 attendu des deux fichiers.
 
 Vérifiez le SHA-256 avant de lancer quoi que ce soit. Dans PowerShell, depuis le dossier de téléchargement :
 
 ```powershell
-Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256
 ```
 
 La valeur doit être celle de `SHA256SUMS.txt`. Si elle diffère, ne lancez pas le fichier : téléchargez-le de nouveau.
@@ -35,6 +35,8 @@ Ces deux avertissements sont normaux.
 ## Chemin 1 : installation par prompt (Claude Code)
 
 1. Ouvrez le prompt d'installation publié sur bimproxy.com (en anglais : l'IA vous répond dans votre langue) et collez-le dans Claude Code.
+   Ou donnez simplement à Claude Code le lien `https://github.com/bimproxy/bimproxy-mcp` en lui demandant d'installer
+   BIMproxy : le README contient les mêmes étapes pour lui.
 2. Claude Code vous explique ce qu'il va faire, télécharge le zip, **vérifie son SHA-256** par rapport à la valeur
    publiée (il s'arrête en cas de différence), l'extrait dans un dossier temporaire, lance `install.ps1`, affiche
    le résumé et supprime le dossier temporaire.
@@ -82,6 +84,11 @@ exactement les mêmes fichiers en lançant le même `install.ps1` en arrière-pl
 
 ## Dépannage
 
+- **L'installeur s'arrête avec « Smart App Control est activé » (code 6).** Smart App Control bloque tout programme non
+  signé, et cette version de BIMproxy n'est pas encore signée : elle s'installerait mais ne démarrerait jamais, donc
+  l'installeur ne change rien et s'arrête. Options : attendre une version signée, ou désactiver Smart App Control dans
+  Sécurité Windows (Contrôle des applications et du navigateur > Paramètres de Smart App Control). Le désactiver abaisse une protection de Windows : c'est votre choix. En mode évaluation,
+  l'installation continue, mais BIMproxy sera bloqué si Windows l'active.
 - **Windows SmartScreen bloque l'installeur.** L'installeur n'est pas encore signé. Vérifiez son SHA-256 avec
   `SHA256SUMS.txt`, puis cliquez sur **Informations complémentaires** et **Exécuter quand même**.
 - **Le SHA-256 diffère de `SHA256SUMS.txt`.** Ne lancez pas le fichier. Téléchargez-le de nouveau depuis la page des
@@ -112,7 +119,7 @@ exactement les mêmes fichiers en lançant le même `install.ps1` en arrière-pl
 
 Les années Revit sont détectées via `C:\Program Files\Autodesk\Revit <année>\Revit.exe` ou un dossier add-ins
 existant. Avant de modifier `claude_desktop_config.json`, une copie `.bak-<date>` est écrite à côté (les 3 plus récentes sont gardées) ; un fichier invalide ou un `mcpServers` qui n'est pas un objet reste intact. Options : `-NoClaudeDesktop`, `-NoClaudeCode`, `-NoPause` (n'attend jamais une touche). Codes de sortie : 0 terminé, 2 Revit est
-ouvert, 3 aucun Revit pris en charge, 4 refusé dans une application empaquetée, 5 installé dans Revit mais aucun client IA (Claude Desktop, Claude Code) trouvé pour le relier, 1 autre erreur. Relancez le script pour mettre à jour.
+ouvert, 3 aucun Revit pris en charge, 4 refusé dans une application empaquetée, 5 installé dans Revit mais aucun client IA (Claude Desktop, Claude Code) trouvé pour le relier, 6 Smart App Control est activé et bloque cette version non signée (rien n'est modifié), 1 autre erreur. Relancez le script pour mettre à jour.
 
 ## Où sont vos données
 

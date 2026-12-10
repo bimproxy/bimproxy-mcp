@@ -13,13 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Revit.Diagnostics;
 
-/// <summary>
-/// Local file logger of the add-in (<c>%LOCALAPPDATA%\BIMproxy\logs\addin-yyyyMMdd[-n].log</c>). Same rules as the server
-/// log: one line per entry (control characters replaced), files roll at 10 MiB, 14 files are kept, the folder is
-/// restricted to the current user, a failing formatter or disk never reaches Revit, and exception messages are never
-/// written (the type only: messages and stack traces may embed model text or paths). Logs never contain model data or
-/// tool arguments: those live in the audit journal only.
-/// </summary>
+/// <summary>Local file logger of the add-in (<c>%LOCALAPPDATA%\BIMproxy\logs\addin-yyyyMMdd[-n].log</c>).</summary>
 public sealed class FileLoggerProvider : ILoggerProvider
 {
     /// <summary>Maximum size of one log file before rolling (10 MiB).</summary>
@@ -31,7 +25,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private const string FilePrefix = "addin-";
     private const string FileExtension = ".log";
 
-    // One gate for every writer of the process: the provider and the direct callers (LogToDefault) share the same files.
+    // One gate for every writer of the process.
     private static readonly object Gate = new();
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -42,7 +36,6 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private string? _lastPath;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="directory">Log folder.</param>
     public FileLoggerProvider(string directory)
     {
         _directory = directory;
@@ -53,13 +46,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     public static string DefaultDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "logs");
 
-    /// <summary>
-    /// Writes one entry to the default add-in log, with the same rules as the logger (one line, rolling, retention, ACL).
-    /// For code that has no logger at hand. The message must never contain model text or exception messages.
-    /// </summary>
-    /// <param name="level">Level.</param>
-    /// <param name="category">Category (a short name).</param>
-    /// <param name="message">Fixed message.</param>
+    /// <summary>Writes one entry to the default add-in log, with the same rules as the logger.</summary>
     public static void LogToDefault(LogLevel level, string category, string message)
     {
         DefaultProvider.Value.Write(FormatLine(DateTimeOffset.Now, level, category, 0, message, exception: null));
@@ -100,7 +87,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
             .Append(SanitizeSingleLine(message));
         if (exception is not null)
         {
-            // The type only: messages and stack traces may embed model text (names, paths). Same rule as the server log.
+            // The type only: messages and stack traces may embed model text (names, paths).
             _ = line.Append(" (exception=").Append(exception.GetType().Name).Append(')');
         }
 

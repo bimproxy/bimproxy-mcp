@@ -17,13 +17,6 @@ using BIMproxy.Revit.Naming;
 namespace BIMproxy.Revit.Query;
 
 /// <summary>One parameter resolved at document scope for filtering or field projection.</summary>
-/// <param name="CanonicalId">Stable unique id (built-in enum name, shared GUID, or project parameter id).</param>
-/// <param name="ParameterId">Revit <see cref="Autodesk.Revit.DB.ElementId"/> usable with <see cref="ParameterFilterRuleFactory"/>.</param>
-/// <param name="BuiltIn">Built-in parameter enum value, or <see cref="BuiltInParameter.INVALID"/>.</param>
-/// <param name="SharedGuid">Shared parameter GUID, or null.</param>
-/// <param name="DisplayName">Display name in the running Revit language.</param>
-/// <param name="KnownStorageKind">Storage type when determinable before inspecting an element; otherwise null.</param>
-/// <param name="KnownDataType">Forge data type (<see cref="Definition.GetDataType"/>) when known up front; otherwise null.</param>
 internal sealed record ResolvedQueryParameter(
     string CanonicalId,
     ElementId ParameterId,
@@ -33,11 +26,7 @@ internal sealed record ResolvedQueryParameter(
     ParameterStorageKind? KnownStorageKind,
     ForgeTypeId? KnownDataType)
 {
-    /// <summary>Finds this parameter on <paramref name="element"/> (or optionally its type when <paramref name="elementType"/> is supplied).</summary>
-    /// <param name="element">Target element.</param>
-    /// <param name="elementType">Optional element type fallback.</param>
-    /// <param name="isInstance">Outputs true when found on <paramref name="element"/>, false when found on <paramref name="elementType"/>.</param>
-    /// <returns>The matching Revit <see cref="Parameter"/>, or null when absent.</returns>
+    /// <summary>Finds this parameter on <paramref name="element"/>.</summary>
     public Parameter? FindOn(Element element, ElementType? elementType, out bool isInstance)
     {
         Parameter? instanceParam = LookupDirect(element);
@@ -85,11 +74,7 @@ internal sealed record ResolvedQueryParameter(
     }
 }
 
-/// <summary>
-/// Resolves parameter identifiers, shared parameter GUIDs, and localized display names (EN, FR, or running Revit language)
-/// across a document's built-in, shared, and project parameters. Uses category scope to disambiguate when <c>categories</c>
-/// is specified.
-/// </summary>
+/// <summary>Resolves parameter identifiers, shared parameter GUIDs.</summary>
 internal sealed class DocumentParameterCatalog
 {
     private readonly Document _doc;
@@ -110,15 +95,14 @@ internal sealed class DocumentParameterCatalog
         _categoryScope = categoryScope ?? throw new ArgumentNullException(nameof(categoryScope));
     }
 
-    /// <summary>Resolves one parameter query or throws a structured <c>invalid_arguments</c> or <c>ambiguous_name</c> error.</summary>
-    /// <param name="rawInput">Raw input string from the request.</param>
-    /// <param name="includeBuiltInFieldHints">When true (for <c>fields</c>), includes built-in field names in not-found hints/suggestions.</param>
-    /// <returns>The resolved parameter.</returns>
+    /// <summary>
+    /// Resolves one parameter query or throws a structured <c>invalid_arguments</c> or <c>ambiguous_name</c> error.
+    /// </summary>
     public ResolvedQueryParameter ResolveOrThrow(string rawInput, bool includeBuiltInFieldHints = false)
     {
         string trimmed = rawInput.Trim();
 
-        // 1. Shared parameter GUID in any standard format.
+        // Shared parameter GUID in any standard format.
         if (Guid.TryParse(trimmed, out Guid parsedGuid))
         {
             SharedParameterElement? shared = SharedParameterElement.Lookup(_doc, parsedGuid);
@@ -144,7 +128,7 @@ internal sealed class DocumentParameterCatalog
                 ErrorDetails.Technical(pairs.ToArray()));
         }
 
-        // 2. Exact built-in parameter id (case-insensitive) takes immediate precedence over display names.
+        // Exact built-in parameter id (case-insensitive) takes immediate precedence over display names.
         NameResolution<BuiltInParameter> builtInResolution = _builtInCatalog.Resolve(trimmed);
         if (builtInResolution is ResolvedName<BuiltInParameter> exactBuiltIn
             && string.Equals(exactBuiltIn.Entry.Id, trimmed, StringComparison.OrdinalIgnoreCase))
@@ -152,7 +136,7 @@ internal sealed class DocumentParameterCatalog
             return FromBuiltIn(exactBuiltIn.Entry.Key);
         }
 
-        // 3. Combine normalized label matches from document parameters (shared/project) and built-in parameters.
+        // Combine normalized label matches from document parameters (shared/project) and built-in parameters.
         NameResolution<ResolvedQueryParameter> docResolution = GetDocumentParamResolver().Resolve(trimmed);
         var candidates = new List<ResolvedQueryParameter>();
 
@@ -209,7 +193,7 @@ internal sealed class DocumentParameterCatalog
                     ("candidates", string.Join(", ", candidates.Select(FormatResolved)))));
         }
 
-        // 4. Not found: gather closest suggestions from document parameters, built-in parameters, and (if fields) built-in field names.
+        // Not found: gather closest suggestions from document parameters, built-in parameters.
         var suggestions = new List<string>();
         if (includeBuiltInFieldHints)
         {
@@ -269,8 +253,6 @@ internal sealed class DocumentParameterCatalog
     }
 
     /// <summary>Maps a Revit <see cref="StorageType"/> to <see cref="ParameterStorageKind"/>.</summary>
-    /// <param name="storageType">Revit storage type.</param>
-    /// <returns>Core storage kind.</returns>
     public static ParameterStorageKind MapStorageType(StorageType storageType) => storageType switch
     {
         StorageType.String => ParameterStorageKind.Text,

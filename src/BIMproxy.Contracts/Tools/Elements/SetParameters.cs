@@ -15,15 +15,15 @@ namespace BIMproxy.Contracts.Tools.Elements;
 public sealed record ParameterChangeInput
 {
     /// <summary>Gets the 64-bit ElementId of the element (instance or ElementType) to modify.</summary>
-    [Description("ElementId of the element (instance or type). Required.")]
+    [Description("ElementId of the element (instance or type).")]
     public required long Id { get; init; }
 
     /// <summary>Gets the parameter identifier or display name.</summary>
-    [Description("Built-in id (e.g. 'WALL_USER_HEIGHT_PARAM'), shared GUID or EN/FR/Revit name. Required.")]
+    [Description("Built-in id (e.g. 'WALL_USER_HEIGHT_PARAM'), shared GUID or EN/FR/Revit name.")]
     public required string Parameter { get; init; }
 
     /// <summary>Gets the typed value to write (string, number, integer, boolean, or elementId).</summary>
-    [Description("Typed by storage type: string (aliases restored), number in SI units (m, m2, m3, degrees, or display unit unless 'unit' is set), integer, boolean, or ElementId (-1 or null clears). Required.")]
+    [Description("Typed by storage type: string (aliases restored), number in SI units (m, m2, m3, degrees, or display unit unless 'unit' is set), integer, boolean, or ElementId (-1 or null clears).")]
     [ModelTextInput]
     public required JsonElement Value { get; init; }
 
@@ -37,15 +37,16 @@ public sealed record SetParametersRequest : WriteRequest
 {
     /// <summary>Gets the parameter assignments to apply atomically (1 to 500).</summary>
     [Description("1 to 500 assignments, applied atomically; every entry is validated before anything is written.")]
+    [ItemCount(1, SetParametersTool.MaxChanges)]
     public required IReadOnlyList<ParameterChangeInput> Changes { get; init; }
 }
 
 /// <summary>Tool-specific payload returned by <c>set_parameters</c>.</summary>
-/// <param name="RequestedCount">Number of parameter change entries requested.</param>
-/// <param name="AppliedCount">Number of parameter values actually modified.</param>
-/// <param name="UnchangedCount">Number of entries whose target parameter already had the requested value.</param>
-/// <param name="AffectedElementCount">Total number of affected elements counted for the modify threshold (directly modified elements plus instances of modified types).</param>
-/// <param name="AffectedTypeInstanceCount">Number of distinct instances affected by type parameter modifications (0 when only instance parameters changed).</param>
+/// <param name="AffectedTypeInstanceCount">Number of distinct instances affected by type parameter modifications</param>
+/// <param name="RequestedCount">Number of parameter change entries requested</param>
+/// <param name="AppliedCount">Number of parameter values actually modified</param>
+/// <param name="UnchangedCount">Number of entries whose target parameter already had the requested value</param>
+/// <param name="AffectedElementCount">Total number of affected elements counted for the modify threshold</param>
 [Description("Summary of a parameter update call.")]
 public sealed record SetParametersResult(
     int RequestedCount,

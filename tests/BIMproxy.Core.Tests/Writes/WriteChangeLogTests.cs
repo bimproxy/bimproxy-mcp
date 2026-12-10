@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
@@ -124,5 +125,52 @@ public sealed class WriteChangeLogTests
         var log = new WriteChangeLog();
         Action emptyField = () => log.RecordChange(1, " ", ParameterData.FromInteger(0), ParameterData.FromInteger(1));
         emptyField.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void Internal_elements_are_not_listed_as_modified_or_deleted_but_internal_creations_are_kept_for_undo()
+    {
+        var log = new WriteChangeLog();
+
+        // One wall (created), two internal elements Revit modifies, one internal element Revit creates.
+        log.ApplyDocumentChanges(
+            added: [new ElementRef(100, "u-100"), new ElementRef(300, "u-300")],
+            modified: [new ElementRef(441, "u-441"), new ElementRef(442, "u-442"), new ElementRef(20, "u-20")],
+            deleted: [],
+            internalIds: new HashSet<long> { 300, 441, 442 });
+        log.ApplyDocumentChanges(added: [], modified: [], deleted: [441, 300], internalIds: new HashSet<long>());
+
+        WriteChangeSnapshot snapshot = log.Snapshot();
+
+        snapshot.Created.Select(e => e.Id).Should().Equal(100L);
+        snapshot.Modified.Select(e => e.Id).Should().Equal(20L);
+        snapshot.Deleted.Should().BeEmpty("an internal element deleted later is not a deletion the user sees");
+        snapshot.InternalCreated.Should().BeEmpty("300 was deleted again");
+    }
+
+    [Fact]
+    public void An_internal_creation_stays_available_to_the_undo_record_but_is_not_listed()
+    {
+        var log = new WriteChangeLog();
+
+        log.ApplyDocumentChanges([new ElementRef(100, "u-100"), new ElementRef(300, "u-300")], [], [], new HashSet<long> { 300 });
+
+        WriteChangeSnapshot snapshot = log.Snapshot();
+        snapshot.Created.Select(e => e.Id).Should().Equal(100L);
+        snapshot.InternalCreated!.Select(e => e.Id).Should().Equal(300L);
+    }
+
+    [Fact]
+    public void An_element_a_handler_recorded_on_purpose_is_never_filtered()
+    {
+        var log = new WriteChangeLog();
+
+        // A material has no category but the tool recorded it: before or after the change feed sees it, it is listed.
+        log.RecordModified(new ElementRef(500, "u-500"));
+        log.ApplyDocumentChanges([], [new ElementRef(500, "u-500"), new ElementRef(501, "u-501")], [], new HashSet<long> { 500, 501 });
+        log.ApplyDocumentChanges([], [new ElementRef(502, "u-502")], [], new HashSet<long> { 502 });
+        log.RecordModified(new ElementRef(502, "u-502"));
+
+        log.Snapshot().Modified.Select(e => e.Id).Should().Equal(500L, 502L);
     }
 }

@@ -23,7 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Parameters;
 
-/// <summary>Handler for <c>list_parameter_definitions</c> (parameters, Read): project, shared and global parameters.</summary>
+/// <summary>Handler for <c>list_parameter_definitions</c> (parameters, Read): project.</summary>
 public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParameterDefinitionsRequest, Page<ParameterDefinitionInfo>>
 {
     private const string Project = "project";
@@ -33,9 +33,6 @@ public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParam
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListParameterDefinitionsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -82,7 +79,6 @@ public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParam
 
         if (kind is null or Global)
         {
-            // GlobalParametersManager.GetAllGlobalParameters: since Revit 2016.
             foreach (ElementId id in GlobalParametersManager.GetAllGlobalParameters(document))
             {
                 if (document.GetElement(id) is GlobalParameter parameter
@@ -106,7 +102,6 @@ public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParam
         {
             ElementRef reference = binding.Element is null ? new ElementRef(RevitElements.ToInt64(binding.Definition.Id), string.Empty) : RevitElements.ToRef(binding.Element);
 
-            // Definition.GetDataType: since Revit 2022. InternalDefinition.GetGroupTypeId: since Revit 2022.
             return new ParameterDefinitionInfo(
                 Project,
                 reference,

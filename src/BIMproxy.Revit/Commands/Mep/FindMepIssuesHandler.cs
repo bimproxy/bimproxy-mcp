@@ -19,7 +19,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>find_mep_issues</c> (mep, Read): open connectors, unassigned elements and system mismatches.</summary>
+/// <summary>Handler for <c>find_mep_issues</c> (mep, Read): open connectors.</summary>
 public sealed class FindMepIssuesHandler : RevitToolHandler<FindMepIssuesRequest, FindMepIssuesResult>
 {
     private static readonly BuiltInCategory[] MepCategories =
@@ -50,8 +50,6 @@ public sealed class FindMepIssuesHandler : RevitToolHandler<FindMepIssuesRequest
     private readonly Paginator _paginator;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
     public FindMepIssuesHandler(ToolHandlerServices services, Paginator paginator)
         : base(services)
     {

@@ -22,7 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>find_elements_in_volume</c> (analysis, Read): elements inside or touching a box or a sphere.</summary>
+/// <summary>Handler for <c>find_elements_in_volume</c> (analysis, Read)</summary>
 public sealed class FindElementsInVolumeHandler : RevitToolHandler<FindElementsInVolumeRequest, Page<VolumeHit>>
 {
     private const double MaxRadiusMetres = 1000;
@@ -32,10 +32,6 @@ public sealed class FindElementsInVolumeHandler : RevitToolHandler<FindElementsI
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public FindElementsInVolumeHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -110,7 +106,6 @@ public sealed class FindElementsInVolumeHandler : RevitToolHandler<FindElementsI
         filtered = filtered.WhereElementIsNotElementType().WherePasses(new BoundingBoxIntersectsFilter(new Outline(outlineMin, outlineMax)));
         if (request.Precise == true)
         {
-            // ElementIntersectsSolidFilter: since Revit 2011 (needs no document context beyond the collector).
             filtered = filtered.WherePasses(new ElementIntersectsSolidFilter(isBox ? CreateBox(outlineMin, outlineMax) : CreateSphere(center, radiusFeet)));
         }
 
@@ -159,7 +154,6 @@ public sealed class FindElementsInVolumeHandler : RevitToolHandler<FindElementsI
         loop.Append(Line.CreateBound(p2, p3));
         loop.Append(Line.CreateBound(p3, p0));
 
-        // GeometryCreationUtilities.CreateExtrusionGeometry: since Revit 2012.
         return GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, max.Z - min.Z);
     }
 
@@ -172,7 +166,7 @@ public sealed class FindElementsInVolumeHandler : RevitToolHandler<FindElementsI
         loop.Append(Arc.Create(bottom, top, side));
         loop.Append(Line.CreateBound(top, bottom));
 
-        // GeometryCreationUtilities.CreateRevolvedGeometry: since Revit 2012. The profile lies in the xz plane of the frame.
+        // The profile lies in the xz plane of the frame.
         var frame = new Frame(center, XYZ.BasisX, XYZ.BasisY, XYZ.BasisZ);
         return GeometryCreationUtilities.CreateRevolvedGeometry(frame, new List<CurveLoop> { loop }, 0, 2 * Math.PI);
     }

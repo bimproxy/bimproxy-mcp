@@ -30,8 +30,6 @@ public sealed record SetDialogAnswersRequest : DocumentRequest
 }
 
 /// <summary>Tool-specific payload of <c>set_dialog_answers</c>.</summary>
-/// <param name="Registered">Number of answers registered.</param>
-/// <param name="ValidFor">What the answers are valid for (<c>next_call</c>).</param>
 [Description("Result of set_dialog_answers.")]
 public sealed record SetDialogAnswersResult(int Registered, string ValidFor);
 

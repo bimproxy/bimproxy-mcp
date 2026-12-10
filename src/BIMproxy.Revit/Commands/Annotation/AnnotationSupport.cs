@@ -11,12 +11,10 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Shared helpers of the annotation tools: views that take tags, tagged elements, elements visible in a view.</summary>
+/// <summary>Shared helpers of the annotation tools: views that take tags, tagged elements.</summary>
 internal static class AnnotationSupport
 {
     /// <summary>Resolves a plan, section or elevation view, refusing templates and other view types.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="viewId">64-bit view id.</param>
     public static View ResolveTaggableView(Document document, long viewId)
     {
         if (viewId <= 0
@@ -33,15 +31,11 @@ internal static class AnnotationSupport
         return view;
     }
 
-    /// <summary>Returns the built-in id of the category of an element (for example <c>OST_Doors</c>), or <c>unknown</c>.</summary>
-    /// <param name="element">The element.</param>
+    /// <summary>Returns the built-in id of the category of an element (for example <c>OST_Doors</c>)</summary>
     public static string CategoryName(Element element) =>
         element.Category is { } category && category.BuiltInCategory != BuiltInCategory.INVALID ? category.BuiltInCategory.ToString() : "unknown";
 
-    /// <summary>Lists the elements of a category visible in a view (in a plan, on its own level), without unplaced rooms.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="view">The view.</param>
-    /// <param name="category">The category.</param>
+    /// <summary>Lists the elements of a category visible in a view (in a plan, on its own level)</summary>
     public static List<Element> ElementsInView(Document document, View view, BuiltInCategory category)
     {
         using var collector = new FilteredElementCollector(document, view.Id);
@@ -57,8 +51,6 @@ internal static class AnnotationSupport
     }
 
     /// <summary>Returns the ids of the elements that have a tag in a view (independent, room and area tags).</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="view">The view.</param>
     public static HashSet<long> TaggedInView(Document document, View view)
     {
         var tagged = new HashSet<long>();
@@ -66,7 +58,6 @@ internal static class AnnotationSupport
         {
             foreach (IndependentTag tag in tags.OfClass(typeof(IndependentTag)).Cast<IndependentTag>())
             {
-                // IndependentTag.GetTaggedLocalElementIds: since Revit 2022.
                 foreach (ElementId id in tag.GetTaggedLocalElementIds())
                 {
                     _ = tagged.Add(RevitElements.ToInt64(id));

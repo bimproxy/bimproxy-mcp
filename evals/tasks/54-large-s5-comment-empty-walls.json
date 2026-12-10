@@ -1,0 +1,73 @@
+{
+  "id": "54-large-s5-comment-empty-walls",
+  "model": "BIMproxy-Test-Large.rvt",
+  "approve": true,
+  "prompt": "Mets le commentaire « Revu » sur tous les murs dont le commentaire est vide, en une seule fois. Ne change pas le commentaire des autres murs.",
+  "checks": [
+    {
+      "description": "Every wall whose comment was empty now has the comment Revu (generator fact)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "eq",
+            "value": "Revu"
+          }
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:s5.wallsWithEmptyComment"
+      }
+    },
+    {
+      "description": "No wall is left with an empty comment",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "hasNoValue"
+          }
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "The other walls keep their comment (generator fact)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "startsWith",
+            "value": "Checked L"
+          }
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:s5.wallsWithOtherComment"
+      }
+    }
+  ]
+}

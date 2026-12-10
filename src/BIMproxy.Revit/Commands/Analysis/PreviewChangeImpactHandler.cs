@@ -26,17 +26,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>
-/// Handler for <c>preview_change_impact</c> (analysis, Read): tries a delete, a type change or a move for real, collects what Revit
-/// deletes, alters and complains about, and ALWAYS rolls it back.
-/// <para>
-/// Guarantee: the change runs inside a <c>TransactionGroup</c> that is never committed or assimilated (rolled back in a
-/// <c>finally</c>), so it never reaches the undo stack of Revit nor the BIMproxy undo store; the call holds a write tracking scope of
-/// <see cref="ModelVersionTracker"/> that is never committed, so the <c>DocumentChanged</c> events of the attempt are dropped and the
-/// model version token does not move; a failures preprocessor collects warnings and errors, so Revit shows no dialog (a dialog that
-/// still appears fails the call after the rollback).
-/// </para>
-/// </summary>
+/// <summary>Handler for <c>preview_change_impact</c> (analysis, Read): tries a delete.</summary>
 public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeImpactRequest, PreviewChangeImpactResult>
 {
     private const string TransactionName = "BIMproxy: preview change impact";
@@ -44,8 +34,6 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public PreviewChangeImpactHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -171,10 +159,9 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
     }
 
     /// <summary>
-    /// In a workshared model Revit refuses (or asks to borrow) an edit of an element that the user does not own, and a read tool
-    /// must never take ownership: the preview is refused unless every requested element, and every element that depends on one of
-    /// them (hosted elements, tags, dimensions...), is already owned by the current user. The dependents are the ones a delete
-    /// or a type change would also touch, so Revit would borrow them during the attempt, and a rollback does not give them back.
+    /// In a workshared model Revit refuses (or asks to borrow) an edit of an element that the user does not own, and a read
+    /// tool must never take ownership: the preview is refused unless every requested element, and every element that depends on
+    /// one of them (hosted elements, tags, dimensions...), is already owned by the current user.
     /// </summary>
     private static void RequireOwnership(Document document, IReadOnlyList<Element> elements)
     {
@@ -187,7 +174,6 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
         {
             RequireOwned(document, element.Id);
 
-            // Element.GetDependentElements(ElementFilter): since Revit 2018.1; a null filter returns every logical child.
             foreach (ElementId dependent in element.GetDependentElements(null))
             {
                 RequireOwned(document, dependent);
@@ -197,7 +183,7 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
 
     private static void RequireOwned(Document document, ElementId id)
     {
-        // WorksharingUtils.GetCheckoutStatus(Document, ElementId): since Revit 2012. It never changes ownership.
+        // It never changes ownership.
         if (WorksharingUtils.GetCheckoutStatus(document, id) != CheckoutStatus.OwnedByCurrentUser)
         {
             throw new BimproxyException(
@@ -247,7 +233,7 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
     {
         if (operation == ImpactOperations.Move && elements.FirstOrDefault(e => e.Pinned) is { } pinned)
         {
-            // Element.Pinned: since Revit 2015. Revit refuses to move a pinned element: no need to try.
+            // Revit refuses to move a pinned element: no need to try.
             return new Attempt(
                 new HashSet<long>(),
                 new HashSet<long>(),
@@ -290,7 +276,7 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
 
         using var dialogWatch = new CallDialogWatch(toolCall.Application);
 
-        // A write tracking scope that is never committed: ModelVersionTracker drops the DocumentChanged events of the attempt.
+        // A write tracking scope that is never committed.
         using WriteTrackingScope tracking = Services.Versions.BeginWriteScope(toolCall.Document.Id);
         toolCall.Application.Application.DocumentChanged += OnDocumentChanged;
         try
@@ -318,7 +304,6 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
                     switch (operation)
                     {
                         case ImpactOperations.Delete:
-                            // Document.Delete(ICollection<ElementId>): since Revit 2011; returns the deleted elements and everything that depended on them.
                             foreach (ElementId id in document.Delete(elementIds))
                             {
                                 _ = deleted.Add(RevitElements.ToInt64(id));
@@ -328,17 +313,16 @@ public sealed class PreviewChangeImpactHandler : RevitToolHandler<PreviewChangeI
                         case ImpactOperations.ChangeType:
                             foreach (ElementId id in elementIds)
                             {
-                                // The element is read again here: an earlier change type may have replaced or invalidated the first object.
+                                // The element is read again here: an earlier change type may have replaced or invalidated the
+                                // first object.
                                 if (document.GetElement(id) is { } element && element.GetTypeId() != newType!.Id)
                                 {
-                                    // Element.ChangeTypeId: since Revit 2011.
                                     _ = element.ChangeTypeId(newType.Id);
                                 }
                             }
 
                             break;
                         default:
-                            // ElementTransformUtils.MoveElements: since Revit 2012.
                             ElementTransformUtils.MoveElements(document, elementIds, vector!);
                             break;
                     }

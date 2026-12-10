@@ -20,16 +20,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
-/// <summary>Handler for <c>get_schedule_data</c> (schedules, Read): headings and rows of a schedule as displayed.</summary>
+/// <summary>Handler for <c>get_schedule_data</c> (schedules, Read)</summary>
 public sealed class GetScheduleDataHandler : RevitToolHandler<GetScheduleDataRequest, ScheduleDataResult>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public GetScheduleDataHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -61,8 +58,7 @@ public sealed class GetScheduleDataHandler : RevitToolHandler<GetScheduleDataReq
                 "Call list_views and use a view of viewType 'Schedule'.");
         }
 
-        // The body of a closed schedule is only computed on demand, inside a transaction (ViewSchedule.RefreshData: since
-        // Revit 2014). Read it in a transaction that is always rolled back: the document is never changed.
+        // Read it in a transaction that is always rolled back: the document is never changed.
         if (document.IsModifiable || document.IsReadOnly)
         {
             return Read(schedule, window);
@@ -84,7 +80,6 @@ public sealed class GetScheduleDataHandler : RevitToolHandler<GetScheduleDataReq
 
     private ScheduleDataResult Read(ViewSchedule schedule, PageWindow window)
     {
-        // ViewSchedule.GetTableData / TableData.GetSectionData / TableView.GetCellText (formatted text, as displayed): since Revit 2014.
         TableSectionData body = schedule.GetTableData().GetSectionData(SectionType.Body);
         int columnCount = body.NumberOfColumns;
         int firstColumn = body.FirstColumnNumber;

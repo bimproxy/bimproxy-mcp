@@ -31,8 +31,6 @@ public sealed class CreateColumnHandler : RevitWriteHandler<CreateColumnRequest,
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateColumnHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -73,7 +71,6 @@ public sealed class CreateColumnHandler : RevitWriteHandler<CreateColumnRequest,
             var created = new List<FamilyInstance>(v.Points.Count);
             foreach (XYZ point in v.Points)
             {
-                // Creation.Document.NewFamilyInstance(XYZ, FamilySymbol, Level, StructuralType): since Revit 2013.
                 FamilyInstance column = document.Create.NewFamilyInstance(point, v.Symbol, v.BaseLevel, StructuralType.Column);
                 ParameterWrites.SetParameterOrThrow(column.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_PARAM), v.BaseLevel.Id, "a level or offset of the column");
                 ParameterWrites.SetParameterOrThrow(column.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_OFFSET_PARAM), v.BaseOffsetFeet, "a level or offset of the column");
@@ -165,8 +162,6 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateBeamHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -203,7 +198,6 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
         {
             StructureSupport.Activate(symbol);
 
-            // Creation.Document.NewFamilyInstance(Curve, FamilySymbol, Level, StructuralType): since Revit 2013.
             FamilyInstance created = document.Create.NewFamilyInstance(line, symbol, level, StructuralType.Beam);
             ParameterWrites.SetParameterOrThrow(created.get_Parameter(BuiltInParameter.STRUCTURAL_BEAM_END0_ELEVATION), offsetFeet, "an end elevation of the beam");
             ParameterWrites.SetParameterOrThrow(created.get_Parameter(BuiltInParameter.STRUCTURAL_BEAM_END1_ELEVATION), offsetFeet, "an end elevation of the beam");
@@ -241,8 +235,8 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass both 'start' and 'end'.", "Points are in project coordinates, metres.");
             }
 
-            start = StructureSupport.ToInternal(document, request.Start, level.Elevation);
-            end = StructureSupport.ToInternal(document, request.End, level.Elevation);
+            start = StructureSupport.ToInternal(document, request.Start.X, request.Start.Y, level.Elevation);
+            end = StructureSupport.ToInternal(document, request.End.X, request.End.Y, level.Elevation);
         }
         else
         {
@@ -258,7 +252,6 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
             end = new XYZ(b.X, b.Y, level.Elevation);
         }
 
-        // Application.ShortCurveTolerance: since Revit 2014.
         if (start.DistanceTo(end) < document.Application.ShortCurveTolerance)
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "The beam has no length (both ends are the same point).", "Pass two distinct ends.");
@@ -271,7 +264,6 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'offset' must be a finite number of metres.", "For example -0.3.");
         }
 
-        // Line.CreateBound: since Revit 2014.
         return (Line.CreateBound(start, end), level, symbol, WallSupport.MetresToFeet(offset));
     }
 
@@ -279,14 +271,12 @@ public sealed class CreateBeamHandler : RevitWriteHandler<CreateBeamRequest, Cre
         new(ErrorCodes.InvalidArguments, "A grid of 'betweenGridIds' does not cross 'alongGridId'.", "Pass two grids that cross the grid the beam runs along.");
 }
 
-/// <summary>Handler for <c>place_instance</c> (architecture, Write): level-based or face-based family instance at a point.</summary>
+/// <summary>Handler for <c>place_instance</c> (architecture, Write)</summary>
 public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceRequest, PlaceInstanceResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public PlaceInstanceHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -330,12 +320,10 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
                     ? Transform.CreateRotation(XYZ.BasisZ, v.Rotation * Math.PI / 180).OfVector(XYZ.BasisX)
                     : Transform.CreateRotation(face.FaceNormal, v.Rotation * Math.PI / 180).OfVector(face.XVector);
 
-                // ItemFactoryBase.NewFamilyInstance(Reference, XYZ, XYZ, FamilySymbol): since Revit 2013 (face-based families).
                 created = document.Create.NewFamilyInstance(face.Reference, v.FacePoint!, direction, v.Symbol);
             }
             else
             {
-                // Creation.Document.NewFamilyInstance(XYZ, FamilySymbol, Level, StructuralType): since Revit 2013.
                 created = document.Create.NewFamilyInstance(v.Point, v.Symbol, v.Level, StructuralType.NonStructural);
                 Parameter? elevation = created.get_Parameter(BuiltInParameter.INSTANCE_ELEVATION_PARAM);
                 if (v.OffsetFeet != 0 && elevation is { IsReadOnly: false })
@@ -367,7 +355,6 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'typeId' is not a family type of this document.", "Call list_types to pick a family type.");
         }
 
-        // Family.FamilyPlacementType: since Revit 2013.
         FamilyPlacementType placement = family.FamilyPlacementType;
         if (placement == FamilyPlacementType.OneLevelBasedHosted)
         {
@@ -381,7 +368,7 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
         }
 
         double rotation = StructureSupport.Rotation(request.RotationDegrees);
-        XYZ point = StructureSupport.ToInternal(document, request.Point, level.Elevation);
+        XYZ point = StructureSupport.ToInternal(document, request.Point.X, request.Point.Y, level.Elevation);
 
         if (request.Face is not null && request.HostId is null)
         {
@@ -452,7 +439,7 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
         {
             foreach (Face face in solid.Faces)
             {
-                // PlanarFace.FaceNormal and Face.Project: since Revit 2013. Project returns null outside the face.
+                // Project returns null outside the face.
                 if (face is PlanarFace { FaceNormal.Z: < -0.9 } planar
                     && planar.Reference is not null
                     && planar.Project(new XYZ(point.X, point.Y, planar.Origin.Z)) is { } projection
@@ -477,7 +464,6 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
         IList<Reference> references;
         try
         {
-            // HostObjectUtils.GetSideFaces(HostObject, ShellLayerType): since Revit 2012.
             references = HostObjectUtils.GetSideFaces(hostObject, side);
         }
         catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -487,7 +473,6 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
 
         foreach (Reference reference in references)
         {
-            // Element.GetGeometryObjectFromReference: since Revit 2011.
             if (host.GetGeometryObjectFromReference(reference) is PlanarFace { Reference: not null } planar
                 && planar.Project(point) is { } projection)
             {
@@ -528,7 +513,7 @@ public sealed class PlaceInstanceHandler : RevitWriteHandler<PlaceInstanceReques
         {
             foreach (Face face in solid.Faces)
             {
-                // PlanarFace.FaceNormal and Face.Project: since Revit 2013. Project returns null outside the face.
+                // Project returns null outside the face.
                 if (face is PlanarFace { FaceNormal.Z: > 0.9 } planar
                     && planar.Reference is not null
                     && planar.Project(new XYZ(point.X, point.Y, planar.Origin.Z)) is { } projection

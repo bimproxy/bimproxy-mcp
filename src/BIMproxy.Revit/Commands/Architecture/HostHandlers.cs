@@ -20,8 +20,6 @@ namespace BIMproxy.Revit.Commands.Architecture;
 public sealed class CreateFloorHandler : OutlineHostHandler<CreateFloorRequest>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateFloorHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services, text)
     {
@@ -53,7 +51,6 @@ public sealed class CreateFloorHandler : OutlineHostHandler<CreateFloorRequest>
 
     /// <inheritdoc />
     protected override Element Create(Document document, IReadOnlyList<Curve> outline, Level level, ElementType type, CreateFloorRequest request) =>
-        // Floor.Create (structural overload): since Revit 2022.
         Floor.Create(document, [CurveLoop.Create(outline.ToList())], type.Id, level.Id, request.Structural ?? false, null, 0);
 }
 
@@ -61,8 +58,6 @@ public sealed class CreateFloorHandler : OutlineHostHandler<CreateFloorRequest>
 public sealed class CreateCeilingHandler : OutlineHostHandler<CreateCeilingRequest>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateCeilingHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services, text)
     {
@@ -94,18 +89,15 @@ public sealed class CreateCeilingHandler : OutlineHostHandler<CreateCeilingReque
 
     /// <inheritdoc />
     protected override Element Create(Document document, IReadOnlyList<Curve> outline, Level level, ElementType type, CreateCeilingRequest request) =>
-        // Ceiling.Create: since Revit 2022.
         Ceiling.Create(document, [CurveLoop.Create(outline.ToList())], type.Id, level.Id);
 }
 
-/// <summary>Handler for <c>create_roof</c> (architecture, Write): footprint roof, flat or with one slope on every edge.</summary>
+/// <summary>Handler for <c>create_roof</c> (architecture, Write): footprint roof.</summary>
 public sealed class CreateRoofHandler : OutlineHostHandler<CreateRoofRequest>
 {
     private const double MaxSlopeDegrees = 70;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateRoofHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services, text)
     {
@@ -148,8 +140,7 @@ public sealed class CreateRoofHandler : OutlineHostHandler<CreateRoofRequest>
             footprint.Append(curve);
         }
 
-        // Creation.Document.NewFootPrintRoof: since Revit 2013. The mapping array must exist before the call (the API throws
-        // ArgumentNullException otherwise, although the parameter is declared 'out').
+        // The mapping array must exist before the call.
         var edges = new ModelCurveArray();
         FootPrintRoof roof = document.Create.NewFootPrintRoof(footprint, level, (RoofType)type, out edges);
         if (slope > 0)
@@ -158,7 +149,6 @@ public sealed class CreateRoofHandler : OutlineHostHandler<CreateRoofRequest>
             double ratio = Math.Tan(slope * Math.PI / 180);
             foreach (ModelCurve edge in edges)
             {
-                // FootPrintRoof.DefinesSlope and SlopeAngle (indexed by footprint edge): since Revit 2013.
                 roof.set_DefinesSlope(edge, true);
                 roof.set_SlopeAngle(edge, ratio);
             }

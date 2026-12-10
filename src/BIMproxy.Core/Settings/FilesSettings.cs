@@ -13,10 +13,7 @@ namespace BIMproxy.Core.Settings;
 /// <param name="Write">Whether tools may write files there (exports); reading is always allowed.</param>
 public sealed record AllowedFolder(string Alias, string Path, bool Write);
 
-/// <summary>
-/// The <c>files</c> section of the settings: the folders the user chose for family files and exports.
-/// Tools can only touch files below these folders (see <see cref="AllowedFolders"/>).
-/// </summary>
+/// <summary>The <c>files</c> section of the settings: the folders the user chose for family files and exports.</summary>
 public sealed record FilesSettings
 {
     /// <summary>Maximum length of an alias.</summary>
@@ -37,10 +34,10 @@ public sealed record FilesSettings
     public IReadOnlyList<AllowedFolder> Folders { get; }
 
     /// <summary>Validates and creates the settings.</summary>
-    /// <param name="folders">The folders.</param>
-    /// <param name="settings">The created settings, or null when invalid.</param>
-    /// <param name="error">A technical explanation when invalid, else null.</param>
-    /// <returns>True when valid.</returns>
+    /// <param name="folders">The folders</param>
+    /// <param name="settings">The created settings, or null when invalid</param>
+    /// <param name="error">A technical explanation when invalid, else null</param>
+    /// <returns>True when valid</returns>
     public static bool TryCreate(IEnumerable<AllowedFolder> folders, out FilesSettings? settings, out string? error)
     {
         if (folders is null)
@@ -91,10 +88,19 @@ public sealed record FilesSettings
         return true;
     }
 
-    /// <summary>Derives a valid alias from a folder path: its name with other characters replaced by '-', made unique with a numeric suffix.</summary>
-    /// <param name="path">The folder path.</param>
-    /// <param name="existing">Aliases already used (compared without case).</param>
-    /// <returns>A valid alias that is not in <paramref name="existing"/>.</returns>
+    /// <summary>Folder names generic enough to become the default alias as they are (compared without case).</summary>
+    private static readonly HashSet<string> GenericFolderNames = new(
+        new[]
+        {
+            "exports", "export", "families", "familles", "family", "pdf", "dwg", "ifc", "images", "checkpoints",
+            "sauvegardes", "models", "maquettes", "links", "liens", "documents", "BIMproxy",
+        },
+        StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Derives a valid alias from a folder path: its name with other characters replaced by '-', made unique with a
+    /// numeric suffix.
+    /// </summary>
     public static string DeriveAlias(string? path, IEnumerable<string> existing)
     {
         if (existing is null)
@@ -113,16 +119,9 @@ public sealed record FilesSettings
             chars[i] = ok ? c : '-';
         }
 
-        string baseAlias = new string(chars).Trim('-');
-        if (baseAlias.Length == 0)
-        {
-            baseAlias = "folder";
-        }
-
-        if (baseAlias.Length > MaxAliasLength - 3)
-        {
-            baseAlias = baseAlias.Substring(0, MaxAliasLength - 3);
-        }
+        // A folder name can be a client or project name and the alias reaches the AI: only generic words are kept.
+        string cleaned = new string(chars).Trim('-');
+        string baseAlias = GenericFolderNames.Contains(cleaned) ? cleaned : "folder";
 
         var used = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
         string candidate = baseAlias;
@@ -135,8 +134,6 @@ public sealed record FilesSettings
     }
 
     /// <summary>Gets whether <paramref name="alias"/> is a valid folder alias.</summary>
-    /// <param name="alias">The alias.</param>
-    /// <returns>True when 1 to 32 letters, digits, '_' or '-'.</returns>
     public static bool IsValidAlias(string? alias) =>
         !string.IsNullOrEmpty(alias)
         && alias!.Length <= MaxAliasLength
@@ -144,7 +141,10 @@ public sealed record FilesSettings
 
     /// <summary>Gets whether a folder is too sensitive to let tools write below it.</summary>
     /// <param name="path">Absolute path of the folder.</param>
-    /// <returns>True for a drive root, the Windows, Program Files and ProgramData folders (and what is below them) and BIMproxy's own LocalAppData folder.</returns>
+    /// <returns>
+    /// True for a drive root, the Windows, Program Files and ProgramData folders (and what is below them) and
+    /// BIMproxy's own LocalAppData folder.
+    /// </returns>
     public static bool IsProtectedLocation(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -162,7 +162,7 @@ public sealed record FilesSettings
             return false;
         }
 
-        // A drive root ("C:") or a UNC share root has no parent folder.
+        // A drive root ("C:") or UNC share root has no parent.
         if (System.IO.Path.GetDirectoryName(full + System.IO.Path.DirectorySeparatorChar) is null)
         {
             return true;
@@ -195,8 +195,6 @@ public sealed record FilesSettings
     }
 
     /// <summary>Gets whether <paramref name="path"/> is an absolute local path with a drive letter, or a UNC path.</summary>
-    /// <param name="path">The path text.</param>
-    /// <returns>True for <c>C:\dir</c>, <c>C:/dir</c> and <c>\\server\share</c>; false for relative, rooted-without-drive and device paths.</returns>
     public static bool IsAbsoluteLocalOrUnc(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -219,7 +217,7 @@ public sealed record FilesSettings
             return true;
         }
 
-        // UNC: \\server\share (at least a server and a share).
+        // UNC: \\server\share (server and share required).
         if (text.StartsWith("\\\\", StringComparison.Ordinal))
         {
             string[] parts = text.Substring(2).Split('\\');

@@ -21,18 +21,23 @@ public sealed record CreateLevelRequest : WriteRequest
     [Description("Elevation in metres, project frame (as in list_levels).")]
     public required double Elevation { get; init; }
 
-    /// <summary>Gets a value indicating whether to also create an associated floor plan view on the latest project phase (defaults to true when omitted).</summary>
+    /// <summary>
+    /// Gets a value indicating whether to also create an associated floor plan view on the latest project phase
+    /// (defaults to true when omitted).
+    /// </summary>
     [Description("Create the associated floor plan view. Default true.")]
+    [DescribeOnly]
     public bool? CreateFloorPlan { get; init; }
 
     /// <summary>Gets an optional value for the Building Story parameter (<c>LEVEL_IS_BUILDING_STORY</c>).</summary>
     [Description("Building Story flag; omit for Revit's default.")]
+    [DescribeOnly]
     public bool? BuildingStory { get; init; }
 }
 
 /// <summary>Tool-specific payload returned by <c>create_level</c>.</summary>
-/// <param name="Level">Summary of the created level.</param>
-/// <param name="FloorPlanView">Reference of the associated floor plan view when created; null otherwise.</param>
+/// <param name="FloorPlanView">Reference of the associated floor plan view when created; null otherwise</param>
+/// <param name="Level">Summary of the created level</param>
 [Description("Created level details and optional associated floor plan view reference.")]
 public sealed record CreateLevelResult(
     LevelInfo Level,

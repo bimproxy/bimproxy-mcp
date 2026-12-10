@@ -18,8 +18,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Elements;
 
 /// <summary>
-/// <c>query_elements</c>: queries Revit elements with typed filters (categories, classes, family, type, level, view,
-/// bounding box, parameter filters), selective field projection, keyset pagination, and a 2-second main-thread budget.
+/// <c>query_elements</c>: queries Revit elements with typed filters (categories, classes, family, type, level, view, bounding
+/// box, parameter filters), selective field projection, keyset pagination, and a 2-second main-thread budget.
 /// </summary>
 public sealed class QueryElementsHandler : RevitToolHandler<QueryElementsRequest, QueryElementsResult>
 {
@@ -28,10 +28,6 @@ public sealed class QueryElementsHandler : RevitToolHandler<QueryElementsRequest
     private readonly IAliasTableProvider _aliases;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="limits">Configured limits.</param>
-    /// <param name="executor">Revit query executor.</param>
-    /// <param name="aliases">Per-project alias tables, to read the real values behind aliases in text criteria.</param>
     public QueryElementsHandler(
         ToolHandlerServices services,
         BimproxyLimits limits,

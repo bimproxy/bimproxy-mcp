@@ -21,13 +21,14 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// <summary>
 /// End-to-end integration tests for <c>get_model_overview</c> against Revit 2027.
 /// Passes on both <c>BIMproxy-Test-Levels.rvt</c> and <c>BIMproxy-Test-Offset.rvt</c>, verifying response compactness
-/// (under 3 KB), coordinates consistency with <c>get_document_info</c>, level elevations in project frame,
+/// (under 3 KB plus the 2 500 bytes of the grids and types blocks), coordinates consistency with <c>get_document_info</c>, level elevations in project frame,
 /// main category counts (the 3 test walls), views and sheets counts, anonymization, and family document handling.
 /// </summary>
 public sealed class GetModelOverviewInRevitTests
 {
     private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const int MaxOverviewResponseBytes = 3 * 1024;
+    // 3 KB before the grids and types blocks, plus the 2 500 bytes the grids and types blocks may add.
+    private const int MaxOverviewResponseBytes = (3 * 1024) + 2500;
     private const string FamilyDocumentMethod = IpcProtocol.DevMethodPrefix + "familyDocument";
 
     [Fact]
@@ -40,7 +41,7 @@ public sealed class GetModelOverviewInRevitTests
         clock.Stop();
 
         int responseBytes = Encoding.UTF8.GetByteCount(rawOverview);
-        responseBytes.Should().BeLessThan(MaxOverviewResponseBytes, "overview must stay under 3 KB (was {0} bytes): {1}", responseBytes, rawOverview);
+        responseBytes.Should().BeLessThan(MaxOverviewResponseBytes, "overview must stay compact (was {0} bytes): {1}", responseBytes, rawOverview);
         clock.ElapsedMilliseconds.Should().BeLessThan(5000, "overview should execute quickly");
 
         // Privacy and envelope checks.
@@ -49,12 +50,16 @@ public sealed class GetModelOverviewInRevitTests
         overview.GetProperty("privacy").GetString().Should().Be("protected");
         overview.GetProperty("units").GetProperty("length").GetString().Should().Be("m");
         overview.GetProperty("units").GetProperty("coordinates").GetString().Should().Be("project");
-        overview.GetProperty("warnings").GetArrayLength().Should().Be(0);
+        // The only warning is the one that says the survey point was withheld (Protected level).
+        overview.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()).Should().Equal("real_world_coordinates_withheld");
         overview.GetProperty("untrustedFields").EnumerateArray().Select(e => e.GetString()).Should().BeEquivalentTo(
             "document.title",
             "data.levels.items[].name",
             "data.rules.errors[]",
             "data.rules.guidance",
+            "data.grids.items[].name",
+            "data.types[].category.name",
+            "data.types[].items[].name",
             "data.phases.items[]",
             "data.elementCounts[].category.name");
 
@@ -81,12 +86,9 @@ public sealed class GetModelOverviewInRevitTests
         JsonElement refCoords = docInfo.GetProperty("data").GetProperty("coordinates");
         coords.GetProperty("projectBasePoint").GetProperty("z").GetDouble()
             .Should().Be(refCoords.GetProperty("projectBasePoint").GetProperty("z").GetDouble());
-        coords.GetProperty("surveyPoint").GetProperty("x").GetDouble()
-            .Should().Be(refCoords.GetProperty("surveyPoint").GetProperty("x").GetDouble());
-        coords.GetProperty("surveyPoint").GetProperty("y").GetDouble()
-            .Should().Be(refCoords.GetProperty("surveyPoint").GetProperty("y").GetDouble());
-        coords.GetProperty("surveyPoint").GetProperty("z").GetDouble()
-            .Should().Be(refCoords.GetProperty("surveyPoint").GetProperty("z").GetDouble());
+        // The survey point is withheld at the Protected level (ADR 0018), in both tools.
+        coords.TryGetProperty("surveyPoint", out _).Should().BeFalse();
+        refCoords.TryGetProperty("surveyPoint", out _).Should().BeFalse();
         coords.GetProperty("angleToTrueNorth").GetDouble()
             .Should().Be(refCoords.GetProperty("angleToTrueNorth").GetDouble());
         coords.GetProperty("sharedCoordinatesAcquired").GetBoolean()
@@ -161,6 +163,55 @@ public sealed class GetModelOverviewInRevitTests
 
         // 9. Rules placeholder.
         data.GetProperty("rules").GetProperty("present").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Grids_and_types_blocks_match_list_grids_and_the_category_counts()
+    {
+        await using McpClient client = await StartServerAsync();
+
+        (JsonElement overview, _) = await CallAsync(client, "get_model_overview", new Dictionary<string, object?>());
+        (JsonElement listGrids, _) = await CallAsync(client, "list_grids", new Dictionary<string, object?> { ["limit"] = 500 });
+        JsonElement data = overview.GetProperty("data");
+
+        JsonElement grids = data.GetProperty("grids");
+        JsonElement[] referenceGrids = listGrids.GetProperty("data").GetProperty("items").EnumerateArray().ToArray();
+        grids.GetProperty("count").GetInt32().Should().Be(referenceGrids.Length);
+        grids.GetProperty("truncated").GetBoolean().Should().Be(referenceGrids.Length > 40);
+        JsonElement[] items = grids.GetProperty("items").EnumerateArray().ToArray();
+        items.Should().HaveCount(Math.Min(referenceGrids.Length, 40));
+        foreach (JsonElement item in items)
+        {
+            JsonElement reference = referenceGrids.Single(g => g.GetProperty("element").GetProperty("id").GetInt64() == item.GetProperty("element").GetProperty("id").GetInt64());
+            item.GetProperty("name").GetString().Should().Be(reference.GetProperty("name").GetString());
+            if (item.TryGetProperty("curved", out _))
+            {
+                item.TryGetProperty("start", out _).Should().BeFalse();
+                item.TryGetProperty("end", out _).Should().BeFalse();
+            }
+            else
+            {
+                double dx = item.GetProperty("end")[0].GetDouble() - item.GetProperty("start")[0].GetDouble();
+                double dy = item.GetProperty("end")[1].GetDouble() - item.GetProperty("start")[1].GetDouble();
+                Math.Sqrt((dx * dx) + (dy * dy)).Should().BeApproximately(reference.GetProperty("length").GetDouble(), 0.002);
+            }
+        }
+
+        // Each category entry lists at most 5 types, largest first; the counts of a category never exceed its element count.
+        Dictionary<string, int> counts = data.GetProperty("elementCounts").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("category").GetProperty("builtIn").GetString()!, c => c.GetProperty("count").GetInt32());
+        foreach (JsonElement group in data.GetProperty("types").EnumerateArray())
+        {
+            string builtIn = group.GetProperty("category").GetProperty("builtIn").GetString()!;
+            int[] typeCounts = group.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("count").GetInt32()).ToArray();
+            typeCounts.Length.Should().BeInRange(1, 5);
+            typeCounts.Should().BeInDescendingOrder();
+            typeCounts.Sum().Should().BeLessThanOrEqualTo(counts[builtIn]);
+            if (!group.TryGetProperty("truncated", out _))
+            {
+                typeCounts.Sum().Should().Be(counts[builtIn]);
+            }
+        }
     }
 
     [Fact]

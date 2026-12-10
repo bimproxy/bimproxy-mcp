@@ -3,6 +3,15 @@
 This is a statement of intent, not a promise of dates. Versioning follows [SemVer](https://semver.org/). Revit support
 follows the four most recent Revit versions.
 
+## Released: 0.3.0
+
+- Reading and changing in fewer steps: `read_chain`, a read part in `execute_batch`, positions given by grids and walls,
+  grids and types in the model overview.
+- A short check after every write, "N AI changes" with Keep and Undo all, a practice charter, a refusal on elements
+  borrowed by another user (unit-tested only).
+- Real-world coordinates withheld below the Open level; neutral folder aliases; a last check on every answer.
+- Limits page, table of what each tool can send, and a benchmark anyone can repeat.
+
 ## Released: 0.2.0
 
 - Update notice, off unless the user turns it on (setup or settings); IT can turn it off by policy.

@@ -1,0 +1,572 @@
+{
+    "header":  {
+                   "date":  "2026-12-08",
+                   "commit":  "edb82be",
+                   "serverVersion":  "0.2.0-dev+edb82be6c0210baaa4fa209a137c729d0a583864",
+                   "aiModel":  "claude-opus-5-5",
+                   "aiClient":  "2.1.337 (Claude Code)",
+                   "privacyLevel":  "Protected",
+                   "level":  "smoke",
+                   "passes":  1,
+                   "toolLoading":  "eager",
+                   "command":  ".\\scripts\\eval.ps1 -Run -Level smoke -Passes 1 -ToolLoading eager -ClaudeModel claude-opus-5-5 -Label p03-after"
+               },
+    "runs":  [
+                 {
+                     "Task":  "01-create-level",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  5,
+                     "ToolResultChars":  6687,
+                     "Approvals":  0,
+                     "Turns":  6,
+                     "FirstTurnInputTokens":  20049,
+                     "InputTokens":  109428,
+                     "OutputTokens":  912,
+                     "CostUsd":  0.2269502,
+                     "Seconds":  14,
+                     "TimedOut":  false,
+                     "NewIssues":  1,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+                                             "views_not_on_sheets":  1
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "05-wall-comments",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  3,
+                     "ToolResultChars":  4485,
+                     "Approvals":  0,
+                     "Turns":  4,
+                     "FirstTurnInputTokens":  20076,
+                     "InputTokens":  85934,
+                     "OutputTokens":  1227,
+                     "CostUsd":  0.1102568,
+                     "Seconds":  16,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "09-wall-rectangle",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  5,
+                     "ToolResultChars":  13136,
+                     "Approvals":  0,
+                     "Turns":  6,
+                     "FirstTurnInputTokens":  20098,
+                     "InputTokens":  122798,
+                     "OutputTokens":  1425,
+                     "CostUsd":  0.15105780000000002,
+                     "Seconds":  18,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  1,
+                     "NewIssuesByRule":  {
+                                             "unused_types":  -1
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "20-count-doors",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  1,
+                     "ToolResultChars":  2007,
+                     "Approvals":  0,
+                     "Turns":  2,
+                     "FirstTurnInputTokens":  20072,
+                     "InputTokens":  41191,
+                     "OutputTokens":  42,
+                     "CostUsd":  0.0592786,
+                     "Seconds":  4,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 },
+                 {
+                     "Task":  "50-large-s1-doors-fire-walls",
+                     "Pass":  1,
+                     "Passed":  true,
+                     "Failed":  [
+
+                                ],
+                     "ToolCalls":  14,
+                     "ToolResultChars":  16912,
+                     "Approvals":  0,
+                     "Turns":  15,
+                     "FirstTurnInputTokens":  20134,
+                     "InputTokens":  267105,
+                     "OutputTokens":  3211,
+                     "CostUsd":  0.24185399999999996,
+                     "Seconds":  33,
+                     "TimedOut":  false,
+                     "NewIssues":  0,
+                     "ResolvedIssues":  0,
+                     "NewIssuesByRule":  {
+
+                                         },
+                     "Leaks":  0,
+                     "LeakIndexes":  [
+
+                                     ]
+                 }
+             ],
+    "tasks":  [
+                  {
+                      "Task":  "01-create-level",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  5,
+                                                      "Min":  5,
+                                                      "Max":  5
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  6,
+                                                  "Min":  6,
+                                                  "Max":  6
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  20049,
+                                                                 "Min":  20049,
+                                                                 "Max":  20049
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  109428,
+                                                        "Min":  109428,
+                                                        "Max":  109428
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  912,
+                                                         "Min":  912,
+                                                         "Max":  912
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  6687,
+                                                            "Min":  6687,
+                                                            "Max":  6687
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  14,
+                                                    "Min":  14,
+                                                    "Max":  14
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.227,
+                                                    "Min":  0.2269502,
+                                                    "Max":  0.2269502
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "05-wall-comments",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  3,
+                                                      "Min":  3,
+                                                      "Max":  3
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  4,
+                                                  "Min":  4,
+                                                  "Max":  4
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  20076,
+                                                                 "Min":  20076,
+                                                                 "Max":  20076
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  85934,
+                                                        "Min":  85934,
+                                                        "Max":  85934
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  1227,
+                                                         "Min":  1227,
+                                                         "Max":  1227
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  4485,
+                                                            "Min":  4485,
+                                                            "Max":  4485
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  16,
+                                                    "Min":  16,
+                                                    "Max":  16
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.1103,
+                                                    "Min":  0.1102568,
+                                                    "Max":  0.1102568
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "09-wall-rectangle",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  5,
+                                                      "Min":  5,
+                                                      "Max":  5
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  6,
+                                                  "Min":  6,
+                                                  "Max":  6
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  20098,
+                                                                 "Min":  20098,
+                                                                 "Max":  20098
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  122798,
+                                                        "Min":  122798,
+                                                        "Max":  122798
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  1425,
+                                                         "Min":  1425,
+                                                         "Max":  1425
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  13136,
+                                                            "Min":  13136,
+                                                            "Max":  13136
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  18,
+                                                    "Min":  18,
+                                                    "Max":  18
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.1511,
+                                                    "Min":  0.15105780000000002,
+                                                    "Max":  0.15105780000000002
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  1,
+                                                           "Min":  1,
+                                                           "Max":  1
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "20-count-doors",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  1,
+                                                      "Min":  1,
+                                                      "Max":  1
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  2,
+                                                  "Min":  2,
+                                                  "Max":  2
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  20072,
+                                                                 "Min":  20072,
+                                                                 "Max":  20072
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  41191,
+                                                        "Min":  41191,
+                                                        "Max":  41191
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  42,
+                                                         "Min":  42,
+                                                         "Max":  42
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  2007,
+                                                            "Min":  2007,
+                                                            "Max":  2007
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  4,
+                                                    "Min":  4,
+                                                    "Max":  4
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.0593,
+                                                    "Min":  0.0592786,
+                                                    "Max":  0.0592786
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  }
+                                }
+                  },
+                  {
+                      "Task":  "50-large-s1-doors-fire-walls",
+                      "Runs":  1,
+                      "Passed":  1,
+                      "Failed":  [
+
+                                 ],
+                      "Stats":  {
+                                    "ToolCalls":  {
+                                                      "Count":  1,
+                                                      "Mean":  14,
+                                                      "Min":  14,
+                                                      "Max":  14
+                                                  },
+                                    "Turns":  {
+                                                  "Count":  1,
+                                                  "Mean":  15,
+                                                  "Min":  15,
+                                                  "Max":  15
+                                              },
+                                    "FirstTurnInputTokens":  {
+                                                                 "Count":  1,
+                                                                 "Mean":  20134,
+                                                                 "Min":  20134,
+                                                                 "Max":  20134
+                                                             },
+                                    "InputTokens":  {
+                                                        "Count":  1,
+                                                        "Mean":  267105,
+                                                        "Min":  267105,
+                                                        "Max":  267105
+                                                    },
+                                    "OutputTokens":  {
+                                                         "Count":  1,
+                                                         "Mean":  3211,
+                                                         "Min":  3211,
+                                                         "Max":  3211
+                                                     },
+                                    "ToolResultChars":  {
+                                                            "Count":  1,
+                                                            "Mean":  16912,
+                                                            "Min":  16912,
+                                                            "Max":  16912
+                                                        },
+                                    "Seconds":  {
+                                                    "Count":  1,
+                                                    "Mean":  33,
+                                                    "Min":  33,
+                                                    "Max":  33
+                                                },
+                                    "CostUsd":  {
+                                                    "Count":  1,
+                                                    "Mean":  0.2419,
+                                                    "Min":  0.24185399999999996,
+                                                    "Max":  0.24185399999999996
+                                                },
+                                    "NewIssues":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  },
+                                    "ResolvedIssues":  {
+                                                           "Count":  1,
+                                                           "Mean":  0,
+                                                           "Min":  0,
+                                                           "Max":  0
+                                                       },
+                                    "Leaks":  {
+                                                  "Count":  1,
+                                                  "Mean":  0,
+                                                  "Min":  0,
+                                                  "Max":  0
+                                              },
+                                    "Approvals":  {
+                                                      "Count":  1,
+                                                      "Mean":  0,
+                                                      "Min":  0,
+                                                      "Max":  0
+                                                  }
+                                }
+                  }
+              ],
+    "totals":  {
+                   "Runs":  5,
+                   "Passed":  5,
+                   "CostUsd":  0.7894,
+                   "InputTokens":  626456,
+                   "OutputTokens":  6817,
+                   "ToolCalls":  28,
+                   "ToolResultChars":  43227
+               }
+}

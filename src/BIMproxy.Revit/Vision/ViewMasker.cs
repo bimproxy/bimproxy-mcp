@@ -7,10 +7,7 @@ using Autodesk.Revit.DB;
 
 namespace BIMproxy.Revit.Vision;
 
-/// <summary>
-/// First privacy barrier of the vision tools: hides everything that carries text before export
-/// (docs/adr/0019-vision.md §2). Runs inside a transaction of the rolled-back capture group: the view is restored.
-/// </summary>
+/// <summary>First privacy barrier of the vision tools: hides everything that carries text before export.</summary>
 public static class ViewMasker
 {
     /// <summary>Masked item: annotation categories (tags, text, dimensions, symbols...).</summary>
@@ -31,8 +28,7 @@ public static class ViewMasker
     /// <summary>Masked item: family instances whose family draws text (model text lives inside families).</summary>
     public const string GenericModelsWithText = "genericModelsWithText";
 
-    // Kept visible: datums give the scale of the drawing (their names are checked by the OCR), viewports carry the
-    // views of a sheet, and section boxes / crop regions are graphics only.
+    // Kept visible: datums give the scale of the drawing (their names are checked by the OCR)
     private static readonly HashSet<BuiltInCategory> KeptAnnotationCategories =
     [
         BuiltInCategory.OST_Levels,
@@ -42,10 +38,7 @@ public static class ViewMasker
         BuiltInCategory.OST_CLines,
     ];
 
-    /// <summary>Masks a view. Must run inside an open transaction.</summary>
-    /// <param name="document">Document of the view.</param>
-    /// <param name="view">View or sheet to mask.</param>
-    /// <param name="masked">Collects what was masked.</param>
+    /// <summary>Masks a view.</summary>
     public static void Mask(Document document, View view, ISet<string> masked)
     {
         if (view.ViewTemplateId != ElementId.InvalidElementId)
@@ -94,14 +87,7 @@ public static class ViewMasker
         }
     }
 
-    /// <summary>
-    /// Hides the instances whose family carries text (see <see cref="FamilyTextScanner"/>) in a view. Must run inside an
-    /// open transaction of the rolled-back capture group.
-    /// </summary>
-    /// <param name="document">Document of the view.</param>
-    /// <param name="view">View or sheet.</param>
-    /// <param name="carriers">Instances whose family carries text.</param>
-    /// <param name="masked">Collects what was masked.</param>
+    /// <summary>Hides the instances whose family carries text (see <see cref="FamilyTextScanner"/>) in a view.</summary>
     public static void HideTextCarriers(Document document, View view, IReadOnlyCollection<ElementId> carriers, ISet<string> masked)
     {
         if (carriers.Count == 0)

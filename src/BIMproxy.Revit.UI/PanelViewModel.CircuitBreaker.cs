@@ -72,8 +72,6 @@ public sealed partial class PanelViewModel
         _rearmCircuitCommand ??= new RelayCommand(() => _ = RearmCircuitAsync(CancellationToken.None), () => IsCircuitOpen && !_isRearmingCircuit);
 
     /// <summary>Attaches the circuit breaker state monitor and re-arm bridge.</summary>
-    /// <param name="monitor">Mirrored circuit breaker state.</param>
-    /// <param name="rearmer">IPC re-arm bridge to connected MCP servers.</param>
     public void AttachCircuitBreaker(CircuitBreakerMonitor monitor, ICircuitBreakerRearmer rearmer)
     {
         if (_circuitMonitor is not null)
@@ -89,8 +87,6 @@ public sealed partial class PanelViewModel
     }
 
     /// <summary>Re-arms the circuit breaker in connected MCP servers and closes the alert in the window.</summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when the circuit was re-armed.</returns>
     public async Task<bool> RearmCircuitAsync(CancellationToken cancellationToken)
     {
         if (_disposed || _isRearmingCircuit || _circuitRearmer is null)

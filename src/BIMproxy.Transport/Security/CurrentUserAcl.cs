@@ -9,9 +9,9 @@ using System.Security.Principal;
 namespace BIMproxy.Transport.Security;
 
 /// <summary>
-/// Access control lists restricted to the current Windows user. Network logons are explicitly denied,
-/// so the pipe cannot be reached from another machine even with the same account.
-/// This file and <see cref="PlatformPipes"/> are the only places with runtime-specific code (docs/adr/0004-ipc-transport.md).
+/// Access control lists restricted to the current Windows user. Network logons are explicitly denied, so the
+/// pipe cannot be reached from another machine even with the same account. This file and <see
+/// cref="PlatformPipes"/> are the only places with runtime-specific code (docs/adr/0004-ipc-transport.md).
 /// </summary>
 public static class CurrentUserAcl
 {
@@ -25,10 +25,7 @@ public static class CurrentUserAcl
         }
     }
 
-    /// <summary>
-    /// Gets the default owner SID of the current token: the user, or BUILTIN\Administrators for an elevated
-    /// administrator. It is what a <c>CurrentUserOnly</c> client compares the pipe owner with.
-    /// </summary>
+    /// <summary>Gets the default owner SID of the current token.</summary>
     public static SecurityIdentifier CurrentOwner
     {
         get
@@ -38,12 +35,7 @@ public static class CurrentUserAcl
         }
     }
 
-    /// <summary>
-    /// Creates the ACL of a BIMproxy pipe. Access is granted to the current user only. The owner is the token's
-    /// default owner (not always the user SID): with an elevated token, the client's ownership check expects
-    /// BUILTIN\Administrators. Server and client must therefore run at the same elevation level.
-    /// </summary>
-    /// <returns>The pipe security.</returns>
+    /// <summary>Creates the ACL of a BIMproxy pipe.</summary>
     public static PipeSecurity ForPipe()
     {
         var security = new PipeSecurity();
@@ -55,7 +47,6 @@ public static class CurrentUserAcl
     }
 
     /// <summary>Restricts a directory to the current user, without inheritance from the parent.</summary>
-    /// <param name="directory">The directory.</param>
     public static void ApplyToDirectory(DirectoryInfo directory)
     {
         var security = new DirectorySecurity();
@@ -70,7 +61,6 @@ public static class CurrentUserAcl
     }
 
     /// <summary>Restricts a file to the current user, without inheritance from the parent.</summary>
-    /// <param name="file">The file.</param>
     public static void ApplyToFile(FileInfo file)
     {
         var security = new FileSecurity();
@@ -79,12 +69,7 @@ public static class CurrentUserAcl
         file.SetAccessControl(security);
     }
 
-    /// <summary>
-    /// Creates a new file that only the current user can access: the ACL is part of the creation, so the content is never
-    /// readable by anyone else, not even for an instant. Fails when the file already exists.
-    /// </summary>
-    /// <param name="path">Path of the new file.</param>
-    /// <returns>The writable stream (the caller disposes it).</returns>
+    /// <summary>Creates a new file that only the current user can access.</summary>
     public static FileStream CreateUserOnlyFile(string path)
     {
         var security = new FileSecurity();

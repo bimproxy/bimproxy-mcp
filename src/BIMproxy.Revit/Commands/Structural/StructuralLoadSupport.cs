@@ -11,13 +11,12 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>Reading, capturing and restoring the force and moment vectors of structural loads (units converted to kN, kN/m, kN/m2).</summary>
+/// <summary>Reading, capturing and restoring the force and moment vectors of structural loads.</summary>
 internal static class StructuralLoadSupport
 {
     private const string StateKey = "vectors";
 
     /// <summary>Gets the kind name of a load, or null when the element is not a load.</summary>
-    /// <param name="element">The element.</param>
     public static string? KindOf(Element element) => element switch
     {
         PointLoad => "point",
@@ -27,8 +26,6 @@ internal static class StructuralLoadSupport
     };
 
     /// <summary>Converts a force vector given in kN, kN/m or kN/m2 to internal units.</summary>
-    /// <param name="values">Components.</param>
-    /// <param name="unit">The unit of the load kind.</param>
     public static XYZ ToInternal(double[] values, ForgeTypeId unit) =>
         new(
             UnitUtils.ConvertToInternalUnits(values[0], unit),
@@ -36,8 +33,6 @@ internal static class StructuralLoadSupport
             UnitUtils.ConvertToInternalUnits(values[2], unit));
 
     /// <summary>Converts an internal vector to a rounded array in the given unit.</summary>
-    /// <param name="vector">The internal vector.</param>
-    /// <param name="unit">The target unit.</param>
     public static double[] FromInternal(XYZ vector, ForgeTypeId unit) =>
     [
         Round(UnitUtils.ConvertFromInternalUnits(vector.X, unit)),
@@ -46,7 +41,6 @@ internal static class StructuralLoadSupport
     ];
 
     /// <summary>Gets the force unit of a load.</summary>
-    /// <param name="load">The load.</param>
     public static ForgeTypeId ForceUnit(Element load) => load switch
     {
         PointLoad => UnitTypeId.Kilonewtons,
@@ -55,11 +49,9 @@ internal static class StructuralLoadSupport
     };
 
     /// <summary>Gets the moment unit of a load (area loads have no moment).</summary>
-    /// <param name="load">The load.</param>
     public static ForgeTypeId MomentUnit(Element load) => load is PointLoad ? UnitTypeId.KilonewtonMeters : UnitTypeId.KilonewtonMetersPerMeter;
 
     /// <summary>Reads the first force vector of a load in kN, kN/m or kN/m2.</summary>
-    /// <param name="load">The load.</param>
     public static double[] Force(Element load) => FromInternal(
         load switch
         {
@@ -71,7 +63,6 @@ internal static class StructuralLoadSupport
         ForceUnit(load));
 
     /// <summary>Reads the first moment vector of a point or line load, or null.</summary>
-    /// <param name="load">The load.</param>
     public static double[]? Moment(Element load) => load switch
     {
         PointLoad p => FromInternal(p.MomentVector, MomentUnit(load)),
@@ -80,7 +71,6 @@ internal static class StructuralLoadSupport
     };
 
     /// <summary>Builds the undo operation restoring the vectors of a load.</summary>
-    /// <param name="load">The load, before the change.</param>
     public static UndoOperation CaptureOperation(Element load)
     {
         var state = new JsonObject();
@@ -123,9 +113,7 @@ internal static class StructuralLoadSupport
             StringValue: state.ToJsonString());
     }
 
-    /// <summary>Restores the vectors captured by <see cref="CaptureOperation"/>. Runs inside the undo transaction.</summary>
-    /// <param name="element">The load.</param>
-    /// <param name="operation">The undo operation.</param>
+    /// <summary>Restores the vectors captured by <see cref="CaptureOperation"/>.</summary>
     public static void Undo(Element element, UndoOperation operation)
     {
         if (operation.StringValue is null || JsonNode.Parse(operation.StringValue) is not JsonObject state)
@@ -166,9 +154,6 @@ internal static class StructuralLoadSupport
     /// <summary>
     /// Returns false when setting the force and/or moment would flatten a load whose vectors differ between its points.
     /// </summary>
-    /// <param name="load">The load.</param>
-    /// <param name="setsForce">True when a force is set.</param>
-    /// <param name="setsMoment">True when a moment is set.</param>
     public static bool IsUniform(Element load, bool setsForce, bool setsMoment)
     {
         switch (load)
@@ -183,15 +168,10 @@ internal static class StructuralLoadSupport
     }
 
     /// <summary>Compares two vectors with a tolerance of 1e-9 per component.</summary>
-    /// <param name="a">First vector.</param>
-    /// <param name="b">Second vector.</param>
     public static bool Same(XYZ a, XYZ b) =>
         Math.Abs(a.X - b.X) < 1e-9 && Math.Abs(a.Y - b.Y) < 1e-9 && Math.Abs(a.Z - b.Z) < 1e-9;
 
     /// <summary>Sets the given vectors on a load; a null argument leaves that vector as it is.</summary>
-    /// <param name="load">The load.</param>
-    /// <param name="force">New force in internal units, or null.</param>
-    /// <param name="moment">New moment in internal units, or null.</param>
     public static void Apply(Element load, XYZ? force, XYZ? moment)
     {
         switch (load)
@@ -238,13 +218,11 @@ internal static class StructuralLoadSupport
         }
     }
 
-    /// <summary>Returns a representative point of an analytical element: the middle of a member, the centre of a panel.</summary>
-    /// <param name="element">The analytical element.</param>
+    /// <summary>Returns a representative point of an analytical element: the middle of a member.</summary>
     public static XYZ? MiddleOf(AnalyticalElement element)
     {
         if (element.IsSingleCurve())
         {
-            // AnalyticalElement.GetCurve: since Revit 2023.
             return element.GetCurve()?.Evaluate(0.5, true);
         }
 

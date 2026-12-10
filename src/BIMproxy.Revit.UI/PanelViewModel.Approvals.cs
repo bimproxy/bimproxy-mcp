@@ -22,7 +22,9 @@ public sealed partial class PanelViewModel
     private bool _isDecidingApproval;
     private bool _lastReportedPendingApproval;
 
-    /// <summary>Gets a value indicating whether an approval request is currently waiting on the user in the BIMproxy window.</summary>
+    /// <summary>
+    /// Gets a value indicating whether an approval request is currently waiting on the user in the BIMproxy window.
+    /// </summary>
     public bool HasPendingApproval => _approvalStateMachine?.ActiveApproval is not null;
 
     /// <summary>Gets the currently displayed pending approval, or null when none is waiting.</summary>
@@ -55,7 +57,9 @@ public sealed partial class PanelViewModel
         }
     }
 
-    /// <summary>Gets the full code of the script waiting for approval, or null when the pending request is not a script.</summary>
+    /// <summary>
+    /// Gets the full code of the script waiting for approval, or null when the pending request is not a script.
+    /// </summary>
     public string? PendingApprovalCode => ActiveApproval?.Code;
 
     /// <summary>Gets the label of the link that shows the code of a script waiting for approval.</summary>
@@ -113,8 +117,6 @@ public sealed partial class PanelViewModel
             () => HasPendingApproval && !_isDecidingApproval);
 
     /// <summary>Attaches the approval state machine and IPC responder.</summary>
-    /// <param name="stateMachine">Pending approval state machine.</param>
-    /// <param name="responder">IPC decision responder.</param>
     public void AttachApprovals(ApprovalStateMachine stateMachine, IApprovalResponder responder)
     {
         if (_approvalStateMachine is not null)
@@ -130,22 +132,14 @@ public sealed partial class PanelViewModel
     }
 
     /// <summary>Approves the currently displayed pending approval (same code path as clicking Approve).</summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when a pending approval was approved.</returns>
     public Task<bool> ApproveActiveAsync(CancellationToken cancellationToken) =>
         DecideActiveApprovalAsync(approved: true, cancellationToken);
 
     /// <summary>Refuses the currently displayed pending approval (same code path as clicking Refuse).</summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when a pending approval was refused.</returns>
     public Task<bool> RefuseActiveAsync(CancellationToken cancellationToken) =>
         DecideActiveApprovalAsync(approved: false, cancellationToken);
 
     /// <summary>Decides one specific pending approval (a card of the overlay stack).</summary>
-    /// <param name="approvalId">Identifier of the pending approval.</param>
-    /// <param name="approved">True to approve, false to refuse.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when the decision was sent and accepted.</returns>
     public Task<bool> DecideApprovalAsync(string approvalId, bool approved, CancellationToken cancellationToken) =>
         DecideApprovalCoreAsync(approvalId, approved, cancellationToken);
 
@@ -252,6 +246,7 @@ public sealed partial class PanelViewModel
         OnPropertyChanged(nameof(NeedsYouHasDecisionButtons));
         OnPropertyChanged(nameof(ApprovalsCount));
         OnPropertyChanged(nameof(HasApprovalsBadge));
+        OnPropertyChanged(nameof(NavStatusAutomation));
         RaiseApprovalCommandsCanExecute();
         NotifyHeadlineAndRibbon();
     }

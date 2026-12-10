@@ -17,11 +17,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Documents;
 
-/// <summary>
-/// Handler for <c>set_project_info</c> (toolset documents, Write): sets Project Information values through their built-in
-/// parameters, with the same undo capture as <c>set_parameters</c> (<see cref="WriteContext{TRequest}.RecordUndoParameter"/>).
-/// Values are project identity, person and location data: they come back classified, never as clear text under Protected.
-/// </summary>
+/// <summary>Handler for <c>set_project_info</c> (toolset documents, Write)</summary>
 public sealed class SetProjectInfoHandler : RevitWriteHandler<SetProjectInfoRequest, SetProjectInfoResult>
 {
     private const int MaxValueLength = 1000;
@@ -29,8 +25,6 @@ public sealed class SetProjectInfoHandler : RevitWriteHandler<SetProjectInfoRequ
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public SetProjectInfoHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {

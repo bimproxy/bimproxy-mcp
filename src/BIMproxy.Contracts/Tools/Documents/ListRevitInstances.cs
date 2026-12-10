@@ -10,9 +10,6 @@ namespace BIMproxy.Contracts.Tools.Documents;
 public sealed record ListRevitInstancesRequest;
 
 /// <summary>One running Revit session that has the BIMproxy add-in.</summary>
-/// <param name="Pid">Windows process id of Revit. Set <c>BIMPROXY_REVIT_PID</c> in the server configuration to pin it.</param>
-/// <param name="RevitVersion">Revit major version, e.g. <c>2027</c>.</param>
-/// <param name="IsConnected">Whether this is the instance the server talks to (or will talk to on the next Revit call).</param>
 [Description("A running Revit session that has the BIMproxy add-in.")]
 public sealed record RevitInstanceInfo(int Pid, string RevitVersion, bool IsConnected);
 

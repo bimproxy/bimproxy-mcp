@@ -22,16 +22,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>get_relationships</c> (analysis, Read): host, hosted, joined, group, assembly, rooms, level, type and dependents.</summary>
+/// <summary>Handler for <c>get_relationships</c> (analysis, Read): host, hosted, joined, group, assembly, rooms.</summary>
 public sealed class GetRelationshipsHandler : RevitToolHandler<GetRelationshipsRequest, Page<ElementRelationships>>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public GetRelationshipsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -116,13 +113,12 @@ public sealed class GetRelationshipsHandler : RevitToolHandler<GetRelationshipsR
             return list.Select(id => new RelatedElement(id, CategoryName(document.GetElement(new ElementId(id))))).ToList();
         }
 
-        // Element.GetDependentElements: since Revit 2018.1 (the elements Revit deletes with this one; a null filter keeps them all).
         List<long> dependents = Sorted(element.GetDependentElements(null), self);
 
         var hosted = new SortedSet<long>();
         if (element is HostObject host)
         {
-            // HostObject.FindInserts: since Revit 2011. Rectangular openings and shadows are not elements worth listing.
+            // Rectangular openings and shadows are not elements worth listing.
             foreach (long id in Sorted(host.FindInserts(false, false, true, true), self))
             {
                 _ = hosted.Add(id);
@@ -131,7 +127,6 @@ public sealed class GetRelationshipsHandler : RevitToolHandler<GetRelationshipsR
 
         foreach (long dependentId in dependents)
         {
-            // FamilyInstance.Host: since Revit 2011 (face-hosted instances are dependents of the element that owns the face).
             if (document.GetElement(new ElementId(dependentId)) is FamilyInstance { Host: { } instanceHost } && RevitElements.ToInt64(instanceHost.Id) == self)
             {
                 _ = hosted.Add(dependentId);
@@ -170,7 +165,6 @@ public sealed class GetRelationshipsHandler : RevitToolHandler<GetRelationshipsR
 
         try
         {
-            // JoinGeometryUtils.GetJoinedElements: since Revit 2014.
             return Sorted(JoinGeometryUtils.GetJoinedElements(document, element), RevitElements.ToInt64(element.Id));
         }
         catch (Autodesk.Revit.Exceptions.ArgumentException)

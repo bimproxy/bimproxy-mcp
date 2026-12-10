@@ -9,6 +9,20 @@
   <ItemGroup>
     <!-- Pure presentation rules of the UI (no WPF): compiled here so they are unit tested without Revit. -->
     <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\FeedbackRules.cs" Link="Linked\FeedbackRules.cs" />
+    <!-- The rules of the privacy level selector of the Settings page (no WPF). -->
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\PrivacyLevelChoice.cs" Link="Linked\PrivacyLevelChoice.cs" />
+    <!-- Pure rules of the Settings page (no WPF): sub-page navigation, stepping of the number fields. -->
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\NumberStep.cs" Link="Linked\NumberStep.cs" />
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\SettingsNavigation.cs" Link="Linked\SettingsNavigation.cs" />
+    <!-- What the Status page and the menu say about the protections in force (no WPF). -->
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\ProtectionSummary.cs" Link="Linked\ProtectionSummary.cs" />
+    <!-- What the History list calls a finished call (no WPF). -->
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\HistoryLabelRules.cs" Link="Linked\HistoryLabelRules.cs" />
+    <!-- The answers a dialog rule can choose from (no WPF). -->
+    <Compile Include="..\..\src\BIMproxy.Revit.UI\ViewModels\RuleAnswers.cs" Link="Linked\RuleAnswers.cs" />
+    <!-- Pure planning of the verification probes (no Revit API): sampling, boxes, deadline. -->
+    <Compile Include="..\..\src\BIMproxy.Revit\Verification\ProbePlanning.cs" Link="Linked\ProbePlanning.cs" />
+    <Compile Include="..\..\src\BIMproxy.Revit\Verification\WriteCheckGuard.cs" Link="Linked\WriteCheckGuard.cs" />
   </ItemGroup>
 
   <ItemGroup>

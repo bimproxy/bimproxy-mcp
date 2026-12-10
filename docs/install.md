@@ -1,6 +1,6 @@
 # Installing BIMproxy
 
-BIMproxy 0.2.0 installs per user, with no administrator rights and no network access at install or run time (except
+BIMproxy 0.3.0 installs per user, with no administrator rights and no network access at install or run time (except
 the update notice, only if you turn it on: see below). All the
 install paths below install exactly the same files.
 
@@ -14,14 +14,14 @@ project, not affiliated with Autodesk (see [TRADEMARKS.md](../TRADEMARKS.md)).
 
 Download from the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.2.0-setup.exe`: the installer (recommended, Path 3 below).
-- `bimproxy-0.2.0-win-x64.zip`: the same files for a manual install (Path 2).
+- `bimproxy-0.3.0-setup.exe`: the installer (recommended, Path 3 below).
+- `bimproxy-0.3.0-win-x64.zip`: the same files for a manual install (Path 2).
 - `SHA256SUMS.txt`: the expected SHA-256 of both files.
 
 Check the SHA-256 before you run anything. In PowerShell, from the download folder:
 
 ```powershell
-Get-FileHash .\bimproxy-0.2.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.3.0-setup.exe -Algorithm SHA256
 ```
 
 The value must be the one in `SHA256SUMS.txt`. If it differs, do not run the file: download it again.
@@ -32,7 +32,8 @@ load the add-in (see [After the install](#after-the-install)). Both warnings are
 
 ## Path 1: prompt install (Claude Code)
 
-1. Open the install prompt published on bimproxy.com and paste it into Claude Code.
+1. Open the install prompt published on bimproxy.com and paste it into Claude Code. Or simply give Claude Code the
+   link `https://github.com/bimproxy/bimproxy-mcp` and ask it to install BIMproxy: the README holds the same steps for it.
 2. Claude Code tells you what it will do, downloads the zip, **checks its SHA-256** against the published value
    (it stops if they differ), extracts it in a temporary folder, runs `install.ps1`, shows the summary and
    deletes the temporary folder.
@@ -46,7 +47,7 @@ load the add-in (see [After the install](#after-the-install)). Both warnings are
 
 ## Path 2: manual (zip)
 
-1. Download `bimproxy-0.2.0-win-x64.zip` (see above) and compare its SHA-256 with `SHA256SUMS.txt`
+1. Download `bimproxy-0.3.0-win-x64.zip` (see above) and compare its SHA-256 with `SHA256SUMS.txt`
    (`Get-FileHash <file> -Algorithm SHA256`).
 2. Extract it, close Revit, quit Claude Desktop.
 3. Run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`.
@@ -79,6 +80,11 @@ Three calm screens: welcome (what will be installed, found on this PC), installi
 
 ## Troubleshooting
 
+- **The installer stops with "Smart App Control is on" (code 6).** Windows Smart App Control blocks every program that is
+  not code-signed, and this version of BIMproxy is not code-signed yet: it would install but never start, so the
+  installer changes nothing and stops. Options: wait for a signed version, or turn Smart App Control off in Windows
+  Security (App and browser control > Smart App Control settings). Turning it off lowers a Windows protection: it is your choice. If Smart App Control is in evaluation mode the install
+  goes on, but BIMproxy will be blocked if Windows turns it on.
 - **Windows SmartScreen blocks the installer.** The installer is not code-signed yet. Check its SHA-256 against
   `SHA256SUMS.txt`, then click **More info** and **Run anyway**.
 - **The SHA-256 differs from `SHA256SUMS.txt`.** Do not run the file. Download it again from the Releases page; if it
@@ -109,7 +115,7 @@ Three calm screens: welcome (what will be installed, found on this PC), installi
 Revit years are detected from `C:\Program Files\Autodesk\Revit <year>\Revit.exe` or an existing add-ins folder.
 Before changing `claude_desktop_config.json` a `.bak-<date>` copy is written next to it (the 3 latest are kept); an invalid file or an `mcpServers` that is not an object is left untouched. Options: `-NoClaudeDesktop`, `-NoClaudeCode`. `-NoPause` never waits for a key. Exit codes: 0 done, 2 Revit is running,
 3 no supported Revit found, 4 refused inside a packaged app, 5 installed in Revit but no AI client (Claude Desktop, Claude Code) was found to connect,
-1 other error. Run it again to upgrade.
+6 Windows Smart App Control is on and blocks this unsigned version (nothing is changed), 1 other error. Run it again to upgrade.
 
 ## Where your data lives
 

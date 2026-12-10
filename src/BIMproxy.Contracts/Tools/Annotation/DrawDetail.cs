@@ -45,8 +45,8 @@ public sealed record DrawDetailRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>draw_detail</c>.</summary>
-/// <param name="Kind">Kind drawn.</param>
-/// <param name="Created">Elements created: one detail line per segment, or the region or cloud.</param>
+/// <param name="Created">Elements created: one detail line per segment, or the region or cloud</param>
+/// <param name="Kind">Kind drawn</param>
 [Description("Elements drawn by draw_detail.")]
 public sealed record DrawDetailResult(string Kind, IReadOnlyList<ElementRef> Created);
 

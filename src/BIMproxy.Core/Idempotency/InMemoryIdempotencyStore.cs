@@ -28,8 +28,8 @@ public sealed class InMemoryIdempotencyStore : IIdempotencyStore
     }
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="maxEntries">Maximum number of records; the oldest are evicted first.</param>
-    /// <param name="maxTotalChars">Maximum total size of the stored results in characters; the oldest are evicted first.</param>
+    /// <param name="maxEntries">Maximum number of records; the oldest are evicted first</param>
+    /// <param name="maxTotalChars">Maximum total size of the stored results in characters</param>
     public InMemoryIdempotencyStore(int maxEntries, long maxTotalChars)
     {
         if (maxEntries < 1)

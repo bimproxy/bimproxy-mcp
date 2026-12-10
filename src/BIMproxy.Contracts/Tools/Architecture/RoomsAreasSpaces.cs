@@ -73,42 +73,42 @@ public sealed record GetRoomBoundariesRequest : DocumentRequest
 }
 
 /// <summary>A run of consecutive boundary points that belongs to one bounding element.</summary>
-/// <param name="StartIndex">Index of the first point of the run in the loop's points.</param>
-/// <param name="EndIndex">Index of the last point of the run in the loop's points.</param>
-/// <param name="ElementId">64-bit id of the bounding element (wall, separation line, column...), or null when none.</param>
-/// <param name="Category">Built-in category of the bounding element, or null when none.</param>
+/// <param name="ElementId">64-bit id of the bounding element (wall, separation line, column...), or null when none</param>
+/// <param name="Category">Built-in category of the bounding element, or null when none</param>
+/// <param name="StartIndex">Index of the first point of the run in the loop's points</param>
+/// <param name="EndIndex">Index of the last point of the run in the loop's points</param>
 [Description("A boundary segment: the points between two indexes and the element that bounds there.")]
 public sealed record BoundarySegmentInfo(int StartIndex, int EndIndex, long? ElementId, string? Category);
 
 /// <summary>A closed boundary loop.</summary>
-/// <param name="Points">Closed polyline [x, y] in metres, project coordinates; the last point repeats the first.</param>
-/// <param name="Segments">Segments in order, each pointing into <paramref name="Points"/>.</param>
+/// <param name="Points">Closed polyline [x, y] in metres, project coordinates; the last point repeats the first</param>
+/// <param name="Segments">Segments in order, each pointing into <paramref name="Points"/></param>
 [Description("A closed boundary loop of a room, area or space.")]
 public sealed record BoundaryLoop(IReadOnlyList<PlanPoint> Points, IReadOnlyList<BoundarySegmentInfo> Segments);
 
 /// <summary>A door or window that opens onto a room.</summary>
-/// <param name="Element">The door or window.</param>
-/// <param name="Category">Built-in category, <c>OST_Doors</c> or <c>OST_Windows</c>.</param>
-/// <param name="Side">'from' when the room is the FromRoom, 'to' when it is the ToRoom.</param>
-/// <param name="OtherRoomId">64-bit id of the room on the other side, or null (outside, or no room).</param>
-/// <param name="HostId">64-bit id of the host (wall), or null.</param>
-/// <param name="WidthM">Width in metres, or null when unknown.</param>
-/// <param name="HeightM">Height in metres, or null when unknown.</param>
+/// <param name="OtherRoomId">64-bit id of the room on the other side, or null (outside, or no room)</param>
+/// <param name="HostId">64-bit id of the host (wall), or null</param>
+/// <param name="WidthM">Width in metres, or null when unknown</param>
+/// <param name="HeightM">Height in metres, or null when unknown</param>
+/// <param name="Element">The door or window</param>
+/// <param name="Category">Built-in category, <c>OST_Doors</c> or <c>OST_Windows</c></param>
+/// <param name="Side">'from' when the room is the FromRoom, 'to' when it is the ToRoom</param>
 [Description("A door or window of a room.")]
 public sealed record BoundaryOpening(ElementRef Element, string Category, string Side, long? OtherRoomId, long? HostId, double? WidthM, double? HeightM);
 
 /// <summary>Boundaries and measures of one room, area or space.</summary>
-/// <param name="Element">The element.</param>
-/// <param name="Kind">'room', 'area' or 'space'.</param>
-/// <param name="Name">Name (untrusted).</param>
-/// <param name="Number">Number (untrusted).</param>
-/// <param name="LevelId">64-bit id of the level, or null.</param>
-/// <param name="AreaM2">Area in square metres (0 when not placed).</param>
-/// <param name="PerimeterM">Perimeter in metres.</param>
-/// <param name="VolumeM3">Volume in cubic metres (rooms and spaces with volume computation on), else null.</param>
-/// <param name="Location">'finish' or 'centre'.</param>
-/// <param name="Loops">Boundary loops: the outer one first, then holes.</param>
-/// <param name="Openings">Doors and windows (rooms only).</param>
+/// <param name="LevelId">64-bit id of the level, or null</param>
+/// <param name="AreaM2">Area in square metres (0 when not placed)</param>
+/// <param name="PerimeterM">Perimeter in metres</param>
+/// <param name="VolumeM3">Volume in cubic metres (rooms and spaces with volume computation on), else null</param>
+/// <param name="Element">The element</param>
+/// <param name="Kind">'room', 'area' or 'space'</param>
+/// <param name="Name">Name (untrusted)</param>
+/// <param name="Number">Number (untrusted)</param>
+/// <param name="Location">'finish' or 'centre'</param>
+/// <param name="Loops">Boundary loops: the outer one first, then holes</param>
+/// <param name="Openings">Doors and windows (rooms only)</param>
 [Description("Boundaries of a room, area or space.")]
 public sealed record SpatialBoundaryInfo(
     ElementRef Element,
@@ -124,7 +124,7 @@ public sealed record SpatialBoundaryInfo(
     IReadOnlyList<BoundaryOpening> Openings);
 
 /// <summary>Result of <c>get_room_boundaries</c>.</summary>
-/// <param name="Items">One entry per requested element, in request order.</param>
+/// <param name="Items">One entry per requested element, in request order</param>
 [Description("Boundaries of rooms, areas or spaces.")]
 public sealed record GetRoomBoundariesResult(IReadOnlyList<SpatialBoundaryInfo> Items);
 
@@ -146,26 +146,26 @@ public sealed record ComputeRoomFinishesRequest : PagedDocumentRequest
 }
 
 /// <summary>Wall finish of one room for one wall type.</summary>
-/// <param name="WallTypeId">64-bit id of the wall type.</param>
-/// <param name="WallTypeName">Wall type name (untrusted).</param>
-/// <param name="LengthM">Length of the boundary along walls of that type, in metres.</param>
-/// <param name="GrossAreaM2">Length times height, in square metres.</param>
-/// <param name="OpeningsAreaM2">Doors and windows of those walls that open onto the room, in square metres.</param>
-/// <param name="NetAreaM2">Gross area minus openings, in square metres.</param>
+/// <param name="LengthM">Length of the boundary along walls of that type, in metres</param>
+/// <param name="GrossAreaM2">Length times height, in square metres</param>
+/// <param name="OpeningsAreaM2">Doors and windows of those walls that open onto the room, in square metres</param>
+/// <param name="NetAreaM2">Gross area minus openings, in square metres</param>
+/// <param name="WallTypeId">64-bit id of the wall type</param>
+/// <param name="WallTypeName">Wall type name (untrusted)</param>
 [Description("Wall finish area of a room for one wall type.")]
 public sealed record WallTypeFinish(long WallTypeId, ModelText WallTypeName, double LengthM, double GrossAreaM2, double OpeningsAreaM2, double NetAreaM2);
 
 /// <summary>Finish quantities of one room.</summary>
-/// <param name="Element">The room.</param>
-/// <param name="Name">Room name (untrusted).</param>
-/// <param name="Number">Room number (untrusted).</param>
-/// <param name="LevelId">64-bit id of the level, or null.</param>
-/// <param name="HeightM">Finish height used, in metres.</param>
-/// <param name="FloorAreaM2">Floor finish area (the room area), in square metres.</param>
-/// <param name="CeilingAreaM2">Ceiling finish area (the room area), in square metres.</param>
-/// <param name="NetWallAreaM2">Net wall finish area of the room, in square metres.</param>
-/// <param name="OtherBoundaryLengthM">Boundary length bounded by something else than a wall (columns, separation lines), not measured.</param>
-/// <param name="Walls">Wall finishes by wall type.</param>
+/// <param name="LevelId">64-bit id of the level, or null</param>
+/// <param name="HeightM">Finish height used, in metres</param>
+/// <param name="FloorAreaM2">Floor finish area (the room area), in square metres</param>
+/// <param name="CeilingAreaM2">Ceiling finish area (the room area), in square metres</param>
+/// <param name="NetWallAreaM2">Net wall finish area of the room, in square metres</param>
+/// <param name="Element">The room</param>
+/// <param name="Name">Room name (untrusted)</param>
+/// <param name="Number">Room number (untrusted)</param>
+/// <param name="OtherBoundaryLengthM">Boundary length bounded by something else than a wall</param>
+/// <param name="Walls">Wall finishes by wall type</param>
 [Description("Estimated finish quantities of a room.")]
 public sealed record RoomFinishInfo(
     ElementRef Element,
@@ -180,24 +180,24 @@ public sealed record RoomFinishInfo(
     IReadOnlyList<WallTypeFinish> Walls);
 
 /// <summary>Wall finish totals of one wall type over the rooms of a page.</summary>
-/// <param name="WallTypeId">64-bit id of the wall type.</param>
-/// <param name="WallTypeName">Wall type name (untrusted).</param>
-/// <param name="GrossAreaM2">Gross area in square metres.</param>
-/// <param name="OpeningsAreaM2">Openings area in square metres.</param>
-/// <param name="NetAreaM2">Net area in square metres.</param>
+/// <param name="GrossAreaM2">Gross area in square metres</param>
+/// <param name="OpeningsAreaM2">Openings area in square metres</param>
+/// <param name="NetAreaM2">Net area in square metres</param>
+/// <param name="WallTypeId">64-bit id of the wall type</param>
+/// <param name="WallTypeName">Wall type name (untrusted)</param>
 [Description("Wall finish totals of one wall type.")]
 public sealed record WallTypeTotal(long WallTypeId, ModelText WallTypeName, double GrossAreaM2, double OpeningsAreaM2, double NetAreaM2);
 
 /// <summary>Result of <c>compute_room_finishes</c>.</summary>
-/// <param name="IsEstimate">Always true: the figures are an estimate, not a construction quantity.</param>
-/// <param name="Method">How the figures are computed.</param>
-/// <param name="Items">One page of rooms.</param>
-/// <param name="TotalCount">Number of rooms in the whole selection.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
-/// <param name="TotalNetWallAreaM2">Net wall area of the rooms of this page, in square metres (only the rooms of the page are measured).</param>
-/// <param name="TotalFloorAreaM2">Floor area of the rooms of this page, in square metres.</param>
-/// <param name="TotalCeilingAreaM2">Ceiling area of the rooms of this page, in square metres.</param>
-/// <param name="ByWallType">Totals by wall type over the rooms of this page.</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="TotalNetWallAreaM2">Net wall area of the rooms of this page, in square metres</param>
+/// <param name="TotalFloorAreaM2">Floor area of the rooms of this page, in square metres</param>
+/// <param name="TotalCeilingAreaM2">Ceiling area of the rooms of this page, in square metres</param>
+/// <param name="IsEstimate">Always true: the figures are an estimate, not a construction quantity</param>
+/// <param name="Method">How the figures are computed</param>
+/// <param name="Items">One page of rooms</param>
+/// <param name="TotalCount">Number of rooms in the whole selection</param>
+/// <param name="ByWallType">Totals by wall type over the rooms of this page</param>
 [Description("Estimated room finish quantities.")]
 public sealed record ComputeRoomFinishesResult(
     bool IsEstimate,
@@ -232,10 +232,10 @@ public sealed record CreateRoomsInClosedAreasRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_rooms_in_closed_areas</c>.</summary>
-/// <param name="Level">The level.</param>
-/// <param name="Phase">The phase of the new rooms.</param>
-/// <param name="Rooms">Rooms created (empty when every closed area already has a room).</param>
-/// <param name="DeletedZeroArea">Number of rooms Revit created without area (not properly enclosed) that were deleted again in the same transaction.</param>
+/// <param name="Rooms">Rooms created (empty when every closed area already has a room)</param>
+/// <param name="Level">The level</param>
+/// <param name="Phase">The phase of the new rooms</param>
+/// <param name="DeletedZeroArea">Number of rooms Revit created without area</param>
 [Description("Rooms created by create_rooms_in_closed_areas.")]
 public sealed record CreateRoomsInClosedAreasResult(ElementRef Level, ElementRef Phase, IReadOnlyList<CreatedRoom> Rooms, int DeletedZeroArea = 0);
 
@@ -252,38 +252,35 @@ public sealed record ListAreasRequest : PagedDocumentRequest
 }
 
 /// <summary>An area scheme.</summary>
-/// <param name="Element">The scheme.</param>
-/// <param name="Name">Scheme name (untrusted).</param>
-/// <param name="IsGrossBuildingArea">Whether it is the gross building area scheme.</param>
 [Description("An area scheme of the document.")]
 public sealed record AreaSchemeInfo(ElementRef Element, ModelText Name, bool IsGrossBuildingArea);
 
 /// <summary>An area plan view.</summary>
-/// <param name="Element">The view.</param>
-/// <param name="Name">View name (untrusted).</param>
-/// <param name="LevelId">64-bit id of its level, or null.</param>
-/// <param name="AreaSchemeId">64-bit id of its area scheme, or null.</param>
+/// <param name="LevelId">64-bit id of its level, or null</param>
+/// <param name="AreaSchemeId">64-bit id of its area scheme, or null</param>
+/// <param name="Element">The view</param>
+/// <param name="Name">View name (untrusted)</param>
 [Description("An area plan view.")]
 public sealed record AreaPlanInfo(ElementRef Element, ModelText Name, long? LevelId, long? AreaSchemeId);
 
 /// <summary>An area.</summary>
-/// <param name="Element">The area.</param>
-/// <param name="Name">Area name (untrusted).</param>
-/// <param name="Number">Area number (untrusted).</param>
-/// <param name="LevelId">64-bit id of the level, or null.</param>
-/// <param name="AreaSchemeId">64-bit id of the area scheme, or null.</param>
-/// <param name="AreaM2">Area in square metres (0 when not placed).</param>
-/// <param name="PerimeterM">Perimeter in metres.</param>
-/// <param name="IsPlaced">Whether the area is placed in a closed region.</param>
+/// <param name="LevelId">64-bit id of the level, or null</param>
+/// <param name="AreaSchemeId">64-bit id of the area scheme, or null</param>
+/// <param name="AreaM2">Area in square metres (0 when not placed)</param>
+/// <param name="PerimeterM">Perimeter in metres</param>
+/// <param name="Element">The area</param>
+/// <param name="Name">Area name (untrusted)</param>
+/// <param name="Number">Area number (untrusted)</param>
+/// <param name="IsPlaced">Whether the area is placed in a closed region</param>
 [Description("An area of the document.")]
 public sealed record AreaInfo(ElementRef Element, ModelText Name, ModelText Number, long? LevelId, long? AreaSchemeId, double AreaM2, double PerimeterM, bool IsPlaced);
 
 /// <summary>Result of <c>list_areas</c>.</summary>
-/// <param name="Schemes">Every area scheme (always complete).</param>
-/// <param name="AreaPlans">Every area plan, narrowed by the filters (always complete).</param>
-/// <param name="Items">One page of areas.</param>
-/// <param name="TotalCount">Number of areas matching the filters.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="Schemes">Every area scheme (always complete)</param>
+/// <param name="AreaPlans">Every area plan, narrowed by the filters (always complete)</param>
+/// <param name="Items">One page of areas</param>
+/// <param name="TotalCount">Number of areas matching the filters</param>
 [Description("Area schemes, area plans and areas.")]
 public sealed record ListAreasResult(
     IReadOnlyList<AreaSchemeInfo> Schemes,
@@ -346,10 +343,10 @@ public sealed record ManageAreasRequest : WriteRequest
 }
 
 /// <summary>Result of <c>manage_areas</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="View">The area plan created or used, or null.</param>
-/// <param name="Created">Elements created (boundary lines, tags, the view).</param>
-/// <param name="Areas">Areas created by create_area.</param>
+/// <param name="View">The area plan created or used, or null</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="Created">Elements created (boundary lines, tags, the view)</param>
+/// <param name="Areas">Areas created by create_area</param>
 [Description("Result of manage_areas.")]
 public sealed record ManageAreasResult(string Operation, ElementRef? View, IReadOnlyList<ElementRef> Created, IReadOnlyList<AreaInfo> Areas);
 
@@ -362,15 +359,15 @@ public sealed record ListSpacesRequest : PagedDocumentRequest
 }
 
 /// <summary>A MEP space.</summary>
-/// <param name="Element">The space.</param>
-/// <param name="Name">Space name (untrusted).</param>
-/// <param name="Number">Space number (untrusted).</param>
-/// <param name="LevelId">64-bit id of the level, or null.</param>
-/// <param name="AreaM2">Area in square metres (0 when not placed).</param>
-/// <param name="VolumeM3">Volume in cubic metres, or null.</param>
-/// <param name="Room">The room the space sits in, or null.</param>
-/// <param name="RoomName">Name of that room (untrusted), or null.</param>
-/// <param name="RoomNumber">Number of that room (untrusted), or null.</param>
+/// <param name="LevelId">64-bit id of the level, or null</param>
+/// <param name="AreaM2">Area in square metres (0 when not placed)</param>
+/// <param name="VolumeM3">Volume in cubic metres, or null</param>
+/// <param name="Room">The room the space sits in, or null</param>
+/// <param name="RoomName">Name of that room (untrusted), or null</param>
+/// <param name="RoomNumber">Number of that room (untrusted), or null</param>
+/// <param name="Element">The space</param>
+/// <param name="Name">Space name (untrusted)</param>
+/// <param name="Number">Space number (untrusted)</param>
 [Description("A MEP space of the document.")]
 public sealed record SpaceInfo(
     ElementRef Element,
@@ -428,9 +425,6 @@ public sealed record ManageSpacesRequest : WriteRequest
 }
 
 /// <summary>Result of <c>manage_spaces</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Spaces">Spaces created or changed (new state).</param>
-/// <param name="Tags">Tags created.</param>
 [Description("Result of manage_spaces.")]
 public sealed record ManageSpacesResult(string Operation, IReadOnlyList<SpaceInfo> Spaces, IReadOnlyList<ElementRef> Tags);
 

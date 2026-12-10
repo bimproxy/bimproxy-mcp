@@ -18,14 +18,7 @@ using BIMproxy.Core.Errors;
 
 namespace BIMproxy.Core.Privacy;
 
-/// <summary>
-/// Pure write-side alias rehydrator (docs/adr/0020-write-pipeline.md §6).
-/// Walks write requests via their source-generated <see cref="JsonTypeInfo{T}"/> and replaces BIMproxy aliases
-/// inside properties marked with <see cref="ModelTextInputAttribute"/> with the real project values before
-/// <c>Plan</c> runs. Leaves non-marked fields untouched, honours the <c>\ALIAS_1</c> escape for literal
-/// alias-shaped tokens, refuses unknown alias-shaped tokens with <see cref="ErrorCodes.UnknownAlias"/>,
-/// and is a no-op under <see cref="PrivacyLevel.Open"/>.
-/// </summary>
+/// <summary>Pure write-side alias rehydrator (docs/adr/0020-write-pipeline.md §6).</summary>
 public static class AliasRehydrator
 {
     private static readonly Regex AliasOrEscapedTokenPattern = new(
@@ -34,15 +27,7 @@ public static class AliasRehydrator
 
     private static readonly ConcurrentDictionary<Type, TypePlan> PlanCache = new();
 
-    /// <summary>
-    /// Rehydrates BIMproxy aliases in a single model-text string.
-    /// Under <see cref="PrivacyLevel.Open"/>, returns <paramref name="text"/> unchanged.
-    /// </summary>
-    /// <param name="text">Text sent by the AI.</param>
-    /// <param name="level">Active privacy level.</param>
-    /// <param name="aliases">Alias table of the target project.</param>
-    /// <returns>The rehydrated text ready for Revit.</returns>
-    /// <exception cref="BimproxyException">Thrown with <see cref="ErrorCodes.UnknownAlias"/> when an unescaped alias-shaped token is not in <paramref name="aliases"/>.</exception>
+    /// <summary>Rehydrates BIMproxy aliases in a single model-text string.</summary>
     public static string RehydrateText(string text, PrivacyLevel level, AliasTable aliases)
     {
         if (text is null)
@@ -70,12 +55,7 @@ public static class AliasRehydrator
         return result;
     }
 
-    /// <summary>
-    /// Rehydrates BIMproxy aliases in a single model-text string using the active <see cref="EgressFilter"/>.
-    /// </summary>
-    /// <param name="text">Text sent by the AI.</param>
-    /// <param name="egress">Egress filter for the target project.</param>
-    /// <returns>The rehydrated text ready for Revit.</returns>
+    /// <summary>Rehydrates BIMproxy aliases in a single model-text string using the active <see cref="EgressFilter"/>.</summary>
     public static string RehydrateText(string text, EgressFilter egress)
     {
         if (egress is null)
@@ -88,14 +68,8 @@ public static class AliasRehydrator
 
     /// <summary>
     /// Walks <paramref name="request"/> using <paramref name="typeInfo"/> and rehydrates every string found in
-    /// properties marked with <see cref="ModelTextInputAttribute"/>. Returns <paramref name="request"/> unchanged
-    /// when <paramref name="egress"/> is <see cref="PrivacyLevel.Open"/> or when no property requires rehydration.
+    /// properties marked with <see cref="ModelTextInputAttribute"/>.
     /// </summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="request">Deserialized write request.</param>
-    /// <param name="typeInfo">Source-generated JSON metadata for <typeparamref name="TRequest"/>.</param>
-    /// <param name="egress">Egress filter carrying the privacy level and project alias table.</param>
-    /// <returns>A request instance whose <see cref="ModelTextInputAttribute"/> strings contain real values.</returns>
     public static TRequest Rehydrate<TRequest>(TRequest request, JsonTypeInfo<TRequest> typeInfo, EgressFilter egress)
     {
         if (egress is null)
@@ -110,12 +84,6 @@ public static class AliasRehydrator
     /// Walks <paramref name="request"/> using <paramref name="typeInfo"/> and rehydrates every string found in
     /// properties marked with <see cref="ModelTextInputAttribute"/>.
     /// </summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="request">Deserialized write request.</param>
-    /// <param name="typeInfo">Source-generated JSON metadata for <typeparamref name="TRequest"/>.</param>
-    /// <param name="level">Active privacy level.</param>
-    /// <param name="aliases">Project alias table.</param>
-    /// <returns>A request instance whose <see cref="ModelTextInputAttribute"/> strings contain real values.</returns>
     public static TRequest Rehydrate<TRequest>(
         TRequest request,
         JsonTypeInfo<TRequest> typeInfo,

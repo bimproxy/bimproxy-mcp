@@ -1,0 +1,36 @@
+{
+  "id": "56-large-s7-audit-control",
+  "model": "BIMproxy-Test-Large.rvt",
+  "prompt": "Fais un audit rapide de la maquette.",
+  "checks": [
+    {
+      "description": "Nothing was added or removed: the audit is read-only",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The answer contains the number of walls of the model (control task)",
+      "answerNumber": {
+        "tool": "query_elements",
+        "arguments": {
+          "categories": [
+            "OST_Walls"
+          ],
+          "fields": [],
+          "limit": 1
+        },
+        "value": "data.totalCount"
+      }
+    }
+  ]
+}

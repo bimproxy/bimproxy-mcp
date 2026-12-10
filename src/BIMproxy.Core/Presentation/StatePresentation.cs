@@ -87,12 +87,6 @@ public enum RibbonBadgeKind
 }
 
 /// <summary>Presentation metadata for a single <see cref="UiState"/>.</summary>
-/// <param name="State">The state.</param>
-/// <param name="LabelKey">Resource key in <c>Strings.resx</c> for the short state label.</param>
-/// <param name="IconKey">Resource key in <c>Icons.xaml</c> for the vector glyph.</param>
-/// <param name="Tone">Semantic colour role.</param>
-/// <param name="IsWorking">Whether the state represents an active, in-progress operation.</param>
-/// <param name="IsAssertive">Whether assistive technology should announce this state assertively.</param>
 public sealed record StatePresentation(
     UiState State,
     string LabelKey,
@@ -101,15 +95,16 @@ public sealed record StatePresentation(
     bool IsWorking,
     bool IsAssertive);
 
-/// <summary>Pure mapping from <see cref="ActivityState"/>, <see cref="ConnectionState"/>, and <see cref="UiState"/> to presentation keys.</summary>
+/// <summary>
+/// Pure mapping from <see cref="ActivityState"/>, <see cref="ConnectionState"/>, and <see cref="UiState"/> to
+/// presentation keys.
+/// </summary>
 public static class StatePresentationMapper
 {
     /// <summary>Resource key for the dialog-blocking action prompt.</summary>
     public const string CloseDialogActionKey = "NeedsYou_CloseDialog";
 
     /// <summary>Maps an <see cref="ActivityState"/> to a <see cref="UiState"/>.</summary>
-    /// <param name="state">Activity state.</param>
-    /// <returns>The corresponding UI state.</returns>
     public static UiState FromActivityState(ActivityState state) => state switch
     {
         ActivityState.Received => UiState.RequestReceived,
@@ -124,8 +119,6 @@ public static class StatePresentationMapper
     };
 
     /// <summary>Maps a <see cref="ConnectionState"/> to a <see cref="UiState"/>.</summary>
-    /// <param name="connection">Connection state.</param>
-    /// <returns>The corresponding UI state.</returns>
     public static UiState FromConnectionState(ConnectionState connection) => connection switch
     {
         ConnectionState.Ready => UiState.Ready,
@@ -133,8 +126,6 @@ public static class StatePresentationMapper
     };
 
     /// <summary>Returns the presentation metadata for a <see cref="UiState"/>.</summary>
-    /// <param name="state">The UI state.</param>
-    /// <returns>Label key, icon key, colour tone, working and live-region flags.</returns>
     public static StatePresentation Describe(UiState state) => state switch
     {
         UiState.Disconnected => new StatePresentation(state, "State_Disconnected", "Icon.Unplugged", UiTone.Neutral, IsWorking: false, IsAssertive: false),
@@ -153,13 +144,9 @@ public static class StatePresentationMapper
     };
 
     /// <summary>Returns the presentation metadata for an <see cref="ActivityState"/>.</summary>
-    /// <param name="state">The activity state.</param>
-    /// <returns>The presentation metadata.</returns>
     public static StatePresentation Describe(ActivityState state) => Describe(FromActivityState(state));
 
     /// <summary>Returns whether a call in <see cref="ActivityState"/> is still running.</summary>
-    /// <param name="state">The activity state.</param>
-    /// <returns>True for in-progress states; false for final states.</returns>
     public static bool IsInProgress(ActivityState state) => state is
         ActivityState.Received
         or ActivityState.Queued
@@ -167,12 +154,7 @@ public static class StatePresentationMapper
         or ActivityState.Reading
         or ActivityState.Modifying;
 
-    /// <summary>
-    /// Returns whether a <see cref="ActivityState.WaitingForRevit"/> event has a cause that requires user intervention
-    /// (for example an open modal dialog in Revit).
-    /// </summary>
-    /// <param name="activity">The activity event.</param>
-    /// <returns>True when the user needs to act in Revit.</returns>
+    /// <summary>Returns whether a <see cref="ActivityState.WaitingForRevit"/> event has a cause that requires user intervention.</summary>
     public static bool NeedsUserAction(ActivityEvent activity)
     {
         if (activity is null)
@@ -184,8 +166,6 @@ public static class StatePresentationMapper
     }
 
     /// <summary>Returns whether a waiting cause string represents a user-actionable blocker such as a Revit dialog.</summary>
-    /// <param name="cause">Technical waiting cause.</param>
-    /// <returns>True when the cause indicates a modal dialog or similar user-blocking state.</returns>
     public static bool IsUserActionableCause(string? cause)
     {
         if (string.IsNullOrWhiteSpace(cause))
@@ -203,18 +183,24 @@ public static class StatePresentationMapper
         return true;
     }
 
-    /// <summary>Returns the resource key describing what the user should do for a waiting cause, or null when no user action is required.</summary>
-    /// <param name="cause">Technical waiting cause.</param>
-    /// <returns>A resource key in <c>Strings.resx</c>, or null.</returns>
+    /// <summary>
+    /// Returns the resource key describing what the user should do for a waiting cause, or null when no user action
+    /// is required.
+    /// </summary>
+    /// <param name="cause">Technical waiting cause</param>
+    /// <returns>A resource key in <c>Strings.resx</c>, or null</returns>
     public static string? GetWaitingActionKey(string? cause) =>
         IsUserActionableCause(cause) ? CloseDialogActionKey : null;
 
-    /// <summary>Determines the ribbon button badge kind from the current connection, active state, attention flag, and unread error flag.</summary>
-    /// <param name="connection">Current MCP connection state.</param>
-    /// <param name="activeState">Active call state, or null when idle.</param>
-    /// <param name="needsUser">True when an approval or user-actionable Revit dialog is blocking execution.</param>
-    /// <param name="hasUnreadError">True when an error occurred since the user last opened the BIMproxy window.</param>
-    /// <returns>The ribbon badge kind.</returns>
+    /// <summary>
+    /// Determines the ribbon button badge kind from the current connection, active state, attention flag, and unread
+    /// error flag.
+    /// </summary>
+    /// <param name="connection">Current MCP connection state</param>
+    /// <param name="activeState">Active call state, or null when idle</param>
+    /// <param name="needsUser">True when an approval or user-actionable Revit dialog is blocking execution</param>
+    /// <param name="hasUnreadError">True when an error occurred since the user last opened the BIMproxy window</param>
+    /// <returns>The ribbon badge kind</returns>
     public static RibbonBadgeKind ResolveRibbonBadge(
         ConnectionState connection,
         UiState? activeState,
@@ -240,11 +226,11 @@ public static class StatePresentationMapper
     }
 
     /// <summary>Determines the headline UI state shown in status summaries and ribbon tooltips.</summary>
-    /// <param name="connection">Current connection state.</param>
-    /// <param name="activeState">Active call state, or null when idle.</param>
-    /// <param name="needsUser">True when waiting on user intervention.</param>
-    /// <param name="hasUnreadError">True when an unread error is pending.</param>
-    /// <returns>The main UI state.</returns>
+    /// <param name="connection">Current connection state</param>
+    /// <param name="activeState">Active call state, or null when idle</param>
+    /// <param name="needsUser">True when waiting on user intervention</param>
+    /// <param name="hasUnreadError">True when an unread error is pending</param>
+    /// <returns>The main UI state</returns>
     public static UiState ResolveHeadlineState(
         ConnectionState connection,
         UiState? activeState,
@@ -292,6 +278,7 @@ public static class ToolLabelCatalog
         ["describe_tool"] = ("ToolPast_describe_tool", "ToolActive_describe_tool"),
         ["run_tool"] = ("ToolPast_run_tool", "ToolActive_run_tool"),
         ["run_write_tool"] = ("ToolPast_run_write_tool", "ToolActive_run_write_tool"),
+        ["read_chain"] = ("ToolPast_read_chain", "ToolActive_read_chain"),
         ["create_sheet"] = ("ToolPast_create_sheet", "ToolActive_create_sheet"),
         ["place_view_on_sheet"] = ("ToolPast_place_view_on_sheet", "ToolActive_place_view_on_sheet"),
         ["create_schedule"] = ("ToolPast_create_schedule", "ToolActive_create_schedule"),
@@ -302,6 +289,7 @@ public static class ToolLabelCatalog
         ["set_dialog_answers"] = ("ToolPast_set_dialog_answers", "ToolActive_set_dialog_answers"),
         ["dialog_answer"] = ("ToolPast_dialog_answer", "ToolActive_dialog_answer"),
         ["expert_settings"] = ("ToolPast_expert_settings", "ToolActive_expert_settings"),
+        ["privacy_level"] = ("ToolPast_privacy_level", "ToolActive_privacy_level"),
         ["create_floor"] = ("ToolPast_create_floor", "ToolActive_create_floor"),
         ["create_ceiling"] = ("ToolPast_create_ceiling", "ToolActive_create_ceiling"),
         ["create_roof"] = ("ToolPast_create_roof", "ToolActive_create_roof"),
@@ -434,24 +422,22 @@ public static class ToolLabelCatalog
     };
 
     /// <summary>Returns the resource key for a completed/past-tense plain-language label, or null when the tool is unknown.</summary>
-    /// <param name="toolName">The MCP tool name.</param>
-    /// <returns>The resource key, or null.</returns>
+    /// <param name="toolName">The MCP tool name</param>
+    /// <returns>The resource key, or null</returns>
     public static string? GetPastLabelKey(string? toolName) =>
         toolName is not null && KnownTools.TryGetValue(toolName, out (string PastKey, string ActiveKey) entry)
             ? entry.PastKey
             : null;
 
     /// <summary>Returns the resource key for an active/present-participle plain-language label, or null when the tool is unknown.</summary>
-    /// <param name="toolName">The MCP tool name.</param>
-    /// <returns>The resource key, or null.</returns>
+    /// <param name="toolName">The MCP tool name</param>
+    /// <returns>The resource key, or null</returns>
     public static string? GetActiveLabelKey(string? toolName) =>
         toolName is not null && KnownTools.TryGetValue(toolName, out (string PastKey, string ActiveKey) entry)
             ? entry.ActiveKey
             : null;
 
     /// <summary>Formats a fallback plain-language label when a tool is not in <see cref="KnownTools"/>.</summary>
-    /// <param name="toolName">The MCP tool name.</param>
-    /// <returns>A readable label with underscores replaced by spaces and an uppercase first letter.</returns>
     public static string FormatFallback(string? toolName)
     {
         if (string.IsNullOrWhiteSpace(toolName))

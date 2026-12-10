@@ -63,9 +63,6 @@ public sealed class ListAreasHandler : RevitToolHandler<ListAreasRequest, ListAr
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListAreasHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -132,7 +129,7 @@ public sealed class ListAreasHandler : RevitToolHandler<ListAreasRequest, ListAr
     }
 }
 
-/// <summary>Handler for <c>manage_areas</c> (architecture, Write): area plans, areas, boundary lines and area tags.</summary>
+/// <summary>Handler for <c>manage_areas</c> (architecture, Write): area plans, areas.</summary>
 public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, ManageAreasResult>
 {
     private const int MaxTags = 200;
@@ -140,8 +137,6 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageAreasHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -255,14 +250,12 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
         Level level = view.GenLevel ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "The area plan has no level.", "Use another area plan.");
         IReadOnlyList<IReadOnlyList<double>>? points = request.Points?.Select(p => (IReadOnlyList<double>)[p.X, p.Y]).ToList();
 
-        // Application.ShortCurveTolerance: since Revit 2014.
         double minSegmentMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
         IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(points, request.Closed ?? false, minSegmentMetres);
 
         List<Line> lines;
         try
         {
-            // Line.CreateBound: since Revit 2014.
             lines = segments.Select(s => Line.CreateBound(
                 SpatialSupport.ToInternal(document, new PlanPoint(s.StartX, s.StartY), level.Elevation),
                 SpatialSupport.ToInternal(document, new PlanPoint(s.EndX, s.EndY), level.Elevation))).ToList();
@@ -317,7 +310,6 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
         {
             try
             {
-                // ViewPlan.CreateAreaPlan: since Revit 2013.
                 return ViewPlan.CreateAreaPlan(document, scheme.Id, level.Id);
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -340,7 +332,6 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
         string? number = SpatialSupport.Trimmed(request.Number);
         Area area = context.Transaction("BIMproxy: create area", () =>
         {
-            // Creation.Document.NewArea(ViewPlan, UV): since Revit 2011.
             Area created = document.Create.NewArea(view, new UV(point.X, point.Y))
                 ?? throw NotEnclosed();
             document.Regenerate();
@@ -375,11 +366,9 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
         (ViewPlan view, Level level, List<Line> lines) = BuildLines(document, request);
         (SketchPlane plane, List<Element> created) = context.Transaction("BIMproxy: create area boundary", () =>
         {
-            // SketchPlane.Create(Document, ElementId): since Revit 2014.
             SketchPlane sketchPlane = SketchPlane.Create(document, level.Id);
             try
             {
-                // Creation.Document.NewAreaBoundaryLine: since Revit 2011.
                 return (sketchPlane, lines.Select(line => (Element)document.Create.NewAreaBoundaryLine(sketchPlane, line, view)).ToList());
             }
             catch (Autodesk.Revit.Exceptions.ApplicationException ex)
@@ -414,7 +403,6 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
 
                 try
                 {
-                    // Creation.Document.NewAreaTag: since Revit 2011.
                     created.Add(document.Create.NewAreaTag(view, area, new UV(at.Point.X, at.Point.Y)));
                 }
                 catch (Autodesk.Revit.Exceptions.ApplicationException ex)

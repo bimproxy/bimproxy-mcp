@@ -24,8 +24,6 @@ public sealed class CaptureElementsHandler : RevitToolHandler<CaptureElementsReq
     private readonly ViewCapturer _capturer;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="capturer">Capture pipeline.</param>
     public CaptureElementsHandler(ToolHandlerServices services, ViewCapturer capturer)
         : base(services)
     {

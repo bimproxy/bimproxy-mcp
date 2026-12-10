@@ -21,10 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>
-/// Handler for <c>structural_loads</c> (structure, Write): creates hosted point,
-/// line and area loads, changes load vectors (undone by restoring them) and creates load cases.
-/// </summary>
+/// <summary>Handler for <c>structural_loads</c> (structure, Write): creates hosted point, line and area loads.</summary>
 public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRequest, StructuralLoadsResult>
 {
     private const int MaxLoadsToSet = 200;
@@ -32,8 +29,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public StructuralLoadsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -106,7 +101,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
             Element created = CreateLoad(document, plan);
             if (plan.LoadCase is { } loadCase)
             {
-                // LoadBase.LoadCaseId (settable): since Revit 2016.
                 ((LoadBase)created).LoadCaseId = loadCase.Id;
             }
 
@@ -122,7 +116,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
     {
         try
         {
-            // PointLoad.Create, LineLoad.Create, AreaLoad.Create (hosted overloads): since Revit 2023 and 2024.
             Element? created = plan.Kind switch
             {
                 "point" => PointLoad.Create(document, plan.Host, plan.Point!, plan.Force, plan.Moment ?? XYZ.Zero, (PointLoadType?)null),
@@ -207,7 +200,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
         {
             try
             {
-                // LoadCase.Create(Document, string, ElementId, LoadCaseCategory): since Revit 2016.
                 return LoadCase.Create(document, plan.Name, plan.Nature.Id, plan.Category)
                     ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not create the load case.", "Check the name and the nature.");
             }
@@ -288,7 +280,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "The host has no usable position for a point load.", "Pass 'point' on the host.");
             }
 
-            // PointLoad.IsPointInsideHostBoundaries: since Revit 2024.
             if (!PointLoad.IsPointInsideHostBoundaries(document, host, point))
             {
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "'point' is not on the host.", "Pass a point on the member axis or inside the panel.");
@@ -307,7 +298,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
                 Structure2Support.ToInternalPoint(document, request.End, "end"),
                 "loaded segment");
 
-            // LineLoad.IsCurveInsideHostBoundaries: since Revit 2024.
             if (!LineLoad.IsCurveInsideHostBoundaries(document, host, curve))
             {
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "The segment from 'start' to 'end' is not on the host.", "Pass two points on the member axis.");
@@ -340,7 +330,7 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
                     ErrorDetails.Technical(("id", id.ToString(CultureInfo.InvariantCulture))));
             }
 
-            // LoadBase.IsReaction: since Revit 2016. Reactions are computed by the analysis, not editable.
+            // Reactions are computed by the analysis, not editable.
             if (((LoadBase)load).IsReaction)
             {
                 throw new BimproxyException(
@@ -418,7 +408,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
         ElementId analyticalId = element.Id;
         if (element is not AnalyticalElement)
         {
-            // AnalyticalToPhysicalAssociationManager: since Revit 2023.
             AnalyticalToPhysicalAssociationManager? manager = AnalyticalToPhysicalAssociationManager.GetAnalyticalToPhysicalAssociationManager(document);
             analyticalId = manager?.GetAssociatedElementId(element.Id) ?? ElementId.InvalidElementId;
             if (analyticalId == ElementId.InvalidElementId || document.GetElement(analyticalId) is not AnalyticalElement)
@@ -430,7 +419,6 @@ public sealed class StructuralLoadsHandler : RevitWriteHandler<StructuralLoadsRe
             }
         }
 
-        // PointLoad.IsValidHostId, LineLoad.IsValidHostId, AreaLoad.IsValidHostId: since Revit 2023.
         bool valid = kind switch
         {
             "point" => PointLoad.IsValidHostId(document, analyticalId),

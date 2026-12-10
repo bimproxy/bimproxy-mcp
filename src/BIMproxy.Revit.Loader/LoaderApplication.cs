@@ -13,8 +13,8 @@ namespace BIMproxy.Revit.Loader;
 
 /// <summary>
 /// The class named in BIMproxy.addin. It loads BIMproxy.Revit.dll (Revit 2025+: in an isolated
-/// AssemblyLoadContext) and forwards the Revit application events to it.
-/// It must stay tiny and dependency-free: it runs in Revit's default context. See docs/adr/0010-dependency-isolation.md.
+/// AssemblyLoadContext) and forwards the Revit application events to it. It must stay tiny and dependency-free:
+/// it runs in Revit's default context.
 /// </summary>
 public sealed class LoaderApplication : IExternalApplication
 {
@@ -69,7 +69,6 @@ public sealed class LoaderApplication : IExternalApplication
             string logPath = Path.Combine(folder, "loader.log");
             if (File.Exists(logPath) && new FileInfo(logPath).Length > MaxLogBytes)
             {
-                // Single-generation rotation keeps the log bounded.
                 File.Delete(logPath + ".old");
                 File.Move(logPath, logPath + ".old");
             }

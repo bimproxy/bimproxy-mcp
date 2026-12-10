@@ -43,35 +43,29 @@ public static class Quantities
     public const int NumberDecimals = 6;
 
     /// <summary>Rounds a length in metres.</summary>
-    /// <param name="metres">Length in metres.</param>
-    /// <returns>The rounded length; -0 is normalized to 0.</returns>
+    /// <param name="metres">Length in metres</param>
+    /// <returns>The rounded length; -0 is normalized to 0</returns>
     public static double RoundLength(double metres) => RoundDecimals(metres, LengthDecimals);
 
     /// <summary>Rounds an area in square metres.</summary>
-    /// <param name="squareMetres">Area in square metres.</param>
-    /// <returns>The rounded area; -0 is normalized to 0.</returns>
+    /// <param name="squareMetres">Area in square metres</param>
+    /// <returns>The rounded area; -0 is normalized to 0</returns>
     public static double RoundArea(double squareMetres) => RoundDecimals(squareMetres, AreaDecimals);
 
     /// <summary>Rounds a volume in cubic metres.</summary>
-    /// <param name="cubicMetres">Volume in cubic metres.</param>
-    /// <returns>The rounded volume; -0 is normalized to 0.</returns>
+    /// <param name="cubicMetres">Volume in cubic metres</param>
+    /// <returns>The rounded volume; -0 is normalized to 0</returns>
     public static double RoundVolume(double cubicMetres) => RoundDecimals(cubicMetres, VolumeDecimals);
 
     /// <summary>Rounds an angle in radians.</summary>
-    /// <param name="radians">Angle in radians.</param>
-    /// <returns>The rounded angle; -0 is normalized to 0.</returns>
+    /// <param name="radians">Angle in radians</param>
+    /// <returns>The rounded angle; -0 is normalized to 0</returns>
     public static double RoundAngle(double radians) => RoundDecimals(radians, AngleDecimals);
 
     /// <summary>Rounds a general numeric parameter value.</summary>
-    /// <param name="value">Numeric value.</param>
-    /// <returns>The rounded value; -0 is normalized to 0.</returns>
     public static double RoundNumber(double value) => RoundDecimals(value, NumberDecimals);
 
     /// <summary>Rounds a value according to its <see cref="ParameterQuantityKind"/>, rejecting non-finite numbers.</summary>
-    /// <param name="value">Raw converted value.</param>
-    /// <param name="kind">Physical quantity kind.</param>
-    /// <param name="rounded">Rounded finite value when this method returns true.</param>
-    /// <returns>True when <paramref name="value"/> is finite; false for NaN or Infinity.</returns>
     public static bool TryRoundFinite(double value, ParameterQuantityKind kind, out double rounded)
     {
         if (double.IsNaN(value) || double.IsInfinity(value))

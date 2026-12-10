@@ -1,0 +1,145 @@
+{
+  "model": "BIMproxy-Test-Large.rvt",
+  "generator": "scripts/generate-large-model.ps1",
+  "levels": 12,
+  "walls": 4140,
+  "doors": 1200,
+  "rooms": 600,
+  "plans": 432,
+  "sheets": 81,
+  "s1": {
+    "wallType": "LM Fire Wall 200",
+    "wallsOfType": 381,
+    "doorsWithoutFireRating": 400,
+    "doorsWithoutFireRatingInWallType": 42
+  },
+  "s2": {
+    "plansNotOnSheet": 270,
+    "plansNotOnSheetByLevel": {
+      "LM L00": 26,
+      "LM L01": 24,
+      "LM L02": 22,
+      "LM L03": 20,
+      "LM L04": 18,
+      "LM L05": 26,
+      "LM L06": 24,
+      "LM L07": 22,
+      "LM L08": 20,
+      "LM L09": 18,
+      "LM L10": 26,
+      "LM L11": 24
+    }
+  },
+  "s3": {
+    "parameter": "Programme Area",
+    "tolerancePercent": 2,
+    "roomsOffProgramme": 34,
+    "roomsOffProgrammeByLevel": {
+      "LM L00": 3,
+      "LM L01": 3,
+      "LM L02": 3,
+      "LM L03": 3,
+      "LM L04": 3,
+      "LM L05": 3,
+      "LM L06": 3,
+      "LM L07": 3,
+      "LM L08": 3,
+      "LM L09": 3,
+      "LM L10": 2,
+      "LM L11": 2
+    }
+  },
+  "s4": {
+    "totalWallLength": 9720.0,
+    "wallLengthByLevelAndType": {
+      "LM L00": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 72.0,
+        "LM Partition 100": 219.0,
+        "LM Partition 140": 153.0,
+        "LM Partition 190": 156.0
+      },
+      "LM L01": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 75.0,
+        "LM Partition 100": 228.0,
+        "LM Partition 140": 141.0,
+        "LM Partition 190": 156.0
+      },
+      "LM L02": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 72.0,
+        "LM Partition 100": 231.0,
+        "LM Partition 140": 156.0,
+        "LM Partition 190": 141.0
+      },
+      "LM L03": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 75.0,
+        "LM Partition 100": 213.0,
+        "LM Partition 140": 156.0,
+        "LM Partition 190": 156.0
+      },
+      "LM L04": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 78.0,
+        "LM Partition 100": 231.0,
+        "LM Partition 140": 141.0,
+        "LM Partition 190": 150.0
+      },
+      "LM L05": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 69.0,
+        "LM Partition 100": 228.0,
+        "LM Partition 140": 156.0,
+        "LM Partition 190": 147.0
+      },
+      "LM L06": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 81.0,
+        "LM Partition 100": 216.0,
+        "LM Partition 140": 150.0,
+        "LM Partition 190": 153.0
+      },
+      "LM L07": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 78.0,
+        "LM Partition 100": 234.0,
+        "LM Partition 140": 147.0,
+        "LM Partition 190": 141.0
+      },
+      "LM L08": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 72.0,
+        "LM Partition 100": 219.0,
+        "LM Partition 140": 153.0,
+        "LM Partition 190": 156.0
+      },
+      "LM L09": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 75.0,
+        "LM Partition 100": 228.0,
+        "LM Partition 140": 141.0,
+        "LM Partition 190": 156.0
+      },
+      "LM L10": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 72.0,
+        "LM Partition 100": 231.0,
+        "LM Partition 140": 156.0,
+        "LM Partition 190": 141.0
+      },
+      "LM L11": {
+        "LM Exterior 300": 210.0,
+        "LM Fire Wall 200": 75.0,
+        "LM Partition 100": 213.0,
+        "LM Partition 140": 156.0,
+        "LM Partition 190": 156.0
+      }
+    }
+  },
+  "s5": {
+    "wallsWithEmptyComment": 1500,
+    "wallsWithOtherComment": 2640
+  }
+}

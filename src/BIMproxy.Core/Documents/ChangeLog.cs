@@ -20,16 +20,7 @@ public enum ElementChangeKind
     Deleted,
 }
 
-/// <summary>
-/// Merged changes for a document strictly after <see cref="FromCounter"/> up to <see cref="ToCounter"/>.
-/// Element id lists are sorted in ascending order and mutually disjoint.
-/// </summary>
-/// <param name="FromCounter">Baseline counter supplied by the caller.</param>
-/// <param name="ToCounter">Latest counter covered by this snapshot.</param>
-/// <param name="Added">Ids of elements added since <paramref name="FromCounter"/>, sorted ascending.</param>
-/// <param name="Modified">Ids of elements modified since <paramref name="FromCounter"/>, sorted ascending.</param>
-/// <param name="Deleted">Ids of elements deleted since <paramref name="FromCounter"/>, sorted ascending.</param>
-/// <param name="TransactionNames">Transaction names recorded after <paramref name="FromCounter"/>, in chronological order.</param>
+/// <summary>Merged changes for a document strictly after <see cref="FromCounter"/> up to <see cref="ToCounter"/>.</summary>
 public sealed record MergedChanges(
     long FromCounter,
     long ToCounter,
@@ -39,17 +30,11 @@ public sealed record MergedChanges(
     IReadOnlyList<string> TransactionNames)
 {
     /// <summary>Creates an empty change set for a baseline counter with no subsequent changes.</summary>
-    /// <param name="counter">The counter.</param>
-    /// <returns>An empty change set.</returns>
     public static MergedChanges Empty(long counter) =>
         new(counter, counter, Array.Empty<long>(), Array.Empty<long>(), Array.Empty<long>(), Array.Empty<string>());
 }
 
-/// <summary>
-/// Bounded, thread-safe per-document history of Revit <c>DocumentChanged</c> transactions.
-/// Stores up to <see cref="MaxElementEntries"/> element entries (sum of added, modified and deleted ids across kept
-/// counters), evicting the oldest counters first and remembering the lowest counter still available.
-/// </summary>
+/// <summary>Bounded, thread-safe per-document history of Revit <c>DocumentChanged</c> transactions.</summary>
 public sealed class ChangeLog
 {
     /// <summary>Default maximum number of element entries kept per document.</summary>
@@ -63,7 +48,7 @@ public sealed class ChangeLog
     private int _storedElementEntries;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="maxElementEntries">Maximum number of element entries retained before evicting oldest counters.</param>
+    /// <param name="maxElementEntries">Maximum number of element entries retained before evicting oldest counters</param>
     public ChangeLog(int maxElementEntries = DefaultMaxElementEntries)
     {
         if (maxElementEntries < 1)
@@ -114,11 +99,6 @@ public sealed class ChangeLog
     }
 
     /// <summary>Records one committed, undone or redone transaction and returns the new counter.</summary>
-    /// <param name="added">64-bit ids of added elements.</param>
-    /// <param name="modified">64-bit ids of modified elements.</param>
-    /// <param name="deleted">64-bit ids of deleted elements.</param>
-    /// <param name="transactionNames">Transaction names associated with the event.</param>
-    /// <returns>The incremented counter assigned to this change.</returns>
     public long Record(
         IEnumerable<long> added,
         IEnumerable<long> modified,
@@ -168,25 +148,14 @@ public sealed class ChangeLog
         }
     }
 
-    /// <summary>
-    /// Merges all changes strictly after <paramref name="sinceCounter"/> up to the current counter.
-    /// Returns false when <paramref name="sinceCounter"/> is older than <see cref="LowestAvailableCounter"/>
-    /// or greater than <see cref="CurrentCounter"/>.
-    /// </summary>
-    /// <param name="sinceCounter">Baseline counter from a previous model version token.</param>
-    /// <param name="changes">The merged changes when available.</param>
-    /// <returns>True when the complete change history since <paramref name="sinceCounter"/> is available.</returns>
+    /// <summary>Merges all changes strictly after <paramref name="sinceCounter"/> up to the current counter.</summary>
     public bool TryGetChangesSince(long sinceCounter, out MergedChanges changes) =>
         TryGetChangesSince(sinceCounter, null, out changes);
 
     /// <summary>
-    /// Same as <see cref="TryGetChangesSince(long, out MergedChanges)"/>, skipping the entries for which
-    /// <paramref name="skipEntry"/> returns true (called with the transaction names of the entry).
+    /// Same as <see cref="TryGetChangesSince(long, out MergedChanges)"/>, skipping the entries for which <paramref
+    /// name="skipEntry"/> returns true.
     /// </summary>
-    /// <param name="sinceCounter">Baseline counter from a previous model version token.</param>
-    /// <param name="skipEntry">Optional filter on the transaction names of each entry.</param>
-    /// <param name="changes">The merged changes when available.</param>
-    /// <returns>True when the complete change history since <paramref name="sinceCounter"/> is available.</returns>
     public bool TryGetChangesSince(long sinceCounter, Func<IReadOnlyList<string>, bool>? skipEntry, out MergedChanges changes)
     {
         lock (_gate)
@@ -268,7 +237,7 @@ public sealed class ChangeLog
             }
             else if (current == ElementChangeKind.Deleted)
             {
-                // Deleted then re-added (for example via Undo): the element existed at baseline and now exists again.
+                // Deleted then re-added (e.g. Undo): existed at baseline and exists again.
                 states[id] = ElementChangeKind.Modified;
             }
         }
@@ -291,12 +260,12 @@ public sealed class ChangeLog
         {
             if (states.TryGetValue(id, out ElementChangeKind current) && current == ElementChangeKind.Added)
             {
-                // Added then deleted since baseline: net no-op, do not report.
+                // Added then deleted: net no-op.
                 states.Remove(id);
             }
             else
             {
-                // Untouched or modified then deleted -> Deleted.
+                // Untouched or modified, then deleted: Deleted.
                 states[id] = ElementChangeKind.Deleted;
             }
         }

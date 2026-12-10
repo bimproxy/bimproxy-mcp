@@ -19,7 +19,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>model_statistics</c> (analysis, Read): counts, warnings, in-place families, CAD imports, groups.</summary>
+/// <summary>Handler for <c>model_statistics</c> (analysis, Read): counts, warnings, in-place families.</summary>
 public sealed class ModelStatisticsHandler : RevitToolHandler<ModelStatisticsRequest, ModelStatisticsResult>
 {
     private const int ComplexityElementCap = 5000;
@@ -30,8 +30,6 @@ public sealed class ModelStatisticsHandler : RevitToolHandler<ModelStatisticsReq
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ModelStatisticsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -58,7 +56,7 @@ public sealed class ModelStatisticsHandler : RevitToolHandler<ModelStatisticsReq
         var worksetNames = new Dictionary<long, string>();
         WorksetTable? worksets = document.IsWorkshared ? document.GetWorksetTable() : null;
 
-        // Counters only: the elements are streamed and not kept (their ids are kept only for the complexity option).
+        // Counters only: the elements are streamed and not kept.
         var categoryKeys = new Dictionary<(long? Id, string Name), int>();
         var familyKeys = new Dictionary<(long? Id, string Name), int>();
         var typeKeys = new Dictionary<(long? Id, string Name), int>();
@@ -212,7 +210,6 @@ public sealed class ModelStatisticsHandler : RevitToolHandler<ModelStatisticsReq
 
     private (int Count, List<WarningGroup> Groups) SummariseWarnings(Document document, int top)
     {
-        // Document.GetWarnings / FailureMessage.GetDescriptionText / GetFailingElements: since Revit 2018.
         IList<FailureMessage> all = document.GetWarnings();
         List<WarningGroup> groups = all
             .GroupBy(w => w.GetDescriptionText(), StringComparer.Ordinal)

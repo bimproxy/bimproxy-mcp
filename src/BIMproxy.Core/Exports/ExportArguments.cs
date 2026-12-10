@@ -11,23 +11,6 @@ using BIMproxy.Core.Errors;
 namespace BIMproxy.Core.Exports;
 
 /// <summary>The arguments of an export, checked and normalized.</summary>
-/// <param name="Format">Format (lowercase).</param>
-/// <param name="FileName">Sanitized file name or prefix without extension; null when none was given.</param>
-/// <param name="ViewIds">Ids from 'viewIds' (deduplicated, in order).</param>
-/// <param name="SheetIds">Ids from 'sheetIds' (deduplicated, in order).</param>
-/// <param name="SheetSetName">Trimmed sheet set name, or null.</param>
-/// <param name="Combine">Whether the PDF is combined.</param>
-/// <param name="SetupName">Trimmed setup name, or null.</param>
-/// <param name="IfcVersion">Trimmed IFC version, or null.</param>
-/// <param name="ImageDpi">Image resolution in dpi.</param>
-/// <param name="ImageFormat">Image format, <c>png</c> or <c>jpg</c>.</param>
-/// <param name="ViewScope">True when the scope of ifc or nwc is one view.</param>
-/// <param name="Tab">True when the CSV delimiter is a tab.</param>
-/// <param name="Overwrite">Whether the user confirmed overwriting.</param>
-/// <param name="Categories">Category identifiers of an elements-data export (trimmed, deduplicated).</param>
-/// <param name="ElementIds">Element ids of an elements-data export (deduplicated, in order).</param>
-/// <param name="Parameters">Parameter identifiers of an elements-data export (trimmed, deduplicated, in order).</param>
-/// <param name="Json">True when an elements-data export is a JSON file instead of CSV.</param>
 public sealed record ValidatedExport(
     string Format,
     string? FileName,
@@ -47,7 +30,7 @@ public sealed record ValidatedExport(
     IReadOnlyList<string> Parameters,
     bool Json)
 {
-    /// <summary>Gets a value indicating whether views, sheets or a sheet set were given.</summary>
+    /// <summary>Whether views, sheets or a sheet set were given.</summary>
     public bool HasViews => ViewIds.Count > 0 || SheetIds.Count > 0 || SheetSetName is not null;
 }
 
@@ -57,9 +40,6 @@ public static class ExportArguments
     private static readonly int[] Resolutions = [72, 150, 300, 600];
 
     /// <summary>Checks and normalizes a request.</summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The normalized arguments.</returns>
-    /// <exception cref="BimproxyException"><see cref="ErrorCodes.InvalidArguments"/> when the arguments do not fit the format.</exception>
     public static ValidatedExport Validate(ExportRequest request)
     {
         if (request is null)
@@ -229,8 +209,6 @@ public static class ExportArguments
     }
 
     /// <summary>Gets the usual extension of a format, without the dot.</summary>
-    /// <param name="format">The format.</param>
-    /// <returns>The extension.</returns>
     public static string Extension(string format) => format switch
     {
         ExportFormats.Gbxml => "xml",

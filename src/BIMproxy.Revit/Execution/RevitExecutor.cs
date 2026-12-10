@@ -14,22 +14,12 @@ using BIMproxy.Core.Execution;
 namespace BIMproxy.Revit.Execution;
 
 /// <summary>
-/// The only way to touch the Revit API from BIMproxy: work items run one at a time on Revit's main thread
-/// through a single <see cref="ExternalEvent"/>. See docs/adr/0005-revit-execution-queue.md.
+/// The only way to touch the Revit API from BIMproxy: work items run one at a time on Revit's main thread through a single
+/// <see cref="ExternalEvent"/>. See docs/adr/0005-revit-execution-queue.md.
 /// </summary>
 public interface IRevitExecutor
 {
-    /// <summary>
-    /// Runs <paramref name="work"/> on Revit's main thread.
-    /// Fails with <c>revit_dialog_open</c>, <c>document_synchronizing</c>, or <c>revit_busy</c> if Revit does not pick
-    /// it up within the queue wait timeout, and with <c>cancelled</c> if cancelled before it starts.
-    /// Once started, the work observes the cancellation token cooperatively.
-    /// </summary>
-    /// <typeparam name="T">Result type.</typeparam>
-    /// <param name="work">The work. It must be short, never block, never wait on another thread.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <param name="onWaiting">Optional callback invoked with a technical cause when the item waits in the queue for more than 1 s.</param>
-    /// <returns>The result.</returns>
+    /// <summary>Runs <paramref name="work"/> on Revit's main thread.</summary>
     Task<T> InvokeAsync<T>(
         Func<UIApplication, CancellationToken, T> work,
         CancellationToken cancellationToken,
@@ -78,9 +68,7 @@ internal sealed class RevitExecutor : IRevitExecutor, IExternalEventHandler, IDi
 
         var item = new WorkItem<T>(work, cancellationToken);
         _queue.Enqueue(item);
-        // Revit occasionally answers Denied or TimedOut for a moment (seen in the integration runs right after a
-        // failed write): retry briefly before reporting revit_busy. The item stays queued meanwhile, so any slice
-        // that runs in between also picks it up.
+        // Revit occasionally answers Denied or TimedOut for a moment (seen in the integration runs right after a failed write)
         ExternalEventRequest request = _event.Raise();
         for (int attempt = 1; attempt <= RaiseRetries && !IsScheduled(request) && item.IsPending; attempt++)
         {
@@ -146,7 +134,7 @@ internal sealed class RevitExecutor : IRevitExecutor, IExternalEventHandler, IDi
             // Yield to Revit between slices so the UI stays responsive, then continue.
             if (!IsScheduled(_event.Raise()))
             {
-                // Revit refused for the moment: items are still queued, so try again shortly instead of leaving them until another call arrives.
+                // Revit refused for the moment: items are still queued.
                 ScheduleReraise(attempt: 1);
             }
         }

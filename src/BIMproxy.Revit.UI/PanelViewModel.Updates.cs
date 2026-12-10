@@ -13,7 +13,10 @@ using BIMproxy.Revit.UI.Resources;
 
 namespace BIMproxy.Revit.UI;
 
-/// <summary>The update notice (ADR 0029): the user's switch and status in Settings, the notice in the menu, a line in the ribbon tooltip.</summary>
+/// <summary>
+/// The update notice (ADR 0029): the user's switch and status in Settings, the notice in the menu, a line in
+/// the ribbon tooltip.
+/// </summary>
 public sealed partial class PanelViewModel
 {
     private UpdateNoticeStore? _updates;
@@ -35,7 +38,9 @@ public sealed partial class PanelViewModel
         ? UiStrings.Get("Settings_UpdatesManaged")
         : UiStrings.Get("Settings_UpdatesDescription");
 
-    /// <summary>Gets a value indicating whether the user may change the switch (not when an administrator turned it off).</summary>
+    /// <summary>
+    /// Gets a value indicating whether the user may change the switch (not when an administrator turned it off).
+    /// </summary>
     public bool CanChangeUpdateNotice => _updates is not null && !_updates.ManagedOff;
 
     /// <summary>Gets or sets whether the user wants to be told about new versions.</summary>
@@ -52,7 +57,6 @@ public sealed partial class PanelViewModel
             _lastCheckFailed = false;
             _ = _updates.SetNotify(value);
 
-            // Turned on: check at once, so the user sees the answer while the setting is in front of them.
             if (value)
             {
                 CheckUpdatesNow();
@@ -124,9 +128,7 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the ribbon tooltip line about a new version, or an empty text.</summary>
     private string RibbonUpdateLine => _updates?.Available is { } v ? Environment.NewLine + UiStrings.Format("Update_RibbonLine", v.ToString()) : string.Empty;
 
-    /// <summary>Connects the update notice. Called once by the add-in at start.</summary>
-    /// <param name="store">The update notice state.</param>
-    /// <param name="checker">The update check.</param>
+    /// <summary>Connects the update notice.</summary>
     public void AttachUpdates(UpdateNoticeStore store, IUpdateChecker checker)
     {
         if (_updates is not null)
@@ -176,7 +178,6 @@ public sealed partial class PanelViewModel
             TaskScheduler.Default);
     }
 
-    // The address is a constant prefix plus a validated version (UpdateEndpoint.ReleasePage): never a text from the network.
     private void OpenReleasePage()
     {
         if (_updates?.Available is not { } available)

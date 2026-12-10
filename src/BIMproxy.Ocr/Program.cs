@@ -16,16 +16,7 @@ using Windows.Storage.Streams;
 
 namespace BIMproxy.Ocr;
 
-/// <summary>
-/// Reads the text of one image with every offline Windows OCR engine installed (docs/adr/0019-vision.md). The image is
-/// read at its own scale, upscaled (small text), and rotated by 90 and 270 degrees (vertical text in plans); the boxes of
-/// every reading are reported in the pixels of the original image.
-/// Usage: <c>BIMproxy.Ocr.exe &lt;image path&gt;</c>. Writes one JSON object on stdout:
-/// <c>{"available":true,"partial":false,"skippedReadings":0,"lines":[{"text":"...","x":0,"y":0,"width":0,"height":0}]}</c> (pixels of the image).
-/// <c>partial</c> is true when readings (upscaled, rotated) were skipped because the time budget was spent: the result
-/// is then incomplete and the caller must not treat it as a clean check (fail-closed).
-/// Exit code 0 when the image was read, 2 when no OCR engine is available, 1 on any other failure.
-/// </summary>
+/// <summary>Reads the text of one image with every offline Windows OCR engine installed (docs/adr/0019-vision.md).</summary>
 internal static class Program
 {
     private static readonly TimeSpan MinimumBudget = TimeSpan.FromSeconds(6);
@@ -57,8 +48,7 @@ internal static class Program
             TimeSpan budget = BudgetFor(readings[0].Width, readings[0].Height);
             foreach (Reading reading in readings)
             {
-                // The first reading is mandatory (a failure refuses the capture); the others are skipped once the time
-                // budget is spent, and the result is then reported as partial (never as a clean pass).
+                // The first reading is mandatory (a failure refuses the capture).
                 if (!first && clock.Elapsed > budget)
                 {
                     skipped++;
@@ -77,7 +67,7 @@ internal static class Program
             Write(available: true, partial: skipped > 0, skipped, lines);
             return 0;
         }
-#pragma warning disable CA1031 // A helper process: any failure is reported on stderr and by the exit code, the caller fails closed.
+#pragma warning disable CA1031 // A helper process: any failure is reported on stderr and by the exit code.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
@@ -86,7 +76,7 @@ internal static class Program
         }
     }
 
-    // The time budget grows with the image (about one second per megapixel), between 6 and 12 seconds; the caller allows 30.
+    // The time budget grows with the image (about one second per megapixel), between 6 and 12 seconds.
     private static TimeSpan BudgetFor(double width, double height)
     {
         TimeSpan scaled = MinimumBudget + TimeSpan.FromSeconds(width * height / 1_000_000d);
@@ -95,7 +85,6 @@ internal static class Program
 
     private static List<OcrEngine> CreateEngines()
     {
-        // One engine per installed recognizer language (a Latin-script engine also reads the other Latin languages).
         var engines = new List<OcrEngine>();
         foreach (Language language in OcrEngine.AvailableRecognizerLanguages)
         {
@@ -108,7 +97,6 @@ internal static class Program
         return engines;
     }
 
-    // The readings of one image: own scale, 90 and 270 degrees, then 2x upscale (limited by the engine's maximum size).
     private static async Task<List<Reading>> PlanReadingsAsync(StorageFile file, uint maxDimension)
     {
         using IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.Read);
@@ -117,7 +105,6 @@ internal static class Program
         uint height = decoder.PixelHeight;
         uint longest = Math.Max(width, height);
 
-        // An image larger than the engine accepts is read downscaled (the engine throws above its maximum size).
         if (longest > maxDimension)
         {
             return [new Reading((double)maxDimension / longest, BitmapRotation.None, width, height)];
@@ -158,7 +145,6 @@ internal static class Program
             ColorManagementMode.DoNotColorManage);
     }
 
-    // Maps a box read in a scaled or rotated image back to the pixels of the original image.
     private static LineBox ToOriginal(LineBox box, Reading reading)
     {
         switch (reading.Rotation)

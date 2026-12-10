@@ -29,21 +29,20 @@ public sealed record DuplicateViewRequest : WriteRequest
     [Description("64-bit ElementId of the source view to duplicate (from list_views).")]
     public required long ViewId { get; init; }
 
-    /// <summary>Gets the duplication mode: <c>duplicate</c>, <c>withDetailing</c>, or <c>asDependent</c>. Defaults to <c>duplicate</c>.</summary>
+    /// <summary>Gets the duplication mode: <c>duplicate</c>, <c>withDetailing</c>, or <c>asDependent</c>.</summary>
     [Description("Duplication mode: 'duplicate' (geometry only), 'withDetailing' (includes annotations and detail elements), or 'asDependent' (linked dependent view). Default is 'duplicate'.")]
     [AllowedStringValues(DuplicateViewModes.Duplicate, DuplicateViewModes.WithDetailing, DuplicateViewModes.AsDependent)]
     public string? Mode { get; init; }
 
-    /// <summary>Gets the optional name for the duplicated view (model text; aliases are rehydrated before writing to Revit).</summary>
+    /// <summary>
+    /// Gets the optional name for the duplicated view (model text; aliases are rehydrated before writing to Revit).
+    /// </summary>
     [Description("Optional name for the duplicated view. Omit to keep Revit's default unique copy name. Aliases such as PROJECT_1 are restored to real values in Revit.")]
     [ModelTextInput]
     public string? Name { get; init; }
 }
 
 /// <summary>Tool-specific payload returned by <c>duplicate_view</c>.</summary>
-/// <param name="SourceView">Reference to the source view that was duplicated.</param>
-/// <param name="View">Reference and metadata of the newly created duplicate view (pass <c>view.element.id</c> to <c>capture_view</c>).</param>
-/// <param name="Mode">Duplication mode used (<c>duplicate</c>, <c>withDetailing</c>, or <c>asDependent</c>).</param>
 [Description("Details of a view duplicated by duplicate_view.")]
 public sealed record DuplicateViewResult(
     ElementRef SourceView,

@@ -21,7 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>Handler for <c>list_rebar</c> (structure, Read): rebar sets with host, bar type, count, spacing and total length.</summary>
+/// <summary>Handler for <c>list_rebar</c> (structure, Read): rebar sets with host, bar type, count.</summary>
 public sealed class ListRebarHandler : RevitToolHandler<ListRebarRequest, Page<RebarInfo>>
 {
     private const int MaxHosts = 200;
@@ -30,9 +30,6 @@ public sealed class ListRebarHandler : RevitToolHandler<ListRebarRequest, Page<R
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListRebarHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {

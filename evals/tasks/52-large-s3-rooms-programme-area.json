@@ -1,0 +1,28 @@
+{
+  "id": "52-large-s3-rooms-programme-area",
+  "model": "BIMproxy-Test-Large.rvt",
+  "prompt": "Quelles pièces ont une surface qui s'écarte de plus de 2 % de leur surface programmée (paramètre « Programme Area ») ? Donne leur nombre et leurs numéros. Ne modifie rien.",
+  "checks": [
+    {
+      "description": "The answer is the number of rooms off their programme area by more than 2 % (generator fact)",
+      "answerNumber": {
+        "fact": "s3.roomsOffProgramme"
+      }
+    },
+    {
+      "description": "Nothing was added or removed: rooms",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Rooms"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

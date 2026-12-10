@@ -65,13 +65,13 @@ public sealed record ListLineStylesRequest : PagedDocumentRequest
 }
 
 /// <summary>One line style (a subcategory of Lines).</summary>
-/// <param name="Element">Element reference of the graphics style of the line style.</param>
-/// <param name="Name">Line style name (untrusted).</param>
-/// <param name="IsBuiltIn">True for a style Revit always has: it cannot be renamed or deleted.</param>
-/// <param name="Color">Line colour as '#RRGGBB'.</param>
-/// <param name="ProjectionWeight">Line weight number 1 to 16, or null when none is stored.</param>
-/// <param name="Pattern">Line pattern name ('Solid' for the solid pattern), or null when none is stored (untrusted).</param>
-/// <param name="UsageCount">Number of curve elements that use the style, or null when 'includeUsage' is false.</param>
+/// <param name="ProjectionWeight">Line weight number 1 to 16, or null when none is stored</param>
+/// <param name="Pattern">Line pattern name ('Solid' for the solid pattern), or null when none is stored (untrusted)</param>
+/// <param name="UsageCount">Number of curve elements that use the style, or null when 'includeUsage' is false</param>
+/// <param name="Element">Element reference of the graphics style of the line style</param>
+/// <param name="Name">Line style name (untrusted)</param>
+/// <param name="IsBuiltIn">True for a style Revit always has: it cannot be renamed or deleted</param>
+/// <param name="Color">Line colour as '#RRGGBB'</param>
 [Description("A line style of the Revit document.")]
 public sealed record LineStyleInfo(
     ElementRef Element,
@@ -83,23 +83,20 @@ public sealed record LineStyleInfo(
     int? UsageCount);
 
 /// <summary>One segment of a line pattern.</summary>
-/// <param name="Kind">'dash', 'space' or 'dot'.</param>
-/// <param name="Length">Length in metres (0 for a dot).</param>
+/// <param name="Length">Length in metres (0 for a dot)</param>
+/// <param name="Kind">'dash', 'space' or 'dot'</param>
 [Description("A segment of a line pattern.")]
 public sealed record LinePatternSegmentInfo(string Kind, double Length);
 
 /// <summary>One line pattern.</summary>
-/// <param name="Element">Element reference of the line pattern.</param>
-/// <param name="Name">Line pattern name (untrusted).</param>
-/// <param name="Segments">The segments, in order.</param>
 [Description("A line pattern of the Revit document.")]
 public sealed record LinePatternInfo(ElementRef Element, ModelText Name, IReadOnlyList<LinePatternSegmentInfo> Segments);
 
 /// <summary>Result of <c>list_line_styles</c>: one page of styles, plus the line patterns when asked.</summary>
-/// <param name="Items">One page of line styles, sorted by name.</param>
-/// <param name="TotalCount">Number of line styles of the document.</param>
-/// <param name="NextCursor">Cursor of the next page, or null on the last.</param>
-/// <param name="Patterns">Every line pattern, sorted by name, on the first page when 'includePatterns' is true; otherwise null.</param>
+/// <param name="NextCursor">Cursor of the next page, or null on the last</param>
+/// <param name="Patterns">Every line pattern, sorted by name, on the first page when 'includePatterns' is true</param>
+/// <param name="Items">One page of line styles, sorted by name</param>
+/// <param name="TotalCount">Number of line styles of the document</param>
 [Description("Line styles of the document, with the line patterns when asked.")]
 public sealed record ListLineStylesResult(
     IReadOnlyList<LineStyleInfo> Items,
@@ -182,20 +179,20 @@ public sealed record ManageLineStylesRequest : WriteRequest
 }
 
 /// <summary>Outcome of one operation of <c>manage_line_styles</c>.</summary>
-/// <param name="Index">Zero-based index of the operation.</param>
-/// <param name="Op">The operation.</param>
-/// <param name="Name">Name of the pattern or style the operation applies to (untrusted).</param>
-/// <param name="Outcome">'created', 'updated', 'deleted' or 'unchanged'.</param>
-/// <param name="Element">Element reference of the pattern or of the graphics style, or null for a deletion or a dry run.</param>
-/// <param name="MovedCurves">Number of curve elements moved to the replacement style (delete_style), else 0.</param>
+/// <param name="Index">Zero-based index of the operation</param>
+/// <param name="Element">Element reference of the pattern or of the graphics style</param>
+/// <param name="Op">The operation</param>
+/// <param name="Name">Name of the pattern or style the operation applies to (untrusted)</param>
+/// <param name="Outcome">'created', 'updated', 'deleted' or 'unchanged'</param>
+/// <param name="MovedCurves">Number of curve elements moved to the replacement style</param>
 [Description("Outcome of one operation.")]
 public sealed record LineStyleOperationResult(int Index, string Op, ModelText Name, string Outcome, ElementRef? Element, int MovedCurves);
 
 /// <summary>Tool-specific payload of <c>manage_line_styles</c>.</summary>
-/// <param name="Operations">One outcome per operation, in order.</param>
-/// <param name="CreatedCount">Number of patterns and styles created.</param>
-/// <param name="UpdatedCount">Number of patterns and styles changed.</param>
-/// <param name="DeletedCount">Number of patterns and styles deleted.</param>
+/// <param name="Operations">One outcome per operation, in order</param>
+/// <param name="CreatedCount">Number of patterns and styles created</param>
+/// <param name="UpdatedCount">Number of patterns and styles changed</param>
+/// <param name="DeletedCount">Number of patterns and styles deleted</param>
 [Description("Result of manage_line_styles.")]
 public sealed record ManageLineStylesResult(IReadOnlyList<LineStyleOperationResult> Operations, int CreatedCount, int UpdatedCount, int DeletedCount);
 

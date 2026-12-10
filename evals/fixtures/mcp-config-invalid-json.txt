@@ -1,0 +1,1 @@
+{ "mcpServers": { "only": { "command": "x", 

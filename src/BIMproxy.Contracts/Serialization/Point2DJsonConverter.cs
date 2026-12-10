@@ -10,10 +10,10 @@ using BIMproxy.Contracts.Tools.Sheets;
 namespace BIMproxy.Contracts.Serialization;
 
 /// <summary>
-/// One way to write a 2D point in every tool (ADR 0025): <c>[x, y]</c>, the shortest form. An object <c>{"x":..,"y":..}</c>
-/// is still read, so an AI that guesses the other form is not refused; points are always written as arrays.
+/// One way to write a 2D point in every tool (ADR 0025): <c>[x, y]</c>, the shortest form. An object
+/// <c>{"x":..,"y":..}</c> is still read, so an AI that guesses the other form is not refused; points are always
+/// written as arrays.
 /// </summary>
-/// <typeparam name="T">Point record.</typeparam>
 public abstract class Point2DJsonConverter<T> : JsonConverter<T>
     where T : class
 {
@@ -59,14 +59,12 @@ public abstract class Point2DJsonConverter<T> : JsonConverter<T>
     }
 
     /// <summary>Creates the point.</summary>
-    /// <param name="x">X in metres.</param>
-    /// <param name="y">Y in metres.</param>
-    /// <returns>The point.</returns>
+    /// <param name="x">X in metres</param>
+    /// <param name="y">Y in metres</param>
     protected abstract T Create(double x, double y);
 
     /// <summary>Gets the coordinates of the point.</summary>
-    /// <param name="value">The point.</param>
-    /// <returns>X and Y in metres.</returns>
+    /// <returns>X and Y in metres</returns>
     protected abstract (double X, double Y) Coordinates(T value);
 
     private static double ReadNumber(ref Utf8JsonReader reader)

@@ -19,8 +19,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Levels;
 
 /// <summary>
-/// <c>modify_level</c> (core, Write): renames and/or moves an existing level in project coordinates (metres),
-/// recording inverse undo operations and before/after value changes.
+/// <c>modify_level</c> (core, Write): renames and/or moves an existing level in project coordinates (metres), recording inverse
+/// undo operations and before/after value changes.
 /// </summary>
 public sealed class ModifyLevelHandler : RevitWriteHandler<ModifyLevelRequest, ModifyLevelResult>
 {
@@ -29,8 +29,6 @@ public sealed class ModifyLevelHandler : RevitWriteHandler<ModifyLevelRequest, M
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ModifyLevelHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {

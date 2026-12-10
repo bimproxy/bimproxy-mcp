@@ -25,9 +25,6 @@ public static class ExportNaming
     /// Makes a name usable as a file name: invalid characters become '_', runs of spaces collapse, leading and
     /// trailing dots and spaces are removed, device names (CON, NUL...) get a prefix, and the length is limited.
     /// </summary>
-    /// <param name="name">The wanted name, without extension. May come from the AI or from the model.</param>
-    /// <param name="fallback">Name used when nothing is left.</param>
-    /// <returns>A non-empty file name without extension.</returns>
     public static string Sanitize(string? name, string fallback)
     {
         string cleaned = Clean(name);
@@ -45,9 +42,6 @@ public static class ExportNaming
     }
 
     /// <summary>Removes the extension the user typed when it is the one of the format.</summary>
-    /// <param name="name">The wanted name.</param>
-    /// <param name="extension">Extension with its dot, such as <c>.pdf</c>.</param>
-    /// <returns>The name without that extension, or the name itself.</returns>
     public static string? StripExtension(string? name, string extension)
     {
         if (name is not null && name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) && name.Length > extension.Length)

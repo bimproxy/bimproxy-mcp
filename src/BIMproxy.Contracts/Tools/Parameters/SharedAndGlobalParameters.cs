@@ -62,24 +62,14 @@ public sealed record ManageSharedParametersRequest : WriteRequest
 }
 
 /// <summary>A definition of a shared parameter file.</summary>
-/// <param name="Name">Definition name (untrusted).</param>
-/// <param name="SharedGuid">Definition GUID.</param>
-/// <param name="DataType">Short data type name, or the raw Revit spec id.</param>
 [Description("A definition of a shared parameter file.")]
 public sealed record SharedParameterFileDefinition(ModelText Name, string SharedGuid, string DataType);
 
 /// <summary>A group of a shared parameter file.</summary>
-/// <param name="Name">Group name (untrusted).</param>
-/// <param name="Definitions">The definitions of the group.</param>
 [Description("A group of a shared parameter file.")]
 public sealed record SharedParameterFileGroup(ModelText Name, IReadOnlyList<SharedParameterFileDefinition> Definitions);
 
 /// <summary>Tool-specific payload of <c>manage_shared_parameters</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Groups">Groups and definitions of the file (list; after create it holds the definition made).</param>
-/// <param name="SharedGuid">GUID of the definition created or bound.</param>
-/// <param name="Parameter">The project parameter element after 'bind'.</param>
-/// <param name="FileCreated">True when the file did not exist and was created.</param>
 [Description("Result of manage_shared_parameters.")]
 public sealed record ManageSharedParametersResult(
     string Operation,
@@ -130,12 +120,12 @@ public sealed record ManageGlobalParametersRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>manage_global_parameters</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="GlobalParameter">The global parameter, or null on a dry run of 'create' or after 'delete'.</param>
-/// <param name="Name">Global parameter name (untrusted).</param>
-/// <param name="Value">Value after the operation, in metres, square metres, cubic metres or degrees (untrusted).</param>
-/// <param name="Formula">Formula after the operation, null when none (untrusted).</param>
-/// <param name="Target">The element whose parameter was associated or dissociated.</param>
+/// <param name="GlobalParameter">The global parameter, or null on a dry run of 'create' or after 'delete'</param>
+/// <param name="Value">Value after the operation, in metres, square metres, cubic metres or degrees (untrusted)</param>
+/// <param name="Formula">Formula after the operation, null when none (untrusted)</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="Name">Global parameter name (untrusted)</param>
+/// <param name="Target">The element whose parameter was associated or dissociated</param>
 [Description("Result of manage_global_parameters.")]
 public sealed record ManageGlobalParametersResult(
     string Operation,

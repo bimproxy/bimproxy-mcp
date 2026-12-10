@@ -32,8 +32,8 @@ internal enum ApprovalWaitOutcome
 
 /// <summary>
 /// Waits server-side for a user Approve/Refuse decision from the BIMproxy window in Revit without blocking
-/// Revit's main thread or execution queue. Enforces the 2-minute timeout before returning
-/// <see cref="ApprovalWaitOutcome.TimedOut"/> (mapped to <c>confirmation_declined</c>).
+/// Revit's main thread or execution queue. Enforces the 2-minute timeout before returning <see
+/// cref="ApprovalWaitOutcome.TimedOut"/> (mapped to <c>confirmation_declined</c>).
 /// </summary>
 internal sealed class ServerApprovalWaiter
 {
@@ -100,9 +100,6 @@ internal sealed class ServerApprovalWaiter
     }
 
     /// <summary>Completes an in-flight wait when Revit sends <see cref="ApprovalProtocol.DecideMethod"/>.</summary>
-    /// <param name="approvalId">Prompt id.</param>
-    /// <param name="approved">True for Approve, false for Refuse.</param>
-    /// <returns>True when a waiting approval was matched and completed.</returns>
     public bool TryComplete(string approvalId, bool approved)
     {
         if (string.IsNullOrWhiteSpace(approvalId))
@@ -133,8 +130,8 @@ internal sealed class ServerApprovalWaiter
 }
 
 /// <summary>
-/// Handles Revit-to-Server IPC requests over the shared bidirectional pipe channel:
-/// circuit breaker one-click re-arm and BIMproxy window approval decisions.
+/// Handles Revit-to-Server IPC requests over the shared bidirectional pipe channel: circuit breaker one-click
+/// re-arm and BIMproxy window approval decisions.
 /// </summary>
 internal sealed class ServerIncomingRpcHandler : IJsonRpcRequestHandler
 {

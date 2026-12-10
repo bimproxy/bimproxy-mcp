@@ -20,16 +20,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
-/// <summary>Handler for <c>get_schedule_definition</c> (schedules, Read): fields, filters, sort keys and totals of a schedule.</summary>
+/// <summary>Handler for <c>get_schedule_definition</c> (schedules, Read): fields, filters.</summary>
 public sealed class GetScheduleDefinitionHandler : RevitToolHandler<GetScheduleDefinitionRequest, GetScheduleDefinitionResult>
 {
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public GetScheduleDefinitionHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -108,7 +105,6 @@ public sealed class GetScheduleDefinitionHandler : RevitToolHandler<GetScheduleD
                 sort.ShowBlankLine));
         }
 
-        // ScheduleDefinition.GetSchedulableFields / SchedulableField.GetName: since Revit 2013.
         List<(string Name, SchedulableField Field)> available = definition.GetSchedulableFields()
             .Where(f => !used.Contains(ScheduleDefinitionSupport.Key(f)))
             .Select(f => (Name: f.GetName(document), Field: f))
@@ -154,7 +150,7 @@ public sealed class GetScheduleDefinitionHandler : RevitToolHandler<GetScheduleD
             return null;
         }
 
-        // ScheduleField.PercentageOf (since Revit 2013) is the id of the field the percentage refers to.
+        // ScheduleField.PercentageOf is the id of the field the percentage refers to.
         ScheduleFieldId target = field.PercentageOf;
         for (int j = 0; j < definition.GetFieldCount(); j++)
         {

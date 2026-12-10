@@ -16,6 +16,7 @@ using BIMproxy.Contracts.Tools.Parameters;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Parameters;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
@@ -24,7 +25,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Parameters;
 
-/// <summary>Handler for <c>manage_project_parameters</c> (parameters, Write): create, bind, rebind and unbind project parameters.</summary>
+/// <summary>Handler for <c>manage_project_parameters</c> (parameters, Write): create, bind.</summary>
 public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManageProjectParametersRequest, ManageProjectParametersResult>
 {
     private const string Create = "create";
@@ -39,9 +40,6 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
     private bool _sharedFileWritten;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public ManageProjectParametersHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -62,7 +60,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
     /// <inheritdoc />
     protected override WritePlan Plan(WriteContext<ManageProjectParametersRequest> context)
     {
-        Prepared prepared = Prepare(context.Document.Document, context.Request);
+        Prepared prepared = Prepare(context.Document.Document, context.Request, context.Egress);
         _overwritesFile = prepared.Operation == Create && prepared.NeedsConfirm;
         return new WritePlan(
             CreateCount: prepared.Operation == Create ? 1 : 0,
@@ -83,7 +81,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
     protected override ManageProjectParametersResult Apply(WriteContext<ManageProjectParametersRequest> context)
     {
         Document document = context.Document.Document;
-        Prepared prepared = Prepare(document, context.Request);
+        Prepared prepared = Prepare(document, context.Request, context.Egress);
         _valuesLost = false;
         _sharedFileWritten = false;
         return prepared.Operation switch
@@ -161,7 +159,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
 
         if (bindingFailure is not null)
         {
-            // The file change cannot be rolled back by Revit: remove the file only when this call made it, otherwise say what stays.
+            // The file change cannot be rolled back by Revit: remove the file only when this call made it.
             if (fileCreated)
             {
                 ParameterDefinitionSupport.DeleteQuietly(prepared.FullPath!);
@@ -208,7 +206,6 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
         {
             ElementBinding binding = ParameterDefinitionSupport.MakeBinding(document, instance, target);
 
-            // BindingMap.ReInsert(Definition, Binding, ForgeTypeId): since Revit 2022.
             if (!document.ParameterBindings.ReInsert(existing.Definition, binding, group))
             {
                 throw new BimproxyException(
@@ -254,7 +251,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
             instance ? "instance" : "type",
             categories.Select(c => CategoryCatalog.ToRef(c, _text)).ToList());
 
-    private Prepared Prepare(Document document, ManageProjectParametersRequest request)
+    private Prepared Prepare(Document document, ManageProjectParametersRequest request, EgressFilter egress)
     {
         string operation = request.Operation;
         if (operation is not (Create or Bind or Rebind or Unbind))
@@ -264,7 +261,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
 
         if (operation == Create)
         {
-            return PrepareCreate(document, request);
+            return PrepareCreate(document, request, egress);
         }
 
         ProjectBinding existing = ParameterDefinitionSupport.FindBinding(document, request.ParameterId, request.SharedGuid, request.Name);
@@ -317,7 +314,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
         return new Prepared(operation, null, null, group, request.Instance, categories, existing, null, NeedsConfirm: scopeChanges || dropsCategories);
     }
 
-    private Prepared PrepareCreate(Document document, ManageProjectParametersRequest request)
+    private Prepared PrepareCreate(Document document, ManageProjectParametersRequest request, EgressFilter egress)
     {
         string name = ParameterDefinitionRules.ValidateName(request.Name);
         string dataType = ParameterDefinitionRules.ValidateDataType(request.DataType, ParameterVocabulary.DataTypes);
@@ -343,7 +340,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
         }
 
         AllowedFolders folders = new(Services.Settings.Current.EffectiveFiles);
-        string full = folders.Resolve(request.Folder, relative, requireWrite: false);
+        string full = folders.Resolve(request.Folder, relative, requireWrite: false, egress);
         bool needsWrite = true;
         bool fileExists = System.IO.File.Exists(full);
         if (fileExists)
@@ -367,7 +364,7 @@ public sealed class ManageProjectParametersHandler : RevitWriteHandler<ManagePro
 
         if (needsWrite)
         {
-            _ = folders.Resolve(request.Folder, relative, requireWrite: true);
+            _ = folders.Resolve(request.Folder, relative, requireWrite: true, egress);
         }
 
         return new Prepared(Create, name, dataType, group, request.Instance, categories, null, full, NeedsConfirm: needsWrite && fileExists);

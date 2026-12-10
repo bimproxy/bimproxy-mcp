@@ -23,20 +23,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Families;
 
-/// <summary>
-/// <c>purge_unused</c> (families, Destructive): deletes the elements nothing uses, in up to three passes, optionally
-/// limited to some ids or categories. A dry run really purges inside the call's group and rolls it back, so its counts
-/// are those of the real run. Always needs confirmation; no automatic undo (Ctrl+Z in Revit).
-/// </summary>
+/// <summary><c>purge_unused</c> (families, Destructive): deletes the elements nothing uses.</summary>
 public sealed class PurgeUnusedHandler : RevitWriteHandler<PurgeUnusedRequest, PurgeUnusedResult>
 {
     private readonly ModelTextFactory _text;
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public PurgeUnusedHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -85,7 +78,6 @@ public sealed class PurgeUnusedHandler : RevitWriteHandler<PurgeUnusedRequest, P
         {
             context.CancellationToken.ThrowIfCancellationRequested();
 
-            // Document.GetUnusedElements(ISet<ElementId>): since Revit 2024.
             List<Element> unused = UnusedElements.Get(document, categories)
                 .Where(e => only is null || only.Contains(RevitElements.ToInt64(e.Id)))
                 .ToList();
@@ -94,7 +86,7 @@ public sealed class PurgeUnusedHandler : RevitWriteHandler<PurgeUnusedRequest, P
                 break;
             }
 
-            // Ids, kinds and names are read before any delete: a deleted element (or one removed with its parent) is invalid.
+            // Ids, kinds and names are read before any delete.
             var candidates = unused.Select(e => (e.Id, Kind: e.GetType().Name, e.Name)).ToList();
             int purged = 0;
             context.Transaction("BIMproxy: purge unused (pass " + pass.ToString(CultureInfo.InvariantCulture) + ")", () =>

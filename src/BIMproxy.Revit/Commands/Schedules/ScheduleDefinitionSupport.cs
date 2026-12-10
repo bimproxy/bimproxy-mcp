@@ -17,7 +17,7 @@ using BIMproxy.Revit.Naming;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
-/// <summary>Shared helpers of <c>get_schedule_definition</c>, <c>edit_schedule</c> and <c>find_schedule_elements</c>: names, units, capture and restore.</summary>
+/// <summary>Shared helpers of <c>get_schedule_definition</c>.</summary>
 internal static class ScheduleDefinitionSupport
 {
     /// <summary>Key under which the captured definition is stored in the undo operation.</summary>
@@ -40,9 +40,6 @@ internal static class ScheduleDefinitionSupport
     ];
 
     /// <summary>Gets the schedule of a request or throws a structured error.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="scheduleId">64-bit id.</param>
-    /// <returns>The schedule.</returns>
     public static ViewSchedule GetSchedule(Document document, long scheduleId)
     {
         if (scheduleId <= 0
@@ -59,30 +56,19 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Returns the key identifying a field inside one schedule: its type and its parameter id.</summary>
-    /// <param name="field">The field.</param>
-    /// <returns>The key.</returns>
     public static string Key(ScheduleField field) => Key(field.FieldType, field.ParameterId);
 
     /// <summary>Returns the key of a schedulable field.</summary>
-    /// <param name="field">The field.</param>
-    /// <returns>The key.</returns>
     public static string Key(SchedulableField field) => Key(field.FieldType, field.ParameterId);
 
     /// <summary>Returns the key of a field type and parameter id.</summary>
-    /// <param name="type">Field type.</param>
-    /// <param name="parameterId">Parameter id.</param>
-    /// <returns>The key.</returns>
     public static string Key(ScheduleFieldType type, ElementId? parameterId) =>
         ((int)type).ToString(CultureInfo.InvariantCulture) + ":" + ParameterIdValue(parameterId).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Returns the 64-bit parameter id, or -1 when the field has none.</summary>
-    /// <param name="parameterId">Parameter id.</param>
-    /// <returns>The id value.</returns>
     public static long ParameterIdValue(ElementId? parameterId) => parameterId is null ? -1 : RevitElements.ToInt64(parameterId);
 
     /// <summary>Returns the built-in parameter name of a parameter id, or null.</summary>
-    /// <param name="parameterId">Parameter id.</param>
-    /// <returns>The name or null.</returns>
     public static string? BuiltInName(ElementId? parameterId)
     {
         long id = ParameterIdValue(parameterId);
@@ -90,23 +76,17 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Returns the type of a field in camel case.</summary>
-    /// <param name="type">Field type.</param>
-    /// <returns>The name.</returns>
     public static string TypeName(ScheduleFieldType type)
     {
         string name = type.ToString();
         return char.ToLowerInvariant(name[0]) + name.Substring(1);
     }
 
-    /// <summary>Returns whether a field of this kind can be added again by an undo (it is plain data, not a calculation).</summary>
-    /// <param name="type">Field type.</param>
-    /// <returns>True when restorable.</returns>
+    /// <summary>Returns whether a field of this kind can be added again by an undo.</summary>
     public static bool IsRestorable(ScheduleFieldType type) =>
         type is not (ScheduleFieldType.Formula or ScheduleFieldType.Percentage or ScheduleFieldType.CombinedParameter or ScheduleFieldType.CustomField);
 
     /// <summary>Returns the tool name of a filter type.</summary>
-    /// <param name="type">Filter type.</param>
-    /// <returns>The name.</returns>
     public static string FilterName(ScheduleFilterType type)
     {
         foreach ((ScheduleFilterType candidate, string name) in FilterNames)
@@ -122,8 +102,6 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Parses the name of a filter type (the tool names, and the names of <c>create_schedule</c>).</summary>
-    /// <param name="name">The name.</param>
-    /// <returns>The filter type, or null when unknown.</returns>
     public static ScheduleFilterType? ParseFilterType(string? name)
     {
         string text = (name ?? string.Empty).Trim();
@@ -148,8 +126,6 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Returns the name of a display type.</summary>
-    /// <param name="type">Display type.</param>
-    /// <returns>The name.</returns>
     public static string DisplayName(ScheduleFieldDisplayType type) => type switch
     {
         ScheduleFieldDisplayType.Totals => "totals",
@@ -160,8 +136,6 @@ internal static class ScheduleDefinitionSupport
     };
 
     /// <summary>Parses the name of a display type.</summary>
-    /// <param name="name">The name.</param>
-    /// <returns>The display type, or null when unknown.</returns>
     public static ScheduleFieldDisplayType? ParseDisplay(string? name) => name?.Trim().ToLowerInvariant() switch
     {
         "standard" => ScheduleFieldDisplayType.Standard,
@@ -173,8 +147,6 @@ internal static class ScheduleDefinitionSupport
     };
 
     /// <summary>Returns the name of an alignment.</summary>
-    /// <param name="alignment">Alignment.</param>
-    /// <returns>The name.</returns>
     public static string AlignmentName(ScheduleHorizontalAlignment alignment) => alignment switch
     {
         ScheduleHorizontalAlignment.Center => "center",
@@ -183,8 +155,6 @@ internal static class ScheduleDefinitionSupport
     };
 
     /// <summary>Parses the name of an alignment.</summary>
-    /// <param name="name">The name.</param>
-    /// <returns>The alignment, or null when unknown.</returns>
     public static ScheduleHorizontalAlignment? ParseAlignment(string? name) => name?.Trim().ToLowerInvariant() switch
     {
         "left" => ScheduleHorizontalAlignment.Left,
@@ -193,10 +163,9 @@ internal static class ScheduleDefinitionSupport
         _ => null,
     };
 
-    /// <summary>Converts a number typed by the AI (metres, square metres, cubic metres, degrees) into Revit internal units.</summary>
-    /// <param name="spec">Spec of the field.</param>
-    /// <param name="value">The value.</param>
-    /// <returns>The internal value.</returns>
+    /// <summary>
+    /// Converts a number typed by the AI (metres, square metres, cubic metres, degrees) into Revit internal units.
+    /// </summary>
     public static double ToInternal(ForgeTypeId spec, double value)
     {
         if (spec == SpecTypeId.Length)
@@ -218,9 +187,6 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Converts a Revit internal value into metres, square metres, cubic metres or degrees.</summary>
-    /// <param name="spec">Spec of the field.</param>
-    /// <param name="value">The internal value.</param>
-    /// <returns>The converted value.</returns>
     public static double FromInternal(ForgeTypeId spec, double value)
     {
         if (spec == SpecTypeId.Length)
@@ -242,21 +208,13 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Returns whether a text contains another, ignoring case.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="needle">The text to look for.</param>
-    /// <returns>True when found.</returns>
     public static bool ContainsText(string text, string needle) =>
         CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, needle, CompareOptions.OrdinalIgnoreCase) >= 0;
 
     /// <summary>Returns the column width of a field in millimetres.</summary>
-    /// <param name="field">The field.</param>
-    /// <returns>The width.</returns>
     public static double WidthMm(ScheduleField field) => Math.Round(field.SheetColumnWidth * 304.8, 2);
 
-    /// <summary>Returns the value of a filter as text, in metres, square metres, cubic metres or degrees; null when it has none.</summary>
-    /// <param name="definition">Definition owning the filter.</param>
-    /// <param name="filter">The filter.</param>
-    /// <returns>The text, or null.</returns>
+    /// <summary>Returns the value of a filter as text, in metres, square metres, cubic metres or degrees.</summary>
     public static string? FilterValueText(ScheduleDefinition definition, ScheduleFilter filter)
     {
         if (filter.IsStringValue)
@@ -279,11 +237,6 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Finds an existing field by index, heading, name or built-in parameter.</summary>
-    /// <param name="definition">Schedule definition.</param>
-    /// <param name="parameters">Built-in parameter resolver.</param>
-    /// <param name="text">Heading, name or built-in id.</param>
-    /// <param name="index">Index, used instead of the text when given.</param>
-    /// <returns>The field and its index.</returns>
     public static (ScheduleField Field, int Index) FindField(ScheduleDefinition definition, ParameterCatalog parameters, string? text, int? index)
     {
         int count = definition.GetFieldCount();
@@ -355,8 +308,6 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Captures the definition of a schedule as JSON, to restore it after a change.</summary>
-    /// <param name="schedule">The schedule.</param>
-    /// <returns>The captured state.</returns>
     public static JsonObject Capture(ViewSchedule schedule)
     {
         ScheduleDefinition definition = schedule.Definition;
@@ -444,9 +395,7 @@ internal static class ScheduleDefinitionSupport
         };
     }
 
-    /// <summary>Returns whether the number format of a field can be captured and restored exactly (it is the default, or a plain override).</summary>
-    /// <param name="field">The field.</param>
-    /// <returns>True when restorable.</returns>
+    /// <summary>Returns whether the number format of a field can be captured and restored exactly.</summary>
     public static bool IsFormatRestorable(ScheduleField field)
     {
         if (!HasSpec(field))
@@ -454,7 +403,6 @@ internal static class ScheduleDefinitionSupport
             return true;
         }
 
-        // ScheduleField.GetFormatOptions / FormatOptions.UseDefault: since Revit 2014. RoundingMethod: since 2016.
         FormatOptions options = field.GetFormatOptions();
         return options.UseDefault || options.RoundingMethod == RoundingMethod.Nearest;
     }
@@ -516,8 +464,6 @@ internal static class ScheduleDefinitionSupport
     }
 
     /// <summary>Builds the undo operation restoring the current definition of a schedule.</summary>
-    /// <param name="schedule">The schedule.</param>
-    /// <returns>The undo operation.</returns>
     public static UndoOperation CaptureOperation(ViewSchedule schedule) =>
         new(
             RevitElements.ToInt64(schedule.Id),
@@ -526,9 +472,7 @@ internal static class ScheduleDefinitionSupport
             ParameterKey: DefinitionKey,
             StringValue: Capture(schedule).ToJsonString());
 
-    /// <summary>Restores a schedule definition captured by <see cref="Capture"/>. Runs inside the undo transaction.</summary>
-    /// <param name="element">The schedule.</param>
-    /// <param name="operation">The undo operation.</param>
+    /// <summary>Restores a schedule definition captured by <see cref="Capture"/>.</summary>
     public static void Undo(Element element, UndoOperation operation)
     {
         if (element is not ViewSchedule schedule || operation.StringValue is null || JsonNode.Parse(operation.StringValue) is not JsonObject state)
@@ -557,8 +501,7 @@ internal static class ScheduleDefinitionSupport
             }
         }
 
-        // Calculated, percentage, combined and custom fields all have the parameter id -1: they are matched by key, then by
-        // name, then by their order of appearance, and a field is never taken twice.
+        // Calculated, percentage, combined and custom fields all have the parameter id -1: they are matched by key.
         var currentByKey = new Dictionary<string, List<ScheduleField>>(StringComparer.Ordinal);
         for (int i = 0; i < definition.GetFieldCount(); i++)
         {
@@ -598,7 +541,6 @@ internal static class ScheduleDefinitionSupport
                         UndoConflictEvaluator.CtrlZHint);
                 }
 
-                // ScheduleDefinition.AddField(SchedulableField): since Revit 2013.
                 field = definition.AddField(parameter == -1 ? new SchedulableField(type) : new SchedulableField(type, new ElementId(parameter)));
                 if (!currentByKey.TryGetValue(key, out List<ScheduleField>? added))
                 {
@@ -644,7 +586,7 @@ internal static class ScheduleDefinitionSupport
         }
 
         definition.IsItemized = (bool)state["itemized"]!;
-        // Revit refuses the count and title of the grand total row while that row is hidden: show it, restore the details, then hide it again.
+        // Revit refuses the count and title of the grand total row while that row is hidden: show it.
         definition.ShowGrandTotal = true;
         definition.ShowGrandTotalCount = (bool)state["grandTotalCount"]!;
         definition.ShowGrandTotalTitle = true;

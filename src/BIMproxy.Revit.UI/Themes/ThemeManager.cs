@@ -24,8 +24,8 @@ public enum BimproxyTheme
 }
 
 /// <summary>
-/// Manages BIMproxy's live <see cref="ResourceDictionary"/> theme across the dockable panel,
-/// expanded window, and ribbon icon renderer. Follows Revit's theme and Windows High Contrast / reduced motion.
+/// Manages BIMproxy's live <see cref="ResourceDictionary"/> theme across the dockable panel, expanded window,
+/// and ribbon icon renderer. Follows Revit's theme and Windows High Contrast / reduced motion.
 /// </summary>
 public sealed class ThemeManager : IDisposable
 {
@@ -42,8 +42,8 @@ public sealed class ThemeManager : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="dispatcher">UI dispatcher (Revit main thread).</param>
-    /// <param name="revitBridge">Optional Revit theme bridge; when null, starts in Light (or HighContrast).</param>
+    /// <param name="revitBridge">Optional Revit theme bridge; when null, starts in Light (or HighContrast)</param>
+    /// <param name="dispatcher">UI dispatcher (Revit main thread)</param>
     public ThemeManager(Dispatcher dispatcher, RevitThemeBridge? revitBridge = null)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -71,8 +71,6 @@ public sealed class ThemeManager : IDisposable
     public bool IsReducedMotion => _isReducedMotion;
 
     /// <summary>Creates a fresh <see cref="ResourceDictionary"/> bundle (Tokens + Icons + Controls) for a theme.</summary>
-    /// <param name="mode">Theme mode.</param>
-    /// <returns>The merged resource dictionary.</returns>
     public static ResourceDictionary CreateThemeResources(BimproxyTheme mode)
     {
         string tokenFile = mode switch
@@ -90,8 +88,6 @@ public sealed class ThemeManager : IDisposable
     }
 
     /// <summary>Applies a specific theme directly to a root visual (used for live views and off-screen captures).</summary>
-    /// <param name="element">Root WPF element.</param>
-    /// <param name="mode">Theme mode to apply.</param>
     public static void ApplyToElement(FrameworkElement element, BimproxyTheme mode)
     {
         if (element is null)
@@ -111,13 +107,7 @@ public sealed class ThemeManager : IDisposable
         element.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(AssemblyPrefix + tokenFile, UriKind.Relative) });
     }
 
-    /// <summary>
-    /// Merges the theme-independent resources (sizes, type, icons, styles) into a view before its
-    /// <c>InitializeComponent</c>. Revit has no WPF <c>Application</c> resources, so <c>StaticResource</c> lookups made
-    /// while a view loads only find what the view itself holds. Colours stay <c>DynamicResource</c> and come from the
-    /// root registered with <see cref="Register"/>.
-    /// </summary>
-    /// <param name="element">View about to load its XAML.</param>
+    /// <summary>Merges the theme-independent resources (sizes, type, icons, styles) into a view before its <c>InitializeComponent</c>.</summary>
     public static void EnsureStructure(FrameworkElement element)
     {
         if (element is null)
@@ -149,7 +139,6 @@ public sealed class ThemeManager : IDisposable
     }
 
     /// <summary>Registers a root element so it receives live theme updates automatically.</summary>
-    /// <param name="element">Root WPF element.</param>
     public void Register(FrameworkElement element)
     {
         if (element is null)

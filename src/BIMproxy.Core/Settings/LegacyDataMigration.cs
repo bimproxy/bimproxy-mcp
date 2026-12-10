@@ -27,25 +27,20 @@ public enum LegacyMigrationStatus
 }
 
 /// <summary>Result of a migration run.</summary>
-/// <param name="Status">What happened.</param>
-/// <param name="CopiedFiles">Number of files copied.</param>
-/// <param name="Problems">Technical problems (exception type names only, never paths or content).</param>
 public sealed record LegacyMigrationResult(LegacyMigrationStatus Status, int CopiedFiles, IReadOnlyList<string> Problems);
 
 /// <summary>
-/// One-time copy of the user data of the former product folder (<c>%LOCALAPPDATA%\BIMnode</c>) into the
-/// current one (<c>%LOCALAPPDATA%\BIMproxy</c>): settings, UI preferences, privacy tables and the audit journal.
-/// Existing files are never overwritten and the old folder is never modified (an old server may still run from it).
-/// Safe when the server and the add-in start at the same time (named mutex), never throws.
+/// One-time copy of the user data of the former product folder (<c>%LOCALAPPDATA%\BIMnode</c>) into the current one
+/// (<c>%LOCALAPPDATA%\BIMproxy</c>): settings, UI preferences, privacy tables and the audit journal.
 /// </summary>
 [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Migration must never block start-up; the exception type is reported.")]
 public static class LegacyDataMigration
 {
-    // Legacy name: the marker is persisted on disk by installs that already migrated, so it keeps the old product name.
+    // Legacy name: persisted by installs that already migrated.
     /// <summary>Name of the marker file written in the new folder once the migration is done.</summary>
     public const string MarkerFileName = "migrated-from-bimnode";
 
-    // Legacy name: the former product folder under %LOCALAPPDATA%, read only to migrate user data.
+    // Legacy folder under %LOCALAPPDATA%, read only to migrate.
     private const string LegacyFolderName = "BIMnode";
     private const string CurrentFolderName = "BIMproxy";
     private const string MutexName = "BIMproxy.LegacyDataMigration";
@@ -63,13 +58,9 @@ public static class LegacyDataMigration
         CurrentFolderName);
 
     /// <summary>Runs the migration with the default folders.</summary>
-    /// <returns>The result.</returns>
     public static LegacyMigrationResult Run() => Run(DefaultLegacyRoot, DefaultCurrentRoot);
 
     /// <summary>Runs the migration between two folders (used by tests).</summary>
-    /// <param name="legacyRoot">Folder of the former product name.</param>
-    /// <param name="currentRoot">Current data folder.</param>
-    /// <returns>The result; never throws.</returns>
     public static LegacyMigrationResult Run(string legacyRoot, string currentRoot)
     {
         var problems = new List<string>();
@@ -84,7 +75,7 @@ public static class LegacyDataMigration
             }
             catch (AbandonedMutexException)
             {
-                // The previous owner died while migrating: we own the mutex now and the copy is idempotent.
+                // Previous owner died mid-migration: we own the mutex and the copy is idempotent.
                 owned = true;
             }
             if (!owned)
@@ -198,7 +189,7 @@ public static class LegacyDataMigration
 
     private static string StableSuffix(string path)
     {
-        // A deterministic, short name part so that tests using different temporary folders do not block each other.
+        // Short deterministic part so tests with different temp folders do not block each other.
         unchecked
         {
             int hash = 17;

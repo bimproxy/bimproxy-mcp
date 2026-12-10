@@ -10,12 +10,8 @@ using System.Text;
 namespace BIMproxy.Core.Expert;
 
 /// <summary>
-/// Signs the <c>expert</c> section of <c>settings.json</c> (ADR 0027 §1): HMAC-SHA256 with a random key stored next to the settings, protected with
-/// DPAPI for the current Windows user. A section that is not signed by this installation (edited by hand, by a script, copied from elsewhere) is
-/// not trusted: at load it becomes Off with every sub-option off. The signature carries a monotonic counter (<c>counter.hmac</c>, the counter is signed too; a key with no readable counter is rotated at the next signature)
-/// and the counter of the last signature is kept in a DPAPI-protected file next to the key: an older signed section copied back later (a replay of a
-/// previous, more permissive choice) carries a lower counter and is refused. It stops edits of the file by anything that cannot use the key of the user; it
-/// cannot stop code running as the same user with file access (documented: "Start programs" is full trust).
+/// Signs the <c>expert</c> settings section (ADR 0027 §1): HMAC-SHA256, random DPAPI-protected key.
+/// A counter prevents replay of an older, more permissive section. An unsigned section is Off.
 /// </summary>
 public static class ExpertSettingsSigner
 {
@@ -27,10 +23,10 @@ public static class ExpertSettingsSigner
 
     private static readonly object CounterGate = new();
 
-    /// <summary>Signs settings, creating the key when there is none. Signing the same settings again returns the same counter; any other settings take the next one.</summary>
-    /// <param name="settingsPath">Path of the settings file; the key lives in the same folder.</param>
-    /// <param name="expert">The settings to sign.</param>
-    /// <returns>The signature (<c>counter.hmac</c>, lower-case hexadecimal); null when the key or the counter cannot be written.</returns>
+    /// <summary>Signs settings, creating the key when there is none.</summary>
+    /// <param name="settingsPath">Path of the settings file; the key lives in the same folder</param>
+    /// <param name="expert">The settings to sign</param>
+    /// <returns>The signature (<c>counter.hmac</c>, lower-case hexadecimal)</returns>
     public static string? Sign(string settingsPath, ExpertSettings expert)
     {
         string keyPath = KeyPathOf(settingsPath);
@@ -45,9 +41,8 @@ public static class ExpertSettingsSigner
         {
             string content = Hmac(key, Canonical(expert));
 
-            // A key that exists with no readable counter (a key from before the counter existed, a deleted or damaged counter file) cannot be trusted to
-            // say what was signed before. It is rotated: a new key and a counter starting at 0 (so the first signature is 1) replace both files, and every
-            // signature made with the old key fails to verify, so nothing can be replayed. The user simply turns expert mode on again.
+            // Key without a readable counter cannot be trusted: rotate it (new key, counter at 0). Old signatures
+            // fail, so nothing is replayed.
             CounterState? read = ReadCounter(keyPath);
             if (read is null && keyExisted)
             {
@@ -78,8 +73,8 @@ public static class ExpertSettingsSigner
     }
 
     /// <summary>
-    /// Advances the counter with the default (all off) content, so that a more permissive section signed earlier and copied back later is refused.
-    /// Called when expert mode is turned off. Does nothing when there is no key yet (nothing was ever signed).
+    /// Advances the counter with the default (all off) content, so that a more permissive section signed earlier and
+    /// copied back later is refused.
     /// </summary>
     /// <param name="settingsPath">Path of the settings file.</param>
     /// <returns>True when nothing needed to be done or the counter is now past every earlier signature.</returns>
@@ -90,7 +85,10 @@ public static class ExpertSettingsSigner
     /// <param name="settingsPath">Path of the settings file.</param>
     /// <param name="expert">The settings read.</param>
     /// <param name="signature">The signature read, or null.</param>
-    /// <returns>True when the signature was made by this installation for exactly these settings and is not older than the last one made.</returns>
+    /// <returns>
+    /// True when the signature was made by this installation for exactly these settings and is not older than the
+    /// last one made.
+    /// </returns>
     public static bool Verify(string settingsPath, ExpertSettings expert, string? signature)
     {
         if (string.IsNullOrEmpty(signature))
@@ -129,8 +127,7 @@ public static class ExpertSettingsSigner
             return false;
         }
 
-        // Anti-replay: a section whose counter is lower than the last one signed is an old choice put back.
-        // A counter that cannot be read means the history is lost: nothing is trusted.
+        // Anti-replay: a lower counter is an old choice put back; an unreadable counter trusts nothing.
         lock (CounterGate)
         {
             CounterState? last = ReadCounter(keyPath);
@@ -141,7 +138,7 @@ public static class ExpertSettingsSigner
     private static string KeyPathOf(string settingsPath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath)) ?? string.Empty, KeyFileName);
 
-    // Length-prefixed fields: no value can be moved from one field to another without changing the signature.
+    // Length-prefixed fields: a value cannot move between fields without changing the signature.
     private static string Canonical(ExpertSettings expert)
     {
         var builder = new StringBuilder("bimproxy-expert-v2;");
@@ -178,7 +175,7 @@ public static class ExpertSettingsSigner
     private static string CounterPathOf(string keyPath) =>
         Path.Combine(Path.GetDirectoryName(keyPath) ?? string.Empty, CounterFileName);
 
-    // The counter file is DPAPI-protected like the key and holds "counter;content-tag". Missing, unreadable or malformed returns null (the caller decides).
+    // DPAPI-protected like the key, holds "counter;content-tag". Missing or malformed returns null.
     private static CounterState? ReadCounter(string keyPath)
     {
         string path = CounterPathOf(keyPath);
@@ -216,7 +213,7 @@ public static class ExpertSettingsSigner
         }
     }
 
-    // Replaces the key and the counter file with a new random key and no counter; each file is written to a temporary file and moved over the old one.
+    // New random key and no counter; each file is written to a temp file then moved over the old one.
     private static byte[]? RotateKey(string keyPath)
     {
         try

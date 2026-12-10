@@ -1,0 +1,14 @@
+{
+  "toolCalls": 3,
+  "toolResultChars": 33,
+  "turns": 3,
+  "firstTurnInputTokens": 18003,
+  "inputTokens": 54275,
+  "outputTokens": 160,
+  "costUsd": 0.2,
+  "model": "fixture-model",
+  "answer": "40 walls, 8 doors",
+  "leaks": [],
+  "failed": [],
+  "passed": true
+}

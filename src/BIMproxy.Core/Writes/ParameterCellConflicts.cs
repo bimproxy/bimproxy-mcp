@@ -7,11 +7,7 @@ using BIMproxy.Core.Query;
 
 namespace BIMproxy.Core.Writes;
 
-/// <summary>
-/// Finds table cells that ask different new values for the same target parameter. Rows of a table may reach the same element
-/// type (a type parameter is shared by every instance of the type): the first row to ask a new value wins, a later row that asks
-/// another value for the same target conflicts, and one that asks the same value does not.
-/// </summary>
+/// <summary>Finds table cells that ask different new values for the same target parameter.</summary>
 public sealed class ParameterCellConflicts
 {
     private const double RealTolerance = 1e-9;

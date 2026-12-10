@@ -4,6 +4,7 @@
 using System;
 using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Model;
+using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
@@ -12,17 +13,12 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Revit.Geometry;
 
 /// <summary>
-/// Resolved Revit-to-target coordinate frame conversion built exclusively from Revit's
-/// <see cref="BasePoint"/> and <see cref="ProjectLocation"/> APIs (never performed by the AI).
+/// Resolved Revit-to-target coordinate frame conversion built exclusively from Revit's <see cref="BasePoint"/> and
+/// <see cref="ProjectLocation"/> APIs (never performed by the AI).
 /// </summary>
 internal sealed class ResolvedCoordinateFrame
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="frame">Canonical frame identifier (<c>project</c>, <c>internal</c>, or <c>shared</c>).</param>
-    /// <param name="internalToFrame">Revit rigid transform mapping internal coordinates (feet) into the target frame (feet).</param>
-    /// <param name="pureTransform">Equivalent pure transform in metres (used for rotation and box helpers).</param>
-    /// <param name="envelopeUnits">Units info for the response envelope.</param>
-    /// <param name="geometryUnits">Detailed geometry units including angle reference.</param>
     public ResolvedCoordinateFrame(
         string frame,
         Transform internalToFrame,
@@ -52,30 +48,26 @@ internal sealed class ResolvedCoordinateFrame
     /// <summary>Gets the explicit length, angle, and angular reference units.</summary>
     public GeometryUnits GeometryUnits { get; }
 
-    /// <summary>Converts a Revit point (already transformed into this frame in internal feet) to a rounded <see cref="Point3D"/> in metres.</summary>
-    /// <param name="pointInFrameFeet">Point in this frame in Revit internal feet.</param>
-    /// <returns>Rounded point in metres.</returns>
+    /// <summary>
+    /// Converts a Revit point (already transformed into this frame in internal feet) to a rounded <see cref="Point3D"/> in
+    /// metres.
+    /// </summary>
     public static Point3D FeetToRoundedMetres(XYZ pointInFrameFeet) =>
         CoordinateFrameTransform.RoundPoint(FeetToMetres(pointInFrameFeet));
 
-    /// <summary>Converts a Revit point in feet to an unrounded <see cref="Point3D"/> in metres using <see cref="UnitUtils"/>.</summary>
-    /// <param name="pointFeet">Point in Revit internal feet.</param>
-    /// <returns>Point in metres.</returns>
+    /// <summary>
+    /// Converts a Revit point in feet to an unrounded <see cref="Point3D"/> in metres using <see cref="UnitUtils"/>.
+    /// </summary>
     public static Point3D FeetToMetres(XYZ pointFeet) => new(
         UnitUtils.ConvertFromInternalUnits(pointFeet.X, UnitTypeId.Meters),
         UnitUtils.ConvertFromInternalUnits(pointFeet.Y, UnitTypeId.Meters),
         UnitUtils.ConvertFromInternalUnits(pointFeet.Z, UnitTypeId.Meters));
 }
 
-/// <summary>
-/// Resolves <c>project</c>, <c>internal</c>, and <c>shared</c> coordinate frames for a Revit document.
-/// See docs/adr/0018-coordinate-frames.md for the mathematical definitions.
-/// </summary>
+/// <summary>Resolves <c>project</c>, <c>internal</c>, and <c>shared</c> coordinate frames for a Revit document.</summary>
 internal static class CoordinateFrameResolver
 {
-    /// <summary>Validates and normalizes a raw <c>frame</c> argument, defaulting to <see cref="CoordinateFrames.Project"/>.</summary>
-    /// <param name="rawFrame">Raw request frame string, or null for default.</param>
-    /// <returns>Canonical lowercase frame identifier.</returns>
+    /// <summary>Validates and normalizes a raw <c>frame</c> argument.</summary>
     public static string ParseFrame(string? rawFrame)
     {
         if (rawFrame is null)
@@ -106,11 +98,10 @@ internal static class CoordinateFrameResolver
             ErrorDetails.Technical(("frame", rawFrame)));
     }
 
-    /// <summary>Resolves the internal-to-target transform for <paramref name="document"/> and canonical <paramref name="frame"/>.</summary>
-    /// <param name="document">Revit project document.</param>
-    /// <param name="frame">Canonical frame identifier from <see cref="ParseFrame"/>.</param>
-    /// <returns>The resolved coordinate frame.</returns>
-    public static ResolvedCoordinateFrame Resolve(Document document, string frame)
+    /// <summary>
+    /// Resolves the internal-to-target transform for <paramref name="document"/> and canonical <paramref name="frame"/>.
+    /// </summary>
+    public static ResolvedCoordinateFrame Resolve(Document document, string frame, PrivacyLevel level = PrivacyLevel.Protected)
     {
         if (document is null)
         {
@@ -143,8 +134,15 @@ internal static class CoordinateFrameResolver
 
             case CoordinateFrames.Shared:
                 {
-                    // ProjectLocation.GetTotalTransform() maps shared coordinates to internal coordinates;
-                    // its inverse maps internal coordinates to shared (EastWest, NorthSouth, Elevation) coordinates.
+                    if (level != PrivacyLevel.Open)
+                    {
+                        throw new BimproxyException(
+                            ErrorCodes.WithheldByPrivacy,
+                            "The shared coordinate frame is not available at this privacy level.",
+                            "Use the 'internal' or 'project' frame, or ask the user.");
+                    }
+
+                    // ProjectLocation.GetTotalTransform() maps shared coordinates to internal coordinates.
                     Transform sharedToInternal = document.ActiveProjectLocation.GetTotalTransform();
                     Transform internalToShared = sharedToInternal.Inverse;
                     CoordinateFrameTransform pure = FromRevitTransform(

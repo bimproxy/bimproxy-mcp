@@ -21,13 +21,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>Handler for <c>create_reference_plane</c> (architecture, Write): vertical plane through two points of a level.</summary>
+/// <summary>Handler for <c>create_reference_plane</c> (architecture, Write)</summary>
 public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateReferencePlaneRequest, CreateReferencePlaneResult>
 {
     private const int MaxNameLength = 100;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public CreateReferencePlaneHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -62,8 +61,7 @@ public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateRefere
 
         ReferencePlane plane = context.Transaction("BIMproxy: create reference plane", () =>
         {
-            // Creation.ItemFactoryBase.NewReferencePlane: since Revit 2013. The view only matters for drafting views and
-            // sheets; a plan of the level is passed.
+            // The view only matters for drafting views and sheets; a plan of the level is passed.
             ReferencePlane created = document.Create.NewReferencePlane(start, end, XYZ.BasisZ, view);
             if (name is not null)
             {
@@ -84,7 +82,6 @@ public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateRefere
         XYZ start = ToInternal(projectToInternal, request.Start, level.Elevation);
         XYZ end = ToInternal(projectToInternal, request.End, level.Elevation);
 
-        // Application.ShortCurveTolerance: since Revit 2014.
         if (start.DistanceTo(end) < document.Application.ShortCurveTolerance)
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'start' and 'end' are the same point.", "Pass two distinct points.");

@@ -20,7 +20,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>clean_annotations</c> (annotation, Destructive): deletes orphan tags and empty text notes.</summary>
+/// <summary>Handler for <c>clean_annotations</c> (annotation, Destructive)</summary>
 public sealed class CleanAnnotationsHandler : RevitWriteHandler<CleanAnnotationsRequest, CleanAnnotationsResult>
 {
     private const string OrphanTags = "orphan_tags";
@@ -30,7 +30,6 @@ public sealed class CleanAnnotationsHandler : RevitWriteHandler<CleanAnnotations
     private const string Both = "both";
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public CleanAnnotationsHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -133,7 +132,6 @@ public sealed class CleanAnnotationsHandler : RevitWriteHandler<CleanAnnotations
     {
         try
         {
-            // IndependentTag.IsOrphaned, GetTaggedElementIds, TagText: since Revit 2022.
             return tag.IsOrphaned || tag.GetTaggedElementIds().Count == 0;
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -147,7 +145,6 @@ public sealed class CleanAnnotationsHandler : RevitWriteHandler<CleanAnnotations
     {
         try
         {
-            // IndependentTag.TagText: since Revit 2022.
             return string.IsNullOrWhiteSpace(tag.TagText);
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException)

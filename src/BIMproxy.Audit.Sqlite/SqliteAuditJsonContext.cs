@@ -8,8 +8,8 @@ using BIMproxy.Core.Writes;
 namespace BIMproxy.Audit.Sqlite;
 
 /// <summary>
-/// Canonical JSON context for persisted audit entries, JSON Lines export records, and undo records
-/// (same options as <c>AuditJsonContext</c>: camelCase, not indented).
+/// Canonical JSON context for persisted audit entries, JSON Lines export records, and undo records (same
+/// options as <c>AuditJsonContext</c>: camelCase, not indented).
 /// </summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = false)]
 [JsonSerializable(typeof(AuditEntry))]

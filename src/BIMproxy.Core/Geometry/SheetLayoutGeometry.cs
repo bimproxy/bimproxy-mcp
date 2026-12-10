@@ -8,10 +8,6 @@ using BIMproxy.Contracts.Tools.Sheets;
 namespace BIMproxy.Core.Geometry;
 
 /// <summary>An axis-aligned rectangle on a sheet, in metres from the sheet origin.</summary>
-/// <param name="MinX">Left.</param>
-/// <param name="MinY">Bottom.</param>
-/// <param name="MaxX">Right.</param>
-/// <param name="MaxY">Top.</param>
 public readonly record struct SheetRect(double MinX, double MinY, double MaxX, double MaxY)
 {
     /// <summary>Gets the horizontal centre.</summary>
@@ -28,9 +24,6 @@ public static class SheetLayoutGeometry
     public const double Tolerance = 1e-4;
 
     /// <summary>Returns whether two rectangles share some area (touching edges do not overlap).</summary>
-    /// <param name="a">First rectangle.</param>
-    /// <param name="b">Second rectangle.</param>
-    /// <returns>True when they overlap.</returns>
     public static bool Overlap(SheetRect a, SheetRect b) =>
         a.MinX < b.MaxX - Tolerance
         && b.MinX < a.MaxX - Tolerance
@@ -38,9 +31,6 @@ public static class SheetLayoutGeometry
         && b.MinY < a.MaxY - Tolerance;
 
     /// <summary>Returns whether <paramref name="inner"/> lies inside <paramref name="frame"/>.</summary>
-    /// <param name="frame">The frame.</param>
-    /// <param name="inner">The rectangle tested.</param>
-    /// <returns>True when inside, within the tolerance.</returns>
     public static bool IsInside(SheetRect frame, SheetRect inner) =>
         inner.MinX >= frame.MinX - Tolerance
         && inner.MinY >= frame.MinY - Tolerance
@@ -48,8 +38,6 @@ public static class SheetLayoutGeometry
         && inner.MaxY <= frame.MaxY + Tolerance;
 
     /// <summary>Lists the pairs of rectangles that overlap, by index, in order.</summary>
-    /// <param name="rectangles">The rectangles.</param>
-    /// <returns>The overlapping pairs (first index smaller than second).</returns>
     public static IReadOnlyList<(int First, int Second)> FindOverlaps(IReadOnlyList<SheetRect> rectangles)
     {
         if (rectangles is null)
@@ -73,9 +61,6 @@ public static class SheetLayoutGeometry
     }
 
     /// <summary>Lists the rectangles that are not inside the frame, by index.</summary>
-    /// <param name="frame">The frame.</param>
-    /// <param name="rectangles">The rectangles.</param>
-    /// <returns>Indexes of the rectangles that leave the frame.</returns>
     public static IReadOnlyList<int> FindOutside(SheetRect frame, IReadOnlyList<SheetRect> rectangles)
     {
         if (rectangles is null)
@@ -95,11 +80,10 @@ public static class SheetLayoutGeometry
         return outside;
     }
 
-    /// <summary>Returns the translation that lines the anchor of <paramref name="moving"/> up with that of <paramref name="reference"/>.</summary>
-    /// <param name="reference">Box of the reference viewport.</param>
-    /// <param name="moving">Box of the viewport to move.</param>
-    /// <param name="anchor"><see cref="ViewportAnchors.Center"/> or <see cref="ViewportAnchors.BottomLeft"/>.</param>
-    /// <returns>The translation to apply to the moving viewport, in metres.</returns>
+    /// <summary>
+    /// Returns the translation that lines the anchor of <paramref name="moving"/> up with that of <paramref
+    /// name="reference"/>.
+    /// </summary>
     public static (double Dx, double Dy) AlignOffset(SheetRect reference, SheetRect moving, string anchor) =>
         anchor switch
         {

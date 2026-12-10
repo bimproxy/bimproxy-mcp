@@ -9,14 +9,9 @@ using BIMproxy.Core.Naming;
 namespace BIMproxy.Core.Query;
 
 /// <summary>One allowed Revit element class exposed by <c>query_elements</c>.</summary>
-/// <param name="Name">Canonical Revit API class name (e.g. <c>Wall</c>, <c>FamilyInstance</c>, <c>Room</c>).</param>
-/// <param name="IsElementTypeClass">True when the class represents <c>ElementType</c> elements (requires <c>includeTypes: true</c>).</param>
 public sealed record ElementClassDefinition(string Name, bool IsElementTypeClass);
 
-/// <summary>
-/// Pure allow-list of Revit element class names accepted by <c>query_elements.classes</c>.
-/// Resolves case-insensitively and produces closest suggestions on typos.
-/// </summary>
+/// <summary>Pure allow-list of Revit element class names accepted by <c>query_elements.classes</c>.</summary>
 public static class AllowedElementClasses
 {
     private static readonly IReadOnlyDictionary<string, string> EmptyLabels =
@@ -76,13 +71,9 @@ public static class AllowedElementClasses
         All.Select(def => new NameEntry<ElementClassDefinition>(def, def.Name, EmptyLabels)));
 
     /// <summary>Resolves a class name against the allow-list.</summary>
-    /// <param name="input">Requested class name.</param>
-    /// <returns>The resolution result.</returns>
     public static NameResolution<ElementClassDefinition> Resolve(string? input) => Resolver.Resolve(input);
 
     /// <summary>Resolves a class name or throws a structured <c>invalid_arguments</c> error with closest suggestions.</summary>
-    /// <param name="input">Requested class name.</param>
-    /// <returns>The matched class definition.</returns>
     public static ElementClassDefinition ResolveOrThrow(string input)
     {
         NameEntry<ElementClassDefinition> entry = NameResolutionErrors.UnwrapOrThrow(

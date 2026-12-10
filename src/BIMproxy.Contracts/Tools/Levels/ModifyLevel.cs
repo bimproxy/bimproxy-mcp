@@ -20,13 +20,15 @@ public sealed record ModifyLevelRequest : WriteRequest
     [Description("Optional new name for the level. Must be non-empty and unique among existing levels when provided.")]
     public string? Name { get; init; }
 
-    /// <summary>Gets the optional new elevation in metres in the project coordinate frame (relative to the project base point).</summary>
+    /// <summary>
+    /// Gets the optional new elevation in metres in the project coordinate frame (relative to the project base
+    /// point).
+    /// </summary>
     [Description("Optional new elevation in metres in the project coordinate frame (relative to the project base point, matching list_levels). Must be finite when provided.")]
     public double? Elevation { get; init; }
 }
 
 /// <summary>Tool-specific payload returned by <c>modify_level</c>.</summary>
-/// <param name="Level">Updated level summary.</param>
 [Description("Updated level details after modification.")]
 public sealed record ModifyLevelResult(LevelInfo Level);
 

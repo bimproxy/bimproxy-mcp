@@ -25,11 +25,7 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Exports;
 
-/// <summary>
-/// The <c>elements-data</c> export: parameter values of chosen elements as CSV or JSON, one row per element with its id and
-/// uniqueId. Text values go through the egress filter (the same anonymization as every response) before they reach the file;
-/// numbers are written in the units <c>set_parameters</c> and <c>apply_parameter_table</c> read back (metres, m2, m3, degrees).
-/// </summary>
+/// <summary>The <c>elements-data</c> export: parameter values of chosen elements as CSV or JSON.</summary>
 internal sealed class ElementsDataExporter
 {
     private const int ProgressStep = 200;
@@ -39,9 +35,6 @@ internal sealed class ElementsDataExporter
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="categories">Category catalog.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
-    /// <param name="text">Model text factory.</param>
     public ElementsDataExporter(CategoryCatalog categories, ElementParameterResolver resolver, ModelTextFactory text)
     {
         _categories = categories ?? throw new ArgumentNullException(nameof(categories));
@@ -50,13 +43,9 @@ internal sealed class ElementsDataExporter
     }
 
     /// <summary>Gets the file extension of an elements-data export, with the dot.</summary>
-    /// <param name="arguments">Validated arguments.</param>
-    /// <returns>The extension.</returns>
     public static string Extension(ValidatedExport arguments) => arguments.Json ? ".json" : arguments.Tab ? ".tsv" : ".csv";
 
     /// <summary>Resolves the category names before any work, so that a wrong name is refused first.</summary>
-    /// <param name="arguments">Validated arguments.</param>
-    /// <returns>The built-in categories, in request order.</returns>
     public List<BuiltInCategory> ResolveCategories(ValidatedExport arguments)
     {
         var result = new List<BuiltInCategory>(arguments.Categories.Count);
@@ -73,15 +62,6 @@ internal sealed class ElementsDataExporter
     }
 
     /// <summary>Writes the file in the staging folder.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="arguments">Validated arguments.</param>
-    /// <param name="categories">Categories resolved by <see cref="ResolveCategories"/>.</param>
-    /// <param name="egress">Egress filter of the call's project.</param>
-    /// <param name="staging">Staging folder.</param>
-    /// <param name="baseName">File name without extension.</param>
-    /// <param name="problems">Receives what could not be exported.</param>
-    /// <param name="reportProgress">Progress callback (done, total).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     public void Write(
         Document document,
         ValidatedExport arguments,
@@ -136,7 +116,7 @@ internal sealed class ElementsDataExporter
             List<ParameterSlot>? slots = null;
             Dictionary<(string Id, bool Instance), ParameterSlot>? byKey = null;
 
-            // The names are resolved against the parameters of this element, collected once, and only when the cache cannot answer.
+            // The names are resolved against the parameters of this element, collected once.
             ParameterScope? scope = null;
             long categoryId = element.Category is { } category ? RevitElements.ToInt64(category.Id) : -1L;
             long typeId = element.GetTypeId() is { } id ? RevitElements.ToInt64(id) : -1L;
@@ -167,7 +147,7 @@ internal sealed class ElementsDataExporter
                     }
                     catch (BimproxyException ex)
                     {
-                        // Unknown or ambiguous on this element: the cell stays empty and the export reports it, each case on its own.
+                        // Unknown or ambiguous on this element: the cell stays empty and the export reports it.
                         if (ex.Code == ErrorCodes.AmbiguousName)
                         {
                             ambiguous[p]++;
@@ -192,7 +172,7 @@ internal sealed class ElementsDataExporter
 
         reportProgress(elements.Count, elements.Count);
 
-        // Two names that are the same parameter give one column (the first), so that a table never carries a value twice.
+        // Two names that are the same parameter give one column (the first)
         var columns = new List<int>(parameterCount);
         var byCanonical = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int p = 0; p < parameterCount; p++)

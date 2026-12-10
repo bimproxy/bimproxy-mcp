@@ -7,25 +7,19 @@ using System.Threading;
 
 namespace BIMproxy.Core.Activity;
 
-/// <summary>
-/// Cancels active in-flight write calls from the BIMproxy window without coupling the UI to IPC or Revit internals.
-/// </summary>
+/// <summary>Cancels active in-flight write calls from the BIMproxy window without coupling the UI to IPC or Revit internals.</summary>
 public interface ICallCanceller
 {
     /// <summary>Returns whether the call identified by <paramref name="callId"/> is active and cancellable.</summary>
-    /// <param name="callId">Correlation id of the call.</param>
-    /// <returns>True when the call can currently be cancelled.</returns>
     bool CanCancel(string callId);
 
     /// <summary>Requests cancellation of the active call identified by <paramref name="callId"/>.</summary>
-    /// <param name="callId">Correlation id of the call.</param>
-    /// <returns>True if an active cancellable call matched and cancellation was triggered; otherwise false.</returns>
     bool TryCancel(string callId);
 }
 
 /// <summary>
-/// Thread-safe registry of active cancellable tool calls, linking external (client/IPC) cancellation
-/// with local (BIMproxy window Cancel button) cancellation.
+/// Thread-safe registry of active cancellable tool calls, linking external (client/IPC) cancellation with local
+/// (BIMproxy window Cancel button) cancellation.
 /// </summary>
 public sealed class ActiveCallCanceller : ICallCanceller
 {
@@ -33,9 +27,6 @@ public sealed class ActiveCallCanceller : ICallCanceller
     private readonly Dictionary<string, CancellationTokenSource> _active = new(StringComparer.Ordinal);
 
     /// <summary>Registers an active cancellable call and returns a linked token registration.</summary>
-    /// <param name="callId">Correlation id of the call.</param>
-    /// <param name="externalToken">External cancellation token (for example from the MCP client via IPC).</param>
-    /// <returns>A disposable registration carrying the linked <see cref="CancellationToken"/>.</returns>
     public CallCancellationRegistration Register(string callId, CancellationToken externalToken)
     {
         if (string.IsNullOrEmpty(callId))
@@ -92,7 +83,7 @@ public sealed class ActiveCallCanceller : ICallCanceller
         }
         catch (ObjectDisposedException)
         {
-            // The call finished concurrently just as cancellation was requested.
+            // Call finished concurrently with the cancellation.
             return false;
         }
     }
@@ -133,7 +124,7 @@ public sealed class CallCancellationRegistration : IDisposable
     /// <summary>Gets the linked cancellation token cancelled by either the external caller or the BIMproxy window.</summary>
     public CancellationToken Token => _linked.Token;
 
-    /// <summary>Gets a value indicating whether cancellation was triggered locally (for example from the BIMproxy window).</summary>
+    /// <summary>Whether cancellation was triggered locally (for example from the BIMproxy window).</summary>
     public bool IsLocallyCancelled => _local.IsCancellationRequested;
 
     /// <inheritdoc />

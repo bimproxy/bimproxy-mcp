@@ -21,7 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>manage_revisions</c> (annotation, Write): create, modify, assign and unassign revisions.</summary>
+/// <summary>Handler for <c>manage_revisions</c> (annotation, Write): create, modify.</summary>
 public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRequest, ManageRevisionsResult>
 {
     private const string Create = "create";
@@ -32,8 +32,6 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageRevisionsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -81,7 +79,6 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
         {
             Revision created = context.Transaction("BIMproxy: create revision", () =>
             {
-                // Revision.Create: since Revit 2015.
                 Revision revision = Revision.Create(document);
                 WriteFields(revision, request);
                 return revision;
@@ -107,7 +104,6 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
         {
             foreach (ViewSheet sheet in validated.Sheets)
             {
-                // ViewSheet.GetAdditionalRevisionIds / SetAdditionalRevisionIds: since Revit 2015.
                 HashSet<ElementId> current = [.. sheet.GetAdditionalRevisionIds()];
                 bool has = current.Contains(target.Id);
                 if (has == assign)

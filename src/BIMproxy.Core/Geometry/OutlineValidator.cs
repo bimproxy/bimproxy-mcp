@@ -11,14 +11,13 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Geometry;
 
 /// <summary>A 2D point in metres.</summary>
-/// <param name="X">X in metres.</param>
-/// <param name="Y">Y in metres.</param>
+/// <param name="X">X in metres</param>
+/// <param name="Y">Y in metres</param>
 public readonly record struct Point2D(double X, double Y);
 
 /// <summary>
-/// Validates a closed 2D outline (floor, ceiling or roof footprint) before Revit sees it: 3 to 200 points, finite values,
-/// no segment shorter than Revit's tolerance, not self-intersecting, not flat. Sketch-based elements fail often on bad
-/// outlines; a clear error here is better than a Revit failure after the transaction started.
+/// Validates a closed 2D outline (floor, ceiling or roof footprint) before Revit sees it: 3 to 200 points, finite
+/// values, no segment shorter than Revit's tolerance, not self-intersecting, not flat.
 /// </summary>
 public static class OutlineValidator
 {
@@ -29,7 +28,6 @@ public static class OutlineValidator
     /// <param name="points">Points <c>[x, y]</c> in metres; the outline is closed implicitly (last point back to the first).</param>
     /// <param name="minSegmentMetres">Shortest segment accepted (Revit's short curve tolerance in metres).</param>
     /// <param name="parameterName">JSON parameter name for error messages.</param>
-    /// <exception cref="BimproxyException">The outline is invalid.</exception>
     public static IReadOnlyList<Point2D> Validate(IReadOnlyList<IReadOnlyList<double>>? points, double minSegmentMetres, string parameterName = "outline")
     {
         if (points is null || points.Count < 3)
@@ -54,7 +52,7 @@ public static class OutlineValidator
             result.Add(new Point2D(point[0], point[1]));
         }
 
-        // A closing point equal to the first one is accepted and removed.
+        // A closing point equal to the first is removed.
         if (Distance(result[0], result[result.Count - 1]) < minSegmentMetres)
         {
             result.RemoveAt(result.Count - 1);
@@ -91,7 +89,9 @@ public static class OutlineValidator
     }
 
     /// <summary>Finds two non-adjacent edges of a closed polygon that cross or touch each other.</summary>
-    /// <param name="points">Closed polygon without repeated closing point; edge <c>i</c> goes from point <c>i</c> to point <c>i + 1</c>.</param>
+    /// <param name="points">
+    /// Closed polygon without repeated closing point; edge <c>i</c> goes from point <c>i</c> to point <c>i + 1</c>.
+    /// </param>
     /// <returns>The zero-based indices of the two edges, or null when the polygon is simple.</returns>
     public static (int First, int Second)? FindSelfCrossing(IReadOnlyList<Point2D> points)
     {
@@ -116,7 +116,6 @@ public static class OutlineValidator
     }
 
     /// <summary>Returns the signed area in square metres (positive when counter-clockwise).</summary>
-    /// <param name="points">Closed outline without repeated closing point.</param>
     public static double SignedArea(IReadOnlyList<Point2D> points)
     {
         if (points is null)

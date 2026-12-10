@@ -32,7 +32,6 @@ public sealed class ApprovalModeAndRevealInRevitTests
 {
     private const string ApprovalModeMethod = IpcProtocol.DevMethodPrefix + "approvalMode";
     private const string RevealMethod = IpcProtocol.DevMethodPrefix + "reveal";
-    private const string SetProjectInfoMethod = IpcProtocol.DevMethodPrefix + "setProjectInfo";
     private const string CapturePanelMethod = IpcProtocol.DevMethodPrefix + "capturePanel";
     private const string ApprovalTimeoutMsVariable = "BIMPROXY_APPROVAL_TIMEOUT_MS";
     private const int MaxMessageBytes = 16 * 1024 * 1024;
@@ -333,10 +332,8 @@ public sealed class ApprovalModeAndRevealInRevitTests
         try
         {
             const string canaryProject = "Tour Lumiere Reveal Canary 50";
-            JsonElement infoResult = await dev.Connection.SendRequestAsync(
-                SetProjectInfoMethod,
-                ParseJson("{\"projectName\":\"" + canaryProject + "\"}"),
-                TestContext.Current.CancellationToken);
+            await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(dev, "{\"projectName\":\"" + canaryProject + "\"}");
+            JsonElement infoResult = projectInfo.Result;
             string projectKey = infoResult.GetProperty("projectKey").GetString()!;
 
             // 1. Baseline call: the file title is masked as FILE_n (get_document_info does not return Project

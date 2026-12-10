@@ -28,19 +28,16 @@ public enum ParameterStorageKind
     ElementId = 4,
 }
 
-/// <summary>
-/// Pure operator semantics per parameter storage type. Matches Revit <c>ParameterFilterRuleFactory</c> semantics:
-/// case-insensitive string matching, exact integer/ElementId comparisons, and 1e-9 SI tolerance for doubles.
-/// </summary>
+/// <summary>Pure operator semantics per parameter storage type.</summary>
 public static class ParameterFilterEvaluator
 {
     /// <summary>Default comparison tolerance for double values in SI units (1e-9 m = 1 nm).</summary>
     public const double DoubleTolerance = 1e-9;
 
-    /// <summary>Validates that <paramref name="filter"/>'s operator and value type are compatible with <paramref name="storageKind"/>.</summary>
-    /// <param name="filter">Validated parameter filter.</param>
-    /// <param name="storageKind">Target parameter storage type.</param>
-    /// <exception cref="BimproxyException">When the operator or value type does not match the storage type.</exception>
+    /// <summary>
+    /// Validates that <paramref name="filter"/>'s operator and value type are compatible with <paramref
+    /// name="storageKind"/>.
+    /// </summary>
     public static void ValidateForStorageType(ValidatedParameterFilter filter, ParameterStorageKind storageKind)
     {
         if (filter is null)
@@ -133,10 +130,10 @@ public static class ParameterFilterEvaluator
     }
 
     /// <summary>Evaluates <see cref="QueryOperator.HasValue"/> or <see cref="QueryOperator.HasNoValue"/>.</summary>
-    /// <param name="op">Either <c>HasValue</c> or <c>HasNoValue</c>.</param>
-    /// <param name="parameterExists">Whether the element defines this parameter at all.</param>
-    /// <param name="hasEffectiveValue">Whether the parameter has a non-empty, valid value.</param>
-    /// <returns>True when the predicate matches.</returns>
+    /// <param name="op">Either <c>HasValue</c> or <c>HasNoValue</c></param>
+    /// <param name="parameterExists">Whether the element defines this parameter at all</param>
+    /// <param name="hasEffectiveValue">Whether the parameter has a non-empty, valid value</param>
+    /// <returns>True when the predicate matches</returns>
     public static bool EvaluatePresence(QueryOperator op, bool parameterExists, bool hasEffectiveValue)
     {
         if (!parameterExists)
@@ -152,11 +149,11 @@ public static class ParameterFilterEvaluator
         };
     }
 
-    /// <summary>Evaluates a string predicate using case-insensitive ordinal semantics (matching Revit 2023+ string filter rules).</summary>
-    /// <param name="actual">Actual parameter string value (null when unset).</param>
-    /// <param name="op">Comparison operator.</param>
-    /// <param name="expected">Target string value.</param>
-    /// <returns>True when the predicate matches.</returns>
+    /// <summary>Evaluates a string predicate using case-insensitive ordinal semantics.</summary>
+    /// <param name="actual">Actual parameter string value (null when unset)</param>
+    /// <param name="op">Comparison operator</param>
+    /// <param name="expected">Target string value</param>
+    /// <returns>True when the predicate matches</returns>
     public static bool EvaluateString(string? actual, QueryOperator op, string expected)
     {
         if (op is QueryOperator.HasValue or QueryOperator.HasNoValue)
@@ -184,10 +181,10 @@ public static class ParameterFilterEvaluator
     }
 
     /// <summary>Evaluates a 32-bit integer predicate.</summary>
-    /// <param name="actual">Actual integer value (null when unset).</param>
-    /// <param name="op">Comparison operator.</param>
-    /// <param name="expected">Target integer value.</param>
-    /// <returns>True when the predicate matches.</returns>
+    /// <param name="actual">Actual integer value (null when unset)</param>
+    /// <param name="op">Comparison operator</param>
+    /// <param name="expected">Target integer value</param>
+    /// <returns>True when the predicate matches</returns>
     public static bool EvaluateInteger(int? actual, QueryOperator op, int expected)
     {
         if (op is QueryOperator.HasValue or QueryOperator.HasNoValue)
@@ -214,11 +211,6 @@ public static class ParameterFilterEvaluator
     }
 
     /// <summary>Evaluates a floating-point predicate in SI units with tolerance <paramref name="tolerance"/> (default 1e-9).</summary>
-    /// <param name="actual">Actual numeric value in SI units (null when unset or non-finite).</param>
-    /// <param name="op">Comparison operator.</param>
-    /// <param name="expected">Target numeric value in SI units.</param>
-    /// <param name="tolerance">Comparison tolerance (default <see cref="DoubleTolerance"/>).</param>
-    /// <returns>True when the predicate matches.</returns>
     public static bool EvaluateDouble(double? actual, QueryOperator op, double expected, double tolerance = DoubleTolerance)
     {
         if (op is QueryOperator.HasValue or QueryOperator.HasNoValue)
@@ -245,10 +237,10 @@ public static class ParameterFilterEvaluator
     }
 
     /// <summary>Evaluates an ElementId predicate (<c>eq</c>, <c>ne</c>, <c>hasValue</c>, <c>hasNoValue</c>).</summary>
-    /// <param name="actualElementId">Actual 64-bit ElementId (null or &lt;= -1 when unset/invalid).</param>
-    /// <param name="op">Comparison operator.</param>
-    /// <param name="expectedElementId">Target 64-bit ElementId.</param>
-    /// <returns>True when the predicate matches.</returns>
+    /// <param name="actualElementId">Actual 64-bit ElementId (null or &lt;= -1 when unset/invalid)</param>
+    /// <param name="op">Comparison operator</param>
+    /// <param name="expectedElementId">Target 64-bit ElementId</param>
+    /// <returns>True when the predicate matches</returns>
     public static bool EvaluateElementId(long? actualElementId, QueryOperator op, long expectedElementId)
     {
         bool hasValidId = actualElementId.HasValue && actualElementId.Value != -1;
@@ -272,34 +264,21 @@ public static class ParameterFilterEvaluator
 }
 
 /// <summary>Outcome of a time-sliced keyset scan.</summary>
-/// <typeparam name="TItem">Projected item type.</typeparam>
-/// <param name="Items">Projected matching items on this page.</param>
-/// <param name="TotalCount">Exact total count when cheaply known; null otherwise.</param>
-/// <param name="NextCursor">Keyset cursor to continue scanning; null when complete.</param>
-/// <param name="PartialScan">True when the scan stopped early due to the time budget.</param>
+/// <typeparam name="TItem">Projected item type</typeparam>
+/// <param name="Items">Projected matching items on this page</param>
+/// <param name="TotalCount">Exact total count when cheaply known; null otherwise</param>
+/// <param name="NextCursor">Keyset cursor to continue scanning; null when complete</param>
+/// <param name="PartialScan">True when the scan stopped early due to the time budget</param>
 public sealed record QueryScanResult<TItem>(
     IReadOnlyList<TItem> Items,
     int? TotalCount,
     string? NextCursor,
     bool PartialScan);
 
-/// <summary>
-/// Pure keyset time-sliced scanner over ascending 64-bit ElementIds.
-/// Guarantees forward progress (at least one candidate processed per call), ascending id order,
-/// zero duplicates across pages, and graceful <c>partial_scan</c> cutoffs when the time budget is hit.
-/// </summary>
+/// <summary>Pure keyset time-sliced scanner over ascending 64-bit ElementIds.</summary>
 public static class QueryPageScanner
 {
     /// <summary>Scans <paramref name="sortedCandidateIds"/> starting strictly after <see cref="QueryPageWindow.AfterId"/>.</summary>
-    /// <typeparam name="TItem">Projected item type.</typeparam>
-    /// <param name="sortedCandidateIds">Candidate 64-bit ElementIds sorted in strictly ascending order.</param>
-    /// <param name="window">Validated keyset window.</param>
-    /// <param name="hasInMemoryFilter">True when <paramref name="tryMatchAndProject"/> may reject candidates (making total count unknown without scanning all).</param>
-    /// <param name="elapsed">Clock returning elapsed scan duration.</param>
-    /// <param name="budget">Maximum scan duration before returning a <c>partial_scan</c>.</param>
-    /// <param name="tryMatchAndProject">Returns the projected item when the candidate matches, or null to skip.</param>
-    /// <param name="cancellationToken">Cancellation token observed between candidates.</param>
-    /// <returns>The scan result.</returns>
     public static QueryScanResult<TItem> Scan<TItem>(
         IReadOnlyList<long> sortedCandidateIds,
         QueryPageWindow window,
@@ -345,7 +324,7 @@ public static class QueryPageScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Always process at least one candidate per call so cursor progress is guaranteed even on slow scans.
+            // Process at least one candidate per call so the cursor always progresses.
             if (scanned > 0 && elapsed() >= budget)
             {
                 return new QueryScanResult<TItem>(

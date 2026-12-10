@@ -12,14 +12,6 @@ using BIMproxy.Revit.UI.Resources;
 namespace BIMproxy.Revit.UI.ViewModels;
 
 /// <summary>Display item for one row of the Compact panel's "Recent" list.</summary>
-/// <param name="CallId">Call identifier.</param>
-/// <param name="Tool">Raw tool name.</param>
-/// <param name="PrimaryText">Plain-language action label (e.g. "Listed levels").</param>
-/// <param name="SecondaryText">Concise metadata (duration or error code).</param>
-/// <param name="TimeText">Relative time label.</param>
-/// <param name="IconKey">Vector icon resource key.</param>
-/// <param name="Tone">Semantic colour tone.</param>
-/// <param name="AccessibleName">Screen reader text.</param>
 public sealed record CompactActionItem(
     string CallId,
     string Tool,
@@ -30,30 +22,9 @@ public sealed record CompactActionItem(
     UiTone Tone,
     string AccessibleName);
 
-/// <summary>Display item for one row of the Expanded window's "Activity" live feed.</summary>
-/// <param name="CallId">Call identifier.</param>
-/// <param name="Tool">Raw tool name.</param>
-/// <param name="PlainLabel">Plain-language action label.</param>
-/// <param name="StateLabel">Localized state label.</param>
-/// <param name="IconKey">Vector icon resource key.</param>
-/// <param name="Tone">Semantic colour tone.</param>
-/// <param name="TimeText">Local start time.</param>
-/// <param name="DurationText">Formatted duration, or empty while running.</param>
-/// <param name="ErrorCode">Optional error code.</param>
-public sealed record ActivityFeedItem(
-    string CallId,
-    string Tool,
-    string PlainLabel,
-    string StateLabel,
-    string IconKey,
-    UiTone Tone,
-    string TimeText,
-    string DurationText,
-    string? ErrorCode);
-
 /// <summary>
-/// Flat virtualized item in the Expanded window's History list: either a day separator header
-/// or a selectable audited tool call with its preformatted detail fields.
+/// Flat virtualized item in the Expanded window's History list: either a day separator header or a selectable
+/// audited tool call with its preformatted detail fields.
 /// </summary>
 public sealed class HistoryListItem
 {
@@ -132,6 +103,9 @@ public sealed class HistoryListItem
     /// <summary>Gets the short local time shown on the right of the row.</summary>
     public string TimeText { get; }
 
+    /// <summary>Gets the text a screen reader says for this row: the day, or the action, its state and its time.</summary>
+    public string AccessibleName => IsDayHeader ? DayHeaderText : PlainLabel + ", " + StateLabel + ", " + TimeText;
+
     /// <summary>Gets the full local timestamp shown in the detail header.</summary>
     public string TimestampText { get; }
 
@@ -166,8 +140,7 @@ public sealed class HistoryListItem
     public bool HasError => !string.IsNullOrEmpty(ErrorCode);
 
     /// <summary>
-    /// Gets a value indicating whether the code is not a real failure (undo conflict, request adjusted by the AI,
-    /// refused or cancelled call): shown in a neutral colour.
+    /// Gets a value indicating whether the code is not a real failure (undo conflict, request adjusted by the AI.
     /// </summary>
     public bool IsInformational => HasError && !ErrorPresentation.IsRealFailure(ErrorCode);
 
@@ -181,8 +154,6 @@ public sealed class HistoryListItem
     public string FormattedResponseJson { get; }
 
     /// <summary>Creates a day header item.</summary>
-    /// <param name="label">Localized day label.</param>
-    /// <returns>The header item.</returns>
     public static HistoryListItem DayHeader(string label) =>
         new(
             isDayHeader: true,
@@ -206,10 +177,6 @@ public sealed class HistoryListItem
             formattedResponseJson: string.Empty);
 
     /// <summary>Creates a call row item from an <see cref="AuditRecord"/>.</summary>
-    /// <param name="record">The audit record.</param>
-    /// <param name="nowLocal">Current local timestamp.</param>
-    /// <param name="isUndone">True when this call was undone via <c>undo_action</c> or the History Undo button.</param>
-    /// <returns>The call item.</returns>
     public static HistoryListItem FromRecord(AuditRecord record, DateTimeOffset nowLocal, bool isUndone = false)
     {
         if (record is null)
@@ -223,7 +190,6 @@ public sealed class HistoryListItem
         ErrorKind? errorKind = state == UiState.Error ? ErrorPresentation.Classify(entry.ErrorCode) : null;
         if (errorKind is ErrorKind.AiAdjusted)
         {
-            // The AI sent a request it adjusts by itself: grey and calm in the history, never red.
             presentation = presentation with { IconKey = "Icon.Circle", Tone = UiTone.Neutral, IsAssertive = false };
         }
         else if (errorKind is ErrorKind.Refused)
@@ -236,9 +202,12 @@ public sealed class HistoryListItem
             presentation = presentation with { IconKey = FeedbackRules.InfoIconKey, Tone = FeedbackRules.InfoTone, IsAssertive = false };
         }
 
-        // The past label ("Parameters changed") claims a change: only a completed call earns it. Any other call is
-        // named by what was attempted ("Changing parameters"), and its state says what happened.
-        string plainLabel = state == UiState.Completed ? UiStrings.ToolPastLabel(entry.Tool) : UiStrings.ToolActiveLabel(entry.Tool);
+        string plainLabel = HistoryLabelRules.PlainLabel(
+            state,
+            errorKind is ErrorKind.Failed or ErrorKind.Handshake,
+            UiStrings.ToolPastLabel(entry.Tool),
+            UiStrings.Get(HistoryLabelRules.NotDoneFormatKey),
+            UiStrings.Get(HistoryLabelRules.FailedFormatKey));
         string durationText = HistoryPresenter.FormatDuration(entry.DurationMs, CultureInfo.CurrentCulture);
         string stateLabel = state == UiState.Completed
             ? UiStrings.StateLabel(state) + " · " + durationText
@@ -287,7 +256,6 @@ public sealed class HistoryListItem
         };
     }
 
-    // Plain words for every non-success call; the raw error code stays in the details pane only.
     private static string PlainReason(string? errorCode)
     {
         if (string.IsNullOrEmpty(errorCode))

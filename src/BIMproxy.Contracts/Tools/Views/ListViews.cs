@@ -25,12 +25,12 @@ public sealed record ListViewsRequest : PagedDocumentRequest
 }
 
 /// <summary>One view of the document.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Name">View name, read from the file (untrusted).</param>
-/// <param name="ViewType">Revit <c>ViewType</c> enum name.</param>
-/// <param name="IsTemplate">Whether the view is a view template.</param>
-/// <param name="Level">Reference to the view's generating level, or null when none.</param>
-/// <param name="Scale">View scale denominator (1:N), or null for views without scale such as schedules.</param>
+/// <param name="Level">Reference to the view's generating level, or null when none</param>
+/// <param name="Scale">View scale denominator (1:N), or null for views without scale such as schedules</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Name">View name, read from the file (untrusted)</param>
+/// <param name="ViewType">Revit <c>ViewType</c> enum name</param>
+/// <param name="IsTemplate">Whether the view is a view template</param>
 [Description("A view of the Revit document.")]
 public sealed record ViewInfo(
     ElementRef Element,

@@ -8,15 +8,12 @@ using BIMproxy.Core.Units;
 namespace BIMproxy.Revit.Parameters;
 
 /// <summary>
-/// Converts Revit double parameter values from internal units to canonical SI units (metres, m2, m3, degrees)
-/// or the parameter's project display unit, returning both the rounded numeric value and its <c>ForgeTypeId.TypeId</c>.
+/// Converts Revit double parameter values from internal units to canonical SI units (metres, m2, m3, degrees) or the
+/// parameter's project display unit, returning both the rounded numeric value and its <c>ForgeTypeId.TypeId</c>.
 /// </summary>
 internal static class ParameterUnitConverter
 {
     /// <summary>Converts a double parameter with a value into a finite rounded number and optional Forge unit id.</summary>
-    /// <param name="doc">Owning Revit document.</param>
-    /// <param name="parameter">Double parameter with <c>HasValue == true</c>.</param>
-    /// <returns>The converted finite value (or null if non-finite) and the Forge unit type id (or null if unitless).</returns>
     public static (double? Value, string? UnitTypeId) ConvertDouble(Document doc, Parameter parameter)
     {
         if (doc is null)

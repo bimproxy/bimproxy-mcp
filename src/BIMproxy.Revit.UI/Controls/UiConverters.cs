@@ -10,7 +10,10 @@ using BIMproxy.Core.Presentation;
 
 namespace BIMproxy.Revit.UI.Controls;
 
-/// <summary>Converts a boolean to <see cref="Visibility.Visible"/> or <see cref="Visibility.Collapsed"/> (with optional inversion).</summary>
+/// <summary>
+/// Converts a boolean to <see cref="Visibility.Visible"/> or <see cref="Visibility.Collapsed"/> (with optional
+/// inversion).
+/// </summary>
 public sealed class BoolToVisibilityConverter : IValueConverter
 {
     /// <summary>Gets or sets a value indicating whether to invert the boolean.</summary>
@@ -33,7 +36,10 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         Binding.DoNothing;
 }
 
-/// <summary>Converts a non-empty string to <see cref="Visibility.Visible"/> and empty/null to <see cref="Visibility.Collapsed"/>.</summary>
+/// <summary>
+/// Converts a non-empty string to <see cref="Visibility.Visible"/> and empty/null to
+/// <see cref="Visibility.Collapsed"/>.
+/// </summary>
 public sealed class StringToVisibilityConverter : IValueConverter
 {
     /// <inheritdoc />
@@ -45,7 +51,10 @@ public sealed class StringToVisibilityConverter : IValueConverter
         Binding.DoNothing;
 }
 
-/// <summary>Converts a non-null object to <see cref="Visibility.Visible"/> and null to <see cref="Visibility.Collapsed"/> (optional inversion).</summary>
+/// <summary>
+/// Converts a non-null object to <see cref="Visibility.Visible"/> and null to <see cref="Visibility.Collapsed"/>
+/// (optional inversion).
+/// </summary>
 public sealed class NullToVisibilityConverter : IValueConverter
 {
     /// <summary>Gets or sets a value indicating whether to show when null instead of non-null.</summary>
@@ -72,8 +81,6 @@ public sealed class NullToVisibilityConverter : IValueConverter
 public static class ThemeBrushLookup
 {
     /// <summary>Gets the theme resource key for a <see cref="UiTone"/>.</summary>
-    /// <param name="tone">The tone.</param>
-    /// <returns>The resource key (e.g. <c>Bn.Accent</c>).</returns>
     public static string ResourceKey(UiTone tone) => tone switch
     {
         UiTone.Ok => "Bn.Ok",
@@ -84,16 +91,12 @@ public static class ThemeBrushLookup
     };
 
     /// <summary>Resolves a <see cref="UiTone"/> to a <see cref="Brush"/> on <paramref name="element"/>.</summary>
-    /// <param name="element">Element whose resource tree holds the active theme dictionary.</param>
-    /// <param name="tone">The tone.</param>
-    /// <returns>The resolved brush, or null if not found.</returns>
+    /// <returns>The resolved brush, or null if not found</returns>
     public static Brush? ResolveBrush(FrameworkElement element, UiTone tone) =>
         element?.TryFindResource(ResourceKey(tone)) as Brush;
 
     /// <summary>Resolves a <see cref="Geometry"/> icon key on <paramref name="element"/>.</summary>
-    /// <param name="element">Element whose resource tree holds <c>Icons.xaml</c>.</param>
-    /// <param name="iconKey">The icon key (e.g. <c>Icon.Check</c>).</param>
-    /// <returns>The resolved geometry, or null if not found.</returns>
+    /// <returns>The resolved geometry, or null if not found</returns>
     public static Geometry? ResolveGeometry(FrameworkElement element, string? iconKey) =>
         !string.IsNullOrEmpty(iconKey) ? element?.TryFindResource(iconKey) as Geometry : null;
 }

@@ -22,7 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Materials;
 
-/// <summary>Handler for <c>material_takeoff</c> (materials, Read): areas and volumes per material and per category.</summary>
+/// <summary>Handler for <c>material_takeoff</c> (materials, Read)</summary>
 public sealed class MaterialTakeoffHandler : RevitToolHandler<MaterialTakeoffRequest, MaterialTakeoffResult>
 {
     private readonly Paginator _paginator;
@@ -30,10 +30,6 @@ public sealed class MaterialTakeoffHandler : RevitToolHandler<MaterialTakeoffReq
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public MaterialTakeoffHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -69,7 +65,6 @@ public sealed class MaterialTakeoffHandler : RevitToolHandler<MaterialTakeoffReq
             var own = new Totals();
             var counted = new HashSet<long>();
 
-            // Element.GetMaterialIds, GetMaterialArea, GetMaterialVolume: since Revit 2014.
             foreach (ElementId materialId in element.GetMaterialIds(false))
             {
                 double area = element.GetMaterialArea(materialId, false);

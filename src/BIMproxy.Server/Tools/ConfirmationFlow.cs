@@ -16,10 +16,8 @@ using ModelContextProtocol.Protocol;
 namespace BIMproxy.Server.Tools;
 
 /// <summary>
-/// Handles the confirmation round-trip when Revit returns <c>confirmation_required</c> (docs/adr/0020-write-pipeline.md §4).
-/// When the MCP client supports elicitation, prompts the user through <c>McpServer.ElicitAsync</c> with a short
-/// technical summary and replays the call with <c>confirm: true</c> on accept (or returns <c>confirmation_declined</c>);
-/// otherwise forwards <c>confirmation_required</c> unchanged to the AI.
+/// Handles the confirmation round-trip when Revit returns <c>confirmation_required</c>
+/// (docs/adr/0020-write-pipeline.md §4)
 /// </summary>
 internal sealed class ConfirmationFlow
 {
@@ -49,8 +47,7 @@ internal sealed class ConfirmationFlow
             return initialResult;
         }
 
-        // Optional "Approve in Revit" mode: waits server-side on the BIMproxy window in Revit
-        // with a 2-minute timeout before entering the Revit queue for execution.
+        // Optional "Approve in Revit" mode: waits up to 2 minutes for the BIMproxy window before queueing.
         if (string.Equals(promptInfo!.ApprovalTarget, ApprovalProtocol.RevitApprovalTarget, StringComparison.Ordinal)
             && requestRevitApprovalAsync is not null)
         {
@@ -216,12 +213,10 @@ internal sealed class ConfirmationFlow
     }
 
     /// <summary>
-    /// Builds the confirmation the MCP client shows to the user, in the language of Windows (French or English). The summary
-    /// and the reason come from the tool in English: the French text says the same with the counts only.
+    /// Builds the confirmation the MCP client shows to the user, in the language of Windows (French or English).
     /// </summary>
-    /// <param name="info">The confirmation details.</param>
-    /// <param name="culture">The user's interface culture; English when null or not French.</param>
-    /// <returns>The message.</returns>
+    /// <param name="culture">The user's interface culture; English when null or not French</param>
+    /// <param name="info">The confirmation details</param>
     internal static string BuildPromptMessage(ConfirmationPromptInfo info, CultureInfo? culture = null)
     {
         if (IsFrench(culture))
@@ -246,12 +241,7 @@ internal sealed class ConfirmationFlow
 
     /// <summary>
     /// Removes a <c>confirm</c> supplied by the AI, so that only the user (elicitation accepted) can add it back.
-    /// Covers the top-level <c>confirm</c> and, for <c>execute_batch</c>, the <c>confirm</c> inside each operation's arguments
-    /// (a <c>run_write_tool</c> call is unwrapped before this is called, so its inner arguments are the top level).
     /// </summary>
-    /// <param name="toolName">Name of the called (inner) tool.</param>
-    /// <param name="arguments">Arguments as sent by the AI.</param>
-    /// <returns>The arguments without any AI-supplied confirmation.</returns>
     internal static JsonElement StripAiConfirm(string toolName, JsonElement arguments)
     {
         if (arguments.ValueKind != JsonValueKind.Object)

@@ -30,7 +30,7 @@ The design must make it possible without redesign; it is active from the first u
 | Class | Protected | Strict | Open |
 |---|---|---|---|
 | ProjectIdentity, Person, Location, FilePath | typed alias (`PROJECT_1`, `PERSON_3`, `FILE_1`...), then propagated | alias | clear |
-| Technical | clear, known sensitive values replaced inline | same (+ field allow-list) | clear |
+| Technical | clear, known sensitive values replaced inline | same (see the amendment of 2026-12-07: no field allow-list) | clear |
 | RevitUi | clear, never replaced | clear | clear |
 | FreeText | known values replaced inline (+ pattern detectors) | `[MASKED:FreeText:<length>]` | clear |
 | any, on failure | `[MASKED:<class>:<length>]` | same | clear |
@@ -121,3 +121,117 @@ Only adds protection; no rule above is weakened and no contract changes.
    sensitive, at least 150 clean) through the egress filter at Protected with an empty alias table, so only the detectors
    work. Gates: recall at least 95 % for e-mail, phone, IBAN and address, at least 85 % for person and company; at most 3 %
    of clean strings changed. The table is printed by the test and written to `leak-rate-report.txt`.
+
+## Amendment: egress tripwire and Strict correction (2026-12-07)
+
+**The tripwire.** The filter relies on every model text being declared as a `ModelText` with a data class. A field declared
+as a plain `string` by mistake used to escape it. After the second pass, `EgressTripwire` now scans the final JSON of a
+response, at the Protected and Strict levels, when the alias table is not empty (`Success`, the JSON of `SuccessWithImage`,
+`Failure`, `Error`; `ChainResult` calls it too, where it does nothing because the server table is empty; `ReplayStored`
+replays a response that was already scanned).
+- *What it visits*: every string token of the JSON, decoded by a JSON reader (an escaped character cannot hide a value), at
+  any depth, including raw `JsonElement` payloads, and every property name (a dictionary key can carry a model value),
+  except the names of the contract itself (the properties of the response type), which are never rewritten.
+- *Exemption rule*: a string that is exactly one of the strings the renderer produced for this response (aliases, masks,
+  `RevitUi` texts, already filtered texts, revealed aliases, texts after propagation, the filtered message and hint of an
+  error) is left alone: the filter already decided for it. The set lives for one response only. Aliases revealed one-shot for
+  the response are never replaced.
+- *Repair instead of blocking.* The first plan said a match blocks the response. A blocking scan would refuse any response
+  whose own English texts contain a word that is also a known value: the alias table holds every project identity value with
+  no exception, and the default Revit templates fill project information with ordinary words (`Owner` as client name,
+  `Project Name` as project name). A match is therefore replaced by its alias, exactly as propagation does, which keeps the
+  confidentiality (the value never leaves) without breaking the tool.
+- *A catch is a defect, never shown to the AI*: the filter instance counts the catches; the local log gets one line per
+  property name (rate-limited) with the alias and never the value; nothing is added to the response. The leak test
+  (`LeakTests`) fails when the counter is not zero after any tool response, naming the tool, except for a visible list of
+  known findings. The tripwire is not an option and has no setting.
+- *Fail closed*: if the tripwire itself throws, the response is replaced by the internal error.
+- *Limits*: a model value equal to a text the filter rendered in clear in the same response (for example a `RevitUi` label)
+  is exempt; a value that is not in the alias table is not seen (the tripwire does not look for personal data patterns in
+  plain strings; the detectors stay where they are).
+
+**Correction.** Section 3 announced, for the Technical class at Strict, "same (+ field allow-list)". No field allow-list ever
+existed in the code: at Strict the only difference with Protected, in what the filter renders, is that `FreeText` is masked (a few tools also refuse at
+Strict: sheet captures, `contains` and `startsWith` filters on text, comparisons on free text in a chain). The table is corrected. A field allow-list is **not** built: no closed world by
+default (decision D-5 of the 2026-12-07 decisions); it may come later as an option of the Strict level if a firm asks for it.
+
+## Amendment: plain string fields, the folder alias is user text (2026-12-08)
+
+An earlier review listed the response fields declared as a plain `string` whose name suggests a text of the model or of the user.
+Each one was read in its handler. **Three places needed a class; everything else is safe and stays a plain string.** This
+table is the reference for the next audit.
+
+| Field (tools) | What the handler puts in it | Verdict |
+|---|---|---|
+| `parameter` (`renumber`, `create_schedule`, `get_schedule_definition`) | A built-in parameter name, or null | Safe |
+| `parameter` of the value changes of `apply_parameter_table` and `ValueChange.field` of every write | The canonical id of `ElementParameterResolver` (built-in name, shared GUID, `param:<id>`) | Safe |
+| `errors[].parameter` of `apply_parameter_table` | The key the AI sent in `values`, after alias rehydration | **Fixed**: `ModelText`, class `Technical` |
+| `category`, `byCategory[].category` (`analyze_mep_network`, `create_direct_shape`, `find_annotation_gaps`, `tag_elements`) | `BuiltInCategory.ToString()`, `unknown`, null or empty | Safe |
+| `group` (`check_naming`, `list_parameter_definitions`) | A built-in category name, or the vocabulary name / type id of a parameter group | Safe |
+| `target` (`get_project_rules`, `manage_groups`) | A closed list checked at load, or a constant kind | Safe |
+| `folder` (`checkpoint`, `export`, `list_family_files`, `save_document`), `alias` (`list_export_settings`) | The alias of an allowed folder, typed by the user or derived from the name of the folder | **Fixed**: `ModelText`, class `Technical` |
+| `fields`, `unchanged` (`set_project_info`) | Constant keys | Safe |
+| `detail` (`find_mep_issues`) | Constant sentences | Safe |
+| `problem`, `fixHint` (`qa_check`) | Constant codes and sentences (the texts of the model are in `detail`, a `ModelText`) | Safe |
+| `notes` (`execute_csharp`), `masked[]` (`capture_*`), `reasons` (`check_naming`) | Constants of BIMproxy | Safe |
+| `layout` (`list_rebar`), `location` (`get_room_boundaries`), `section` (`get_panel_schedule`, `get_view_settings`) | A mapped enum or constants | Safe |
+| `notFound[]` (`get_element`) | The id or `uniqueId` exactly as the AI sent it, never rehydrated | Safe (a test fixes it) |
+| `naming[].viewType` of `get_project_rules` | A free text of the user's rules file, read without validation | **Fixed**: `ModelText?`, class `Technical` |
+
+**The alias of a folder is user text and has the class `Technical`.** It is the only name the AI sees of a folder, but the
+default alias used to be the name of the folder, so a folder named after a client or a project left in clear. Rendered as
+`Technical`, an alias that contains a known value of the model is sent with that value replaced by its own alias
+(`Dupont-Tour-A` becomes `CLIENT_1-Tour-A`), identically on every call; an alias without a known value is sent as it is.
+The same applies to the folder alias echoed in the responses of `checkpoint`, `save_document`, `export`,
+`list_family_files` and `list_export_settings`. Errors and hints that list the allowed aliases already go through the
+filter of messages (technical text), so they are rendered the same way.
+
+**Lookup order.** A handler never compares the alias of a request itself: it calls `AllowedFolders.Find` (or `Resolve`)
+with the egress filter of the call. The alias is looked up as sent first; failing that, as the AI received it, after
+`AliasRehydrator.RehydrateText`. The real alias therefore wins when a real alias equals the rendering of another one.
+An alias that matches nothing is refused with `folder_not_allowed`. The folder echoed in a response is built from the
+folder found (its real alias, then rendered), never from the string of the request.
+
+**Default alias.** `FilesSettings.DeriveAlias` gives a newly added folder the alias `folder` (`folder2`, ...), unless the
+name of the folder is a generic word (`exports`, `export`, `families`, `familles`, `family`, `pdf`, `dwg`, `ifc`, `images`,
+`checkpoints`, `sauvegardes`, `models`, `maquettes`, `links`, `liens`, `documents`, `BIMproxy`; compared without case),
+which is kept as it is. Aliases already saved are not touched.
+
+**Limit that remains.** The alias is the user's own choice: an alias the user typed, with a name that is not a known value
+of the model (a project name never entered in Project Information, for instance), is sent as typed. Only the default is
+neutral.
+
+## Amendment: the name of a room, an area or a space in `get_element` is free text (2026-12-08)
+
+The leak inventory found that `get_element` returned `elements[].name` as `Technical` for every element. For a room, an
+area or a space the name is text the user typed and can hold a personal name ("Bureau Dupont"), as the room tools already
+treat it. **Decision:** when the element is a room, an area or a space (`OST_Rooms`, `OST_Areas`,
+`OST_MEPSpaces`), `elements[].name` has the class `FreeText` (`ElementNameClass.For`): an alias at Protected, masked at
+Strict, and the alias the AI sends back is rehydrated as for the room tools. Every other name field of the inventory
+(walls, types, levels, categories, other elements) stays `Technical`, by design: they are names of the library or of the
+standard, not typed per project. The descriptor declares the path `data.elements[].name` as `FreeText`, the strictest of
+the two classes it can carry.
+
+## Amendment: the level is chosen in the window and applies at the next Revit start (2026-12-09)
+
+Until now the level was set by editing `settings.json` by hand. **Decision:** the Settings page has a Privacy selector with
+three choices, Protected (the default), Strict and Open. Protected and Strict are one click. Open shows a confirmation that
+says what it means (nothing is masked, real names go to the AI provider), whose default button keeps the protection; only
+the confirmation writes `privacyLevel: open` and `openConfirmed: true`, and leaving Open removes `openConfirmed`. The panel
+writes through `BimproxySettingsStore.RequestPrivacyLevel` (atomic save of the same file). Nothing else calls it: no tool,
+no dev path in Release; the self-protection of `execute_csharp` puts back a level a script changed. Every change is an audit
+entry of the tool `privacy_level` (the Windows user, from, to, time, and the level the session runs with).
+
+**It applies at the next Revit start, not live.** The level of a session never changes, so `EgressFilterFactory.Level` stays
+fixed and `BimproxySettingsStore.Current.PrivacyLevel` is the level that runs; the level written in the file is
+`RequestedPrivacyLevel`, and every save writes that one. Why not live: (1) a call reads its filter at several points (the
+handler, the error path, the document and file helpers), so a switch to a less protective level during a call could give
+one call two levels; making each call keep the level it started with needs a level carried through every one of those
+paths, which is more surface than this change is worth; (2) the AI holds aliases from earlier in its conversation, and
+at Open aliases are no longer rehydrated, so a live switch would leave it sending aliases Revit does not resolve; (3) a
+restart keeps the rule simple to state and to audit: one level per session, shown in the window under the selector with the
+level chosen for the next start. Alias tables are not touched by a level switch. If a live switch is wanted later, it must
+keep the level of a call in flight and never lower the protection of that call.
+
+**No lock.** The enterprise policy of this ADR ("minimum level") is still planned and no mechanism exists, so the selector is
+never disabled by a policy.

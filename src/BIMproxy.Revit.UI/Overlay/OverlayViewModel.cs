@@ -17,14 +17,14 @@ public sealed class OverlayApprovalItem : INotifyPropertyChanged
     private bool _isCodeVisible;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="approvalId">Approval identifier.</param>
-    /// <param name="title">Card title.</param>
-    /// <param name="summary">One-line summary.</param>
-    /// <param name="requestedBy">Line "Requested by ...".</param>
-    /// <param name="approveLabel">Primary button label.</param>
-    /// <param name="refuseLabel">Secondary button label.</param>
-    /// <param name="approveCommand">Command of the primary button.</param>
-    /// <param name="refuseCommand">Command of the secondary button.</param>
+    /// <param name="refuseLabel">Secondary button label</param>
+    /// <param name="refuseCommand">Command of the secondary button</param>
+    /// <param name="approvalId">Approval identifier</param>
+    /// <param name="title">Card title</param>
+    /// <param name="summary">One-line summary</param>
+    /// <param name="requestedBy">Line "Requested by ..."</param>
+    /// <param name="approveLabel">Primary button label</param>
+    /// <param name="approveCommand">Command of the primary button</param>
     public OverlayApprovalItem(
         string approvalId,
         string title,
@@ -118,6 +118,14 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     private UiTone _pillTone = UiTone.Ok;
     private string _pillActionLabel = string.Empty;
     private ICommand? _pillActionCommand;
+    private string _keepLabel = string.Empty;
+    private ICommand? _keepCommand;
+    private string _keepTip = string.Empty;
+    private string _undoAllLabel = string.Empty;
+    private ICommand? _undoAllCommand;
+    private string _undoAllTip = string.Empty;
+    private ICommand? _countCommand;
+    private string _countTip = string.Empty;
     private string _moreText = string.Empty;
     private bool _isReducedMotion;
     private double _pillProgress = -1.0;
@@ -151,7 +159,9 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// <summary>Gets a value indicating whether the pill shows the progress line (working).</summary>
     public bool IsWorking => _pillKind == OverlayPillKind.Working;
 
-    /// <summary>Gets or sets the progress of the pill line, 0..1, or a negative value when unknown (indeterminate line).</summary>
+    /// <summary>
+    /// Gets or sets the progress of the pill line, 0..1, or a negative value when unknown (indeterminate line).
+    /// </summary>
     public double PillProgress
     {
         get => _pillProgress;
@@ -179,7 +189,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         set => Set(ref _pillTone, value);
     }
 
-    /// <summary>Gets or sets the label of the pill action (Undo, Details), empty when there is none.</summary>
+    /// <summary>Gets or sets the label of the link of a failure (See details), empty when there is none.</summary>
     public string PillActionLabel
     {
         get => _pillActionLabel;
@@ -201,6 +211,100 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         get => _pillActionCommand;
         set => Set(ref _pillActionCommand, value);
     }
+
+    /// <summary>Gets or sets the label of the Keep button, empty when the pill has none.</summary>
+    public string KeepLabel
+    {
+        get => _keepLabel;
+        set
+        {
+            if (Set(ref _keepLabel, value))
+            {
+                OnPropertyChanged(nameof(HasKeep));
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the pill has a Keep button.</summary>
+    public bool HasKeep => _keepLabel.Length > 0;
+
+    /// <summary>Gets or sets the command of the Keep button.</summary>
+    public ICommand? KeepCommand
+    {
+        get => _keepCommand;
+        set => Set(ref _keepCommand, value);
+    }
+
+    /// <summary>Gets or sets the tooltip of the Keep button.</summary>
+    public string KeepTip
+    {
+        get => _keepTip;
+        set => Set(ref _keepTip, value);
+    }
+
+    /// <summary>Gets or sets the label of the Undo all button, empty when the pill has none.</summary>
+    public string UndoAllLabel
+    {
+        get => _undoAllLabel;
+        set
+        {
+            if (Set(ref _undoAllLabel, value))
+            {
+                OnPropertyChanged(nameof(HasUndoAll));
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the pill has an Undo all button.</summary>
+    public bool HasUndoAll => _undoAllLabel.Length > 0;
+
+    /// <summary>Gets or sets the command of the Undo all button.</summary>
+    public ICommand? UndoAllCommand
+    {
+        get => _undoAllCommand;
+        set => Set(ref _undoAllCommand, value);
+    }
+
+    /// <summary>Gets or sets the tooltip of the Undo all button.</summary>
+    public string UndoAllTip
+    {
+        get => _undoAllTip;
+        set => Set(ref _undoAllTip, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the command that shows the changed elements in the view; null when the count is plain text.
+    /// </summary>
+    public ICommand? CountCommand
+    {
+        get => _countCommand;
+        set
+        {
+            if (Set(ref _countCommand, value))
+            {
+                OnPropertyChanged(nameof(IsCountLink));
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the sentence of the pill is a link (the live view is on).</summary>
+    public bool IsCountLink => _countCommand is not null;
+
+    /// <summary>Gets or sets the tooltip of the sentence of the pill, empty when there is none.</summary>
+    public string CountTip
+    {
+        get => _countTip;
+        set
+        {
+            if (Set(ref _countTip, value))
+            {
+                OnPropertyChanged(nameof(HasCountTip));
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the sentence has a tooltip.</summary>
+    public bool HasCountTip => _countTip.Length > 0;
 
     /// <summary>Gets or sets the "+N" text under the approval cards, empty when all cards are visible.</summary>
     public string MoreText

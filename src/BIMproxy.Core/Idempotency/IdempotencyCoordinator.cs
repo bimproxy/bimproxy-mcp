@@ -17,19 +17,16 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Idempotency;
 
 /// <summary>
-/// Coordinates idempotent execution of Write, Destructive and Script calls (ADR 0020 §9):
-/// canonical request hashing (without <c>confirm</c> or <c>idempotencyKey</c>), replay with <c>replayed: true</c>,
-/// <c>idempotency_conflict</c> on argument mismatch, and awaiting concurrent in-flight executions for the same key.
+/// Coordinates idempotent execution of Write, Destructive and Script calls (ADR 0020 §9): canonical request hashing
+/// (without <c>confirm</c> or <c>idempotencyKey</c>), replay with <c>replayed: true</c>, <c>idempotency_conflict</c>
+/// on argument mismatch, and awaiting concurrent in-flight executions for the same key.
 /// </summary>
 public sealed class IdempotencyCoordinator
 {
     /// <summary>Default retention window for stored idempotency records (24 hours).</summary>
     public static readonly TimeSpan DefaultExpiry = TimeSpan.FromHours(24);
 
-    /// <summary>
-    /// Default life of a server-derived key when <c>idempotencyKey</c> is omitted (3 minutes: the default call timeout of 120 seconds
-    /// plus a margin). A caller passes the timeout of the tool it runs, so that a retry after a timeout still replays.
-    /// </summary>
+    /// <summary>Default life of a server-derived key when <c>idempotencyKey</c> is omitted.</summary>
     public static readonly TimeSpan DefaultAutoKeyWindow = TimeSpan.FromMinutes(3);
 
     private readonly object _gate = new();
@@ -42,11 +39,11 @@ public sealed class IdempotencyCoordinator
     private int _autoKeyEpoch;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="store">Backing idempotency store.</param>
-    /// <param name="egress">Egress filter used to mark replayed responses and build conflict errors.</param>
-    /// <param name="utcNow">Optional clock for testing; defaults to <see cref="DateTimeOffset.UtcNow"/>.</param>
-    /// <param name="expiry">Optional record expiry; defaults to 24 hours.</param>
-    /// <param name="autoKeyWindow">Optional derived-key window; defaults to 3 minutes.</param>
+    /// <param name="store">Backing idempotency store</param>
+    /// <param name="egress">Egress filter used to mark replayed responses and build conflict errors</param>
+    /// <param name="utcNow">Optional clock for testing</param>
+    /// <param name="expiry">Optional record expiry; defaults to 24 hours</param>
+    /// <param name="autoKeyWindow">Optional derived-key window; defaults to 3 minutes</param>
     public IdempotencyCoordinator(
         IIdempotencyStore store,
         EgressFilter egress,
@@ -62,10 +59,7 @@ public sealed class IdempotencyCoordinator
         _ = _store.PurgeExpired(_utcNow());
     }
 
-    /// <summary>
-    /// Forgets every server-derived key: a call repeated after an undo is a new call, not a replay of the undone one.
-    /// Keys supplied by the caller are kept (the caller chose to reuse them), and so are the keys of <c>undo_action</c> (a retry of an undo replays).
-    /// </summary>
+    /// <summary>Forgets every server-derived key: a call repeated after an undo is a new call, not a replay of the undone one.</summary>
     public void InvalidateAutoKeys() => _ = Interlocked.Increment(ref _autoKeyEpoch);
 
     /// <summary>Executes or replays one write call under idempotency protection.</summary>
@@ -75,13 +69,10 @@ public sealed class IdempotencyCoordinator
     /// <param name="executeAsync">Delegate executing the write call when not cached or in flight.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <param name="autoKeyWindow">
-    /// How long a call without <c>idempotencyKey</c> is remembered: at least the timeout of the tool, so that an identical retry after
-    /// a timeout replays instead of applying the change twice. Defaults to the value given to the constructor.
+    /// How long a call without <c>idempotencyKey</c> is remembered: at least the timeout of the tool, so that an
+    /// identical retry after a timeout replays instead of applying the change twice.
     /// </param>
-    /// <param name="scope">
-    /// The resolved document id the call targets (null when unknown). It is part of a server-derived key, so the same call on
-    /// another document is never replayed.
-    /// </param>
+    /// <param name="scope">The resolved document id the call targets (null when unknown).</param>
     /// <returns>The live or replayed result.</returns>
     public async Task<ToolCallResult> ExecuteAsync(
         string tool,
@@ -102,8 +93,7 @@ public sealed class IdempotencyCoordinator
             throw new ArgumentNullException(nameof(executeAsync));
         }
 
-        // A dry run changes nothing: it is never stored, never replayed and never reserves a key (the real call that follows
-        // usually reuses it), whatever its key.
+        // A dry run is never stored, replayed or reserving a key, whatever its key.
         if (IsDryRun(arguments))
         {
             return await executeAsync(cancellationToken).ConfigureAwait(false);
@@ -204,8 +194,7 @@ public sealed class IdempotencyCoordinator
         }
     }
 
-    // Computes the idempotency key (client-supplied or derived 'auto:...') and the SHA-256 request hash of the tool and canonical
-    // arguments (excluding confirm and idempotencyKey).
+    // Idempotency key (client or derived 'auto:...') and SHA-256 request hash, excluding confirm and idempotencyKey.
     private string ResolveKeyAndHash(string tool, JsonElement arguments, string? scope, out string requestHash, out bool autoKey)
     {
         string? suppliedKey = null;
@@ -227,10 +216,9 @@ public sealed class IdempotencyCoordinator
         string canonical = CanonicalizeArguments(arguments);
         requestHash = CanonicalJson.Sha256Hex(tool + "\n" + canonical);
 
-        // A derived key does not depend on the time: the record of the call lives as long as the window, so a retry at any moment
-        // of the window finds it (a time bucket would split a retry that crosses the edge of the bucket).
+        // No time in a derived key: a retry anywhere in the window finds the record (a time bucket would split it).
         autoKey = suppliedKey is null;
-        // An undo names the call it reverses: repeating it is a retry (it replays), whatever was undone before, so its key ignores the epoch.
+        // An undo names the call it reverses: repeating it is a retry, so its key ignores the epoch.
         int epoch = string.Equals(tool, UndoActionTool.Name, StringComparison.Ordinal) ? 0 : Volatile.Read(ref _autoKeyEpoch);
         return suppliedKey ?? IdempotencyKeys.DeriveStable(tool, canonical, scope, epoch);
     }
@@ -240,10 +228,10 @@ public sealed class IdempotencyCoordinator
         && arguments.TryGetProperty("dryRun", out JsonElement dryRun)
         && dryRun.ValueKind == JsonValueKind.True;
 
-    /// <summary>Canonicalizes JSON arguments by recursively sorting object properties and stripping root <c>confirm</c> and <c>idempotencyKey</c>.</summary>
-    /// <param name="arguments">Raw JSON arguments.</param>
-    /// <param name="additionalRootExclusions">Other root properties to leave out (for example <c>modelVersion</c>).</param>
-    /// <returns>Canonical JSON text.</returns>
+    /// <summary>
+    /// Canonicalizes JSON arguments by recursively sorting object properties and stripping root <c>confirm</c> and
+    /// <c>idempotencyKey</c>.
+    /// </summary>
     public static string CanonicalizeArguments(JsonElement arguments, params string[] additionalRootExclusions) =>
         CanonicalJson.Canonicalize(arguments, [.. additionalRootExclusions, "confirm", "idempotencyKey"]);
 

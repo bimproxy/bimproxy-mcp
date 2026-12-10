@@ -30,7 +30,6 @@ internal static class SpaceSupport
     /// <summary>Builds the description of a space.</summary>
     public static SpaceInfo ToInfo(Space space, ModelTextFactory text)
     {
-        // Space.Room: since Revit 2008.
         Autodesk.Revit.DB.Architecture.Room? room = space.Area > 0 ? space.Room : null;
         return new SpaceInfo(
             RevitElements.ToRef(space),
@@ -62,9 +61,6 @@ public sealed class ListSpacesHandler : RevitToolHandler<ListSpacesRequest, Page
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListSpacesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -112,8 +108,6 @@ public sealed class ManageSpacesHandler : RevitWriteHandler<ManageSpacesRequest,
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageSpacesHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -314,13 +308,11 @@ public sealed class ManageSpacesHandler : RevitWriteHandler<ManageSpacesRequest,
             {
                 if (point is null)
                 {
-                    // Creation.Document.NewSpaces2(Level, Phase, View): since Revit 2013.
                     ICollection<ElementId>? ids = document.Create.NewSpaces2(level, phase, plan);
                     spaces.AddRange((ids ?? []).Select(id => document.GetElement(id)).OfType<Space>());
                 }
                 else
                 {
-                    // Creation.Document.NewSpace(Level, Phase, UV): since Revit 2013.
                     Space space = document.Create.NewSpace(level, phase, new UV(point.X, point.Y)) ?? throw Refused(string.Empty);
                     spaces.Add(space);
                 }
@@ -415,7 +407,6 @@ public sealed class ManageSpacesHandler : RevitWriteHandler<ManageSpacesRequest,
 
                 try
                 {
-                    // Creation.Document.NewSpaceTag: since Revit 2008.
                     created.Add(document.Create.NewSpaceTag(space, new UV(at.Point.X, at.Point.Y), view));
                 }
                 catch (Autodesk.Revit.Exceptions.ApplicationException ex)

@@ -8,10 +8,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Elements;
 
-/// <summary>
-/// Undo of joins between two elements (UndoOperationKind.JoinGeometry): the join, unjoin and switch of
-/// <c>modify_elements</c> each record the inverse action for the pair.
-/// </summary>
+/// <summary>Undo of joins between two elements (UndoOperationKind.JoinGeometry): the join.</summary>
 internal static class ElementJoinSupport
 {
     /// <summary>Inverse action: join the pair.</summary>
@@ -29,10 +26,7 @@ internal static class ElementJoinSupport
     /// <summary>Inverse action: join the pair so that the first element is cut by the second.</summary>
     public const int JoinFirstIsCut = 4;
 
-    /// <summary>Builds the undo operations of one changed pair: the inverse on the first element, a marker on the other.</summary>
-    /// <param name="first">First element of the pair.</param>
-    /// <param name="other">Other element of the pair.</param>
-    /// <param name="inverseAction">Inverse action (see the constants).</param>
+    /// <summary>Builds the undo operations of one changed pair: the inverse on the first element.</summary>
     public static IEnumerable<UndoOperation> UndoOperations(Element first, Element other, int inverseAction)
     {
         yield return new UndoOperation(
@@ -46,13 +40,8 @@ internal static class ElementJoinSupport
     }
 
     /// <summary>Applies the inverse of a recorded join change.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="first">First element of the pair.</param>
-    /// <param name="other">Other element of the pair.</param>
-    /// <param name="action">Inverse action (see the constants).</param>
     public static void Undo(Document document, Element first, Element other, int action)
     {
-        // JoinGeometryUtils.AreElementsJoined, JoinGeometry, UnjoinGeometry, SwitchJoinOrder, IsCuttingElementInJoin: since Revit 2014.
         bool joined = JoinGeometryUtils.AreElementsJoined(document, first, other);
         switch (action)
         {

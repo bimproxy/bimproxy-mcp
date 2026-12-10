@@ -21,29 +21,22 @@ internal static class AnalysisSupport
     private const double MinSolidVolumeCubicFeet = 1e-9;
     private const int MaxInstanceDepth = 8;
 
-    /// <summary>Gets the transform from project coordinates (translation of the project base point) to internal coordinates, both in feet.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The transform.</returns>
+    /// <summary>
+    /// Gets the transform from project coordinates (translation of the project base point) to internal coordinates, both in
+    /// feet.
+    /// </summary>
     public static Transform ProjectToInternal(Document document) =>
         CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse;
 
     /// <summary>Gets the transform from internal coordinates to project coordinates, both in feet.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The transform.</returns>
     public static Transform InternalToProject(Document document) =>
         CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame;
 
     /// <summary>Converts a point in metres (project coordinates) to an internal point in feet.</summary>
-    /// <param name="projectToInternal">Transform from <see cref="ProjectToInternal"/>.</param>
-    /// <param name="point">Validated point in metres.</param>
-    /// <returns>The internal point.</returns>
     public static XYZ ToInternal(Transform projectToInternal, (double X, double Y, double Z) point) =>
         projectToInternal.OfPoint(new XYZ(Feet(point.X), Feet(point.Y), Feet(point.Z)));
 
     /// <summary>Converts an internal point in feet to [x, y, z] in metres, project coordinates, rounded.</summary>
-    /// <param name="internalToProject">Transform from <see cref="InternalToProject"/>.</param>
-    /// <param name="point">Internal point in feet.</param>
-    /// <returns>The coordinates.</returns>
     public static IReadOnlyList<double> ToProject(Transform internalToProject, XYZ point)
     {
         XYZ p = internalToProject.OfPoint(point);
@@ -51,33 +44,21 @@ internal static class AnalysisSupport
     }
 
     /// <summary>Converts metres to feet.</summary>
-    /// <param name="metres">Length in metres.</param>
-    /// <returns>Length in feet.</returns>
     public static double Feet(double metres) => RevitUnits.ToFeet(metres);
 
     /// <summary>Converts feet to rounded metres.</summary>
-    /// <param name="feet">Length in feet.</param>
-    /// <returns>Length in metres.</returns>
     public static double Metres(double feet) => RevitUnits.ToRoundedMetres(feet);
 
     /// <summary>Converts cubic feet to rounded cubic metres.</summary>
-    /// <param name="cubicFeet">Volume in cubic feet.</param>
-    /// <returns>Volume in cubic metres.</returns>
     public static double CubicMetres(double cubicFeet) => RevitUnits.ToRoundedCubicMetres(cubicFeet);
 
     /// <summary>Converts square feet to rounded square metres.</summary>
-    /// <param name="squareFeet">Area in square feet.</param>
-    /// <returns>Area in square metres.</returns>
     public static double SquareMetres(double squareFeet) => RevitUnits.ToRoundedSquareMetres(squareFeet);
 
     /// <summary>Creates the geometry options used by every analysis tool.</summary>
-    /// <returns>Options for solids at medium detail, without references.</returns>
     public static Options CreateOptions() => new() { ComputeReferences = false, IncludeNonVisibleObjects = false, DetailLevel = ViewDetailLevel.Medium };
 
     /// <summary>Gets the non-empty solids of an element, in model coordinates (family instances are transformed).</summary>
-    /// <param name="element">The element.</param>
-    /// <param name="options">Geometry options.</param>
-    /// <returns>The solids; empty when the element has no geometry.</returns>
     public static List<Solid> GetSolids(Element element, Options options)
     {
         var solids = new List<Solid>();
@@ -91,8 +72,6 @@ internal static class AnalysisSupport
     }
 
     /// <summary>Gets the bounding box of an element as an <see cref="AnalysisBox"/> in internal feet.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>The box, or null when the element has no bounding box.</returns>
     public static AnalysisBox? GetBox(Element element)
     {
         BoundingBoxXYZ? box = element.get_BoundingBox(null);
@@ -126,12 +105,6 @@ internal static class AnalysisSupport
     }
 
     /// <summary>Resolves a set of elements from ids or categories, sorted by id, never element types.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="selection">The selection.</param>
-    /// <param name="name">Name of the argument, for messages.</param>
-    /// <param name="categories">Category catalog.</param>
-    /// <param name="maxCount">Maximum number of elements.</param>
-    /// <returns>The elements.</returns>
     public static List<Element> ResolveSelection(Document document, ElementSelection? selection, string name, CategoryCatalog categories, int maxCount)
     {
         bool hasIds = selection?.Ids is { Count: > 0 };
@@ -194,8 +167,6 @@ internal static class AnalysisSupport
     }
 
     /// <summary>Gets the volume weighted centroid of solids.</summary>
-    /// <param name="solids">Solids with a positive volume.</param>
-    /// <returns>The centroid, or null when there is none.</returns>
     public static XYZ? Centroid(IEnumerable<Solid> solids)
     {
         double total = 0;

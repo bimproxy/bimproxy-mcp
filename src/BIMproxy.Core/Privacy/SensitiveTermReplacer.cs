@@ -14,23 +14,16 @@ namespace BIMproxy.Core.Privacy;
 /// </summary>
 internal static class SensitiveTermReplacer
 {
-    // One compiled matcher per alias table, rebuilt only when the table version changes.
+    // One compiled matcher per alias table, rebuilt when its version changes.
     private static readonly ConditionalWeakTable<AliasTable, CachedMatcher> Cache = new();
 
-    // Last matcher built from an explicit term list (same list instance → reused).
+    // Last matcher built from an explicit term list (same instance reused).
     private static CachedList? _lastList;
 
     /// <summary>Replaces the known values of an alias table.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="aliases">The alias table.</param>
-    /// <returns>The text with aliases.</returns>
     public static string Replace(string text, AliasTable aliases) => Replace(text, aliases, skipAliases: null);
 
     /// <summary>Replaces the known values of an alias table except those whose alias is in <paramref name="skipAliases"/>.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="aliases">The alias table.</param>
-    /// <param name="skipAliases">Aliases authorized for one-shot reveal in this response, or null.</param>
-    /// <returns>The text with aliases.</returns>
     public static string Replace(string text, AliasTable aliases, ISet<string>? skipAliases)
     {
         if (text is null)
@@ -47,9 +40,6 @@ internal static class SensitiveTermReplacer
     }
 
     /// <summary>Replaces the given values (pairs value → alias).</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="valuesLongestFirst">Pairs (sensitive value, alias); when two values normalize alike, the first wins.</param>
-    /// <returns>The text with aliases.</returns>
     public static string Replace(string text, IReadOnlyList<KeyValuePair<string, string>> valuesLongestFirst)
     {
         if (text is null)
@@ -78,8 +68,6 @@ internal static class SensitiveTermReplacer
     }
 
     /// <summary>Gets the compiled matcher of an alias table for its current version.</summary>
-    /// <param name="aliases">The alias table.</param>
-    /// <returns>The matcher.</returns>
     public static MultiTermMatcher MatcherFor(AliasTable aliases)
     {
         CachedMatcher holder = Cache.GetValue(aliases, static _ => new CachedMatcher());
@@ -88,7 +76,7 @@ internal static class SensitiveTermReplacer
             int version = aliases.Version;
             if (holder.Matcher is null || holder.Version != version)
             {
-                // Snapshot and version are read separately: if the table changes in between, the next call rebuilds.
+                // Snapshot and version are read separately: if the table changes between, the next call rebuilds.
                 holder.Matcher = MultiTermMatcher.Build(aliases.Snapshot());
                 holder.Version = version;
             }

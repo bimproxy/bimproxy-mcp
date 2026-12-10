@@ -25,17 +25,17 @@ public sealed record ListParameterDefinitionsRequest : PagedDocumentRequest
 }
 
 /// <summary>A project parameter (with its binding) or a global parameter.</summary>
-/// <param name="Kind">'project' or 'global'.</param>
-/// <param name="Element">The parameter element (pass its id to manage_project_parameters or manage_global_parameters).</param>
-/// <param name="Name">Parameter name (untrusted).</param>
-/// <param name="DataType">Short data type name (text, length...) or the raw Revit spec id when it is not in the short list.</param>
-/// <param name="Group">Short group name (identity_data...) or the raw Revit group id; null for a global parameter.</param>
-/// <param name="Scope">'instance' or 'type' for a project parameter; null for a global parameter.</param>
-/// <param name="Shared">True for a shared parameter (project parameters only).</param>
-/// <param name="SharedGuid">GUID of a shared parameter: usable as 'parameter' in set_parameters.</param>
-/// <param name="Categories">Categories the project parameter is bound to; null for a global parameter.</param>
-/// <param name="Value">Value of a global parameter in metres, square metres, cubic metres or degrees (untrusted).</param>
-/// <param name="Formula">Formula of a global parameter, null when it has none (untrusted).</param>
+/// <param name="Group">Short group name (identity_data...) or the raw Revit group id; null for a global parameter</param>
+/// <param name="Scope">'instance' or 'type' for a project parameter; null for a global parameter</param>
+/// <param name="Categories">Categories the project parameter is bound to; null for a global parameter</param>
+/// <param name="Value">Value of a global parameter in metres, square metres, cubic metres or degrees (untrusted)</param>
+/// <param name="Formula">Formula of a global parameter, null when it has none (untrusted)</param>
+/// <param name="Kind">'project' or 'global'</param>
+/// <param name="Element">The parameter element</param>
+/// <param name="Name">Parameter name (untrusted)</param>
+/// <param name="DataType">Short data type name</param>
+/// <param name="Shared">True for a shared parameter (project parameters only)</param>
+/// <param name="SharedGuid">GUID of a shared parameter: usable as 'parameter' in set_parameters</param>
 [Description("A project, shared or global parameter definition.")]
 public sealed record ParameterDefinitionInfo(
     string Kind,
@@ -105,12 +105,12 @@ public sealed record ManageProjectParametersRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>manage_project_parameters</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Parameter">The project parameter element, or null on a dry run of 'create' or after 'unbind'.</param>
-/// <param name="Name">Parameter name (untrusted).</param>
-/// <param name="SharedGuid">GUID of the shared parameter.</param>
-/// <param name="Scope">'instance' or 'type'.</param>
-/// <param name="Categories">Categories the parameter is bound to after the operation (empty after 'unbind').</param>
+/// <param name="Parameter">The project parameter element, or null on a dry run of 'create' or after 'unbind'</param>
+/// <param name="Categories">Categories the parameter is bound to after the operation (empty after 'unbind')</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="Name">Parameter name (untrusted)</param>
+/// <param name="SharedGuid">GUID of the shared parameter</param>
+/// <param name="Scope">'instance' or 'type'</param>
 [Description("Result of manage_project_parameters.")]
 public sealed record ManageProjectParametersResult(
     string Operation,

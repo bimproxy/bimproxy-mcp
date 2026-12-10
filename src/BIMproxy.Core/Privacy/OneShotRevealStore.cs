@@ -9,10 +9,7 @@ using BIMproxy.Contracts.Privacy;
 namespace BIMproxy.Core.Privacy;
 
 /// <summary>
-/// Thread-safe store of one-shot alias reveal grants.
-/// An authorized alias is allowed in clear for the NEXT response of the same MCP session ONLY, then
-/// immediately removed so subsequent responses mask it again. Disconnecting the MCP session clears any
-/// unconsumed grants so another session never inherits them.
+/// Thread-safe store of one-shot alias reveal grants: a clear value is shown for one response only.
 /// </summary>
 public sealed class OneShotRevealStore
 {
@@ -23,8 +20,8 @@ public sealed class OneShotRevealStore
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Grants a one-shot clear-text reveal for <paramref name="alias"/> on <paramref name="projectKey"/>
-    /// for the next response of <paramref name="sessionId"/>.
+    /// Grants a one-shot clear-text reveal for <paramref name="alias"/> on <paramref name="projectKey"/> for the next
+    /// response of <paramref name="sessionId"/>.
     /// </summary>
     /// <param name="sessionId">Active MCP session identifier.</param>
     /// <param name="projectKey">Project key owning the alias.</param>
@@ -74,13 +71,9 @@ public sealed class OneShotRevealStore
     }
 
     /// <summary>
-    /// Atomically consumes all pending reveal grants for <paramref name="sessionId"/> on its next response,
-    /// returning the aliases that belong to <paramref name="projectKey"/>. Any grant for another project in
-    /// the same session is also consumed so reveals never linger past the next response.
+    /// Atomically consumes all pending reveal grants for <paramref name="sessionId"/> on its next response, returning
+    /// the aliases that belong to <paramref name="projectKey"/>.
     /// </summary>
-    /// <param name="sessionId">MCP session identifier.</param>
-    /// <param name="projectKey">Project key of the response being built (may be null).</param>
-    /// <returns>The aliases allowed in clear for this response only, or an empty collection.</returns>
     public IReadOnlyCollection<string> ConsumeForNextResponse(string? sessionId, string? projectKey)
     {
         if (string.IsNullOrWhiteSpace(sessionId))
@@ -112,7 +105,6 @@ public sealed class OneShotRevealStore
     }
 
     /// <summary>Clears all unconsumed grants when an MCP session disconnects.</summary>
-    /// <param name="sessionId">Disconnected MCP session identifier.</param>
     public void ClearSession(string? sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId))
@@ -132,10 +124,10 @@ public sealed class OneShotRevealStore
         }
     }
 
-    /// <summary>Returns whether <paramref name="alias"/> is currently armed for reveal on <paramref name="projectKey"/> in any session.</summary>
-    /// <param name="projectKey">Project key.</param>
-    /// <param name="alias">Alias token.</param>
-    /// <returns>True when armed.</returns>
+    /// <summary>
+    /// Returns whether <paramref name="alias"/> is currently armed for reveal on <paramref name="projectKey"/> in any
+    /// session.
+    /// </summary>
     public bool IsPending(string? projectKey, string? alias)
     {
         if (string.IsNullOrWhiteSpace(projectKey) || string.IsNullOrWhiteSpace(alias))
@@ -158,10 +150,6 @@ public sealed class OneShotRevealStore
     }
 
     /// <summary>Returns whether <paramref name="alias"/> is armed for reveal for the specified session and project.</summary>
-    /// <param name="sessionId">MCP session identifier.</param>
-    /// <param name="projectKey">Project key.</param>
-    /// <param name="alias">Alias token.</param>
-    /// <returns>True when armed.</returns>
     public bool IsPendingForSession(string? sessionId, string? projectKey, string? alias)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(projectKey) || string.IsNullOrWhiteSpace(alias))
@@ -178,8 +166,6 @@ public sealed class OneShotRevealStore
     }
 
     /// <summary>Validates that <paramref name="alias"/> is an exact BIMproxy alias token (e.g. <c>PROJECT_1</c>).</summary>
-    /// <param name="alias">Candidate alias string.</param>
-    /// <returns>True when valid.</returns>
     public static bool IsValidAlias(string? alias)
     {
         if (string.IsNullOrWhiteSpace(alias))
@@ -199,14 +185,11 @@ public interface IRevealController
     event EventHandler? Changed;
 
     /// <summary>Returns whether the specified alias is currently pending reveal for the next response.</summary>
-    /// <param name="projectKey">Project key.</param>
-    /// <param name="aliasToken">Alias token.</param>
-    /// <returns>True when pending.</returns>
     bool IsPending(string? projectKey, string? aliasToken);
 
     /// <summary>
-    /// Authorizes sending <paramref name="aliasToken"/> in clear for the next response of the active MCP session only,
-    /// and records a <c>reveal</c> audit journal entry containing the alias (never the real value).
+    /// Authorizes sending <paramref name="aliasToken"/> in clear for the next response of the active MCP session
+    /// only, and records a <c>reveal</c> audit journal entry containing the alias.
     /// </summary>
     /// <param name="projectKey">Project key.</param>
     /// <param name="aliasToken">Alias token.</param>

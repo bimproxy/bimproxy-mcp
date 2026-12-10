@@ -14,7 +14,7 @@ using BIMproxy.Revit.Hosting;
 
 namespace BIMproxy.Revit.Expert;
 
-/// <summary>Writes every change of the expert settings to the audit journal (ADR 0027 §1): who changed what is part of the history.</summary>
+/// <summary>Writes every change of the expert settings to the audit journal (ADR 0027 §1)</summary>
 public sealed class ExpertSettingsAuditor : IDisposable
 {
     /// <summary>Tool name of the audit entries written for a change of the expert settings.</summary>
@@ -25,9 +25,6 @@ public sealed class ExpertSettingsAuditor : IDisposable
     private readonly HostIdentity _identity;
 
     /// <summary>Initializes a new instance and starts listening to the settings.</summary>
-    /// <param name="settings">Live settings.</param>
-    /// <param name="journal">Audit journal.</param>
-    /// <param name="identity">Host identity (session id of the entries).</param>
     public ExpertSettingsAuditor(BimproxySettingsStore settings, IAuditJournal journal, HostIdentity identity)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));

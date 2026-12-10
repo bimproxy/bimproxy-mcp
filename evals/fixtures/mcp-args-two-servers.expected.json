@@ -1,0 +1,17 @@
+{
+  "arguments": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--mcp-config",
+    "C:\\fixtures\\two.json",
+    "--strict-mcp-config",
+    "--allowedTools",
+    "mcp__alpha-1",
+    "mcp__beta_2",
+    "--tools",
+    "ToolSearch",
+    "--disable-slash-commands"
+  ]
+}

@@ -27,27 +27,25 @@ public sealed record QaCheckRequest : PagedDocumentRequest
 }
 
 /// <summary>Count of one check, returned by the summary.</summary>
-/// <param name="Check">Check name.</param>
-/// <param name="Count">Number of issues found.</param>
 [Description("Number of issues of one check.")]
 public sealed record QaCount(string Check, int Count);
 
 /// <summary>One issue found by <c>qa_check</c>.</summary>
-/// <param name="Element">Element concerned, or null (for example an unloaded link type is returned as its element).</param>
-/// <param name="Problem">Stable problem code (for example <c>room_not_enclosed</c>, <c>duplicate_mark</c>).</param>
-/// <param name="Detail">Text from the model or from Revit describing the issue (untrusted), or null.</param>
-/// <param name="FixTool">Tool that can fix the issue, or null when it needs the user in Revit.</param>
-/// <param name="FixHint">Short technical hint on how to fix it.</param>
+/// <param name="Element">Element concerned, or null (for example an unloaded link type is returned as its element)</param>
+/// <param name="Detail">Text from the model or from Revit describing the issue (untrusted), or null</param>
+/// <param name="FixTool">Tool that can fix the issue, or null when it needs the user in Revit</param>
+/// <param name="Problem">Stable problem code</param>
+/// <param name="FixHint">Short technical hint on how to fix it</param>
 [Description("One quality issue with a suggested fix.")]
 public sealed record QaIssue(ElementRef? Element, string Problem, ModelText? Detail, string? FixTool, string FixHint);
 
 /// <summary>Result of <c>qa_check</c>.</summary>
-/// <param name="Check">Check that ran.</param>
-/// <param name="Count">Total number of issues.</param>
-/// <param name="Counts">Per-check counts (summary only, otherwise empty).</param>
-/// <param name="Items">Issues of the page (empty for the summary).</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
-/// <param name="LastWrite">Only for check 'last_write': the write the issues come from; null when there was none in this session for this document.</param>
+/// <param name="Counts">Per-check counts (summary only, otherwise empty)</param>
+/// <param name="Items">Issues of the page (empty for the summary)</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="LastWrite">Only for check 'last_write'</param>
+/// <param name="Check">Check that ran</param>
+/// <param name="Count">Total number of issues</param>
 [Description("Issues found by a quality check, paginated, with suggested fixes.")]
 public sealed record QaCheckResult(
     string Check,
@@ -58,11 +56,11 @@ public sealed record QaCheckResult(
     QaLastWrite? LastWrite = null);
 
 /// <summary>The BIMproxy write behind the issues of check 'last_write'.</summary>
-/// <param name="Tool">Tool that was called.</param>
-/// <param name="CallId">Correlation id of the call (as in the audit journal and in error responses).</param>
-/// <param name="Outcome">applied, failed (nothing changed) or cancelled.</param>
-/// <param name="ErrorCode">Error code of a failed call, or null.</param>
-/// <param name="AtUtc">When the call ended, ISO 8601 UTC.</param>
+/// <param name="ErrorCode">Error code of a failed call, or null</param>
+/// <param name="AtUtc">When the call ended, ISO 8601 UTC</param>
+/// <param name="Tool">Tool that was called</param>
+/// <param name="CallId">Correlation id of the call</param>
+/// <param name="Outcome">applied, failed (nothing changed) or cancelled</param>
 [Description("Identity and outcome of the last BIMproxy write.")]
 public sealed record QaLastWrite(string Tool, string CallId, string Outcome, string? ErrorCode, string AtUtc);
 

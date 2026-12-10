@@ -27,20 +27,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Materials;
 
-/// <summary>
-/// <c>manage_materials</c> (materials, Write): creates, duplicates, renames, modifies, sets the identity and the assets of,
-/// and deletes materials. Created materials are deleted on undo; every other change records an inverse value
-/// (<see cref="UndoOperationKind.RestoreMaterial"/>); deletions have no automatic undo (Ctrl+Z in Revit).
-/// </summary>
+/// <summary><c>manage_materials</c> (materials, Write): creates, duplicates, renames, modifies.</summary>
 public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRequest, ManageMaterialsResult>
 {
     private readonly ModelTextFactory _text;
     private readonly ElementParameterResolver _resolver;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
     public ManageMaterialsHandler(ToolHandlerServices services, ModelTextFactory text, ElementParameterResolver resolver)
         : base(services)
     {
@@ -110,7 +103,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
             case MaterialOperations.SetAppearance:
                 {
                     AllowedFolders folders = Folders();
-                    AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders));
+                    AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders), context.Egress);
                     return new WritePlan(plan.Shared ? 1 : 0, 1, 0, DeletedElementKinds.None, plan.Shared ? "Edit a copy of the shared appearance asset of one material." : "Edit the appearance asset of one material.");
                 }
 
@@ -183,7 +176,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         string name = MaterialSupport.ValidateName(document, request.Name, "name", null);
         Material created = context.Transaction("BIMproxy: create material", () =>
         {
-            // Material.Create(Document, string): no <since> tag in the reference (old API).
             var material = (Material)document.GetElement(Material.Create(document, name));
             context.RecordCreated(material);
             _ = ApplyGraphics(context, material, graphics, recordUndo: false);
@@ -199,7 +191,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         string name = MaterialSupport.ValidateName(document, request.NewName, "newName", null);
         Material copy = context.Transaction("BIMproxy: duplicate material", () =>
         {
-            // Material.Duplicate(string): no <since> tag in the reference (old API); null when it fails for another reason than the name.
             Material? duplicate = source.Duplicate(name);
             if (duplicate is null)
             {
@@ -303,7 +294,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
     private ManageMaterialsResult ApplyAppearance(WriteContext<ManageMaterialsRequest> context, Document document, ManageMaterialsRequest request)
     {
         AllowedFolders folders = Folders();
-        AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders));
+        AppearancePlan plan = MaterialAppearanceEditor.Prepare(document, request, folders, new MaterialAssetReader(document, _text, folders), context.Egress);
         int changed = context.Transaction("BIMproxy: set material appearance", () =>
             MaterialAppearanceEditor.Apply(context, document, plan, folders, _text));
 
@@ -329,8 +320,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
 
     private ManageMaterialsResult Result(Document document, string operation, IReadOnlyList<Material> materials, int changed, int deleted) =>
         new(operation, materials.Select(m => MaterialSupport.ToInfo(document, m, _text)).ToList(), changed, deleted);
-
-    // ---------------------------------------------------------------- graphics
 
     private static GraphicsChange ReadGraphics(Document document, ManageMaterialsRequest request)
     {
@@ -484,8 +473,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
 
     private static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
 
-    // ---------------------------------------------------------------- identity
-
     private List<ResolvedValue> PrepareValues(Document document, ManageMaterialsRequest request, out Material material)
     {
         material = MaterialSupport.Require(document, request.MaterialId, "materialId");
@@ -524,8 +511,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         string? display = parameter.StorageType == StorageType.String ? parameter.AsString() : parameter.AsValueString();
         return display is null ? null : ParameterData.FromText(_text.Create(display, DataClass.FreeText));
     }
-
-    // ---------------------------------------------------------------- assets
 
     private static AssetPlan PrepareAssets(Document document, ManageMaterialsRequest request)
     {
@@ -718,12 +703,10 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         bool fresh = current is null || shared;
         if (current is null)
         {
-            // PropertySetElement.Create(Document, ThermalAsset): since Revit 2012 (no <since> tag in the reference).
             propertySet = PropertySetElement.Create(document, new ThermalAsset(UniqueAssetName(document, material.Name, "thermal"), ThermalMaterialType.Solid));
         }
         else if (shared)
         {
-            // PropertySetElement.Duplicate(Document, string): no <since> tag in the reference (old API).
             propertySet = current.Duplicate(document, UniqueAssetName(document, material.Name, thermal ? "thermal" : "structural"));
         }
         else
@@ -837,8 +820,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         return candidate;
     }
 
-    // ---------------------------------------------------------------- delete
-
     private static DeletePlan PrepareDelete(Document document, ManageMaterialsRequest request)
     {
         if (request.MaterialIds is not { Count: > 0 } ids || ids.Count > MaterialTools.MaxMaterials)
@@ -848,7 +829,6 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
 
         List<Material> materials = ids.Distinct().Select(id => MaterialSupport.Require(document, id, "materialIds")).ToList();
 
-        // Document.GetUnusedElements(ISet<ElementId>): since Revit 2024.
         HashSet<ElementId> unused = document.GetUnusedElements(new HashSet<ElementId> { new ElementId(BuiltInCategory.OST_Materials) }).ToHashSet();
         int used = materials.Count(m => !unused.Contains(m.Id));
         return new DeletePlan(materials, used);

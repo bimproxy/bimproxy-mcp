@@ -12,13 +12,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Documents;
 
-/// <summary>
-/// Tracks committed, undone and redone transactions per document (<c>DocumentChanged</c>), whoever made them,
-/// maintains a bounded <see cref="ChangeLog"/> per open document, clears it on <c>DocumentClosing</c>,
-/// and issues the model version token of every response. The epoch of a token holds the host session epoch and the open
-/// generation of the document (a new one at each <c>DocumentOpened</c>), so a token or an undo record of a previous open of the
-/// same document is stale even though the document id and the counter start again.
-/// </summary>
+/// <summary>Tracks committed, undone and redone transactions per document (<c>DocumentChanged</c>)</summary>
 public sealed class ModelVersionTracker : IDisposable
 {
     private readonly ConcurrentDictionary<string, ChangeLog> _logs = new(StringComparer.Ordinal);
@@ -28,8 +22,6 @@ public sealed class ModelVersionTracker : IDisposable
     private readonly Core.Writes.OpenGenerationRegistry _generations = new();
 
     /// <summary>Initializes a new instance and subscribes to Revit events. Revit API context only.</summary>
-    /// <param name="application">Revit controlled application.</param>
-    /// <param name="epoch">Host session epoch, unique per Revit session.</param>
     public ModelVersionTracker(ControlledApplication application, string epoch)
     {
         _application = application ?? throw new ArgumentNullException(nameof(application));
@@ -41,13 +33,7 @@ public sealed class ModelVersionTracker : IDisposable
 
     /// <summary>
     /// Starts a write tracking scope for one BIMproxy <c>TransactionGroup</c> on <paramref name="documentId"/>.
-    /// Intermediate committed transactions inside the group are forwarded to <paramref name="onCommitted"/> and buffered;
-    /// calling <see cref="WriteTrackingScope.Commit"/> flushes one merged entry under the assimilated group name,
-    /// while disposing without committing (dry run, rollback, exception) leaves the model version unchanged.
     /// </summary>
-    /// <param name="documentId">Document id.</param>
-    /// <param name="onCommitted">Optional callback invoked synchronously on each committed inner transaction.</param>
-    /// <returns>The active scope.</returns>
     public WriteTrackingScope BeginWriteScope(
         string documentId,
         Action<IReadOnlyList<long>, IReadOnlyList<long>, IReadOnlyList<long>>? onCommitted = null)
@@ -67,8 +53,6 @@ public sealed class ModelVersionTracker : IDisposable
     }
 
     /// <summary>Returns the current token of a document.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The token.</returns>
     public ModelVersionToken GetToken(ResolvedDocument document)
     {
         if (document is null)
@@ -81,8 +65,6 @@ public sealed class ModelVersionTracker : IDisposable
     }
 
     /// <summary>Returns the open generation of a document: it changes each time the document is opened.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The generation.</returns>
     public string GetOpenGeneration(ResolvedDocument document)
     {
         if (document is null)
@@ -96,14 +78,9 @@ public sealed class ModelVersionTracker : IDisposable
     private string EpochOf(string documentId) => _epoch + "-" + _generations.Get(documentId);
 
     /// <summary>
-    /// Returns the merged changes for <paramref name="document"/> since <paramref name="sinceToken"/>.
-    /// Returns false when the token belongs to another Revit session epoch or its counter is no longer available.
+    /// Returns the merged changes for <paramref name="document"/> since <paramref name="sinceToken"/>. Returns false when the
+    /// token belongs to another Revit session epoch or its counter is no longer available.
     /// </summary>
-    /// <param name="document">The target document (must match <paramref name="sinceToken"/>.<see cref="ModelVersionToken.DocumentId"/>).</param>
-    /// <param name="sinceToken">Baseline token supplied by the AI.</param>
-    /// <param name="changes">The merged changes when available.</param>
-    /// <param name="currentToken">The current token of the document.</param>
-    /// <returns>True when the full change history since <paramref name="sinceToken"/> is available.</returns>
     public bool TryGetChangesSince(
         ResolvedDocument document,
         ModelVersionToken sinceToken,
@@ -111,13 +88,9 @@ public sealed class ModelVersionTracker : IDisposable
         out ModelVersionToken currentToken) =>
         TryGetChangesSince(document, sinceToken, null, out changes, out currentToken);
 
-    /// <summary>Same as the other overload, skipping change entries whose transaction names match <paramref name="skipEntry"/>.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="sinceToken">Baseline token.</param>
-    /// <param name="skipEntry">Optional filter on the transaction names of each entry.</param>
-    /// <param name="changes">Merged changes.</param>
-    /// <param name="currentToken">Current token.</param>
-    /// <returns>True when the history is available.</returns>
+    /// <summary>
+    /// Same as the other overload, skipping change entries whose transaction names match <paramref name="skipEntry"/>.
+    /// </summary>
     public bool TryGetChangesSince(
         ResolvedDocument document,
         ModelVersionToken sinceToken,
@@ -255,8 +228,8 @@ public sealed class ModelVersionTracker : IDisposable
 }
 
 /// <summary>
-/// Buffers <c>DocumentChanged</c> events for one BIMproxy write <c>TransactionGroup</c> so rolled-back dry runs and
-/// aborted writes leave <see cref="ModelVersionTracker"/> unchanged, while assimilated writes produce one entry.
+/// Buffers <c>DocumentChanged</c> events for one BIMproxy write <c>TransactionGroup</c> so rolled-back dry runs and aborted
+/// writes leave <see cref="ModelVersionTracker"/> unchanged, while assimilated writes produce one entry.
 /// </summary>
 public sealed class WriteTrackingScope : IDisposable
 {
@@ -345,7 +318,6 @@ public sealed class WriteTrackingScope : IDisposable
     }
 
     /// <summary>Flushes all buffered changes as one assimilated entry and closes the scope.</summary>
-    /// <param name="transactionGroupName">Assimilated transaction group name.</param>
     public void Commit(string transactionGroupName)
     {
         if (_closed)

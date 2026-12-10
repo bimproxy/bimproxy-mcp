@@ -26,14 +26,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>create_mep_curve</c> (mep, Write): ducts, pipes, cable trays, conduits and flexible curves along a polyline.</summary>
+/// <summary>Handler for <c>create_mep_curve</c> (mep, Write): ducts, pipes, cable trays.</summary>
 public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequest, CreateMepCurveResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateMepCurveHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -136,13 +134,10 @@ public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequ
         {
             return v.Kind switch
             {
-                // Duct.Create(Document, ElementId, ElementId, ElementId, XYZ, XYZ): since Revit 2014.
                 MepCurveKinds.Duct => Duct.Create(document, system!, type, level, start, end),
 
-                // Pipe.Create(Document, ElementId, ElementId, ElementId, XYZ, XYZ): since Revit 2014.
                 MepCurveKinds.Pipe => Pipe.Create(document, system!, type, level, start, end),
 
-                // CableTray.Create and Conduit.Create (type, start, end, level): no since tag (old).
                 MepCurveKinds.CableTray => CableTray.Create(document, type, start, end, level),
                 _ => Conduit.Create(document, type, start, end, level),
             };
@@ -159,10 +154,8 @@ public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequ
         {
             return v.Kind == MepCurveKinds.FlexDuct
 
-                // FlexDuct.Create(Document, ElementId, ElementId, ElementId, IList<XYZ>): since Revit 2014.
                 ? FlexDuct.Create(document, v.SystemType!.Id, v.Type.Id, v.Level.Id, v.Points)
 
-                // FlexPipe.Create(Document, ElementId, ElementId, ElementId, IList<XYZ>): since Revit 2014.
                 : FlexPipe.Create(document, v.SystemType!.Id, v.Type.Id, v.Level.Id, v.Points);
         }
         catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -232,7 +225,6 @@ public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequ
         bool aligned = directionA.CrossProduct(directionB).GetLength() < 1e-6 && directionA.DotProduct(directionB) > 0;
         try
         {
-            // Creation.Document.NewElbowFitting and NewUnionFitting: no since tag (old).
             return aligned ? document.Create.NewUnionFitting(first, second) : document.Create.NewElbowFitting(first, second);
         }
         catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -273,7 +265,7 @@ public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequ
             points.Add(AnalysisSupport.ToInternal(toInternal, (p[0], p[1], p[2])));
         }
 
-        // Application.ShortCurveTolerance: since Revit 2014. Revit refuses MEP curves under 1/10 inch.
+        // Revit refuses MEP curves under 1/10 inch.
         double minimum = Math.Max(document.Application.ShortCurveTolerance * 10, 0.1 / 12);
         for (int i = 0; i < points.Count - 1; i++)
         {
@@ -386,7 +378,6 @@ public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequ
         ConnectorProfileType? wanted = kind == MepCurveKinds.Duct ? (rectangular ? ConnectorProfileType.Rectangular : round ? ConnectorProfileType.Round : null) : null;
         if (wanted is not null)
         {
-            // MEPCurveType.Shape: no since tag (old).
             ElementType? fit = all.FirstOrDefault(t => t is MEPCurveType curveType && curveType.Shape == wanted);
             if (fit is not null)
             {
@@ -403,7 +394,6 @@ public sealed class CreateMepCurveHandler : RevitWriteHandler<CreateMepCurveRequ
         if (systemTypeId is { } id)
         {
             bool valid = id > 0
-                // Duct.IsHvacSystemTypeId: since Revit 2014. Pipe.IsPipingSystemTypeId: since Revit 2014.
                 && (duct ? Duct.IsHvacSystemTypeId(document, new ElementId(id)) : Pipe.IsPipingSystemTypeId(document, new ElementId(id)));
             if (!valid || document.GetElement(new ElementId(id)) is not ElementType type)
             {

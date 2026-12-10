@@ -59,12 +59,6 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
     private readonly ProjectRulesProvider _rules;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category resolver.</param>
-    /// <param name="parameters">Parameter resolver.</param>
-    /// <param name="rules">Project rules provider.</param>
     public QaCheckHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, CategoryCatalog categories, ElementParameterResolver parameters, ProjectRulesProvider rules)
         : base(services)
     {
@@ -149,8 +143,7 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
         var issues = new List<QaIssue>(report.Failures.Count);
         foreach (LastWriteFailure failure in report.Failures.OrderBy(f => f.Step ?? 0))
         {
-            // Elements of a rolled-back write may not exist any more (or the ids be reused): the ids stay in the detail text only.
-            // Only for a failure that was handled and committed: ids of a rolled-back write may be reused by other elements.
+            // Elements of a rolled-back write may not exist any more (or the ids be reused)
             Element? element = failure.Handled && report.Outcome == LastWriteLog.Applied && failure.ElementIds.Count > 0
                 ? document.GetElement(new ElementId(failure.ElementIds[0]))
                 : null;
@@ -181,7 +174,6 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
     {
         var issues = new List<QaIssue>();
 
-        // Document.GetWarnings / FailureMessage.GetDescriptionText / GetFailingElements: since Revit 2018.
         foreach (FailureMessage warning in document.GetWarnings())
         {
             ElementId first = warning.GetFailingElements().FirstOrDefault() ?? ElementId.InvalidElementId;
@@ -415,7 +407,7 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
         var issues = new List<QaIssue>();
         bool resolvedOnce = false;
 
-        // The parameter is resolved by name once per (category, type); the other elements of the type read it directly by its id.
+        // The parameter is resolved by name once per (category, type)
         var resolved = new Dictionary<(long Category, long Type), (string CanonicalId, bool IsInstance)>();
         foreach (Element element in collector.OfCategory(category).WhereElementIsNotElementType())
         {
@@ -459,7 +451,6 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
     {
         using var collector = new FilteredElementCollector(document);
 
-        // RevitLinkType.IsLoaded: since Revit 2013.
         return collector.OfClass(typeof(RevitLinkType)).Cast<RevitLinkType>()
             .Where(t => !RevitLinkType.IsLoaded(document, t.Id))
             .Select(t => new QaIssue(RevitElements.ToRef(t), "link_not_loaded", null, null, "Ask the user to reload the link in Revit (Manage Links)."))

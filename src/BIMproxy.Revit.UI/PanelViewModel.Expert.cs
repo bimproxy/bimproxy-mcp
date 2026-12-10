@@ -13,12 +13,16 @@ using BIMproxy.Revit.UI.ViewModels;
 namespace BIMproxy.Revit.UI;
 
 /// <summary>
-/// Expert mode part of the view model (ADR 0027): free C# scripts and answers to Revit dialogs. Everything here changes the live
-/// settings store and nothing else changes them: the AI has no tool for it. Turning scripts on goes through a clear warning first.
+/// Expert mode part of the view model (ADR 0027): free C# scripts and answers to Revit dialogs. Everything here
+/// changes the live settings store and nothing else changes them: the AI has no tool for it. Turning scripts on
+/// goes through a clear warning first.
 /// </summary>
 public sealed partial class PanelViewModel
 {
-    /// <summary>The step that waits for the user's confirmation in the expert settings (nothing changes before the user confirms).</summary>
+    /// <summary>
+    /// The step that waits for the user's confirmation in the expert settings (nothing changes before the user
+    /// confirms).
+    /// </summary>
     private enum ExpertConfirmKind
     {
         None,
@@ -71,13 +75,18 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the label of the button that confirms the warning.</summary>
     public string SettingsExpertWarningConfirm => UiStrings.Get("Settings_ExpertWarning" + ConfirmKeySuffix() + "Confirm");
 
-    /// <summary>Gets the persistent message shown when expert mode could not be turned on because its settings could not be signed.</summary>
+    /// <summary>
+    /// Gets the persistent message shown when expert mode could not be turned on because its settings could not be
+    /// signed.
+    /// </summary>
     public string SettingsExpertSigningFailed => UiStrings.Get("Settings_ExpertSigningFailed");
 
     /// <summary>Gets a value indicating whether the signing failure message is displayed (until a change succeeds).</summary>
     public bool ExpertSigningFailedVisible => _expertSigningFailed;
 
-    /// <summary>Gets a value indicating whether the confirmation of a permission (files and network, programs) is displayed.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the confirmation of a permission (files and network, programs) is displayed.
+    /// </summary>
     public bool ExpertPermissionWarningVisible => _pendingConfirm is ExpertConfirmKind.Files or ExpertConfirmKind.Programs;
 
     /// <summary>Gets the label of the button that cancels the warning.</summary>
@@ -94,6 +103,12 @@ public sealed partial class PanelViewModel
 
     /// <summary>Gets the description of the programs permission.</summary>
     public string SettingsExpertProgramsDescription => UiStrings.Get("Settings_ExpertProgramsDescription");
+
+    /// <summary>Gets the title of the group of the two script permissions.</summary>
+    public string SettingsExpertPermissionsSection => UiStrings.Get("Settings_ExpertPermissionsSection");
+
+    /// <summary>Gets the title of the group of the answers to Revit dialogs.</summary>
+    public string SettingsExpertDialogsSection => UiStrings.Get("Settings_ExpertDialogsSection");
 
     /// <summary>Gets the label of the dialog answers choice.</summary>
     public string SettingsExpertDialogsLabel => UiStrings.Get("Settings_ExpertDialogsLabel");
@@ -197,7 +212,9 @@ public sealed partial class PanelViewModel
         }
     }
 
-    /// <summary>Gets the command that chooses the scripts mode; the parameter is <c>off</c>, <c>ask</c> or <c>trust</c>.</summary>
+    /// <summary>
+    /// Gets the command that chooses the scripts mode; the parameter is <c>off</c>, <c>ask</c> or <c>trust</c>.
+    /// </summary>
     public ICommand SetExpertModeCommand => _setExpertModeCommand ??= new RelayCommand(parameter => SetExpertMode(parameter as string));
 
     /// <summary>Gets the command that confirms the warning and turns scripts on.</summary>
@@ -206,7 +223,7 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the command that cancels the warning.</summary>
     public ICommand CancelExpertCommand => _cancelExpertCommand ??= new RelayCommand(CancelExpertMode);
 
-    /// <summary>Gets the command that chooses how dialogs are answered; the parameter is <c>never</c>, <c>rules</c> or <c>ai</c>.</summary>
+    /// <summary>Gets the command that chooses how dialogs are answered.</summary>
     public ICommand SetDialogModeCommand => _setDialogModeCommand ??= new RelayCommand(parameter => SetDialogMode(parameter as string));
 
     /// <summary>Gets the command that adds an empty dialog rule.</summary>
@@ -228,8 +245,7 @@ public sealed partial class PanelViewModel
             return;
         }
 
-        // Switching scripts on from Off, and moving to "trust" (scripts run without being read), always go through a warning;
-        // only switching off, or going back from trust to ask, is immediate.
+        // Switching scripts on from Off, and moving to "trust" (scripts run without being read), always go through a warning.
         if (requested == ExpertMode.TrustUntilRevitCloses)
         {
             _pendingExpertMode = requested;
@@ -256,7 +272,6 @@ public sealed partial class PanelViewModel
         _pendingExpertMode = null;
         _pendingConfirm = kind;
 
-        // The switch already moved on screen: bring it back, the change happens only on confirmation.
         _dispatcher.BeginInvokeSafe(NotifyExpert);
     }
 
@@ -295,7 +310,6 @@ public sealed partial class PanelViewModel
         _pendingConfirm = ExpertConfirmKind.None;
     }
 
-    // The settings store reports a failure to sign through an event too: a change that is saved clears the persistent message.
     private void ApplyExpert(ExpertSettings expert)
     {
         if (_settingsStore is not null && _settingsStore.UpdateExpert(expert))
@@ -330,7 +344,7 @@ public sealed partial class PanelViewModel
 
     private void AddExpertRule()
     {
-        _expertRules.Add(new ExpertRuleRow(string.Empty, DialogButtons.Names[0], OnExpertRuleChanged, RemoveExpertRule));
+        _expertRules.Add(new ExpertRuleRow(string.Empty, RuleAnswers.Default, OnExpertRuleChanged, RemoveExpertRule));
         OnPropertyChanged(nameof(ExpertHasNoRules));
     }
 
@@ -356,7 +370,6 @@ public sealed partial class PanelViewModel
         }
     }
 
-    // The settings changed (by this panel, or by the add-in at start): show them.
     private void RefreshExpertFromSettings()
     {
         IReadOnlyList<DialogRule> rules = CurrentExpert.DialogRules;
@@ -413,5 +426,6 @@ public sealed partial class PanelViewModel
         OnPropertyChanged(nameof(ExpertHasNoRules));
         OnPropertyChanged(nameof(ExpertAllowFilesAndNetwork));
         OnPropertyChanged(nameof(ExpertAllowPrograms));
+        NotifySettingsSummaries();
     }
 }

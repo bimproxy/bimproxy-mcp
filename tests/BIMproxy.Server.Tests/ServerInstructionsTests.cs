@@ -10,7 +10,7 @@ namespace BIMproxy.Server.Tests;
 public sealed class ServerInstructionsTests
 {
     // Snake-case words of the instructions that are values or warning codes, not tool names.
-    private static readonly string[] NotTools = ["last_write", "active_document_changed"];
+    private static readonly string[] NotTools = ["active_document_changed"];
 
     [Fact]
     public void Every_tool_the_instructions_name_exists()
@@ -26,17 +26,28 @@ public sealed class ServerInstructionsTests
     }
 
     [Fact]
-    public void After_modelling_the_ai_always_runs_the_quality_check_and_cuts_a_section_only_when_the_vertical_matters()
+    public void After_modelling_the_ai_relies_on_the_write_check_and_cuts_a_section_only_when_the_vertical_matters()
     {
+        // ADR 0031 section 8 supersedes the read back and the qa_check after modelling: every write returns its check.
         ServerInstructions.Text.Should()
             .Contain("After modelling")
-            .And.Contain("Always: read back what you made")
-            .And.Contain("qa_check with 'last_write'")
+            .And.Contain("Every write returns `check`")
+            .And.Contain("fix each issue with its `fix` before you finish")
+            .And.Contain("do not re-read the model or run `qa_check` only to verify a write")
             .And.Contain("When the vertical matters, also cut a section with create_section")
             .And.Contain("without 'permanent'")
             .And.Contain("One section per request")
             .And.Contain("No section when the plan is enough")
-            .And.Contain("run the checks together in one turn")
             .And.Contain("Never keep a view or a section only to check");
+        ServerInstructions.Text.Should().NotContain("qa_check with 'last_write'");
+    }
+
+    [Fact]
+    public void The_instructions_are_shorter_than_before_the_write_check()
+    {
+        // Length of ServerInstructions.Text before the write check.
+        const int LengthBeforeWriteCheck = 3524;
+
+        ServerInstructions.Text.Length.Should().BeLessThan(LengthBeforeWriteCheck);
     }
 }

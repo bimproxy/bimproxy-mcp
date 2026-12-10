@@ -10,10 +10,7 @@ using System.Runtime.Loader;
 
 namespace BIMproxy.Revit.Expert.Compatibility;
 
-/// <summary>
-/// A script assembly loaded in Revit. On Revit 2025 and later it lives in a collectible load context that is unloaded when this object is
-/// disposed; on Revit 2024 (.NET Framework 4.8) no assembly can be unloaded, so it stays in the process until Revit closes (ADR 0027).
-/// </summary>
+/// <summary>A script assembly loaded in Revit.</summary>
 internal sealed class LoadedScript : IDisposable
 {
 #if REVIT2025_OR_GREATER
@@ -43,8 +40,6 @@ internal sealed class LoadedScript : IDisposable
 #endif
 
     /// <summary>Loads a script assembly from its bytes.</summary>
-    /// <param name="bytes">The compiled assembly.</param>
-    /// <returns>The loaded script.</returns>
     public static LoadedScript Load(byte[] bytes)
     {
         if (bytes is null)
@@ -53,7 +48,7 @@ internal sealed class LoadedScript : IDisposable
         }
 
 #if REVIT2025_OR_GREATER
-        // AssemblyLoadContext(string, bool), LoadFromStream and Unload: .NET Core 3.0 and later (Revit 2025 runs on .NET 8).
+        // AssemblyLoadContext(string, bool), LoadFromStream and Unload: .NET Core 3.0 and later.
         var context = new ScriptLoadContext();
         try
         {
@@ -87,8 +82,7 @@ internal sealed class LoadedScript : IDisposable
         {
         }
 
-        // Nothing is resolved here: the Revit API and the framework come from Revit's own (default) context, and BIMproxy
-        // assemblies, which live in another context, can never be reached by name from a script.
+        // Nothing is resolved here: the Revit API and the framework come from Revit's own (default) context.
         protected override Assembly? Load(AssemblyName assemblyName) => null;
     }
 #endif

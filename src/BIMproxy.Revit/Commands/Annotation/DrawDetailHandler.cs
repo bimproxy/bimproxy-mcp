@@ -21,7 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>draw_detail</c> (annotation, Write): detail lines, filled regions and revision clouds.</summary>
+/// <summary>Handler for <c>draw_detail</c> (annotation, Write): detail lines.</summary>
 public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, DrawDetailResult>
 {
     private const string LineKind = "line";
@@ -29,7 +29,6 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
     private const string RevisionCloudKind = "revision_cloud";
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public DrawDetailHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -77,7 +76,6 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
                         int segments = SegmentCount(validated);
                         for (int i = 0; i < segments; i++)
                         {
-                            // Line.CreateBound: since Revit 2014. Creation.Document.NewDetailCurve: since Revit 2011.
                             DetailCurve curve = document.Create.NewDetailCurve(view, Line.CreateBound(points[i], points[(i + 1) % points.Count]));
                             if (validated.LineStyle is { } style)
                             {
@@ -90,11 +88,9 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
                         return lines;
 
                     case FilledRegionKind:
-                        // FilledRegion.Create (view-specific): since Revit 2012. CurveLoop.Create: since Revit 2013.
                         return [FilledRegion.Create(document, validated.TypeId!, view.Id, [CurveLoop.Create(ClosedCurves(points))])];
 
                     default:
-                        // RevisionCloud.Create: since Revit 2015.
                         return [RevisionCloud.Create(document, view, validated.RevisionId!, ClosedCurves(points))];
                 }
             }
@@ -161,7 +157,6 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
                 "Call list_views (or list_sheets for a revision cloud on a sheet) and pick a view that accepts detail items.");
         }
 
-        // FilledRegion.IsValidFilledRegionTypeId: since Revit 2012. Application.ShortCurveTolerance: since Revit 2014.
         double tolerance = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
         bool closed = kind != LineKind || request.Closed == true;
         IReadOnlyList<Point2D> points = AnnotationRules.ValidatePolyline(request.Points, closed, tolerance);
@@ -206,7 +201,6 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
 
         string wanted = name!.Trim();
 
-        // Categories.get_Item, Category.GetGraphicsStyle: since Revit 2011.
         Category lines = document.Settings.Categories.get_Item(BuiltInCategory.OST_Lines);
         foreach (Category sub in lines.SubCategories)
         {

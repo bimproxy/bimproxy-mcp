@@ -23,20 +23,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Documents;
 
-/// <summary>Shared helpers of the document file tools (save, checkpoint, open): allowed folders, confirmation, results.</summary>
+/// <summary>Shared helpers of the document file tools (save, checkpoint, open): allowed folders, confirmation.</summary>
 internal static class DocumentFileSupport
 {
     /// <summary>Gets the allowed folders of the current settings.</summary>
-    /// <param name="services">Handler services.</param>
-    /// <returns>The resolver.</returns>
     public static AllowedFolders Folders(ToolHandlerServices services) => new(services.Settings.Current.EffectiveFiles);
 
-    /// <summary>Builds the standard write envelope of a tool that changes files, never the model: no element change, no undo.</summary>
-    /// <typeparam name="TData">Tool data.</typeparam>
-    /// <param name="data">Tool data.</param>
-    /// <param name="dryRun">Whether the call was a dry run.</param>
-    /// <param name="summary">One-line summary written by BIMproxy (no model text).</param>
-    /// <returns>The write result.</returns>
+    /// <summary>Builds the standard write envelope of a tool that changes files, never the model: no element change.</summary>
     public static WriteResult<TData> Result<TData>(TData data, bool dryRun, string summary) =>
         new(
             data,
@@ -49,16 +42,7 @@ internal static class DocumentFileSupport
             0,
             UndoAvailability.Unavailable(dryRun ? UndoUnavailableReasons.DryRun : "file_operation"));
 
-    /// <summary>
-    /// Applies the confirmation policy of a file operation exactly like the write pipeline (ADR 0020): such an operation always
-    /// needs confirmation, or the user's approval in the Revit window when that mode is on. Throws <c>confirmation_required</c>.
-    /// </summary>
-    /// <param name="services">Handler services.</param>
-    /// <param name="descriptor">Descriptor of the tool.</param>
-    /// <param name="callId">Call id.</param>
-    /// <param name="confirm">The caller's <c>confirm</c> argument.</param>
-    /// <param name="summary">One-line summary of what will happen (no model text).</param>
-    /// <returns>The approval decision to record in the audit journal.</returns>
+    /// <summary>Applies the confirmation policy of a file operation exactly like the write pipeline (ADR 0020)</summary>
     public static string RequireConfirmation(ToolHandlerServices services, ToolDescriptor descriptor, string callId, bool confirm, string summary)
     {
         bool approvedInRevit = services.Approvals?.TryConsumeGrant(callId, descriptor.Name) == true;
@@ -111,9 +95,6 @@ internal static class DocumentFileSupport
     }
 
     /// <summary>Gets whether two file paths designate the same file (case-insensitive, normalized).</summary>
-    /// <param name="a">First path.</param>
-    /// <param name="b">Second path.</param>
-    /// <returns>True when equal.</returns>
     public static bool SamePath(string? a, string? b)
     {
         if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
@@ -132,10 +113,6 @@ internal static class DocumentFileSupport
     }
 
     /// <summary>Gets whether a project document is open on this file.</summary>
-    /// <param name="app">Revit application.</param>
-    /// <param name="fullPath">Full path of the file.</param>
-    /// <param name="except">A document to leave out, or null.</param>
-    /// <returns>True when open.</returns>
     public static bool IsFileOpen(UIApplication app, string fullPath, Document? except = null)
     {
         foreach (Document open in app.Application.Documents)
@@ -155,14 +132,9 @@ internal static class DocumentFileSupport
     }
 
     /// <summary>Gets the UTC time of a file as ISO 8601 text.</summary>
-    /// <param name="utc">The time.</param>
-    /// <returns>The text.</returns>
     public static string FormatUtc(DateTime utc) => utc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>Removes a full path from the text of a Revit or disk error, so that no path reaches the AI.</summary>
-    /// <param name="message">Message of the exception.</param>
-    /// <param name="paths">Full paths to hide.</param>
-    /// <returns>The message without those paths.</returns>
     public static string HidePaths(string message, params string?[] paths)
     {
         string result = message ?? string.Empty;
@@ -181,11 +153,11 @@ internal static class DocumentFileSupport
 }
 
 /// <summary>One call of a session tool: everything a handler needs that has no target document.</summary>
-/// <typeparam name="TRequest">Arguments type.</typeparam>
 internal sealed class SessionCall<TRequest>
 {
-    public SessionCall(UIApplication app, TRequest request, List<ToolWarning> warnings, string callId, CancellationToken cancellationToken)
+    public SessionCall(UIApplication app, TRequest request, List<ToolWarning> warnings, string callId, EgressFilter egress, CancellationToken cancellationToken)
     {
+        Egress = egress;
         Application = app;
         Request = request;
         Warnings = warnings;
@@ -194,6 +166,9 @@ internal sealed class SessionCall<TRequest>
     }
 
     public UIApplication Application { get; }
+
+    /// <summary>Gets the exit point of the project that was active when the call started.</summary>
+    public EgressFilter Egress { get; }
 
     public TRequest Request { get; }
 
@@ -208,19 +183,12 @@ internal sealed class SessionCall<TRequest>
     public void Warn(string code, string message) => Warnings.Add(new ToolWarning(code, message));
 }
 
-/// <summary>
-/// Base class of tools that target no single document (open a file, list recent documents): they work when no document is
-/// open. Same envelope and egress as <see cref="RevitToolHandler{TRequest, TData}"/>; the envelope document is the active one
-/// after the call (the new one for <c>open_document</c>).
-/// </summary>
-/// <typeparam name="TRequest">Arguments type.</typeparam>
-/// <typeparam name="TData">Data type of the response.</typeparam>
+/// <summary>Base class of tools that target no single document (open a file, list recent documents)</summary>
 public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
 {
     private readonly ToolHandlerServices _services;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared services.</param>
     protected SessionToolHandler(ToolHandlerServices services)
     {
         _services = services;
@@ -250,15 +218,24 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
         TRequest request = Parse(arguments);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The tool targets no document, but the active one must not be synchronizing or in an edit mode while the session changes.
-        // A read-only active document does not matter: the tool never writes to it (opening another file is allowed).
+        // The tool targets no document, but the active one must not be synchronizing or in an edit mode while the session
+        // changes. A read-only active document does not matter: the tool never writes to it (opening another file is allowed).
         if (app.ActiveUIDocument?.Document is not null)
         {
             _services.StateGuard.EnsureReady(_services.Documents.Resolve(app, null), Descriptor, ignoreReadOnly: true);
         }
 
+        // The alias table the AI saw before this call: a folder alias it sends back is recognized in that form.
+        string? priorProjectKey = null;
+        if (app.ActiveUIDocument?.Document is not null)
+        {
+            ResolvedDocument prior = _services.Documents.Resolve(app, null);
+            _services.Harvester.EnsureHarvested(prior);
+            priorProjectKey = SensitiveValueHarvester.ProjectKeyOf(prior.Document);
+        }
+
         var warnings = new List<ToolWarning>();
-        var call = new SessionCall<TRequest>(app, request, warnings, callId, cancellationToken);
+        var call = new SessionCall<TRequest>(app, request, warnings, callId, _services.Egress.ForProject(priorProjectKey), cancellationToken);
         TData data = Execute(call);
 
         // The envelope and the alias table are those of the active document once the call is over.
@@ -285,8 +262,6 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
     }
 
     /// <summary>Executes the tool logic.</summary>
-    /// <param name="call">The call.</param>
-    /// <returns>The data of the response.</returns>
     internal abstract TData Execute(SessionCall<TRequest> call);
 
     private TRequest Parse(JsonElement arguments)
@@ -298,11 +273,7 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
         }
         catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or invalid value).",
-                "Check the input schema of '" + Descriptor.Name + "' and retry with valid arguments.",
-                ErrorDetails.Technical(("path", ex.Path ?? "$")));
+            throw ArgumentErrors.Describe(ex, arguments, RequestTypeInfo, Descriptor.Name);
         }
     }
 }

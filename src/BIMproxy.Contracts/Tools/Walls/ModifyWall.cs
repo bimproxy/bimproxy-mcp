@@ -17,20 +17,31 @@ public sealed record ModifyWallRequest : WriteRequest
     [ItemCount(1, 500)]
     public required IReadOnlyList<long> Ids { get; init; }
 
-    /// <summary>Gets the optional 64-bit ElementId of the new basic wall type (mutually exclusive with <see cref="TypeName"/>).</summary>
+    /// <summary>
+    /// Gets the optional 64-bit ElementId of the new basic wall type (mutually exclusive with <see
+    /// cref="TypeName"/>).
+    /// </summary>
     [Description("Optional 64-bit ElementId of a Basic WallType to assign. Mutually exclusive with 'typeName'. Curtain wall types are not supported.")]
     public long? TypeId { get; init; }
 
-    /// <summary>Gets the optional exact name (case-insensitive) of the new basic wall type (mutually exclusive with <see cref="TypeId"/>).</summary>
+    /// <summary>
+    /// Gets the optional exact name (case-insensitive) of the new basic wall type (mutually exclusive with <see
+    /// cref="TypeId"/>).
+    /// </summary>
     [Description("Optional exact name (case-insensitive) of a Basic WallType to assign. Mutually exclusive with 'typeId'. If unknown, the error lists available wall types.")]
     [ModelTextInput]
     public string? TypeName { get; init; }
 
-    /// <summary>Gets the optional 64-bit ElementId of the new top constraint level (mutually exclusive with <see cref="Height"/>).</summary>
+    /// <summary>
+    /// Gets the optional 64-bit ElementId of the new top constraint level (mutually exclusive with <see
+    /// cref="Height"/>).
+    /// </summary>
     [Description("Optional 64-bit ElementId of the new top constraint Level. Mutually exclusive with 'height'.")]
     public long? TopLevelId { get; init; }
 
-    /// <summary>Gets the optional new unconnected wall height in metres (mutually exclusive with <see cref="TopLevelId"/>).</summary>
+    /// <summary>
+    /// Gets the optional new unconnected wall height in metres (mutually exclusive with <see cref="TopLevelId"/>).
+    /// </summary>
     [Description("Optional new unconnected wall height in metres (strictly positive); detaches any existing top constraint. Mutually exclusive with 'topLevelId' and 'topOffset'.")]
     public double? Height { get; init; }
 
@@ -48,8 +59,6 @@ public sealed record ModifyWallRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>modify_wall</c>.</summary>
-/// <param name="Frame">Coordinate frame of all returned location lines (<c>project</c>).</param>
-/// <param name="Walls">Modified walls in request order, each with its updated properties and location line in project coordinates.</param>
 [Description("Modified walls with their updated properties and location lines in project coordinates.")]
 public sealed record ModifyWallResult(
     string Frame,

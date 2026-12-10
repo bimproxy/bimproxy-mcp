@@ -1,0 +1,30 @@
+{
+  "id": "51-large-s2-plans-not-on-sheets",
+  "model": "BIMproxy-Test-Large.rvt",
+  "prompt": "Quels plans d'étage et plans de plafond des niveaux LM ne sont placés sur aucune feuille ? Donne leur nombre par niveau, puis le total. Ne modifie rien.",
+  "checks": [
+    {
+      "description": "The answer gives the total number of LM floor and ceiling plans not on a sheet (generator fact)",
+      "answerNumber": {
+        "fact": "s2.plansNotOnSheet"
+      }
+    },
+    {
+      "description": "The answer gives the number for level LM L07 (generator fact)",
+      "answerNumber": {
+        "fact": "s2.plansNotOnSheetByLevel.LM L07"
+      }
+    },
+    {
+      "description": "No sheet or view was added or removed",
+      "tool": "list_views",
+      "arguments": {
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

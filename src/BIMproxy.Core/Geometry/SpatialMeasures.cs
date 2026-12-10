@@ -18,10 +18,10 @@ public static class SpatialMeasures
     public const double DefaultToleranceMetres = 0.02;
 
     /// <summary>Returns the number of chords that approximate an arc within a maximum distance to the true curve.</summary>
-    /// <param name="radius">Arc radius (any length unit, the same as <paramref name="tolerance"/>).</param>
-    /// <param name="sweepRadians">Absolute sweep angle of the arc, in radians.</param>
-    /// <param name="tolerance">Largest allowed distance between a chord and the arc.</param>
-    /// <returns>At least 1 chord, at most 512.</returns>
+    /// <param name="radius">Arc radius (any length unit, the same as <paramref name="tolerance"/>)</param>
+    /// <param name="sweepRadians">Absolute sweep angle of the arc, in radians</param>
+    /// <param name="tolerance">Largest allowed distance between a chord and the arc</param>
+    /// <returns>At least 1 chord, at most 512</returns>
     public static int ArcSegments(double radius, double sweepRadians, double tolerance)
     {
         if (radius <= 0 || sweepRadians <= 0 || tolerance <= 0)
@@ -40,16 +40,16 @@ public static class SpatialMeasures
     }
 
     /// <summary>Returns the net area of a wall finish: length times height minus the openings, never negative.</summary>
-    /// <param name="lengthMetres">Length of the wall along the room, in metres.</param>
-    /// <param name="heightMetres">Height of the finish, in metres.</param>
-    /// <param name="openingsSquareMetres">Area of the doors and windows in that wall, in square metres.</param>
-    /// <returns>Net area in square metres.</returns>
+    /// <param name="lengthMetres">Length of the wall along the room, in metres</param>
+    /// <param name="heightMetres">Height of the finish, in metres</param>
+    /// <param name="openingsSquareMetres">Area of the doors and windows in that wall, in square metres</param>
+    /// <returns>Net area in square metres</returns>
     public static double NetWallArea(double lengthMetres, double heightMetres, double openingsSquareMetres) =>
         Math.Max(0, (lengthMetres * heightMetres) - openingsSquareMetres);
 
     /// <summary>Validates and returns a tessellation tolerance, or the default when none is given.</summary>
-    /// <param name="requested">Requested tolerance in metres, or null.</param>
-    /// <returns>The tolerance to use, or null when the value is out of range.</returns>
+    /// <param name="requested">Requested tolerance in metres, or null</param>
+    /// <returns>The tolerance to use, or null when the value is out of range</returns>
     public static double? ResolveTolerance(double? requested)
     {
         if (requested is null)

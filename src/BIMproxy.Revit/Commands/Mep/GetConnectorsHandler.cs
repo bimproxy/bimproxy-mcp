@@ -21,7 +21,6 @@ namespace BIMproxy.Revit.Commands.Mep;
 public sealed class GetConnectorsHandler : RevitToolHandler<GetConnectorsRequest, GetConnectorsResult>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public GetConnectorsHandler(ToolHandlerServices services)
         : base(services)
     {

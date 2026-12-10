@@ -49,18 +49,18 @@ public enum UndoOperationKind
     SetViewScale,
 
     /// <summary>
-    /// Restore one piece of a view's graphics (a filter, element or category overrides, view range, crop region), captured
-    /// as JSON in <see cref="UndoOperation.StringValue"/> under the key <see cref="UndoOperation.ParameterKey"/>.
+    /// Restore one piece of a view's graphics (a filter, element or category overrides, view range, crop region),
+    /// captured as JSON in <see cref="UndoOperation.StringValue"/> under the key <see
+    /// cref="UndoOperation.ParameterKey"/>.
     /// </summary>
     RestoreViewGraphics,
 
     /// <summary>
-    /// Undo a move, rotation or mirror of a set of elements, applied once to the whole set (hosted elements follow their
-    /// host): <see cref="UndoOperation.ParameterKey"/> is <c>move</c> (<see cref="UndoOperation.PointA"/> is the inverse
-    /// translation), <c>rotate</c> (PointA is a point of the vertical axis, <see cref="UndoOperation.DoubleValue"/> the
-    /// inverse angle in radians) or <c>mirror</c> (PointA and PointB define the vertical plane);
-    /// <see cref="UndoOperation.StringValue"/> lists the element ids, comma separated. The other elements of the set carry
-    /// the same kind with no key, only so that conflicts are detected on them.
+    /// Undo a move, rotation or mirror of a set of elements, applied once to the whole set (hosted elements follow
+    /// their host): <see cref="UndoOperation.ParameterKey"/> is <c>move</c> (<see cref="UndoOperation.PointA"/> is
+    /// the inverse translation), <c>rotate</c> (PointA is a point of the vertical axis, <see
+    /// cref="UndoOperation.DoubleValue"/> the inverse angle in radians) or <c>mirror</c> (PointA and PointB define
+    /// the vertical plane); <see cref="UndoOperation.StringValue"/> lists the element ids, comma separated.
     /// </summary>
     TransformElements,
 
@@ -68,82 +68,79 @@ public enum UndoOperationKind
     SetPinned,
 
     /// <summary>
-    /// Restore the join between two elements: <see cref="UndoOperation.ElementId"/> and <see cref="UndoOperation.ElementIdValue"/>
-    /// are the pair, <see cref="UndoOperation.IntValue"/> the inverse action to apply (0 join, 1 unjoin, 2 switch the join
-    /// order, 3 join so that the first element cuts the second, 4 join so that the first is cut by the second). A marker
-    /// on the other element has no <see cref="UndoOperation.ElementIdValue"/>, only so that conflicts are detected on it.
+    /// Restore the join between two elements: <see cref="UndoOperation.ElementId"/> and <see
+    /// cref="UndoOperation.ElementIdValue"/> are the pair, <see cref="UndoOperation.IntValue"/> the inverse action to
+    /// apply.
     /// </summary>
     JoinGeometry,
 
     /// <summary>
-    /// Restore one value of a revision or of a sheet's revisions: <see cref="UndoOperation.ParameterKey"/> is <c>description</c>,
-    /// <c>date</c>, <c>issuedBy</c> or <c>issuedTo</c> (value in <see cref="UndoOperation.StringValue"/>), <c>issued</c>
-    /// (<see cref="UndoOperation.IntValue"/> 1 or 0), or <c>sheet</c> (the revision ids that the sheet listed by itself, comma
-    /// separated in StringValue, restored with <c>ViewSheet.SetAdditionalRevisionIds</c>).
+    /// Restore one value of a revision or of a sheet's revisions: <see cref="UndoOperation.ParameterKey"/> is
+    /// <c>description</c>, <c>date</c>, <c>issuedBy</c> or <c>issuedTo</c> (value in <see
+    /// cref="UndoOperation.StringValue"/>), <c>issued</c> (<see cref="UndoOperation.IntValue"/> 1 or 0), or
+    /// <c>sheet</c>.
     /// </summary>
     RestoreRevisions,
 
     /// <summary>
-    /// Restore one aspect of a material, of a material asset or of a material assignment, named by
-    /// <see cref="UndoOperation.ParameterKey"/>: <c>color</c> (<see cref="UndoOperation.IntValue"/> packed 0xRRGGBB, -1 for none),
-    /// <c>transparency</c>, <c>shininess</c>, <c>smoothness</c>, <c>useRender</c> (IntValue), <c>class</c> (StringValue),
-    /// <c>surfacePattern</c>, <c>cutPattern</c>, <c>appearanceAsset</c>, <c>thermalAsset</c>, <c>structuralAsset</c>
-    /// (<see cref="UndoOperation.ElementIdValue"/>, -1 for none), <c>thermal.conductivity</c>, <c>thermal.specificHeat</c>,
-    /// <c>thermal.density</c>, <c>thermal.emissivity</c>, <c>structural.density</c> (<see cref="UndoOperation.DoubleValue"/>, internal
-    /// units, on the property set element), <c>layer:N</c> (material of layer N of the compound structure of a type, ElementIdValue)
-    /// or <c>paint:N</c> (material painted on face N of an element, ElementIdValue, -1 for no paint).
+    /// Restore one aspect of a material, of a material asset or of a material assignment, named by <see
+    /// cref="UndoOperation.ParameterKey"/>: <c>color</c> (<see cref="UndoOperation.IntValue"/> packed 0xRRGGBB, -1
+    /// for none), <c>transparency</c>, <c>shininess</c>, <c>smoothness</c>, <c>useRender</c> (IntValue), <c>class</c>
+    /// (StringValue), <c>surfacePattern</c>, <c>cutPattern</c>, <c>appearanceAsset</c>, <c>thermalAsset</c>,
+    /// <c>structuralAsset</c> (<see cref="UndoOperation.ElementIdValue"/>, -1 for none), <c>thermal.conductivity</c>,
+    /// <c>thermal.specificHeat</c>, <c>thermal.density</c>, <c>thermal.emissivity</c>, <c>structural.density</c>
+    /// (<see cref="UndoOperation.DoubleValue"/>, internal units, on the property set element), <c>layer:N</c>
+    /// (material of layer N of the compound structure of a type, ElementIdValue) or <c>paint:N</c>.
     /// </summary>
     RestoreMaterial,
     /// <summary>
-    /// Restore a parameter definition, selected by <see cref="UndoOperation.ParameterKey"/>: <c>binding</c> (the element is the
-    /// project parameter; <see cref="UndoOperation.StringValue"/> is <c>instance|type</c>, then <c>;</c>, the group id, <c>;</c> and the
-    /// bound category ids comma separated; restored with <c>ReInsert</c>), <c>globalValue</c> (the element is a global parameter;
-    /// the value is in the typed fields, ignored while a formula drives it), <c>globalFormula</c> (formula in
-    /// <see cref="UndoOperation.StringValue"/>, empty for none) or <c>association</c> (the element owns a parameter whose key is
-    /// in <see cref="UndoOperation.StringValue"/>; <see cref="UndoOperation.ElementIdValue"/> is the global parameter it was
-    /// associated with before, or -1 for none).
+    /// Restore a parameter definition, selected by <see cref="UndoOperation.ParameterKey"/>: <c>binding</c> (the
+    /// element is the project parameter; <see cref="UndoOperation.StringValue"/> is <c>instance|type</c>, then
+    /// <c>;</c>, the group id, <c>;</c> and the bound category ids comma separated; restored with <c>ReInsert</c>),
+    /// <c>globalValue</c> (the element is a global parameter; the value is in the typed fields, ignored while a
+    /// formula drives it), <c>globalFormula</c> (formula in <see cref="UndoOperation.StringValue"/>, empty for none)
+    /// or <c>association</c>.
     /// </summary>
     RestoreParameterDefinition,
 
     /// <summary>
-    /// Restore the definition of a schedule (fields with their headings, visibility, widths, alignment and totals, filters, sort
-    /// keys, itemize and grand totals): the element is the schedule view and <see cref="UndoOperation.StringValue"/> holds the state
-    /// captured before the change, as JSON.
+    /// Restore the definition of a schedule (fields with their headings, visibility, widths, alignment and totals,
+    /// filters, sort keys, itemize and grand totals): the element is the schedule view and <see
+    /// cref="UndoOperation.StringValue"/> holds the state captured before the change, as JSON.
     /// </summary>
     RestoreScheduleDefinition,
 
     /// <summary>
-    /// Dissolve a group or an assembly created by the original action (its members stay in the model):
-    /// <see cref="UndoOperation.ParameterKey"/> is <c>group</c> (<c>Group.UngroupMembers</c>) or <c>assembly</c>
-    /// (<c>AssemblyInstance.Disassemble</c>). The type created with it is listed among the created elements and deleted afterwards.
+    /// Dissolve a group or an assembly created by the original action (its members stay in the model): <see
+    /// cref="UndoOperation.ParameterKey"/> is <c>group</c> (<c>Group.UngroupMembers</c>) or <c>assembly</c>.
     /// </summary>
     DissolveContainer,
 
     /// <summary>
-    /// Restore the connectivity of MEP elements, selected by <see cref="UndoOperation.ParameterKey"/>: <c>disconnect</c> (the element and
-    /// <see cref="UndoOperation.ElementIdValue"/> were connected by the call; <see cref="UndoOperation.StringValue"/> is <c>connectorId;connectorId</c>,
-    /// first connector on the element, second on the other element), <c>systemType</c> (the element is a duct or a pipe;
-    /// <see cref="UndoOperation.ElementIdValue"/> is its previous system type), <c>systemAdd</c> (the element is a system;
-    /// StringValue lists the element ids added by the call, comma separated, to be removed again) or <c>systemRemove</c> (the element is a
-    /// system; StringValue lists <c>elementId:connectorId</c> pairs, comma separated, that the call removed and that are added again),
-    /// <c>deleteFitting</c> (the element is a fitting inserted by the call: it is deleted first, before the lines of the curves recorded
-    /// with <see cref="SetLocationLine"/> are restored).
-    /// A marker without key only lets conflicts be detected on an element.
+    /// Restore the connectivity of MEP elements, selected by <see cref="UndoOperation.ParameterKey"/>:
+    /// <c>disconnect</c> (the element and <see cref="UndoOperation.ElementIdValue"/> were connected by the call; <see
+    /// cref="UndoOperation.StringValue"/> is <c>connectorId;connectorId</c>, first connector on the element, second
+    /// on the other element), <c>systemType</c> (the element is a duct or a pipe; <see
+    /// cref="UndoOperation.ElementIdValue"/> is its previous system type), <c>systemAdd</c> (the element is a system;
+    /// StringValue lists the element ids added by the call, comma separated, to be removed again) or
+    /// <c>systemRemove</c> (the element is a system; StringValue lists <c>elementId:connectorId</c> pairs, comma
+    /// separated, that the call removed and that are added again), <c>deleteFitting</c>.
     /// </summary>
     RestoreMepConnectivity,
 
     /// <summary>
-    /// Restore the force and moment vectors of a structural load (point, line or area load): the element is the load and
-    /// <see cref="UndoOperation.StringValue"/> holds the vectors captured before the change, as JSON (internal Revit units).
+    /// Restore the force and moment vectors of a structural load (point, line or area load): the element is the load
+    /// and <see cref="UndoOperation.StringValue"/> holds the vectors captured before the change, as JSON.
     /// </summary>
     RestoreStructuralLoad,
 
     /// <summary>
-    /// Restore a line style (a subcategory of Lines) or a line pattern, selected by <see cref="UndoOperation.ParameterKey"/>:
-    /// <c>color</c> (<see cref="UndoOperation.IntValue"/> packed 0xRRGGBB), <c>weight</c> (IntValue, projection line weight),
-    /// <c>pattern</c> (<see cref="UndoOperation.ElementIdValue"/>, the projection line pattern id), <c>name</c> (<see cref="UndoOperation.StringValue"/>),
-    /// <c>create</c> (the line style was created by the call: the subcategory is deleted) on the graphics style of the line style, or
-    /// <c>segments</c> on a line pattern (StringValue is <c>kind:length</c> pairs, lengths in internal feet, separated by <c>;</c>).
+    /// Restore a line style (a subcategory of Lines) or a line pattern, selected by <see
+    /// cref="UndoOperation.ParameterKey"/>: <c>color</c> (<see cref="UndoOperation.IntValue"/> packed 0xRRGGBB),
+    /// <c>weight</c> (IntValue, projection line weight), <c>pattern</c> (<see cref="UndoOperation.ElementIdValue"/>,
+    /// the projection line pattern id), <c>name</c> (<see cref="UndoOperation.StringValue"/>), <c>create</c> (the
+    /// line style was created by the call: the subcategory is deleted) on the graphics style of the line style, or
+    /// <c>segments</c> on a line pattern.
     /// </summary>
     RestoreLineStyle,
 }
@@ -171,23 +168,9 @@ public enum UndoValueKind
 }
 
 /// <summary>One element created by a write call, stored by both numeric id and stable unique id.</summary>
-/// <param name="ElementId">64-bit element id at commit time.</param>
-/// <param name="UniqueId">Stable Revit <c>Element.UniqueId</c>.</param>
 public sealed record UndoCreatedElement(long ElementId, string UniqueId);
 
 /// <summary>One inverse operation capturing the before-state of an element prior to modification.</summary>
-/// <param name="ElementId">64-bit id of the modified element.</param>
-/// <param name="UniqueId">Stable Revit <c>Element.UniqueId</c>.</param>
-/// <param name="Kind">Inverse operation kind.</param>
-/// <param name="ParameterKey">Built-in parameter name, shared GUID, or display name for <see cref="UndoOperationKind.SetParameter"/>.</param>
-/// <param name="IsTypeParameter">True when <see cref="ParameterKey"/> targets the element's type.</param>
-/// <param name="ValueKind">Storage kind of the captured value.</param>
-/// <param name="StringValue">Captured string value, if any.</param>
-/// <param name="IntValue">Captured integer value, if any.</param>
-/// <param name="DoubleValue">Captured double value in Revit internal units, if any.</param>
-/// <param name="ElementIdValue">Captured 64-bit ElementId value, if any.</param>
-/// <param name="PointA">First 3D point [x, y, z] in internal feet (line start or location point).</param>
-/// <param name="PointB">Second 3D point [x, y, z] in internal feet (line end).</param>
 public sealed record UndoOperation(
     long ElementId,
     string UniqueId,
@@ -203,8 +186,8 @@ public sealed record UndoOperation(
     double[]? PointB = null);
 
 /// <summary>
-/// Persisted record of inverse operations for one committed BIMproxy write call
-/// (docs/adr/0008-undo-strategy.md, docs/adr/0020-write-pipeline.md §7).
+/// Persisted inverse operations of one committed write call (ADR 0008, ADR 0020 §7).
+/// Recorded before the write modifies an element; an undo is refused when the elements changed since.
 /// </summary>
 public sealed record UndoRecord
 {
@@ -221,8 +204,8 @@ public sealed record UndoRecord
     public required string PostModelVersion { get; init; }
 
     /// <summary>
-    /// Gets the open generation of the document when the write committed (a closed and reopened document is another generation);
-    /// null for records saved before generations existed.
+    /// Gets the open generation of the document when the write committed (a closed and reopened document is another
+    /// generation); null for records saved before generations existed.
     /// </summary>
     public string? OpenGeneration { get; init; }
 
@@ -238,7 +221,7 @@ public sealed record UndoRecord
     /// <summary>Gets ids of elements deleted by the call (non-empty marks the action non-restorable).</summary>
     public IReadOnlyList<long> DeletedElementIds { get; init; } = [];
 
-    /// <summary>Gets a value indicating whether this call has already been undone.</summary>
+    /// <summary>Whether this call has already been undone.</summary>
     public bool IsUndone { get; init; }
 
     /// <summary>Gets the UTC timestamp when this call was undone, or null.</summary>
@@ -247,14 +230,13 @@ public sealed record UndoRecord
     /// <summary>Gets the call id of the undo action that reversed this call, or null.</summary>
     public string? UndoneByCallId { get; init; }
 
-    /// <summary>Gets a value indicating whether automatic undo is available for this record.</summary>
+    /// <summary>Whether automatic undo is available for this record.</summary>
     public bool CanUndo =>
         !IsUndone
         && DeletedElementIds.Count == 0
         && (CreatedElements.Count > 0 || Operations.Count > 0);
 
     /// <summary>Returns all distinct 64-bit element ids touched by this record, sorted ascending.</summary>
-    /// <returns>Sorted distinct element ids.</returns>
     public IReadOnlyList<long> GetAllAffectedElementIds()
     {
         var ids = new HashSet<long>();
@@ -280,31 +262,19 @@ public sealed record UndoRecord
 }
 
 /// <summary>Result of evaluating whether an <see cref="UndoRecord"/> can safely be undone right now.</summary>
-/// <param name="CanUndo">True when safe to apply inverse operations.</param>
-/// <param name="ReasonCode">Machine-readable refusal reason when <paramref name="CanUndo"/> is false.</param>
-/// <param name="Message">Technical explanation suitable for <c>undo_conflict</c>.</param>
-/// <param name="ConflictingElementIds">Ids of elements modified after the original action, if any.</param>
 public sealed record UndoConflictCheck(
     bool CanUndo,
     string? ReasonCode,
     string? Message,
     IReadOnlyList<long> ConflictingElementIds);
 
-/// <summary>
-/// Pure conflict detection rules for undo after the fact (docs/adr/0008-undo-strategy.md, ADR 0020 §7).
-/// </summary>
+/// <summary>Pure conflict detection rules for undo after the fact (docs/adr/0008-undo-strategy.md, ADR 0020 §7).</summary>
 public static class UndoConflictEvaluator
 {
     /// <summary>Standard hint attached to every <c>undo_conflict</c> refusal.</summary>
     public const string CtrlZHint = "Use native Ctrl+Z in Revit to undo this change safely if needed.";
 
     /// <summary>Evaluates whether <paramref name="record"/> can be safely undone on <paramref name="targetDocumentId"/>.</summary>
-    /// <param name="record">Stored undo record for the requested call id, or null when unknown.</param>
-    /// <param name="targetDocumentId">Document id currently targeted by the undo request.</param>
-    /// <param name="changesAvailable">Whether the document change log still has full history since <see cref="UndoRecord.PostModelVersion"/>.</param>
-    /// <param name="changesSinceCommit">Merged document changes strictly after the original commit, when available.</param>
-    /// <param name="currentOpenGeneration">Open generation of the target document now; null when unknown.</param>
-    /// <returns>The conflict check outcome.</returns>
     public static UndoConflictCheck Evaluate(
         UndoRecord? record,
         string targetDocumentId,
@@ -426,6 +396,61 @@ public static class UndoConflictEvaluator
     }
 }
 
+/// <summary>
+/// Pure rule that tells the change entries of BIMproxy itself from the changes of the user, for the conflict check of
+/// an undo.
+/// </summary>
+public static class UndoEntryRules
+{
+    /// <summary>Name prefix of the transaction group of an undo by call id.</summary>
+    public const string UndoPrefix = "BIMproxy: undo #";
+
+    /// <summary>Name prefix of the transaction group of an undo of the whole pending set.</summary>
+    public const string UndoPendingPrefix = "BIMproxy: undo pending #";
+
+    /// <summary>Returns true for the name of a BIMproxy undo group, in both forms.</summary>
+    public static bool IsUndoGroupName(string transactionName) =>
+        transactionName.StartsWith(UndoPrefix, StringComparison.Ordinal)
+        || transactionName.StartsWith(UndoPendingPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Returns true when every transaction of a change entry is a BIMproxy undo group, a BIMproxy action that was
+    /// undone, or a BIMproxy action whose call id is in <paramref name="ignoredCallIds"/>.
+    /// </summary>
+    public static bool IsIgnorableEntry(
+        IReadOnlyList<string> transactionNames,
+        ISet<string> ignoredCallIds,
+        Func<string, bool> isUndone)
+    {
+        if (transactionNames.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (string name in transactionNames)
+        {
+            int hash = name.LastIndexOf(" #", StringComparison.Ordinal);
+            if (!name.StartsWith("BIMproxy: ", StringComparison.Ordinal) || hash < 0)
+            {
+                return false;
+            }
+
+            if (IsUndoGroupName(name))
+            {
+                continue;
+            }
+
+            string callId = name.Substring(hash + 2);
+            if (!ignoredCallIds.Contains(callId) && !isUndone(callId))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
 /// <summary>Persistence abstraction for per-call <see cref="UndoRecord"/> entries.</summary>
 public interface IUndoStore
 {
@@ -433,19 +458,12 @@ public interface IUndoStore
     event EventHandler<string>? Undone;
 
     /// <summary>Stores a committed write call's undo record.</summary>
-    /// <param name="record">The undo record.</param>
     void Save(UndoRecord record);
 
     /// <summary>Looks up a stored undo record by its original <paramref name="callId"/>.</summary>
-    /// <param name="callId">Original write call id.</param>
-    /// <returns>The record, or null when none exists.</returns>
     UndoRecord? TryGet(string callId);
 
     /// <summary>Marks <paramref name="callId"/> as undone if not already undone.</summary>
-    /// <param name="callId">Original write call id.</param>
-    /// <param name="undoneByCallId">Call id of the undo action.</param>
-    /// <param name="undoneAtUtc">UTC timestamp of the undo.</param>
-    /// <returns>True when the state transitioned to undone; false when not found or already undone.</returns>
     bool TryMarkUndone(string callId, string undoneByCallId, DateTimeOffset undoneAtUtc);
 }
 
@@ -513,17 +531,14 @@ public sealed class InMemoryUndoStore : IUndoStore
 }
 
 /// <summary>Outcome of an undo action triggered from the BIMproxy History UI.</summary>
-/// <param name="Succeeded">True when the undo committed cleanly.</param>
-/// <param name="ErrorCode">Optional BIMproxy error code when failed (for example <c>undo_conflict</c>).</param>
-/// <param name="Message">Optional technical failure message.</param>
 public sealed record UndoUiOutcome(bool Succeeded, string? ErrorCode = null, string? Message = null);
 
 /// <summary>Dispatches a user-initiated undo from the BIMproxy History detail pane onto Revit.</summary>
 public interface IUndoActionRunner
 {
     /// <summary>Undoes the committed write call identified by <paramref name="callId"/>.</summary>
-    /// <param name="callId">Original write call id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Outcome of the undo operation.</returns>
     Task<UndoUiOutcome> UndoAsync(string callId, CancellationToken cancellationToken);
+
+    /// <summary>Undoes every pending write of the AI on <paramref name="documentId"/> together.</summary>
+    Task<UndoUiOutcome> UndoPendingAsync(string documentId, CancellationToken cancellationToken);
 }

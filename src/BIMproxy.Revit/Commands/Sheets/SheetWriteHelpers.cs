@@ -14,7 +14,7 @@ using BIMproxy.Revit.Geometry;
 
 namespace BIMproxy.Revit.Commands.Sheets;
 
-/// <summary>Shared helpers of the sheet write handlers. Main thread only.</summary>
+/// <summary>Shared helpers of the sheet write handlers.</summary>
 internal static class SheetWriteHelpers
 {
     /// <summary>Resolves a non-placeholder sheet by 64-bit element id.</summary>
@@ -75,13 +75,9 @@ internal static class SheetWriteHelpers
         sheet.IsPlaceholder,
         PlacedCount(sheet));
 
-    /// <summary>
-    /// Counts the views and schedules placed on a sheet. ViewSheet.GetAllPlacedViews leaves schedules out, so a schedule
-    /// sheet would look empty; the revision schedule of the title block is not counted.
-    /// </summary>
+    /// <summary>Counts the views and schedules placed on a sheet.</summary>
     public static int PlacedCount(ViewSheet sheet)
     {
-        // ScheduleSheetInstance.IsTitleblockRevisionSchedule: since Revit 2013.
         using var collector = new FilteredElementCollector(sheet.Document, sheet.Id);
         int schedules = collector.OfClass(typeof(ScheduleSheetInstance)).Cast<ScheduleSheetInstance>().Count(s => !s.IsTitleblockRevisionSchedule);
         return sheet.GetAllPlacedViews().Count + schedules;
@@ -105,8 +101,7 @@ internal static class SheetWriteHelpers
             : new XYZ((outline.Min.U + outline.Max.U) / 2, (outline.Min.V + outline.Max.V) / 2, 0);
     }
 
-    /// <summary>Returns the default top-left corner of a schedule on a sheet: 3 cm inside the top-left corner of the outline.</summary>
-    /// <param name="sheet">The sheet.</param>
+    /// <summary>Returns the default top-left corner of a schedule on a sheet.</summary>
     public static XYZ OutlineTopLeft(ViewSheet sheet)
     {
         BoundingBoxUV outline = sheet.Outline;

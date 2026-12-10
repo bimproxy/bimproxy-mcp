@@ -22,10 +22,7 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Levels;
 
-/// <summary>
-/// <c>create_level</c> (core, Write): creates a level at the requested project-frame elevation (metres),
-/// optionally sets Building Story, and optionally creates a floor plan view on the latest phase.
-/// </summary>
+/// <summary><c>create_level</c> (core, Write): creates a level at the requested project-frame elevation (metres)</summary>
 public sealed class CreateLevelHandler : RevitWriteHandler<CreateLevelRequest, CreateLevelResult>
 {
     /// <summary>Warning code emitted when <c>createFloorPlan</c> is true but no FloorPlan ViewFamilyType exists.</summary>
@@ -36,8 +33,6 @@ public sealed class CreateLevelHandler : RevitWriteHandler<CreateLevelRequest, C
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateLevelHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -99,7 +94,8 @@ public sealed class CreateLevelHandler : RevitWriteHandler<CreateLevelRequest, C
                 // Level.Create: creates a level at internal Z (decimal feet).
                 level = Level.Create(document, targetInternalZ);
 
-                // Normalize regardless of Elevation Base (Project / Survey / Internal) so ProjectElevation matches targetInternalZ.
+                // Normalize regardless of Elevation Base (Project / Survey / Internal) so ProjectElevation matches
+                // targetInternalZ.
                 if (Math.Abs(level.ProjectElevation - targetInternalZ) > ElevationToleranceFeet)
                 {
                     level.Elevation += targetInternalZ - level.ProjectElevation;
@@ -137,7 +133,6 @@ public sealed class CreateLevelHandler : RevitWriteHandler<CreateLevelRequest, C
                 ViewFamilyType? floorPlanType = FindFloorPlanType(document);
                 if (floorPlanType is not null)
                 {
-                    // ViewPlan.Create: since Revit 2013; VisionViews.ShowLatestPhase ensures elements built in the latest phase are visible.
                     ViewPlan floorPlan = ViewPlan.Create(document, floorPlanType.Id, level.Id);
                     VisionViews.ShowLatestPhase(document, floorPlan);
                     context.RecordCreated(floorPlan);

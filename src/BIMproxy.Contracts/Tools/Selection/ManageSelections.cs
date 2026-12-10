@@ -46,16 +46,10 @@ public sealed record ManageSelectionsRequest : WriteRequest
 }
 
 /// <summary>A saved selection of the document.</summary>
-/// <param name="Element">The selection filter element.</param>
-/// <param name="Name">Selection name (untrusted).</param>
-/// <param name="Count">Number of elements still in the selection.</param>
 [Description("A saved selection (a Revit selection filter): a named set of elements.")]
 public sealed record SavedSelectionInfo(ElementRef Element, ModelText Name, int Count);
 
 /// <summary>Tool-specific payload of <c>manage_selections</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Selections">The saved selections (list), or the one saved, loaded or deleted.</param>
-/// <param name="SelectedCount">Number of elements selected in Revit after 'load', else 0.</param>
 [Description("Result of manage_selections.")]
 public sealed record ManageSelectionsResult(string Operation, IReadOnlyList<SavedSelectionInfo> Selections, int SelectedCount);
 

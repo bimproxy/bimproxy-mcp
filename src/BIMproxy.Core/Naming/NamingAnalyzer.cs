@@ -9,24 +9,21 @@ using System.Text;
 namespace BIMproxy.Core.Naming;
 
 /// <summary>A name to analyse.</summary>
-/// <param name="Id">Element id.</param>
-/// <param name="Name">Current name.</param>
-/// <param name="Scope">Uniqueness scope: a proposed name may not equal another name of the same scope (case-insensitive).</param>
 public readonly record struct NameCandidate(long Id, string Name, string Scope);
 
 /// <summary>A name that does not follow the dominant pattern of its group.</summary>
-/// <param name="Id">Element id.</param>
-/// <param name="Name">Current name.</param>
-/// <param name="Reasons">Reason codes, see <see cref="NamingReasons"/>.</param>
-/// <param name="Proposal">Proposed name, or null when none can be derived safely.</param>
+/// <param name="Id">Element id</param>
+/// <param name="Name">Current name</param>
+/// <param name="Reasons">Reason codes, see <see cref="NamingReasons"/></param>
+/// <param name="Proposal">Proposed name, or null when none can be derived safely</param>
 public sealed record NameOutlier(long Id, string Name, IReadOnlyList<string> Reasons, string? Proposal);
 
 /// <summary>Outcome of the analysis of one group of names.</summary>
-/// <param name="Status">See <see cref="NamingStatuses"/>.</param>
-/// <param name="Count">Number of names examined.</param>
-/// <param name="ConformingCount">Number of names that follow the dominant pattern.</param>
-/// <param name="Pattern">Readable dominant pattern, or null when none.</param>
-/// <param name="Outliers">Names that do not follow it, sorted by id.</param>
+/// <param name="Status">See <see cref="NamingStatuses"/></param>
+/// <param name="Count">Number of names examined</param>
+/// <param name="ConformingCount">Number of names that follow the dominant pattern</param>
+/// <param name="Pattern">Readable dominant pattern, or null when none</param>
+/// <param name="Outliers">Names that do not follow it, sorted by id</param>
 public sealed record NamingAnalysis(string Status, int Count, int ConformingCount, string? Pattern, IReadOnlyList<NameOutlier> Outliers);
 
 /// <summary>Status values of <see cref="NamingAnalysis"/>.</summary>
@@ -65,11 +62,14 @@ public static class NamingReasons
 
     /// <summary>The proposal would equal another name of the same scope: no proposal.</summary>
     public const string NameTaken = "name_taken";
+
+    /// <summary>A type in use that the practice charter does not allow for its category (ADR 0034). No proposal.</summary>
+    public const string OffCharter = "off_charter";
 }
 
 /// <summary>
-/// Infers the dominant naming pattern of a group of names from tokens (words, numbers, separators), letter case and number padding,
-/// and lists the names that deviate with a mechanical proposal. Pure, no Revit.
+/// Infers the dominant naming pattern of a group of names from tokens (words, numbers, separators), letter case and
+/// number padding, and lists the names that deviate with a mechanical proposal.
 /// </summary>
 public static class NamingAnalyzer
 {
@@ -89,8 +89,6 @@ public static class NamingAnalyzer
     }
 
     /// <summary>Analyses one group of names.</summary>
-    /// <param name="names">The names of the group.</param>
-    /// <returns>The analysis; outliers sorted by id.</returns>
     public static NamingAnalysis Analyze(IReadOnlyList<NameCandidate> names)
     {
         if (names is null)

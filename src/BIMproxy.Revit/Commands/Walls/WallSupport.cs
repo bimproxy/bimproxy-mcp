@@ -19,23 +19,12 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Walls;
 
-/// <summary>
-/// Shared wall helpers for <c>create_wall</c> and <c>modify_wall</c>: basic <see cref="WallType"/> resolution
-/// (with privacy-safe listing of available types on error), level resolution, location-line mapping, and
-/// project-frame <see cref="WallSummary"/> extraction.
-/// </summary>
+/// <summary>Shared wall helpers for <c>create_wall</c> and <c>modify_wall</c>.</summary>
 internal static class WallSupport
 {
     private const int MaxListedTypes = 50;
 
     /// <summary>Resolves a basic <see cref="WallType"/> from <paramref name="typeId"/> or <paramref name="typeName"/>.</summary>
-    /// <param name="document">Target Revit document.</param>
-    /// <param name="text">Model text factory (for privacy-safe error details).</param>
-    /// <param name="typeId">Optional 64-bit WallType id.</param>
-    /// <param name="typeName">Optional case-insensitive WallType name (already alias-rehydrated).</param>
-    /// <param name="required">True for <c>create_wall</c> (one of typeId/typeName required); false for <c>modify_wall</c>.</param>
-    /// <param name="allowSpecialKinds">True to also accept curtain and stacked wall types (<c>create_wall</c>).</param>
-    /// <returns>The resolved basic <see cref="WallType"/>, or null when not required and neither argument was provided.</returns>
     public static WallType? ResolveBasicWallType(
         Document document,
         ModelTextFactory text,
@@ -154,9 +143,6 @@ internal static class WallSupport
     }
 
     /// <summary>Ensures a wall type is a supported basic wall type (rejects curtain and stacked walls).</summary>
-    /// <param name="wallType">Candidate wall type.</param>
-    /// <param name="basicWallTypes">Available basic wall types for error reporting.</param>
-    /// <param name="text">Model text factory.</param>
     public static void EnsureSupportedWallType(WallType wallType, IReadOnlyList<WallType> basicWallTypes, ModelTextFactory text)
     {
         if (wallType.Kind == WallKind.Basic)
@@ -175,11 +161,9 @@ internal static class WallSupport
             BuildAvailableTypesDetails(basicWallTypes, text, ("wallKind", wallType.Kind.ToString())));
     }
 
-    /// <summary>Resolves a <see cref="Level"/> by 64-bit id or throws a clear <see cref="ErrorCodes.InvalidArguments"/> error.</summary>
-    /// <param name="document">Target Revit document.</param>
-    /// <param name="levelId">64-bit Level ElementId.</param>
-    /// <param name="parameterName">JSON parameter name (<c>baseLevelId</c> or <c>topLevelId</c>).</param>
-    /// <returns>The resolved level.</returns>
+    /// <summary>
+    /// Resolves a <see cref="Level"/> by 64-bit id or throws a clear <see cref="ErrorCodes.InvalidArguments"/> error.
+    /// </summary>
     public static Level ResolveLevel(Document document, long levelId, string parameterName)
     {
         if (levelId <= 0)
@@ -204,8 +188,6 @@ internal static class WallSupport
     }
 
     /// <summary>Maps a canonical location line string to <see cref="WallLocationLine"/>.</summary>
-    /// <param name="canonical">Canonical snake_case location line identifier.</param>
-    /// <returns>The Revit enum value.</returns>
     public static WallLocationLine ToRevitLocationLine(string canonical) => canonical switch
     {
         WallLocationLines.WallCenterline => WallLocationLine.WallCenterline,
@@ -218,8 +200,6 @@ internal static class WallSupport
     };
 
     /// <summary>Maps a Revit <see cref="WallLocationLine"/> enum value to its canonical snake_case identifier.</summary>
-    /// <param name="locationLine">Revit enum value.</param>
-    /// <returns>Canonical identifier.</returns>
     public static string FromRevitLocationLine(WallLocationLine locationLine) => locationLine switch
     {
         WallLocationLine.WallCenterline => WallLocationLines.WallCenterline,
@@ -231,12 +211,9 @@ internal static class WallSupport
         _ => WallLocationLines.WallCenterline,
     };
 
-    /// <summary>Builds a <see cref="WallSummary"/> for <paramref name="wall"/> with its location line in project coordinates.</summary>
-    /// <param name="document">Target document.</param>
-    /// <param name="wall">Revit wall.</param>
-    /// <param name="projectFrame">Resolved <c>project</c> coordinate frame.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The wall summary.</returns>
+    /// <summary>
+    /// Builds a <see cref="WallSummary"/> for <paramref name="wall"/> with its location line in project coordinates.
+    /// </summary>
     public static WallSummary BuildSummary(
         Document document,
         Wall wall,
@@ -286,14 +263,10 @@ internal static class WallSupport
     }
 
     /// <summary>Converts internal feet to rounded metres.</summary>
-    /// <param name="feet">Length in Revit internal feet.</param>
-    /// <returns>Rounded length in metres.</returns>
     public static double FeetToRoundedMetres(double feet) =>
         RevitUnits.ToRoundedMetres(feet);
 
     /// <summary>Converts metres to Revit internal feet.</summary>
-    /// <param name="metres">Length in metres.</param>
-    /// <returns>Length in Revit internal feet.</returns>
     public static double MetresToFeet(double metres) =>
         RevitUnits.ToFeet(metres);
 

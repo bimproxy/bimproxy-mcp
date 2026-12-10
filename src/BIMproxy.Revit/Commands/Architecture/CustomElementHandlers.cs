@@ -27,7 +27,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>Handler for <c>create_line_based</c> (architecture, Write): line-based family instances along a polyline.</summary>
+/// <summary>Handler for <c>create_line_based</c> (architecture, Write)</summary>
 public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRequest, CreateLineBasedResult>
 {
     private const int MaxPoints = 51;
@@ -35,8 +35,6 @@ public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRe
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateLineBasedHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -98,7 +96,6 @@ public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRe
     {
         try
         {
-            // Creation.Document.NewFamilyInstance(Curve, FamilySymbol, Level, StructuralType): since Revit 2013.
             return document.Create.NewFamilyInstance(line, v.Symbol, v.Level, v.StructuralType);
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
@@ -126,7 +123,6 @@ public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRe
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'typeId' is not a family type of this document.", "Call list_types for the category of the family.");
         }
 
-        // Family.FamilyPlacementType: since Revit 2013.
         StructuralType structuralType = symbol.Family.FamilyPlacementType switch
         {
             FamilyPlacementType.CurveBased => StructuralType.NonStructural,
@@ -163,7 +159,7 @@ public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRe
     private sealed record Validated(FamilySymbol Symbol, Level Level, StructuralType StructuralType, List<Line> Lines);
 }
 
-/// <summary>Handler for <c>create_direct_shape</c> (architecture, Write): a DirectShape from a box or an extruded polygon.</summary>
+/// <summary>Handler for <c>create_direct_shape</c> (architecture, Write)</summary>
 public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectShapeRequest, CreateDirectShapeResult>
 {
     private const int MaxVertices = 100;
@@ -173,8 +169,6 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateDirectShapeHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -216,11 +210,9 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
                 context.Warn("mesh_not_solid", "The mesh is closed but Revit built a surface mesh, not a solid: check orientation and self-intersections. Volume is 0.");
             }
 
-            // DirectShape.CreateElement(Document, ElementId): since Revit 2017.
             DirectShape created = DirectShape.CreateElement(document, new ElementId(v.Category));
             try
             {
-                // DirectShape.SetShape(IList<GeometryObject>): since Revit 2015.
                 created.SetShape(geometry);
             }
             catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
@@ -283,7 +275,7 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
     {
         try
         {
-            // TessellatedShapeBuilder: since Revit 2015 (Build since 2017). A closed mesh is built as a solid, an open one as a mesh.
+            // A closed mesh is built as a solid, an open one as a mesh.
             var builder = new TessellatedShapeBuilder
             {
                 Target = TessellatedShapeBuilderTarget.AnyGeometry,
@@ -292,14 +284,12 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
             builder.OpenConnectedFaceSet(mesh.IsClosed);
             foreach ((int a, int b, int c) in mesh.Triangles)
             {
-                // TessellatedFace(IList<XYZ>, ElementId): since Revit 2015.
                 builder.AddFace(new TessellatedFace([mesh.Vertices[a], mesh.Vertices[b], mesh.Vertices[c]], ElementId.InvalidElementId));
             }
 
             builder.CloseConnectedFaceSet();
             builder.Build();
 
-            // TessellatedShapeBuilderResult.GetGeometricalObjects: since Revit 2015.
             IList<GeometryObject> objects = builder.GetBuildResult().GetGeometricalObjects();
             if (objects.Count == 0)
             {
@@ -367,7 +357,6 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
             points.Add(AnalysisSupport.ToInternal(toInternal, (v[0], v[1], v[2])));
         }
 
-        // Application.ShortCurveTolerance: since Revit 2014.
         double tolerance = document.Application.ShortCurveTolerance;
         var faces = new List<(int, int, int)>(triangles.Count);
         var edges = new Dictionary<(int, int), int>();
@@ -407,7 +396,7 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
         return new MeshData(points, faces, edges.Values.All(static count => count == 2));
     }
 
-    /// <summary>Maps each vertex to the first vertex within <paramref name="tolerance"/>, so duplicated corners share edges.</summary>
+    /// <summary>Maps each vertex to the first vertex within <paramref name="tolerance"/>.</summary>
     private static int[] Weld(List<XYZ> points, double tolerance)
     {
         var cells = new Dictionary<(long, long, long), List<int>>();
@@ -461,10 +450,8 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
                 curves.Add(Line.CreateBound(v.Outline[i], v.Outline[(i + 1) % v.Outline.Count]));
             }
 
-            // CurveLoop.Create(IList<Curve>): since Revit 2013.
             var loop = CurveLoop.Create(curves);
 
-            // GeometryCreationUtilities.CreateExtrusionGeometry(IList<CurveLoop>, XYZ, double): since Revit 2012.
             return GeometryCreationUtilities.CreateExtrusionGeometry([loop], XYZ.BasisZ, v.HeightFeet);
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
@@ -530,7 +517,6 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
 
     private static void ValidateName(string? name)
     {
-        // NamingUtils.IsValidName: since Revit 2015.
         if (!string.IsNullOrWhiteSpace(name) && !NamingUtils.IsValidName(name))
         {
             throw new BimproxyException(
@@ -576,7 +562,6 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
 
         List<XYZ> outline = points.Select(p => StructureSupport.ToInternal(document, p, z)).ToList();
 
-        // Application.ShortCurveTolerance: since Revit 2014.
         double tolerance = document.Application.ShortCurveTolerance;
         for (int i = 0; i < outline.Count; i++)
         {
@@ -619,7 +604,6 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
                 "Use an id such as 'OST_GenericModel' or 'OST_Furniture' (see list_categories).");
         }
 
-        // DirectShape.IsValidCategoryId(ElementId, Document): since Revit 2015.
         if (!DirectShape.IsValidCategoryId(new ElementId(category), document))
         {
             throw new BimproxyException(

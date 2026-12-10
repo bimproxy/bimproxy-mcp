@@ -21,11 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Materials;
 
-/// <summary>
-/// <c>assign_material</c> (materials, Write): sets the material of elements or types by parameter, by layer of the compound
-/// structure of a wall, floor, roof or ceiling type, or by painting one face. Parameters are restored with the existing
-/// parameter undo; layers and paint are restored with <see cref="UndoOperationKind.RestoreMaterial"/>.
-/// </summary>
+/// <summary><c>assign_material</c> (materials, Write): sets the material of elements or types by parameter.</summary>
 public sealed class AssignMaterialHandler : RevitWriteHandler<AssignMaterialRequest, AssignMaterialResult>
 {
     private const string DefaultParameter = "MATERIAL_ID_PARAM";
@@ -36,8 +32,6 @@ public sealed class AssignMaterialHandler : RevitWriteHandler<AssignMaterialRequ
     private readonly ElementParameterResolver _resolver;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
     public AssignMaterialHandler(ToolHandlerServices services, ElementParameterResolver resolver)
         : base(services)
     {
@@ -172,7 +166,6 @@ public sealed class AssignMaterialHandler : RevitWriteHandler<AssignMaterialRequ
                 ValueKind: UndoValueKind.ElementId,
                 ElementIdValue: RevitElements.ToInt64(before)));
 
-            // CompoundStructure.SetMaterialId and HostObjAttributes.SetCompoundStructure: no <since> tag in the reference (old API).
             structure.SetMaterialId(index, target);
             item.Type.SetCompoundStructure(structure);
             context.RecordModified(item.Type);
@@ -198,7 +191,6 @@ public sealed class AssignMaterialHandler : RevitWriteHandler<AssignMaterialRequ
         {
             Face face = MaterialSupport.FacesOf(element)[index];
 
-            // Document.IsPainted, GetPaintedMaterial, Paint, RemovePaint: since Revit 2014.
             ElementId before = document.IsPainted(element.Id, face) ? document.GetPaintedMaterial(element.Id, face) : ElementId.InvalidElementId;
             if (before == target)
             {

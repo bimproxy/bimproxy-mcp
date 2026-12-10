@@ -19,6 +19,10 @@ data lives in `%LOCALAPPDATA%\BIMproxy\settings.json`:
 ```
 
 - `alias`: 1 to 32 letters, digits, `_` or `-`; unique (case-insensitive). It is the only name the AI sees.
+  A folder added in the settings window gets the alias `folder` (`folder2`, ...), not its name, because a folder name can be
+  a client or a project name: only a generic name (`exports`, `families`, `pdf`, `checkpoints`, `documents`...) is kept as
+  the alias. You can type any alias; the alias reaches the AI as text of class `Technical`, so a known value of the model
+  inside it (a project or client name) is replaced by its alias, but a name that is not in Project Information is sent as typed.
 - `path`: absolute local path (`C:\...`) or UNC path (`\\server\share\...`). Relative, drive-relative (`C:dir`) and
   device paths (`\\?\`) are refused. A folder that is invalid in the file is ignored, with a log warning.
 - `write`: whether tools may write there. Reading is always allowed in an allowed folder. Default false.
@@ -26,7 +30,7 @@ data lives in `%LOCALAPPDATA%\BIMproxy\settings.json`:
   sent to the AI.
 
 ## Rules enforced by `AllowedFolders` (Core)
-- `Resolve(alias, relativePath, requireWrite)`: the alias must exist and (for writes) be writable; the path must be
+- `Resolve(alias, relativePath, requireWrite, egress)`: the alias must exist (as sent, or in the form the AI received: see `Find`) and (for writes) be writable; the path must be
   relative, without drive or leading slash, without characters invalid in file names, and must stay below the folder
   after normalization (`..` that escapes is refused). Failures use the error code `folder_not_allowed`.
 - `ToRelative(fullPath)`: gives the alias and a relative path with `/` separators for responses.

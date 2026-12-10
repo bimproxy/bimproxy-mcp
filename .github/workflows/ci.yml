@@ -4,13 +4,13 @@
 name: CI
 
 # Economical CI (docs/adr/0015-ci-and-branching.md). No secrets are used.
-# - branches and pull requests: Revit 2027 build + unit tests (the installer tests are skipped without Inno Setup);
+# - integration branches and pull requests: Revit 2027 build + unit tests (the installer tests are skipped without Inno Setup);
 # - main and manual runs: every Revit configuration in Release, tests including the installer, docs and dependency checks.
-# There is no release or publish workflow: packages are built locally (scripts/package.ps1).
+# Published packages are built and signed by release.yml (on a version tag); scripts/package.ps1 builds local packages.
 
 on:
   push:
-    branches: [main, 'lot/**']
+    branches: [main, 'integration/**']
   pull_request:
     branches: [main]
   workflow_dispatch:

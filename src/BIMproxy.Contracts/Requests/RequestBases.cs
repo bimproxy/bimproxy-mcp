@@ -18,7 +18,7 @@ public abstract record DocumentRequest
 public abstract record PagedDocumentRequest : DocumentRequest
 {
     /// <summary>Gets the maximum number of items to return.</summary>
-    [Description("Page size, 1-500 (default 100).")]
+    [Description("Page size (default 100).")]
     [ValueRange(1, 500)]
     public int? Limit { get; init; }
 
@@ -27,10 +27,7 @@ public abstract record PagedDocumentRequest : DocumentRequest
     public string? Cursor { get; init; }
 }
 
-/// <summary>
-/// Base of every Write, Destructive and Script request.
-/// See docs/adr/0006-tool-contract-model.md.
-/// </summary>
+/// <summary>Base of every Write, Destructive and Script request. See docs/adr/0006-tool-contract-model.md.</summary>
 public abstract record WriteRequest : DocumentRequest
 {
     /// <summary>Gets the idempotency key; a repeated key returns the first result instead of executing again.</summary>

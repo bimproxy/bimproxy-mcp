@@ -30,11 +30,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Parameters;
 
-/// <summary>
-/// <c>apply_parameter_table</c> (toolset parameters, Write): writes a table of parameter values (rows of uniqueId and values by
-/// parameter name) in one transaction group, so one undo. Every value is resolved, validated and converted by the same code as
-/// <c>set_parameters</c>; aliases in text values are restored; rows with an error are reported with their index.
-/// </summary>
+/// <summary><c>apply_parameter_table</c> (toolset parameters, Write)</summary>
 public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParameterTableRequest, ApplyParameterTableResult>
 {
     private const double RealTolerance = 1e-6;
@@ -45,10 +41,6 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
-    /// <param name="reader">Typed parameter value reader.</param>
-    /// <param name="text">Model text factory.</param>
     public ApplyParameterTableHandler(
         ToolHandlerServices services,
         ElementParameterResolver resolver,
@@ -118,7 +110,7 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
 
     private static string? OnErrorOf(ApplyParameterTableRequest request) => request.OnError?.Trim().ToLowerInvariant();
 
-    // Two numbers closer than 1e-6 in the export unit are the same value (the file carries the value as the AI read it).
+    // Two numbers closer than 1e-6 in the export unit are the same value.
     private static bool IsUnchanged(Document document, SetParametersHandler.ResolvedParameterAssignment op)
     {
         Parameter parameter = op.Slot.Parameter;
@@ -265,7 +257,7 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
         errors.Sort(static (a, b) => a.Row.CompareTo(b.Row));
         List<ParameterTableRowError> listedErrors = errors
             .Take(ApplyParameterTableTool.MaxListedErrors)
-            .Select(e => new ParameterTableRowError(e.Row, e.UniqueId, e.Parameter, e.Code, _text.Create(EgressFilter.MaskLocalPaths(e.Message), DataClass.FreeText)))
+            .Select(e => new ParameterTableRowError(e.Row, e.UniqueId, e.Parameter is null ? null : _text.Create(e.Parameter, DataClass.Technical), e.Code, _text.Create(EgressFilter.MaskLocalPaths(e.Message), DataClass.FreeText)))
             .ToList();
 
         return new ApplyParameterTableResult(
@@ -333,8 +325,7 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
             rows.Add(PrepareRow(context, document, request.Rows[index], index, seen));
         }
 
-        // Rows may reach the same target (a type parameter is shared by every instance of the type): the first row that asks a new
-        // value owns it, a later row that asks another value fails and names the first.
+        // Rows may reach the same target (a type parameter is shared by every instance of the type)
         var conflicts = new ParameterCellConflicts();
         var tally = new SetParametersHandler.AffectedElementTally(document);
         for (int i = 0; i < rows.Count; i++)
@@ -496,7 +487,7 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
         return new PreparedRow(index, uniqueId, elementId, cells, null);
     }
 
-    // Aliases in a text value are restored like in every write; a mask placeholder is not a value and is never written.
+    // Aliases in a text value are restored like in every write.
     private static JsonElement RehydrateValue(JsonElement value, EgressFilter egress)
     {
         if (value.ValueKind != JsonValueKind.String)
@@ -504,7 +495,7 @@ public sealed class ApplyParameterTableHandler : RevitWriteHandler<ApplyParamete
             return value;
         }
 
-        // The exports protect spreadsheets with an apostrophe before '=', '+', '-', '@', tab or carriage return: it is not part of the value.
+        // The exports protect spreadsheets with an apostrophe before '=', '+', '-', '@', tab or carriage return.
         string text = CsvWriter.RemoveFormulaGuard(value.GetString() ?? string.Empty);
         if (text.Contains(Aliases.MaskPrefix, StringComparison.Ordinal))
         {

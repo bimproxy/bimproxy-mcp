@@ -91,40 +91,51 @@ public sealed class FeedbackRulesTests
         scheduler.OnActivity(Event("c1", "create_level", ActivityState.Received));
         scheduler.OnActivity(Event("c1", "create_level", ActivityState.Failed, ErrorCodes.RevitFailure));
 
-        scheduler.Current!.Kind.Should().Be(OverlayPillKind.Failed);
+        scheduler.Current!.Kind.Should().Be(OverlayPillKind.Attention);
     }
 
     [Fact]
-    public void The_working_pill_says_bimproxy_is_working_and_its_one_action_opens_the_activity_page()
+    public void The_working_pill_says_bimproxy_is_working_and_has_no_button()
     {
         PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Working, null);
 
         plan.LabelKey.Should().Be("Overlay_Working");
-        plan.Action.Should().Be(PillAction.Activity);
+        plan.Action.Should().Be(PillAction.None);
     }
 
     [Fact]
-    public void The_done_pill_says_bimproxy_is_done_and_its_one_action_opens_the_call_details()
+    public void The_pending_pill_uses_the_check_and_no_link()
     {
-        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Done, null);
+        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Pending, null);
 
-        plan.Action.Should().Be(PillAction.CallDetails);
         plan.IconKey.Should().Be("Icon.Check");
-        plan.Tone.Should().Be(UiTone.Ok);
-        plan.LabelKey.Should().Be("Overlay_Done");
+        plan.Action.Should().Be(PillAction.None);
     }
+
+    [Theory]
+    [InlineData(OverlayAttentionReason.Blocked)]
+    [InlineData(OverlayAttentionReason.UndoRefused)]
+    public void A_blocked_or_refused_set_uses_the_warning_glyph_and_no_link(OverlayAttentionReason reason)
+    {
+        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Attention, null, reason);
+
+        plan.IconKey.Should().Be("Icon.WarningTriangle");
+        plan.Tone.Should().Be(UiTone.Warn);
+        plan.Action.Should().Be(PillAction.None);
+    }
+
 
     [Theory]
     [InlineData(ErrorCodes.RevitFailure)]
     [InlineData(ErrorCodes.UndoConflict)]
     public void Every_failure_pill_says_it_could_not_finish(string errorCode)
     {
-        FeedbackRules.PlanPill(OverlayPillKind.Failed, errorCode).LabelKey.Should().Be("Overlay_Failed");
+        FeedbackRules.PlanPill(OverlayPillKind.Attention, errorCode).LabelKey.Should().Be("Overlay_Failed");
     }
     [Fact]
     public void A_real_error_pill_keeps_the_red_triangle_and_details()
     {
-        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Failed, ErrorCodes.RevitFailure);
+        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Attention, ErrorCodes.RevitFailure);
 
         plan.IconKey.Should().Be("Icon.WarningTriangle");
         plan.Tone.Should().Be(UiTone.Err);
@@ -134,7 +145,7 @@ public sealed class FeedbackRulesTests
     [Fact]
     public void An_undo_conflict_is_information_never_a_warning_or_error()
     {
-        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Failed, ErrorCodes.UndoConflict);
+        PillPlan plan = FeedbackRules.PlanPill(OverlayPillKind.Attention, ErrorCodes.UndoConflict);
 
         plan.Tone.Should().Be(FeedbackRules.InfoTone).And.NotBe(UiTone.Err).And.NotBe(UiTone.Warn);
         plan.IconKey.Should().Be(FeedbackRules.InfoIconKey).And.NotBe("Icon.WarningTriangle");
@@ -144,11 +155,12 @@ public sealed class FeedbackRulesTests
     }
 
     [Fact]
-    public void Every_visible_pill_has_exactly_one_action()
+    public void Only_a_failure_keeps_a_link_the_other_pills_have_buttons_or_nothing()
     {
         foreach (OverlayPillKind kind in Enum.GetValues<OverlayPillKind>())
         {
-            FeedbackRules.PlanPill(kind, ErrorCodes.RevitFailure).Action.Should().NotBe(PillAction.None);
+            PillAction action = FeedbackRules.PlanPill(kind, ErrorCodes.RevitFailure).Action;
+            action.Should().Be(kind == OverlayPillKind.Attention ? PillAction.CallDetails : PillAction.None);
         }
     }
 
@@ -181,10 +193,8 @@ public sealed class FeedbackRulesTests
 
         Value(english, "Overlay_Working").Should().Be("BIMproxy is working…");
         Value(french, "Overlay_Working").Should().Be("BIMproxy travaille…");
-        Value(english, "Overlay_Done").Should().Be("BIMproxy is done");
-        Value(french, "Overlay_Done").Should().Be("BIMproxy a terminé");
-        Value(english, "Overlay_Failed").Should().Be("BIMproxy could not finish");
-        Value(french, "Overlay_Failed").Should().Be("BIMproxy n'a pas pu terminer");
+        Value(english, "Overlay_Failed").Should().Be("Couldn't finish");
+        Value(french, "Overlay_Failed").Should().Be("Échec de l'opération");
         Value(english, "Overlay_SeeDetails").Should().Be("See details");
         Value(french, "Overlay_SeeDetails").Should().Be("Voir les détails");
         Value(english, "Reason_Cancelled").Should().Be("Cancelled");
@@ -201,14 +211,14 @@ public sealed class FeedbackRulesTests
         Value(french, "Approval_NotReversible").Should().Be("Non annulable depuis BIMproxy.");
         Value(english, FeedbackRules.UndoNoteKey).Should().Be("Revit's own Undo (Ctrl+Z) still works if needed.");
         Value(french, FeedbackRules.UndoNoteKey).Should().Be("L'annulation de Revit (Ctrl+Z) reste possible si besoin.");
-        Value(english, "Rail_Title").Should().Be("AI connection");
-        Value(french, "Rail_Title").Should().Be("Connexion IA");
+        Value(english, "Rail_Title").Should().Be("AI access");
+        Value(french, "Rail_Title").Should().Be("Accès IA");
         Value(english, "Rail_Connected").Should().Be("Connected");
         Value(french, "Rail_Connected").Should().Be("Connecté");
-        Value(english, "Rail_Waiting").Should().Be("Ready, waiting for the AI");
-        Value(french, "Rail_Waiting").Should().Be("Prêt, en attente de l'IA");
+        Value(english, "Rail_Waiting").Should().Be("Waiting for the AI");
+        Value(french, "Rail_Waiting").Should().Be("En attente de l'IA");
         Value(english, "Rail_Off").Should().Be("Off");
-        Value(french, "Rail_Off").Should().Be("Désactivée");
+        Value(french, "Rail_Off").Should().Be("Désactivé");
     }
 
     [Fact]

@@ -5,16 +5,16 @@ using System.ComponentModel;
 
 namespace BIMproxy.Contracts.Responses;
 
-/// <summary>
-/// Stable error codes. Adding a code is compatible; renaming or removing one is a breaking change.
-/// </summary>
+/// <summary>Stable error codes. Adding a code is compatible; renaming or removing one is a breaking change.</summary>
 public static class ErrorCodes
 {
     /// <summary>Arguments are missing, malformed or out of range.</summary>
     [Description("Arguments are missing, malformed or out of range.")]
     public const string InvalidArguments = "invalid_arguments";
 
-    /// <summary>A category or parameter name matched more than one internal identifier; retry with one of the listed ids.</summary>
+    /// <summary>
+    /// A category or parameter name matched more than one internal identifier; retry with one of the listed ids.
+    /// </summary>
     [Description("A category or parameter name matched more than one internal identifier; retry with one of the listed ids.")]
     public const string AmbiguousName = "ambiguous_name";
 
@@ -90,11 +90,18 @@ public static class ErrorCodes
     [Description("A text written by the AI contains an alias that BIMproxy never issued.")]
     public const string UnknownAlias = "unknown_alias";
 
+    /// <summary>
+    /// A grid or element named by a geometric reference does not exist, two grids do not intersect, or a snap found
+    /// nothing.
+    /// </summary>
+    [Description("A grid or element named by a point reference does not exist, two grids do not intersect, or a snap found nothing; the detail lists grid names.")]
+    public const string ReferenceNotFound = "reference_not_found";
+
     /// <summary>AI access is turned off in the BIMproxy panel in Revit.</summary>
     [Description("AI access is turned off in the BIMproxy panel in Revit.")]
     public const string AiAccessOff = "ai_access_off";
 
-    /// <summary>Unexpected failure inside BIMproxy. It is a bug: logged with the correlation id.</summary>
+    /// <summary>Unexpected failure inside BIMproxy.</summary>
     [Description("Unexpected failure inside BIMproxy. It is a bug: logged with the correlation id.")]
     public const string InternalError = "internal_error";
 
@@ -105,6 +112,10 @@ public static class ErrorCodes
     /// <summary>The image could not be checked for sensitive text (local OCR unavailable), so it was not sent.</summary>
     [Description("The image could not be checked for sensitive text (local OCR unavailable), so it was not sent.")]
     public const string CaptureBlocked = "capture_blocked";
+
+    /// <summary>The request asks for a value that is withheld at the current privacy level.</summary>
+    [Description("The request asks for a value that is withheld at the current privacy level.")]
+    public const string WithheldByPrivacy = "withheld_by_privacy";
 
     /// <summary>The operation requires explicit user confirmation before executing.</summary>
     [Description("The operation requires explicit user confirmation before executing.")]
@@ -122,11 +133,15 @@ public static class ErrorCodes
     [Description("The action cannot be undone automatically because affected elements changed since or were deleted.")]
     public const string UndoConflict = "undo_conflict";
 
-    /// <summary>The circuit breaker tripped due to repeated identical calls, consecutive failures or abnormal call rate.</summary>
+    /// <summary>
+    /// The circuit breaker tripped due to repeated identical calls, consecutive failures or abnormal call rate.
+    /// </summary>
     [Description("The circuit breaker tripped due to repeated identical calls, consecutive failures or abnormal call rate.")]
     public const string CircuitOpen = "circuit_open";
 
-    /// <summary>A file or folder is outside the folders the user allowed in BIMproxy settings, or the folder is read-only.</summary>
+    /// <summary>
+    /// A file or folder is outside the folders the user allowed in BIMproxy settings, or the folder is read-only.
+    /// </summary>
     [Description("A file or folder is outside the folders the user allowed in BIMproxy settings, or the folder is read-only.")]
     public const string FolderNotAllowed = "folder_not_allowed";
 
@@ -138,11 +153,13 @@ public static class ErrorCodes
     [Description("The user refused the script in the Revit approval dialog, or did not answer in time.")]
     public const string UserRefused = "user_refused";
 
-    /// <summary>The script did not compile; the details give the line, column and message of each error. Nothing reached Revit.</summary>
+    /// <summary>The script did not compile; the details give the line, column and message of each error.</summary>
     [Description("The script did not compile; the details give the line, column and message of each error. Nothing reached Revit.")]
     public const string ScriptCompileFailed = "script_compile_failed";
 
-    /// <summary>The script uses an API that the static checks refuse (files, network, programs, native code, BIMproxy itself).</summary>
+    /// <summary>
+    /// The script uses an API that the static checks refuse (files, network, programs, native code, BIMproxy itself).
+    /// </summary>
     [Description("The script uses an API that the static checks refuse (files, network, programs, native code, BIMproxy itself).")]
     public const string ScriptRefused = "script_refused";
 
@@ -154,7 +171,29 @@ public static class ErrorCodes
     [Description("The script ran longer than its time limit; every change was rolled back.")]
     public const string ScriptTimeout = "script_timeout";
 
-    /// <summary>The AI may not register dialog answers: the user did not choose "As the AI decides" in the BIMproxy settings.</summary>
+    /// <summary>
+    /// The AI may not register dialog answers: the user did not choose "As the AI decides" in the BIMproxy settings.
+    /// </summary>
     [Description("The AI may not register dialog answers: the user did not choose \"As the AI decides\" in the BIMproxy settings.")]
     public const string DialogAnswersOff = "dialog_answers_off";
+
+    /// <summary>
+    /// The model changed (or another document answered) between two inner calls of read_chain: nothing is returned,
+    /// run the chain again.
+    /// </summary>
+    [Description("The model changed (or another document answered) between two inner calls of read_chain: nothing is returned, run the chain again.")]
+    public const string ModelChangedDuringChain = "model_changed_during_chain";
+
+    /// <summary>
+    /// A forEach of execute_batch went over zero rows: the read prefix found nothing, and nothing was changed.
+    /// </summary>
+    [Description("A forEach of execute_batch went over zero rows: the read prefix found nothing, and nothing was changed.")]
+    public const string ChainNoRows = "chain_no_rows";
+
+    /// <summary>
+    /// An element is borrowed by another user (or has a newer change in the central model) in a workshared model:
+    /// nothing was changed.
+    /// </summary>
+    [Description("An element is borrowed by another user (or has a newer change in the central model) in a workshared model: nothing was changed.")]
+    public const string ElementOwnedByOther = "element_owned_by_other";
 }

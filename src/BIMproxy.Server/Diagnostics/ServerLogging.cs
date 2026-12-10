@@ -9,9 +9,6 @@ namespace BIMproxy.Server.Diagnostics;
 internal static class ServerLogging
 {
     /// <summary>Configures stderr and local file logging on the given builder.</summary>
-    /// <param name="logging">The logging builder.</param>
-    /// <param name="logDirectoryOverride">Optional log directory override.</param>
-    /// <param name="logLevelOverride">Optional log level override.</param>
     public static void Configure(ILoggingBuilder logging, string? logDirectoryOverride = null, string? logLevelOverride = null)
     {
         LogLevel level = ServerFileLoggerProvider.ResolveLogLevel(logLevelOverride);
@@ -27,7 +24,6 @@ internal static class ServerLogging
         }));
         logging.SetMinimumLevel(level);
 
-        // Third-party MCP transport logs may include raw JSON-RPC payloads at Debug/Trace level.
         // Keep them at Information minimum so arguments and results never leak into local logs.
         logging.AddFilter("ModelContextProtocol", categoryLevel => categoryLevel >= LogLevel.Information && categoryLevel >= level);
     }

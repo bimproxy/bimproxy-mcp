@@ -14,18 +14,14 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Documents;
+using BIMproxy.Revit.Commands.Coordination;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Documents;
 
-/// <summary>
-/// <c>get_document_info</c>: kind, saved version, worksharing flags, project length unit, coordinates summary
-/// and the session state used before saving: where the file lives (a class,
-/// never a path), worksharing role, whether it can be saved, last write time, active view, editable worksets.
-/// Project Information values are deliberately not read here.
-/// </summary>
+/// <summary><c>get_document_info</c>: kind, saved version, worksharing flags, project length unit.</summary>
 public sealed class GetDocumentInfoHandler : RevitToolHandler<GetDocumentInfoRequest, DocumentInfoResult>
 {
     // Positions are measured from the internal origin: this is what the survey point and base point report.
@@ -34,8 +30,6 @@ public sealed class GetDocumentInfoHandler : RevitToolHandler<GetDocumentInfoReq
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public GetDocumentInfoHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -59,13 +53,18 @@ public sealed class GetDocumentInfoHandler : RevitToolHandler<GetDocumentInfoReq
     {
         Document doc = toolCall.Document.Document;
 
-        // Document.IsModelInCloud: since Revit 2019.1. Document.GetWorksharingCentralModelPath: since 2013.
         var facts = new DocumentSaveFacts(doc.IsModelInCloud, doc.IsReadOnly, !string.IsNullOrEmpty(doc.PathName), doc.IsWorkshared, doc.IsDetached);
         string pathClass = DocumentSessionRules.ClassifyPath(doc.PathName, facts.IsCloud);
         string? role = DocumentSessionRules.GetWorksharingRole(doc.IsWorkshared, doc.IsDetached, doc.IsWorkshared && !doc.IsDetached && IsCentralFile(doc));
 
-        // Document.ActiveView: old API. It is null for a document that has no active window.
+        // It is null for a document that has no active window.
         View? activeView = doc.ActiveView;
+        bool withhold = !doc.IsFamilyDocument && CoordinationSupport.Withholds(toolCall.Egress.Level);
+        if (withhold)
+        {
+            CoordinationSupport.WarnWithheld(toolCall.Warn);
+        }
+
         return new DocumentInfoResult(
             DocumentFacts.GetKind(doc),
             DocumentFacts.GetSavedInRevitVersion(doc),
@@ -74,7 +73,7 @@ public sealed class GetDocumentInfoHandler : RevitToolHandler<GetDocumentInfoReq
             doc.IsReadOnly,
             doc.IsModified,
             DocumentFacts.GetLengthUnit(doc),
-            doc.IsFamilyDocument ? null : DocumentFacts.GetCoordinates(doc),
+            doc.IsFamilyDocument ? null : DocumentFacts.GetCoordinates(doc, withhold),
             pathClass,
             role,
             !doc.IsFamilyDocument && DocumentSessionRules.CanSave(facts),

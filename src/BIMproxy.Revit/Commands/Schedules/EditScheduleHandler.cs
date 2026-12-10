@@ -24,7 +24,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
-/// <summary>Handler for <c>edit_schedule</c> (schedules, Write): fields, filters, sort keys, itemize and grand totals of a schedule.</summary>
+/// <summary>Handler for <c>edit_schedule</c> (schedules, Write): fields, filters, sort keys.</summary>
 public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest, EditScheduleResult>
 {
     private const int MaxChanges = 50;
@@ -35,9 +35,6 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
     private readonly ParameterCatalog _parameters;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="parameters">Parameter resolver.</param>
     public EditScheduleHandler(ToolHandlerServices services, ModelTextFactory text, ParameterCatalog parameters)
         : base(services)
     {
@@ -337,7 +334,6 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
 
     private void AddField(Document document, ScheduleDefinition definition, ScheduleChange change)
     {
-        // ScheduleDefinition.GetSchedulableFields / SchedulableField.GetName: since Revit 2013.
         IList<SchedulableField> available = definition.GetSchedulableFields();
         SchedulableField match = FindSchedulable(document, available, change);
         for (int i = 0; i < definition.GetFieldCount(); i++)

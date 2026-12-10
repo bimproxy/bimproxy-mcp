@@ -25,14 +25,10 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Expert;
 
-/// <summary>
-/// <c>execute_csharp</c> (toolset <c>expert</c>, ADR 0027): runs the script the server compiled and sealed, inside the write pipeline (one assimilated
-/// <c>TransactionGroup</c>, one undo entry, audit entry with the code). The add-in does not trust the server blindly: expert mode must be on in the
-/// live settings, the seal must match the code and the assembly, and "Ask each time" shows the code to the user and waits for Run.
-/// </summary>
+/// <summary><c>execute_csharp</c> (toolset <c>expert</c>, ADR 0027)</summary>
 public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompiledRequest, ExecuteCsharpResult>
 {
-    /// <summary>Reason given when a script changed existing elements: <c>undo_action</c> only deletes what a script created.</summary>
+    /// <summary>Reason given when a script changed existing elements.</summary>
     public const string UseRevitUndoReason = "use_revit_undo";
 
     /// <summary>Approval label recorded when the user pressed Run.</summary>
@@ -48,11 +44,6 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
     private readonly HostIdentity _identity;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="session">Expert session (seal key).</param>
-    /// <param name="journal">Audit journal (a script that tampers with the settings is journaled).</param>
-    /// <param name="identity">Host identity.</param>
     public ExecuteCsharpHandler(ToolHandlerServices services, ModelTextFactory text, ExpertSession session, IAuditJournal journal, HostIdentity identity)
         : base(services)
     {
@@ -95,7 +86,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             throw NotPrepared();
         }
 
-        // The user's setting is read live here, not from what the server believed: the user may have switched it off a moment ago.
+        // The user's setting is read live here, not from what the server believed.
         ExpertSettings expert = Services.Settings.Current.EffectiveExpert;
         if (!expert.ScriptsEnabled)
         {
@@ -136,8 +127,9 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
         string label;
         if (expert.Mode == ExpertMode.AskEachTime)
         {
-            // The approval card of the BIMproxy window (top-right, same as every approval): the server shows it and waits without blocking
-            // Revit, then replays the call. Only a click of the user issues the single-use grant consumed here.
+            // The approval card of the BIMproxy window (top-right, same as every approval): the server shows it and waits
+            // without blocking Revit, then replays the call. Only a click of the user issues the single-use grant consumed
+            // here.
             if (Services.Approvals?.TryConsumeGrant(context.CallId, Descriptor.Name, ScriptSeal.CodeHash(request.Code)) != true)
             {
                 throw ApprovalRequired(request);
@@ -161,7 +153,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
     {
         ExecuteCsharpCompiledRequest request = context.Request;
         byte[] assembly = DecodeAssembly(request.Assembly);
-        // The aliases of the string literals of THIS code, resolved before the run into a plain dictionary: the script never gets an object of BIMproxy.
+        // The aliases of the string literals of THIS code, resolved before the run into a plain dictionary.
         var aliasMap = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string token in request.AliasTokens ?? [])
         {
@@ -171,7 +163,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             }
         }
 
-        // Self-protection (always, even with "Start programs"): what the user decided must be the same after the script.
+        // Self-protection (always, even with "Start programs")
         SettingsSnapshot before = SettingsSnapshot.Take(Services);
         ScriptRunOutcome outcome;
         try
@@ -196,7 +188,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
         bool write = request.Mode == "write";
         if (changed && write)
         {
-            // The script committed its own transactions: keep them (without this the pipeline would roll the group back).
+            // The script committed its own transactions: keep them.
             context.NoteTransactionsCommittedByScript();
             if (changes.Modified.Count > 0 || changes.Deleted.Count > 0)
             {
@@ -271,8 +263,8 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             return UndoAvailability.Unavailable(UndoUnavailableReasons.NoChanges);
         }
 
-        // undo_action deletes what the script created and restores values it recorded: a script records none, so only a script that
-        // purely created elements is undone completely that way. Anything else is one Ctrl+Z entry in Revit.
+        // undo_action deletes what the script created and restores values it recorded: a script records none, so only a script
+        // that purely created elements is undone completely that way. Anything else is one Ctrl+Z entry in Revit.
         return changes.Modified.Count == 0 && changes.Deleted.Count == 0 && context.Request.Mode == "write"
             ? UndoAvailability.ForCall(context.CallId)
             : UndoAvailability.Unavailable(UseRevitUndoReason);
@@ -286,8 +278,9 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
     protected override bool RequiresVerifiedCommit(WriteContext<ExecuteCsharpCompiledRequest> context) =>
         string.Equals(context.Request.Mode, "write", StringComparison.Ordinal);
 
-    // What the user decided (expert mode, approval mode, folders, thresholds) and what is waiting for the user must be the same after the script:
-    // otherwise it is put back, the attempt is journaled, and the call fails (the pipeline rolls the model back).
+    // What the user decided (expert mode, approval mode, folders, thresholds) and what is waiting for the user must be the same
+    // after the script: otherwise it is put back, the attempt is journaled, and the call fails (the pipeline rolls the model
+    // back).
     private void VerifyUntouched(SettingsSnapshot before, WriteContext<ExecuteCsharpCompiledRequest> context)
     {
         SettingsSnapshot after = SettingsSnapshot.Take(Services);
@@ -320,7 +313,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             "A script can never change what the user decided in the BIMproxy panel.");
     }
 
-    private sealed record SettingsSnapshot(ExpertSettings Expert, ApprovalModeSettings Approval, FilesSettings Files, WriteThresholds Thresholds, PrivacyLevel Privacy, int PendingApprovals)
+    private sealed record SettingsSnapshot(ExpertSettings Expert, ApprovalModeSettings Approval, FilesSettings Files, WriteThresholds Thresholds, PrivacyLevel Privacy, PrivacyLevel RequestedPrivacy, int PendingApprovals)
     {
         public static SettingsSnapshot Take(ToolHandlerServices services)
         {
@@ -331,6 +324,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
                 current.EffectiveFiles,
                 current.EffectiveThresholds,
                 current.PrivacyLevel,
+                services.Settings.RequestedPrivacyLevel,
                 services.Approvals?.PendingCount ?? 0);
         }
 
@@ -339,7 +333,8 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             && Approval.Equals(other.Approval)
             && Files.Folders.SequenceEqual(other.Files.Folders)
             && Thresholds.Equals(other.Thresholds)
-            && Privacy == other.Privacy;
+            && Privacy == other.Privacy
+            && RequestedPrivacy == other.RequestedPrivacy;
 
         public void Restore(BimproxySettingsStore store)
         {
@@ -348,6 +343,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             _ = store.UpdateFiles(Files);
             _ = store.UpdateThresholds(Thresholds);
             _ = store.RestorePrivacyLevel(Privacy);
+            _ = store.RestoreRequestedPrivacyLevel(RequestedPrivacy);
         }
     }
 

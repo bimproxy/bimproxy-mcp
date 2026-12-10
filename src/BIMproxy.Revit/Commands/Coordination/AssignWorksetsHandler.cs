@@ -21,11 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Coordination;
 
-/// <summary>
-/// <c>assign_worksets</c> (coordination, Write): moves elements to a user workset through <c>ELEM_PARTITION_PARAM</c>.
-/// Refused when the document is not workshared, the workset is closed or not editable, or an element is owned by another user
-/// or cannot have a workset. Undone through the parameter undo.
-/// </summary>
+/// <summary><c>assign_worksets</c> (coordination, Write)</summary>
 public sealed class AssignWorksetsHandler : RevitWriteHandler<AssignWorksetsRequest, AssignWorksetsResult>
 {
     private const int MaxReportedIds = 10;
@@ -33,8 +29,6 @@ public sealed class AssignWorksetsHandler : RevitWriteHandler<AssignWorksetsRequ
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public AssignWorksetsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -152,7 +146,6 @@ public sealed class AssignWorksetsHandler : RevitWriteHandler<AssignWorksetsRequ
                 continue;
             }
 
-            // WorksharingUtils.GetCheckoutStatus(Document, ElementId): since Revit 2012.
             if (WorksharingUtils.GetCheckoutStatus(document, element.Id) == CheckoutStatus.OwnedByOtherUser)
             {
                 owned.Add(element);

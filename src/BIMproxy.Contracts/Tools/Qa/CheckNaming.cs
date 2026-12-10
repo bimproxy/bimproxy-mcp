@@ -57,31 +57,31 @@ public static class NamingGroupStatuses
 }
 
 /// <summary>The dominant naming pattern of one group of names.</summary>
-/// <param name="Kind">Kind of names: views, view_templates, sheets, levels or types.</param>
-/// <param name="Group">Revit ViewType name for views and templates, built-in category id for types, empty otherwise.</param>
-/// <param name="Count">Number of names examined.</param>
-/// <param name="ConformingCount">Number of names that follow the pattern.</param>
-/// <param name="Status">pattern or no_dominant_pattern.</param>
-/// <param name="Pattern">Readable pattern, for example <c>Level {0}</c> or <c>A-{000}</c> ({Title}, {UPPER}, {lower}, {Sentence} or {Mixed} stand for words, {0} for a number, {000} for a number padded to 3 digits), or null.</param>
+/// <param name="Group">Revit ViewType name for views and templates</param>
+/// <param name="Pattern">Readable pattern, for example <c>Level {0}</c> or <c>A-{000}</c></param>
+/// <param name="Kind">Kind of names: views, view_templates, sheets, levels or types</param>
+/// <param name="Count">Number of names examined</param>
+/// <param name="ConformingCount">Number of names that follow the pattern</param>
+/// <param name="Status">pattern or no_dominant_pattern</param>
 [Description("Dominant naming pattern of a group of names.")]
 public sealed record NamingGroup(string Kind, string Group, int Count, int ConformingCount, string Status, ModelText? Pattern);
 
 /// <summary>A name that does not follow the pattern of its group.</summary>
-/// <param name="Element">The element.</param>
-/// <param name="Kind">Kind of names.</param>
-/// <param name="Group">Group, as in <see cref="NamingGroup"/>.</param>
-/// <param name="Name">Current name (untrusted).</param>
-/// <param name="Reasons">Codes: structure, whitespace, separator, case, prefix, numbering, name_taken.</param>
-/// <param name="ProposedName">Proposed name (untrusted), or null when none can be derived safely; pass it to rename_elements.</param>
+/// <param name="ProposedName">Proposed name (untrusted), or null when none can be derived safely</param>
+/// <param name="Element">The element</param>
+/// <param name="Kind">Kind of names</param>
+/// <param name="Group">Group, as in <see cref="NamingGroup"/></param>
+/// <param name="Name">Current name (untrusted)</param>
+/// <param name="Reasons">Codes: structure, whitespace, separator, case, prefix, numbering, name_taken, off_charter</param>
 [Description("A name that deviates from the dominant pattern, with a proposed name.")]
 public sealed record NamingOutlier(ElementRef Element, string Kind, string Group, ModelText Name, IReadOnlyList<string> Reasons, ModelText? ProposedName);
 
 /// <summary>Result of <c>check_naming</c>.</summary>
-/// <param name="Groups">Pattern of every group of at least 4 names (smaller groups are skipped); only on the first page (empty on the others).</param>
-/// <param name="Items">Outliers of the page, sorted by kind, group and id.</param>
-/// <param name="TotalCount">Total number of outliers.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
-/// <param name="GroupsTruncated">True when more than 200 groups exist and only the first 200 were checked: narrow with 'kinds' or 'categories'.</param>
+/// <param name="Groups">Pattern of every group of at least 4 names</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="GroupsTruncated">True when more than 200 groups exist and only the first 200 were checked</param>
+/// <param name="Items">Outliers of the page, sorted by kind, group and id</param>
+/// <param name="TotalCount">Total number of outliers</param>
 [Description("Naming patterns and the names that break them, paginated.")]
 public sealed record CheckNamingResult(
     IReadOnlyList<NamingGroup> Groups,

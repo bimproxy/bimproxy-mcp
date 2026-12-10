@@ -13,6 +13,7 @@
   <Color x:Key="Bn.Color.Selected">#3A3A3A</Color>
   <Color x:Key="Bn.Color.Border">#3A3A3A</Color>
   <Color x:Key="Bn.Color.Track">#3A3A3A</Color>
+  <Color x:Key="Bn.Color.ControlBorder">#8C8C8C</Color>
   <Color x:Key="Bn.Color.SwitchOff">#8C8C8C</Color>
   <Color x:Key="Bn.Color.SwitchThumb">#FFFFFF</Color>
   <Color x:Key="Bn.Color.SwitchOn">#0078D4</Color>
@@ -38,6 +39,7 @@
   <SolidColorBrush x:Key="Bn.Selected" Color="{StaticResource Bn.Color.Selected}" />
   <SolidColorBrush x:Key="Bn.Border" Color="{StaticResource Bn.Color.Border}" />
   <SolidColorBrush x:Key="Bn.Track" Color="{StaticResource Bn.Color.Track}" />
+  <SolidColorBrush x:Key="Bn.ControlBorder" Color="{StaticResource Bn.Color.ControlBorder}" />
   <SolidColorBrush x:Key="Bn.SwitchOff" Color="{StaticResource Bn.Color.SwitchOff}" />
   <SolidColorBrush x:Key="Bn.SwitchThumb" Color="{StaticResource Bn.Color.SwitchThumb}" />
   <SolidColorBrush x:Key="Bn.SwitchOn" Color="{StaticResource Bn.Color.SwitchOn}" />

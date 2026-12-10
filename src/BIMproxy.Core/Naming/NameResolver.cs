@@ -12,13 +12,9 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Naming;
 
 /// <summary>
-/// One entry in a <see cref="NameResolver{TKey}"/>: a strongly-typed internal key, its canonical string id
-/// (e.g. <c>OST_Walls</c>), and its localized display labels keyed by language code (e.g. <c>current</c>, <c>en</c>, <c>fr</c>).
+/// One entry in a <see cref="NameResolver{TKey}"/>: a strongly-typed internal key, its canonical string id (e.g.
+/// <c>OST_Walls</c>), and its localized display labels keyed by language code.
 /// </summary>
-/// <typeparam name="TKey">Internal key type.</typeparam>
-/// <param name="Key">Internal key.</param>
-/// <param name="Id">Canonical internal identifier string.</param>
-/// <param name="Labels">Localized display labels keyed by language code.</param>
 public sealed record NameEntry<TKey>(
     TKey Key,
     string Id,
@@ -26,11 +22,9 @@ public sealed record NameEntry<TKey>(
     where TKey : notnull
 {
     /// <summary>
-    /// Gets the best available display label for this entry, preferring <paramref name="preferredLanguage"/>,
-    /// then <c>current</c>, <c>en</c>, <c>fr</c>, any other non-empty label, and finally <see cref="Id"/>.
+    /// Gets the best available display label for this entry, preferring <paramref name="preferredLanguage"/>, then
+    /// <c>current</c>, <c>en</c>, <c>fr</c>, any other non-empty label, and finally <see cref="Id"/>.
     /// </summary>
-    /// <param name="preferredLanguage">Optional preferred language code.</param>
-    /// <returns>The display label.</returns>
     public string GetDisplayLabel(string? preferredLanguage = null)
     {
         if (!string.IsNullOrWhiteSpace(preferredLanguage)
@@ -68,7 +62,6 @@ public sealed record NameEntry<TKey>(
 }
 
 /// <summary>Outcome of <see cref="NameResolver{TKey}.Resolve"/>: resolved, ambiguous, or not found.</summary>
-/// <typeparam name="TKey">Internal key type.</typeparam>
 public abstract record NameResolution<TKey>
     where TKey : notnull
 {
@@ -78,29 +71,20 @@ public abstract record NameResolution<TKey>
 }
 
 /// <summary>The input matched a single entry.</summary>
-/// <typeparam name="TKey">Internal key type.</typeparam>
-/// <param name="Entry">The resolved entry.</param>
 public sealed record ResolvedName<TKey>(NameEntry<TKey> Entry) : NameResolution<TKey>
     where TKey : notnull;
 
 /// <summary>The input matched more than one entry; the caller must disambiguate using one of the internal ids.</summary>
-/// <typeparam name="TKey">Internal key type.</typeparam>
-/// <param name="Candidates">Matching entries, ordered by internal id.</param>
 public sealed record AmbiguousName<TKey>(IReadOnlyList<NameEntry<TKey>> Candidates) : NameResolution<TKey>
     where TKey : notnull;
 
 /// <summary>The input did not match any entry; closest suggestions are ranked by edit distance.</summary>
-/// <typeparam name="TKey">Internal key type.</typeparam>
-/// <param name="Suggestions">Up to the requested maximum number of closest entries.</param>
+/// <typeparam name="TKey">Internal key type</typeparam>
+/// <param name="Suggestions">Up to the requested maximum number of closest entries</param>
 public sealed record NameNotFound<TKey>(IReadOnlyList<NameEntry<TKey>> Suggestions) : NameResolution<TKey>
     where TKey : notnull;
 
-/// <summary>
-/// Pure language-independent resolver from user/AI text (internal id or localized label) to a stable internal key.
-/// Resolution order: exact id (ordinal, then case-insensitive), then normalized label (case- and accent-insensitive),
-/// then closest suggestions by edit distance.
-/// </summary>
-/// <typeparam name="TKey">Internal key type.</typeparam>
+/// <summary>Pure language-independent resolver from user/AI text (internal id or localized label) to a stable internal key.</summary>
 public sealed class NameResolver<TKey>
     where TKey : notnull
 {
@@ -113,7 +97,6 @@ public sealed class NameResolver<TKey>
     private readonly Dictionary<string, List<NameEntry<TKey>>> _byNormalizedLabel;
 
     /// <summary>Initializes a new resolver from the supplied entries.</summary>
-    /// <param name="entries">Entries to index. Every entry must have a non-empty, unique <see cref="NameEntry{TKey}.Id"/>.</param>
     public NameResolver(IEnumerable<NameEntry<TKey>> entries)
     {
         if (entries is null)
@@ -175,9 +158,9 @@ public sealed class NameResolver<TKey>
     public int Count => _entries.Count;
 
     /// <summary>Resolves an internal id or localized label.</summary>
-    /// <param name="input">Raw input from the AI or caller.</param>
-    /// <param name="maxSuggestions">Maximum number of closest suggestions when not found (default 5).</param>
-    /// <returns>A <see cref="ResolvedName{TKey}"/>, <see cref="AmbiguousName{TKey}"/>, or <see cref="NameNotFound{TKey}"/>.</returns>
+    /// <param name="input">Raw input from the AI or caller</param>
+    /// <param name="maxSuggestions">Maximum number of closest suggestions when not found (default 5)</param>
+    /// <returns>A <see cref="ResolvedName{TKey}"/></returns>
     public NameResolution<TKey> Resolve(string? input, int maxSuggestions = DefaultMaxSuggestions)
     {
         if (maxSuggestions < 0)
@@ -192,7 +175,7 @@ public sealed class NameResolver<TKey>
 
         string trimmed = input!.Trim();
 
-        // 1. Exact id match (ordinal, then case-insensitive).
+        // 1. Exact id (ordinal, then case-insensitive).
         if (_byExactId.TryGetValue(trimmed, out NameEntry<TKey>? exact))
         {
             return new ResolvedName<TKey>(exact);
@@ -205,7 +188,7 @@ public sealed class NameResolver<TKey>
                 : new AmbiguousName<TKey>(idMatches.ToArray());
         }
 
-        // 2. Normalized label match (case- and accent-insensitive across all indexed languages).
+        // 2. Normalized label (case- and accent-insensitive, all languages).
         string normalized = NameNormalizer.Normalize(trimmed);
         if (normalized.Length == 0)
         {
@@ -219,7 +202,7 @@ public sealed class NameResolver<TKey>
                 : new AmbiguousName<TKey>(labelMatches.ToArray());
         }
 
-        // 3. Not found: rank closest entries by edit distance against normalized id and labels.
+        // 3. Not found: rank closest by edit distance.
         if (maxSuggestions == 0 || _entries.Count == 0)
         {
             return new NameNotFound<TKey>(Array.Empty<NameEntry<TKey>>());
@@ -283,17 +266,10 @@ public sealed class NameResolver<TKey>
 public static class NameResolutionErrors
 {
     /// <summary>
-    /// Returns the resolved entry or throws a structured <see cref="BimproxyException"/>:
-    /// <see cref="ErrorCodes.InvalidArguments"/> with suggestions on <see cref="NameNotFound{TKey}"/>,
-    /// <see cref="ErrorCodes.AmbiguousName"/> with candidates on <see cref="AmbiguousName{TKey}"/>.
+    /// Returns the resolved entry or throws a structured <see cref="BimproxyException"/>: <see
+    /// cref="ErrorCodes.InvalidArguments"/> with suggestions on <see cref="NameNotFound{TKey}"/>, <see
+    /// cref="ErrorCodes.AmbiguousName"/> with candidates on <see cref="AmbiguousName{TKey}"/>.
     /// </summary>
-    /// <typeparam name="TKey">Internal key type.</typeparam>
-    /// <param name="resolution">Resolution outcome.</param>
-    /// <param name="input">Original input string supplied by the caller.</param>
-    /// <param name="entityKind">Static BIMproxy noun describing the target (e.g. <c>"category"</c> or <c>"parameter"</c>).</param>
-    /// <param name="preferredLanguage">Preferred language for display labels in error details.</param>
-    /// <param name="discoveryHint">Optional custom hint for not-found errors.</param>
-    /// <returns>The resolved entry.</returns>
     public static NameEntry<TKey> UnwrapOrThrow<TKey>(
         NameResolution<TKey> resolution,
         string input,

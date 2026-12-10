@@ -81,7 +81,7 @@ public sealed class EndToEndTests : IAsyncLifetime
         "get_document_info", "query_elements", "get_element", "get_parameters", "list_categories", "list_types",
         "list_families", "list_levels", "list_views", "get_selection", "set_selection", "capture_view", "capture_elements",
         "set_parameters", "delete_elements", "undo_action", "execute_batch", "create_level", "create_wall",
-        "place_hosted_instance",
+        "place_hosted_instance", "read_chain",
     ];
 
     [Fact]
@@ -100,11 +100,11 @@ public sealed class EndToEndTests : IAsyncLifetime
         string largest = string.Join(", ", sizes.Take(5).Select(x => $"{x.Name}={x.Size}"));
         int total = JsonSerializer.Serialize(new ListToolsResult { Tools = [.. tools.Select(t => t.ProtocolTool)] }, options).Length;
 
-        tools.Count.Should().BeLessThanOrEqualTo(26, "keeps the core tool list at 26 tools");
+        tools.Count.Should().BeLessThanOrEqualTo(27, "keeps the core tool list at 27 tools (26 of ADR 0022 plus read_chain, ADR 0030)");
         tools.Select(t => t.Name).Should().BeEquivalentTo(CoreToolNames, "the exact core list of ADR 0022");
-        total.Should().BeLessThanOrEqualTo(40_000, "tools/list is sent with every conversation; five largest: " + largest);
-        sizes.Should().OnlyContain(x => x.Size <= 3_000, "one core tool must stay small; five largest: " + largest);
-        sizes.Single(x => x.Name == "query_elements").Size.Should().BeLessThanOrEqualTo(2_600, "the most used tool is kept small: its description and schema are sent with every conversation; five largest: " + largest);
+        total.Should().BeLessThanOrEqualTo(36_325, "tools/list is sent with every conversation (listed schemas; +328 for the point references of create_wall: 35995 before, 36323 after, still +328); total=" + total + ", five largest: " + largest);
+        sizes.Should().OnlyContain(x => x.Size <= 2_900, "one core tool must stay small; five largest: " + largest);
+        sizes.Single(x => x.Name == "query_elements").Size.Should().BeLessThanOrEqualTo(1_900, "the most used tool is kept small: its description and schema are sent with every conversation; five largest: " + largest);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ namespace BIMproxy.Revit.Commands.Views;
 /// <summary>Shared helpers of the view setup tools: property values, 3D orientation, and undo snapshots.</summary>
 internal static class ViewSetupSupport
 {
-    /// <summary>Undo key of the simple properties of a view (detail level, visual style, discipline, phase, phase filter).</summary>
+    /// <summary>Undo key of the simple properties of a view.</summary>
     public const string PropertiesKey = "viewProps";
 
     /// <summary>Undo key of the orientation of a 3D view.</summary>
@@ -35,8 +35,6 @@ internal static class ViewSetupSupport
     public const string ViewportCenterKey = "viewportCenter";
 
     /// <summary>Parses a detail level.</summary>
-    /// <param name="value">Requested value.</param>
-    /// <returns>The Revit detail level.</returns>
     public static ViewDetailLevel ParseDetailLevel(string value) => value switch
     {
         ViewDetailLevels.Coarse => ViewDetailLevel.Coarse,
@@ -46,8 +44,6 @@ internal static class ViewSetupSupport
     };
 
     /// <summary>Formats a detail level.</summary>
-    /// <param name="level">Revit detail level.</param>
-    /// <returns>Lower-case name, or null when undefined.</returns>
     public static string? FormatDetailLevel(ViewDetailLevel level) => level switch
     {
         ViewDetailLevel.Coarse => ViewDetailLevels.Coarse,
@@ -57,8 +53,6 @@ internal static class ViewSetupSupport
     };
 
     /// <summary>Parses a visual style.</summary>
-    /// <param name="value">Requested value.</param>
-    /// <returns>The Revit display style.</returns>
     public static DisplayStyle ParseVisualStyle(string value) => value switch
     {
         ViewVisualStyles.Wireframe => DisplayStyle.Wireframe,
@@ -70,8 +64,6 @@ internal static class ViewSetupSupport
     };
 
     /// <summary>Formats a visual style.</summary>
-    /// <param name="style">Revit display style.</param>
-    /// <returns>Lower-case name.</returns>
     public static string FormatVisualStyle(DisplayStyle style) => style switch
     {
         DisplayStyle.Wireframe => ViewVisualStyles.Wireframe,
@@ -83,8 +75,6 @@ internal static class ViewSetupSupport
     };
 
     /// <summary>Parses a discipline.</summary>
-    /// <param name="value">Requested value.</param>
-    /// <returns>The Revit discipline.</returns>
     public static ViewDiscipline ParseDiscipline(string value) => value switch
     {
         ViewDisciplines.Architectural => ViewDiscipline.Architectural,
@@ -97,8 +87,6 @@ internal static class ViewSetupSupport
     };
 
     /// <summary>Maps an orientation preset to the viewing direction used by the capture tools.</summary>
-    /// <param name="preset">Preset name.</param>
-    /// <returns>The direction name.</returns>
     public static string DirectionOf(string preset) => preset switch
     {
         ViewOrientationPresets.Top => ViewDirections.Top,
@@ -114,10 +102,6 @@ internal static class ViewSetupSupport
     };
 
     /// <summary>Converts a point [x, y, z] in metres, project coordinates, to an internal point.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="coordinates">Three numbers.</param>
-    /// <param name="name">Argument name, for the error.</param>
-    /// <returns>The internal point.</returns>
     public static XYZ ToInternalPoint(Document document, IReadOnlyList<double>? coordinates, string name)
     {
         if (coordinates is null || coordinates.Count != 3 || coordinates.Any(c => double.IsNaN(c) || double.IsInfinity(c) || Math.Abs(c) > 100000))
@@ -133,9 +117,6 @@ internal static class ViewSetupSupport
     }
 
     /// <summary>Builds the orientation looking from <paramref name="eye"/> to <paramref name="target"/>.</summary>
-    /// <param name="eye">Eye, internal.</param>
-    /// <param name="target">Target, internal.</param>
-    /// <returns>The orientation.</returns>
     public static ViewOrientation3D LookAt(XYZ eye, XYZ target)
     {
         XYZ delta = target - eye;
@@ -153,9 +134,6 @@ internal static class ViewSetupSupport
     }
 
     /// <summary>Builds the orientation of a preset, framing the model.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="preset">Preset name.</param>
-    /// <returns>The orientation.</returns>
     public static ViewOrientation3D PresetOrientation(Document document, string preset)
     {
         string direction = DirectionOf(preset);
@@ -164,13 +142,6 @@ internal static class ViewSetupSupport
     }
 
     /// <summary>Records the simple properties of a view that are about to change, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="view">The view.</param>
-    /// <param name="detail">Whether the detail level changes.</param>
-    /// <param name="style">Whether the visual style changes.</param>
-    /// <param name="discipline">Whether the discipline changes.</param>
-    /// <param name="phase">Whether the phase changes.</param>
-    /// <param name="phaseFilter">Whether the phase filter changes.</param>
     public static void RecordProperties<TRequest>(WriteContext<TRequest> context, View view, bool detail, bool style, bool discipline, bool phase, bool phaseFilter)
         where TRequest : Contracts.Requests.WriteRequest
     {
@@ -204,16 +175,11 @@ internal static class ViewSetupSupport
     }
 
     /// <summary>Records the orientation and the section box of a 3D view, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="view">The 3D view.</param>
-    /// <param name="orientation">Whether the orientation changes.</param>
-    /// <param name="sectionBox">Whether the section box changes.</param>
     public static void RecordView3D<TRequest>(WriteContext<TRequest> context, View3D view, bool orientation, bool sectionBox)
         where TRequest : Contracts.Requests.WriteRequest
     {
         if (orientation)
         {
-            // View3D.GetOrientation: since Revit 2013.
             ViewOrientation3D current = view.GetOrientation();
             Record(context, view, OrientationKey, new JsonObject
             {
@@ -225,7 +191,6 @@ internal static class ViewSetupSupport
 
         if (sectionBox)
         {
-            // View3D.IsSectionBoxActive and GetSectionBox: since Revit 2013.
             BoundingBoxXYZ box = view.GetSectionBox();
             Record(context, view, SectionBoxKey, new JsonObject
             {
@@ -241,12 +206,9 @@ internal static class ViewSetupSupport
     }
 
     /// <summary>Records the box centre of a viewport, for undo.</summary>
-    /// <param name="context">Write context.</param>
-    /// <param name="viewport">The viewport.</param>
     public static void RecordViewportCenter<TRequest>(WriteContext<TRequest> context, Viewport viewport)
         where TRequest : Contracts.Requests.WriteRequest
     {
-        // Viewport.GetBoxCenter: since Revit 2014.
         XYZ centre = viewport.GetBoxCenter();
         context.RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(viewport.Id),
@@ -258,11 +220,6 @@ internal static class ViewSetupSupport
     }
 
     /// <summary>Restores what the Record methods of this class captured.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">The view or viewport.</param>
-    /// <param name="key">Undo key.</param>
-    /// <param name="json">Captured state.</param>
-    /// <returns>True when the key belongs to this class.</returns>
     public static bool TryRestore(Document document, Element element, string key, string json)
     {
         if (key is not (PropertiesKey or OrientationKey or SectionBoxKey or ViewportCenterKey))

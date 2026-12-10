@@ -23,7 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
-/// <summary>Handler for <c>find_schedule_elements</c> (schedules, Read): the elements behind the rows of a schedule.</summary>
+/// <summary>Handler for <c>find_schedule_elements</c> (schedules, Read)</summary>
 public sealed class FindScheduleElementsHandler : RevitToolHandler<FindScheduleElementsRequest, FindScheduleElementsResult>
 {
     private const int MaxColumns = 12;
@@ -34,10 +34,6 @@ public sealed class FindScheduleElementsHandler : RevitToolHandler<FindScheduleE
     private readonly ParameterCatalog _parameters;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="parameters">Parameter resolver.</param>
     public FindScheduleElementsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text, ParameterCatalog parameters)
         : base(services)
     {
@@ -180,7 +176,6 @@ public sealed class FindScheduleElementsHandler : RevitToolHandler<FindScheduleE
     {
         try
         {
-            // FilteredElementCollector(Document, ElementId): since Revit 2011; on a schedule view it passes the elements of its rows.
             using var collector = new FilteredElementCollector(document, schedule.Id);
             return collector.ToElementIds().ToList();
         }

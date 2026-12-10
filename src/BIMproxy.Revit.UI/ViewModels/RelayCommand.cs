@@ -13,8 +13,6 @@ public sealed class RelayCommand : ICommand
     private readonly Func<object?, bool>? _canExecute;
 
     /// <summary>Initializes a parameterless command.</summary>
-    /// <param name="execute">Action to run.</param>
-    /// <param name="canExecute">Optional predicate.</param>
     public RelayCommand(Action execute, Func<bool>? canExecute = null)
     {
         if (execute is null)
@@ -27,8 +25,6 @@ public sealed class RelayCommand : ICommand
     }
 
     /// <summary>Initializes a parameterized command.</summary>
-    /// <param name="execute">Action to run.</param>
-    /// <param name="canExecute">Optional predicate.</param>
     public RelayCommand(Action<object?> execute, Func<object?, bool>? canExecute = null)
     {
         _execute = execute ?? throw new ArgumentNullException(nameof(execute));

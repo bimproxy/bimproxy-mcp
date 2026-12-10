@@ -16,17 +16,13 @@ using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Documents;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Documents;
 
-/// <summary>
-/// Handler for <c>checkpoint</c> (toolset documents, risk Write): <c>create</c> copies the last SAVED file of the document into the
-/// user's checkpoints folder, <c>list</c> lists them. The open document is never touched and nothing is overwritten: Revit has no
-/// API to save a copy, so the file on disk is copied byte for byte (never for workshared or cloud models, whose copies are not
-/// valid models). Restoring is not offered: the user opens the copy.
-/// </summary>
+/// <summary>Handler for <c>checkpoint</c> (toolset documents, risk Write)</summary>
 public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, WriteResult<CheckpointResult>>
 {
     private const int MaxListed = 200;
@@ -38,8 +34,6 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CheckpointHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -64,15 +58,16 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
         AllowedFolders folders = DocumentFileSupport.Folders(Services);
         return request.Operation switch
         {
-            CheckpointOperations.List => List(request, folders, document),
+            CheckpointOperations.List => List(toolCall, folders, document),
             CheckpointOperations.Create => Create(toolCall, folders, document),
             _ => throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown operation.", "Use 'create' or 'list'."),
         };
     }
 
-    private WriteResult<CheckpointResult> List(CheckpointRequest request, AllowedFolders folders, Document document)
+    private WriteResult<CheckpointResult> List(ToolCall<CheckpointRequest> toolCall, AllowedFolders folders, Document document)
     {
-        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: false);
+        CheckpointRequest request = toolCall.Request;
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: false, toolCall.Egress);
         if (!Directory.Exists(directory))
         {
             throw new BimproxyException(
@@ -95,7 +90,7 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
 
         List<CheckpointInfo> sorted = infos.OrderByDescending(i => i.Utc).Take(MaxListed).Select(i => i.Info).ToList();
         return DocumentFileSupport.Result(
-            new CheckpointResult(CheckpointOperations.List, request.Folder, null, sorted, document.IsModified),
+            new CheckpointResult(CheckpointOperations.List, FolderText(folders, request.Folder, toolCall.Egress), null, sorted, document.IsModified),
             false,
             "List checkpoints.");
     }
@@ -119,8 +114,8 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
                 "Ask the user to save the model first.");
         }
 
-        string root = folders.Resolve(request.Folder, null, requireWrite: true);
-        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true);
+        string root = folders.Resolve(request.Folder, null, requireWrite: true, toolCall.Egress);
+        string directory = folders.Resolve(request.Folder, request.Subfolder, requireWrite: true, toolCall.Egress);
         if (!Directory.Exists(root))
         {
             throw new BimproxyException(
@@ -148,7 +143,7 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
         if (request.DryRun)
         {
             return DocumentFileSupport.Result(
-                new CheckpointResult(CheckpointOperations.Create, request.Folder, ToInfo(folders, target, now.UtcDateTime, sourceLength, writtenByBimproxy: true), [], document.IsModified),
+                new CheckpointResult(CheckpointOperations.Create, FolderText(folders, request.Folder, toolCall.Egress), ToInfo(folders, target, now.UtcDateTime, sourceLength, writtenByBimproxy: true), [], document.IsModified),
                 true,
                 "Copy the last saved file into the checkpoints folder.");
         }
@@ -157,10 +152,14 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
         CopyWithoutOverwrite(source, target, toolCall.CancellationToken);
         FileInfo created = new(target);
         return DocumentFileSupport.Result(
-            new CheckpointResult(CheckpointOperations.Create, request.Folder, ToInfo(folders, target, created.LastWriteTimeUtc, created.Length, writtenByBimproxy: true), [], document.IsModified),
+            new CheckpointResult(CheckpointOperations.Create, FolderText(folders, request.Folder, toolCall.Egress), ToInfo(folders, target, created.LastWriteTimeUtc, created.Length, writtenByBimproxy: true), [], document.IsModified),
             false,
             "Copy the last saved file into the checkpoints folder.");
     }
+
+    // The echo is the real alias of the folder found, never the string of the request.
+    private BIMproxy.Contracts.Model.ModelText FolderText(AllowedFolders folders, string? alias, EgressFilter egress) =>
+        _text.Create(folders.Find(alias, egress).Alias, DataClass.Technical);
 
     private static void CopyWithoutOverwrite(string source, string target, System.Threading.CancellationToken cancellationToken)
     {
@@ -211,7 +210,7 @@ public sealed class CheckpointHandler : RevitToolHandler<CheckpointRequest, Writ
     {
         string relative = folders.ToRelative(fullPath)?.RelativePath ?? Path.GetFileName(fullPath);
 
-        // A file BIMproxy just named is technical; a file found on disk carries a name the user or someone else chose (data class FilePath).
+        // A file BIMproxy just named is technical.
         BIMproxy.Contracts.Model.ModelText Text(string raw) => writtenByBimproxy
             ? _text.Create(raw, DataClass.Technical)
             : _text.Create(raw, DataClass.FilePath, Aliases.File);

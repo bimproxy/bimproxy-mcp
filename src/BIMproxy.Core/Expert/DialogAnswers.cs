@@ -7,12 +7,12 @@ using System.Text.RegularExpressions;
 
 namespace BIMproxy.Core.Expert;
 
-/// <summary>The buttons a dialog answer can press, and the result code Revit expects for each (<c>DialogBoxShowingEventArgs.OverrideResult</c>).</summary>
+/// <summary>The buttons a dialog answer can press, and the result code Revit expects for each.</summary>
 public static class DialogButtons
 {
     private static readonly Dictionary<string, int> Codes = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Standard Windows message box ids, accepted by message boxes and by task dialogs with standard buttons.
+        // Standard Windows message box ids (message boxes and task dialogs with standard buttons).
         ["ok"] = 1,
         ["cancel"] = 2,
         ["abort"] = 3,
@@ -22,7 +22,7 @@ public static class DialogButtons
         ["no"] = 7,
         ["close"] = 8,
 
-        // Custom task dialog buttons: 1001 for the left-most or top-most one.
+        // Custom task dialog buttons: 1001 for the first one.
         ["command_link_1"] = 1001,
         ["command_link_2"] = 1002,
         ["command_link_3"] = 1003,
@@ -34,9 +34,6 @@ public static class DialogButtons
         ["ok", "cancel", "yes", "no", "close", "retry", "ignore", "abort", "command_link_1", "command_link_2", "command_link_3", "command_link_4"];
 
     /// <summary>Gets the result code of a button.</summary>
-    /// <param name="button">Button name.</param>
-    /// <param name="code">The result code.</param>
-    /// <returns>True when the button is known.</returns>
     public static bool TryGetResultCode(string? button, out int code)
     {
         code = 0;
@@ -45,13 +42,9 @@ public static class DialogButtons
 }
 
 /// <summary>A dialog answer found by <see cref="DialogAnswerPolicy"/>.</summary>
-/// <param name="Button">Button name.</param>
-/// <param name="ResultCode">Result code to give to Revit.</param>
-/// <param name="Source">Where the answer comes from: <c>user_rule</c> or <c>ai_answer</c>.</param>
-/// <param name="Pattern">The pattern that matched.</param>
 public sealed record DialogAnswer(string Button, int ResultCode, string Source, string Pattern);
 
-/// <summary>Pure matching of an open Revit dialog against the user's rules and the answers the AI registered (ADR 0027 §3).</summary>
+/// <summary>Pure matching of an open Revit dialog against the user's rules and the answers the AI registered.</summary>
 public static class DialogAnswerPolicy
 {
     /// <summary>Source of an answer that comes from a rule written by the user.</summary>
@@ -60,16 +53,12 @@ public static class DialogAnswerPolicy
     /// <summary>Source of an answer registered by the AI with <c>set_dialog_answers</c>.</summary>
     public const string AiAnswerSource = "ai_answer";
 
-    /// <summary>
-    /// Finds the answer for a dialog. Revit gives a dialog id (empty for plain message boxes) and a message, never a title, so a
-    /// pattern matches the id (whole, ignoring case) or the message (as a part, ignoring case); '*' matches any characters.
-    /// The AI's answers come first, because the user chose to let the AI decide; the user's rules come next.
-    /// </summary>
-    /// <param name="settings">The expert settings.</param>
-    /// <param name="aiAnswers">Answers the AI registered for the current request (empty or null when none).</param>
-    /// <param name="dialogId">Revit dialog id, may be empty.</param>
-    /// <param name="message">Dialog message, may be null.</param>
-    /// <returns>The answer, or null: the dialog is then left to the safe default.</returns>
+    /// <summary>Finds the answer for a dialog.</summary>
+    /// <param name="settings">The expert settings</param>
+    /// <param name="aiAnswers">Answers the AI registered for the current request</param>
+    /// <param name="dialogId">Revit dialog id, may be empty</param>
+    /// <param name="message">Dialog message, may be null</param>
+    /// <returns>The answer, or null: the dialog is then left to the safe default</returns>
     public static DialogAnswer? Decide(
         ExpertSettings settings,
         IReadOnlyList<DialogRule>? aiAnswers,
@@ -99,10 +88,10 @@ public static class DialogAnswerPolicy
     }
 
     /// <summary>Returns whether a pattern matches a dialog id or message.</summary>
-    /// <param name="pattern">The pattern.</param>
-    /// <param name="dialogId">Dialog id, may be empty.</param>
-    /// <param name="message">Dialog message, may be null.</param>
-    /// <returns>True when it matches.</returns>
+    /// <param name="pattern">The pattern</param>
+    /// <param name="dialogId">Dialog id, may be empty</param>
+    /// <param name="message">Dialog message, may be null</param>
+    /// <returns>True when it matches</returns>
     public static bool Matches(string pattern, string? dialogId, string? message)
     {
         if (string.IsNullOrWhiteSpace(pattern))
@@ -147,10 +136,7 @@ public static class DialogAnswerPolicy
         string.Join(".*", Array.ConvertAll(pattern.Split('*'), Regex.Escape));
 }
 
-/// <summary>
-/// Holds the answers the AI registered with <c>set_dialog_answers</c>. They are valid for the next call only: the call takes them
-/// when it starts, and nobody else sees them again. Unused answers expire after <see cref="Lifetime"/>.
-/// </summary>
+/// <summary>Holds the answers the AI registered with <c>set_dialog_answers</c>.</summary>
 public sealed class DialogAnswerRegistry
 {
     /// <summary>How long registered answers wait for a call before they are dropped.</summary>
@@ -162,14 +148,12 @@ public sealed class DialogAnswerRegistry
     private DateTimeOffset _registeredAt;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="utcNow">Optional clock for tests.</param>
     public DialogAnswerRegistry(Func<DateTimeOffset>? utcNow = null)
     {
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
     }
 
     /// <summary>Registers answers for the next call, replacing earlier ones.</summary>
-    /// <param name="answers">The answers.</param>
     public void Register(IReadOnlyList<DialogRule> answers)
     {
         if (answers is null)
@@ -185,7 +169,6 @@ public sealed class DialogAnswerRegistry
     }
 
     /// <summary>Takes the registered answers for a call: they are removed, so they never apply to a later call.</summary>
-    /// <returns>The answers, empty when none or expired.</returns>
     public IReadOnlyList<DialogRule> TakeForCall()
     {
         lock (_gate)

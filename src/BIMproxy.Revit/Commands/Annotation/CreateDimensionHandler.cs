@@ -20,10 +20,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>
-/// Handler for <c>create_dimension</c> (annotation, Write): linear dimension between walls, grids, doors, windows and openings
-/// in a plan, section or elevation, or radial/diameter dimension of an arc.
-/// </summary>
+/// <summary>Handler for <c>create_dimension</c> (annotation, Write): linear dimension between walls, grids.</summary>
 public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRequest, CreateDimensionResult>
 {
     private const string Linear = "linear";
@@ -33,7 +30,6 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
     private const string Centre = "centre";
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public CreateDimensionHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -118,7 +114,7 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
         }
         else
         {
-            // Section or elevation: the line lies in the view plane, runs along its horizontal direction, at the requested height.
+            // Section or elevation: the line lies in the view plane, runs along its horizontal direction.
             XYZ point = context.Request.Through is { } t
                 ? projectToInternal.OfPoint(new XYZ(Feet(t.X), Feet(t.Y), 0))
                 : view.Origin;
@@ -142,7 +138,6 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
 
             try
             {
-                // Creation.ItemFactoryBase.NewDimension(View, Line, ReferenceArray): since Revit 2013.
                 return document.Create.NewDimension(view, line, references)
                     ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not create the dimension.", "Check that the elements are visible in the view.");
             }
@@ -217,7 +212,7 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
             Element? element = id > 0 ? document.GetElement(new ElementId(id)) : null;
             DimensionTarget target = DimensionTargets.Resolve(view, element, id, edges) with { Id = id };
 
-            // In a plan the elements must be parallel to the first one; in a section or elevation they are measured along the view.
+            // In a plan the elements must be parallel to the first one.
             XYZ expected = view is ViewPlan ? (targets.Count > 0 ? targets[0].Measure : target.Measure) : view.RightDirection;
             if (!DimensionTargets.AreParallel(expected, target.Measure, view is not ViewPlan))
             {

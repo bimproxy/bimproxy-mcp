@@ -9,9 +9,6 @@ namespace BIMproxy.Transport.Rpc;
 public sealed class JsonRpcException : Exception
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="code">JSON-RPC error code.</param>
-    /// <param name="message">Error message.</param>
-    /// <param name="bimproxyCode">BIMproxy error code, when applicable.</param>
     public JsonRpcException(int code, string message, string? bimproxyCode = null)
         : base(message)
     {

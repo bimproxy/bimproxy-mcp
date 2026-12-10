@@ -8,12 +8,7 @@ using BIMproxy.Core.LiveView;
 
 namespace BIMproxy.Revit.LiveView;
 
-/// <summary>One highlighted element's bounding box in Revit model space (internal feet), stored as 8 transformed corners.</summary>
-/// <param name="Corners">
-/// 8 corners in standard box order:
-/// 0=(minX,minY,minZ), 1=(maxX,minY,minZ), 2=(maxX,maxY,minZ), 3=(minX,maxY,minZ),
-/// 4=(minX,minY,maxZ), 5=(maxX,minY,maxZ), 6=(maxX,maxY,maxZ), 7=(minX,maxY,maxZ).
-/// </param>
+/// <summary>One highlighted element's bounding box in Revit model space (internal feet)</summary>
 internal sealed record HighlightBox(XYZ[] Corners);
 
 /// <summary>Immutable snapshot rendered by <see cref="LiveViewServer"/>.</summary>
@@ -32,14 +27,6 @@ internal sealed record LiveViewSnapshot(
     DateTimeOffset ExpiresAtUtc);
 
 /// <summary>Diagnostic status snapshot of the live-view DirectContext3D server.</summary>
-/// <param name="Registered">True when the server is registered in Revit's DirectContext3D ExternalService.</param>
-/// <param name="Enabled">True when the user setting "Show the AI's actions in the view" is on.</param>
-/// <param name="Active">True when a non-empty highlight is currently active and enabled.</param>
-/// <param name="ElementCount">Number of highlighted elements (at most 200).</param>
-/// <param name="BoxCount">Number of elements that yielded a drawable bounding box.</param>
-/// <param name="DocumentId">Document id of the active highlight, or null when inactive.</param>
-/// <param name="UniqueIds">Unique ids of the highlighted elements, or empty when inactive.</param>
-/// <param name="Generation">Monotonic highlight generation counter.</param>
 public sealed record LiveViewStatus(
     bool Registered,
     bool Enabled,
@@ -50,9 +37,7 @@ public sealed record LiveViewStatus(
     IReadOnlyList<string> UniqueIds,
     long Generation);
 
-/// <summary>
-/// Extracts bounding-box highlight geometry on Revit's main thread without modifying the document.
-/// </summary>
+/// <summary>Extracts bounding-box highlight geometry on Revit's main thread without modifying the document.</summary>
 internal static class LiveViewGeometry
 {
     /// <summary>Small outward padding (~6 mm) to avoid z-fighting with element faces and keep planar elements visible.</summary>
@@ -66,7 +51,7 @@ internal static class LiveViewGeometry
         (0, 4), (1, 5), (2, 6), (3, 7),
     ];
 
-    /// <summary>6 outward-facing CCW quads of an 8-corner bounding box (2 triangles per face = 12 triangles per box).</summary>
+    /// <summary>6 outward-facing CCW quads of an 8-corner bounding box.</summary>
     internal static readonly (int A, int B, int C, int D)[] BoxFaces =
     [
         (0, 3, 2, 1), // -Z (bottom)
@@ -77,10 +62,7 @@ internal static class LiveViewGeometry
         (1, 2, 6, 5), // +X (right)
     ];
 
-    /// <summary>
-    /// Builds bounding-box highlight geometry for <paramref name="elements"/> (capped at <see cref="LiveViewSelector.MaxHighlightedElements"/>).
-    /// Returns only the elements that yielded a valid drawable bounding box.
-    /// </summary>
+    /// <summary>Builds bounding-box highlight geometry for <paramref name="elements"/>.</summary>
     internal static bool TryBuildBoxes(
         IReadOnlyList<Element> elements,
         View? activeView,
@@ -108,7 +90,7 @@ internal static class LiveViewGeometry
                 continue;
             }
 
-            // Element.get_BoundingBox(View): since Revit 2011. Try active view first, then model-wide box.
+            // Try active view first, then model-wide box.
             BoundingBoxXYZ? bb = TryGetBoundingBox(element, activeView) ?? TryGetBoundingBox(element, null);
             if (bb is null || !TryExtractCorners(bb, out XYZ[] corners))
             {

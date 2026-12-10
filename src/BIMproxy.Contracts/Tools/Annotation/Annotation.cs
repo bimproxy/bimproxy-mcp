@@ -11,8 +11,8 @@ using BIMproxy.Contracts.Responses;
 namespace BIMproxy.Contracts.Tools.Annotation;
 
 /// <summary>A point in a plan view, in project coordinates (metres).</summary>
-/// <param name="X">X in metres (project coordinates).</param>
-/// <param name="Y">Y in metres (project coordinates).</param>
+/// <param name="X">X in metres (project coordinates)</param>
+/// <param name="Y">Y in metres (project coordinates)</param>
 [Description("A point [x, y] in metres in project coordinates (as returned by get_element_geometry).")]
 [System.Text.Json.Serialization.JsonConverter(typeof(BIMproxy.Contracts.Serialization.PlanPointJsonConverter))]
 public sealed record PlanPoint(double X, double Y);
@@ -47,17 +47,14 @@ public sealed record TagElementsRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>tag_elements</c>.</summary>
-/// <param name="Tags">Tags created, one per newly tagged element.</param>
-/// <param name="TaggedCount">Number of elements tagged by this call.</param>
-/// <param name="AlreadyTaggedCount">Elements skipped because they already have a tag in the view.</param>
-/// <param name="ByCategory">Counts per category (built-in category id), in the order of the request.</param>
+/// <param name="Tags">Tags created, one per newly tagged element</param>
+/// <param name="ByCategory">Counts per category (built-in category id), in the order of the request</param>
+/// <param name="TaggedCount">Number of elements tagged by this call</param>
+/// <param name="AlreadyTaggedCount">Elements skipped because they already have a tag in the view</param>
 [Description("Tags created by tag_elements.")]
 public sealed record TagElementsResult(IReadOnlyList<ElementRef> Tags, int TaggedCount, int AlreadyTaggedCount, IReadOnlyList<TagCategoryCount> ByCategory);
 
 /// <summary>Tag counts of one category.</summary>
-/// <param name="Category">Built-in category id, for example <c>OST_Doors</c>.</param>
-/// <param name="Tagged">Elements of the category tagged by this call.</param>
-/// <param name="AlreadyTagged">Elements of the category skipped because they already have a tag in the view.</param>
 [Description("Tag counts of one category.")]
 public sealed record TagCategoryCount(string Category, int Tagged, int AlreadyTagged);
 
@@ -83,7 +80,6 @@ public sealed record CreateTextNoteRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>create_text_note</c>.</summary>
-/// <param name="Note">The text note created.</param>
 [Description("Text note created by create_text_note.")]
 public sealed record CreateTextNoteResult(ElementRef Note);
 
@@ -118,9 +114,9 @@ public sealed record CreateDimensionRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>create_dimension</c>.</summary>
-/// <param name="Dimension">The dimension created.</param>
-/// <param name="Values">Measured values in metres, one per segment, in the order of <c>OrderedIds</c> (for a centre chain, values[i] lies between orderedIds[i] and orderedIds[i+1]).</param>
-/// <param name="OrderedIds">Element ids in the order of the chain: sorted by position along the dimension line, not in request order.</param>
+/// <param name="Values">Measured values in metres, one per segment, in the order of <c>OrderedIds</c></param>
+/// <param name="Dimension">The dimension created</param>
+/// <param name="OrderedIds">Element ids in the order of the chain</param>
 [Description("Dimension created by create_dimension.")]
 public sealed record CreateDimensionResult(ElementRef Dimension, IReadOnlyList<double> Values, IReadOnlyList<long> OrderedIds);
 

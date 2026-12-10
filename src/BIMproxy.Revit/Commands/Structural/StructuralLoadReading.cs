@@ -15,16 +15,12 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>Reads structural loads, load cases, natures and combinations; shared by <c>list_structural_loads</c> and <c>structural_loads</c>.</summary>
+/// <summary>Reads structural loads, load cases, natures and combinations.</summary>
 internal static class StructuralLoadReading
 {
     private const int MaxItems = 500;
 
-    /// <summary>Lists one page of the loads of a document, with the load cases, natures and combinations on the first page.</summary>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="document">The document.</param>
-    /// <param name="window">The page window (offset and size).</param>
-    /// <returns>The listing.</returns>
+    /// <summary>Lists one page of the loads of a document, with the load cases.</summary>
     internal static StructuralLoadsResult List(ModelTextFactory text, Document document, PageWindow window)
     {
         var loadElements = new List<Element>();
@@ -64,10 +60,6 @@ internal static class StructuralLoadReading
     }
 
     /// <summary>Describes one load.</summary>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="document">The document.</param>
-    /// <param name="element">A point, line or area load.</param>
-    /// <returns>The description.</returns>
     internal static LoadInfo Describe(ModelTextFactory text, Document document, Element element)
     {
         var load = (LoadBase)element;
@@ -85,10 +77,6 @@ internal static class StructuralLoadReading
     }
 
     /// <summary>Describes one load case.</summary>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="document">The document.</param>
-    /// <param name="loadCase">The load case.</param>
-    /// <returns>The description.</returns>
     internal static LoadCaseInfo DescribeCase(ModelTextFactory text, Document document, LoadCase loadCase)
     {
         Element? nature = document.GetElement(loadCase.NatureId);

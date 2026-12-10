@@ -6,10 +6,7 @@ using BIMproxy.Core.Expert;
 
 namespace BIMproxy.Revit.Expert;
 
-/// <summary>
-/// What expert mode shares across the calls of one Revit session: the secret that seals compiled scripts (the token of the IPC pipe, known
-/// only to the add-in and to the MCP server that connected with it) and the dialog answers the AI registered for its next call.
-/// </summary>
+/// <summary>What expert mode shares across the calls of one Revit session.</summary>
 public sealed class ExpertSession
 {
     private readonly object _gate = new();
@@ -19,7 +16,6 @@ public sealed class ExpertSession
     public DialogAnswerRegistry DialogAnswers { get; } = new();
 
     /// <summary>Sets the session token of the pipe (called when the pipe host starts).</summary>
-    /// <param name="token">The token.</param>
     public void SetToken(string token)
     {
         if (string.IsNullOrEmpty(token))
@@ -34,7 +30,6 @@ public sealed class ExpertSession
     }
 
     /// <summary>Gets the session token, or null before the pipe started.</summary>
-    /// <returns>The token.</returns>
     public string? GetToken()
     {
         lock (_gate)

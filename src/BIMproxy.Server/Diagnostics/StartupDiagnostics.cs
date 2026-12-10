@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace BIMproxy.Server.Diagnostics;
 
 /// <summary>
-/// Start-up diagnostic line: where this server runs from and which version it is. A server found below a packaged
-/// app's <c>Packages\...\LocalCache</c> folder is a private copy that shadows the real install.
-/// Log only, no network.
+/// Start-up diagnostic line: where this server runs from and which version it is. A server found below a
+/// packaged app's <c>Packages\...\LocalCache</c> folder is a private copy that shadows the real install. Log
+/// only, no network.
 /// </summary>
 internal static partial class StartupDiagnostics
 {

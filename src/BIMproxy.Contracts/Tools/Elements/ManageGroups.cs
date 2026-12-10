@@ -69,27 +69,20 @@ public sealed record ManageGroupsRequest : WriteRequest
 }
 
 /// <summary>A group or an assembly.</summary>
-/// <param name="Element">The group or assembly instance.</param>
-/// <param name="Name">Group type name, or assembly type name (untrusted).</param>
-/// <param name="TypeId">64-bit ElementId of its type.</param>
-/// <param name="MemberCount">Number of members.</param>
 [Description("A model group or an assembly with its member count.")]
 public sealed record GroupInfo(ElementRef Element, ModelText Name, long TypeId, int MemberCount);
 
 /// <summary>A group type.</summary>
-/// <param name="Type">The group type element.</param>
-/// <param name="Name">Type name (untrusted).</param>
-/// <param name="Instances">Number of groups of this type.</param>
 [Description("A group type with the number of groups placed.")]
 public sealed record GroupTypeInfo(ElementRef Type, ModelText Name, int Instances);
 
 /// <summary>Tool-specific payload of <c>manage_groups</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Target">Target kind.</param>
-/// <param name="Containers">Groups or assemblies (list), or the one created, ungrouped or inspected (up to 500).</param>
-/// <param name="Types">Group types (list of groups), else empty.</param>
-/// <param name="Members">Member references (members, create, ungroup).</param>
-/// <param name="Truncated">True when the lists were cut to 500 entries.</param>
+/// <param name="Types">Group types (list of groups), else empty</param>
+/// <param name="Truncated">True when the lists were cut to 500 entries</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="Target">Target kind</param>
+/// <param name="Containers">Groups or assemblies</param>
+/// <param name="Members">Member references (members, create, ungroup)</param>
 [Description("Result of manage_groups.")]
 public sealed record ManageGroupsResult(
     string Operation,

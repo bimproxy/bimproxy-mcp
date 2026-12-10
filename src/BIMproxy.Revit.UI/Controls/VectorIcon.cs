@@ -10,8 +10,8 @@ using BIMproxy.Core.Presentation;
 namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
-/// Renders a vector stroke icon from <c>Themes/Icons.xaml</c> tinted with a semantic <see cref="UiTone"/>
-/// brush from the active theme dictionary (updates live on theme switch).
+/// Renders a vector stroke icon from <c>Themes/Icons.xaml</c> tinted with a semantic <see cref="UiTone"/> brush from
+/// the active theme dictionary (updates live on theme switch).
 /// </summary>
 public sealed class VectorIcon : Viewbox
 {
@@ -78,7 +78,7 @@ public sealed class VectorIcon : Viewbox
         set => SetValue(ToneProperty, value);
     }
 
-    /// <summary>Gets or sets a value indicating whether the geometry is a filled shape (the BIMproxy mark) instead of a stroke.</summary>
+    /// <summary>Gets or sets a value indicating whether the geometry is a filled shape.</summary>
     public bool IsFilled
     {
         get => (bool)GetValue(IsFilledProperty);
@@ -114,7 +114,6 @@ public sealed class VectorIcon : Viewbox
         string brushKey = UsePrimaryTextBrush ? "Bn.Text" : ThemeBrushLookup.ResourceKey(Tone);
         if (IsFilled)
         {
-            // A filled mark: no stroke, the geometry bounds are stretched to the icon box (crops the empty margin).
             _path.Stretch = Stretch.Uniform;
             _path.ClearValue(Shape.StrokeProperty);
             _path.StrokeThickness = 0;

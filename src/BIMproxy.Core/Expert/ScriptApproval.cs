@@ -12,6 +12,9 @@ public static class ScriptNotes
     /// <summary>The script uses programs, native or dynamic code (allowed by the user).</summary>
     public const string Programs = "programs";
 
-    /// <summary>Aliases written in a constant position (const field, attribute argument, case label) are not restored: a call cannot go there.</summary>
+    /// <summary>
+    /// Aliases written in a constant position (const field, attribute argument, case label) are not restored: a call
+    /// cannot go there.
+    /// </summary>
     public const string AliasesInConstants = "aliases_in_constants";
 }

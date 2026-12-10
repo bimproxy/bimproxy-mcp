@@ -21,13 +21,11 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Selection;
 
 /// <summary>
-/// <c>set_selection</c>: replaces the user's current selection in the active UI document after validating
-/// every supplied id. Never modifies the model and never opens a transaction.
+/// <c>set_selection</c>: replaces the user's current selection in the active UI document after validating every supplied id.
 /// </summary>
 public sealed class SetSelectionHandler : RevitToolHandler<SetSelectionRequest, SetSelectionResult>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public SetSelectionHandler(ToolHandlerServices services)
         : base(services)
     {

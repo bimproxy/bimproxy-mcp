@@ -35,8 +35,6 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateGridHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -88,7 +86,6 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
             {
                 if (spec.IsArc)
                 {
-                    // Arc.Create(XYZ, double, double, double, XYZ, XYZ): since Revit 2014; horizontal plane aligned with Project North (+X/+Y).
                     Arc arc = Arc.Create(
                         spec.CenterInternal!,
                         spec.RadiusFeet,
@@ -100,7 +97,6 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
                 }
                 else
                 {
-                    // Line.CreateBound: since Revit 2014; horizontal plane at Z = projectBaseFeet.Z.
                     Line line = Line.CreateBound(spec.StartInternal!, spec.EndInternal!);
                     grid = Grid.Create(document, line);
                 }

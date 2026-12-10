@@ -48,7 +48,9 @@ public static class ExportFormats
     /// <summary>Room data as CSV, written by BIMproxy.</summary>
     public const string RoomDataCsv = "room_data_csv";
 
-    /// <summary>Parameter values of chosen elements as CSV or JSON, written by BIMproxy with the anonymization applied.</summary>
+    /// <summary>
+    /// Parameter values of chosen elements as CSV or JSON, written by BIMproxy with the anonymization applied.
+    /// </summary>
     public const string ElementsData = "elements-data";
 
     /// <summary>The shared parameters of the model as a shared parameter file (.txt).</summary>
@@ -65,25 +67,14 @@ public static class ExportFormats
 public sealed record ListExportSettingsRequest : DocumentRequest;
 
 /// <summary>A folder the user allowed, as shown to the AI.</summary>
-/// <param name="Alias">Alias of the folder.</param>
-/// <param name="Write">True when exports may be written there.</param>
 [Description("A folder the user allowed in the BIMproxy settings (alias only, never the path).")]
-public sealed record ExportFolderInfo(string Alias, bool Write);
+public sealed record ExportFolderInfo(ModelText Alias, bool Write);
 
 /// <summary>A view sheet set of the document.</summary>
-/// <param name="Name">Name of the set (untrusted).</param>
-/// <param name="ViewCount">Number of views and sheets in the set.</param>
 [Description("A saved set of views and sheets (print set).")]
 public sealed record ExportSheetSet(ModelText Name, int ViewCount);
 
 /// <summary>Tool-specific payload of <c>list_export_settings</c>.</summary>
-/// <param name="Formats">Formats accepted by export.</param>
-/// <param name="DwgDxfSetups">Names of the DWG/DXF export setups (untrusted), usable as 'setupName' for dwg and dxf.</param>
-/// <param name="DgnSetups">Names of the DGN export setups (untrusted), usable as 'setupName' for dgn.</param>
-/// <param name="SheetSets">Saved view/sheet sets, usable as 'sheetSetName'.</param>
-/// <param name="IfcVersions">IFC versions this Revit offers, usable as 'ifcVersion'.</param>
-/// <param name="NwcAvailable">True when the Navisworks exporter is installed.</param>
-/// <param name="Folders">Folders the user allowed, with their write permission.</param>
 [Description("Export setups, sheet sets, IFC versions, exporter availability and the allowed folders.")]
 public sealed record ExportSettingsResult(
     IReadOnlyList<string> Formats,
@@ -199,23 +190,19 @@ public sealed record ExportRequest : DocumentRequest
 }
 
 /// <summary>A file written by <c>export</c>.</summary>
-/// <param name="Folder">Alias of the allowed folder.</param>
-/// <param name="Path">Path of the file below the folder, with '/' separators (file name: untrusted).</param>
-/// <param name="SizeBytes">File size in bytes.</param>
+/// <param name="SizeBytes">File size in bytes</param>
+/// <param name="Folder">Alias of the allowed folder</param>
+/// <param name="Path">Path of the file below the folder, with '/' separators</param>
 [Description("A file written by export: folder alias and relative path, never a full path.")]
-public sealed record ExportedFile(string Folder, ModelText Path, long SizeBytes);
+public sealed record ExportedFile(ModelText Folder, ModelText Path, long SizeBytes);
 
 /// <summary>A view or item that could not be exported.</summary>
-/// <param name="ViewId">64-bit ElementId of the view, or null when the problem concerns the whole export.</param>
-/// <param name="Reason">What happened, written by BIMproxy.</param>
+/// <param name="ViewId">64-bit ElementId of the view, or null when the problem concerns the whole export</param>
+/// <param name="Reason">What happened, written by BIMproxy</param>
 [Description("A view that was skipped or failed, with the reason.")]
 public sealed record ExportProblem(long? ViewId, string Reason);
 
 /// <summary>Tool-specific payload of <c>export</c>.</summary>
-/// <param name="Format">Format exported.</param>
-/// <param name="Files">The files written.</param>
-/// <param name="Problems">Views skipped or failed (the others were exported).</param>
-/// <param name="Overwrote">True when at least one existing file was replaced.</param>
 [Description("Result of export.")]
 public sealed record ExportResult(string Format, IReadOnlyList<ExportedFile> Files, IReadOnlyList<ExportProblem> Problems, bool Overwrote);
 
@@ -257,6 +244,7 @@ public static class ExportTools
             new("data.dwgDxfSetups[]", DataClass.Technical),
             new("data.dgnSetups[]", DataClass.Technical),
             new("data.sheetSets[].name", DataClass.Technical),
+            new("data.folders[].alias", DataClass.Technical),
         ],
         typicalResponseSize: "about 1 KB");
 
@@ -281,6 +269,7 @@ public static class ExportTools
         modelFields:
         [
             new("document.title", DataClass.FilePath),
+            new("data.files[].folder", DataClass.Technical),
             new("data.files[].path", DataClass.FilePath),
         ],
         typicalResponseSize: "about 150 bytes per file",

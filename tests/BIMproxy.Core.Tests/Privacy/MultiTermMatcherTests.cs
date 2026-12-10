@@ -27,6 +27,21 @@ public sealed class MultiTermMatcherTests
     }
 
     [Fact]
+    public void The_first_character_prefilter_skips_only_what_cannot_start_a_term()
+    {
+        MultiTermMatcher matcher = MultiTermMatcher.Build([P("Acme", "A"), P("1 rue du Canari", "ADDR"), P("x", "X")]);
+
+        // Skipped runs, terms at the very start, in the middle (any case) and at the very end of an ASCII text.
+        matcher.Replace("Acme").Should().Be("A");
+        matcher.Replace("zzz--- 99 ACME ,,, acme").Should().Be("zzz--- 99 A ,,, A");
+        matcher.Replace("0123456789 1 RUE DU CANARI.").Should().Be("0123456789 ADDR.");
+        matcher.Replace("-----------").Should().Be("-----------");
+        matcher.Replace("abc x").Should().Be("abc X");
+        matcher.Replace("Acm").Should().Be("Acm");
+        matcher.FindMatches("no match, only letters and digits 42").Should().BeEmpty();
+    }
+
+    [Fact]
     public void Leftmost_longest_wins_and_matches_never_overlap()
     {
         MultiTermMatcher matcher = MultiTermMatcher.Build([P("Canary", "A"), P("Canary Tower", "B"), P("Tower Hill", "C")]);

@@ -22,11 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Selection;
 
-/// <summary>
-/// Handler for <c>manage_selections</c> (toolset documents, Write): saved selections are Revit selection filters
-/// (<c>SelectionFilterElement</c>). <c>save</c> creates one (undone by deleting it), <c>load</c> only changes the UI selection,
-/// <c>delete</c> always needs confirmation and cannot be restored.
-/// </summary>
+/// <summary>Handler for <c>manage_selections</c> (toolset documents, Write)</summary>
 public sealed class ManageSelectionsHandler : RevitWriteHandler<ManageSelectionsRequest, ManageSelectionsResult>
 {
     private const int MaxNameLength = 200;
@@ -34,8 +30,6 @@ public sealed class ManageSelectionsHandler : RevitWriteHandler<ManageSelections
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageSelectionsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -111,7 +105,6 @@ public sealed class ManageSelectionsHandler : RevitWriteHandler<ManageSelections
 
                     SelectionFilterElement created = context.Transaction("BIMproxy: save selection", () =>
                     {
-                        // SelectionFilterElement.Create(Document, string) and SetElementIds: since Revit 2013.
                         SelectionFilterElement filter = SelectionFilterElement.Create(document, name);
                         filter.SetElementIds(ids);
                         return filter;
@@ -295,7 +288,7 @@ public sealed class ManageSelectionsHandler : RevitWriteHandler<ManageSelections
         using var elementCollector2 = new FilteredElementCollector(document);
         foreach (View view in elementCollector2.OfClass(typeof(View)).Cast<View>())
         {
-            // View.GetFilters: since Revit 2012. Some view kinds do not support filters.
+            // Some view kinds do not support filters.
             try
             {
                 if (view.GetFilters().Contains(filterId))

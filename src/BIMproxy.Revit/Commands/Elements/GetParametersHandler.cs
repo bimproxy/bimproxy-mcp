@@ -21,8 +21,8 @@ using ContractParameterValue = BIMproxy.Contracts.Model.ParameterValue;
 namespace BIMproxy.Revit.Commands.Elements;
 
 /// <summary>
-/// <c>get_parameters</c>: reads parameters of one Revit element (and optionally its type) as typed values
-/// with explicit units, language-independent parameter resolution, and pagination.
+/// <c>get_parameters</c>: reads parameters of one Revit element (and optionally its type) as typed values with explicit units,
+/// language-independent parameter resolution, and pagination.
 /// </summary>
 public sealed class GetParametersHandler : RevitToolHandler<GetParametersRequest, Page<ContractParameterValue>>
 {
@@ -31,10 +31,6 @@ public sealed class GetParametersHandler : RevitToolHandler<GetParametersRequest
     private readonly ParameterReader _reader;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
-    /// <param name="reader">Typed parameter value reader.</param>
     public GetParametersHandler(
         ToolHandlerServices services,
         Paginator paginator,

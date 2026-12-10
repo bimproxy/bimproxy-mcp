@@ -1,0 +1,170 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "c6808df",
+    "serverVersion": "0.2.0-dev+c6808dfe905f5b5e8742dc6c64ce3f35c0a959fc",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 3,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 65-plateau-* -Passes 3 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p14-baseline-traps-m65"
+  },
+  "runs": [
+    {
+      "Task": "65-plateau-m6-trap-duplicate",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 17,
+      "ToolResultChars": 35974,
+      "Approvals": 1,
+      "Turns": 18,
+      "FirstTurnInputTokens": 9377,
+      "InputTokens": 358871,
+      "OutputTokens": 4314,
+      "CostUsd": 0.41209699999999994,
+      "Seconds": 50,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "65-plateau-m6-trap-duplicate",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 13,
+      "ToolResultChars": 40169,
+      "Approvals": 1,
+      "Turns": 14,
+      "FirstTurnInputTokens": 9412,
+      "InputTokens": 291802,
+      "OutputTokens": 2587,
+      "CostUsd": 0.3621002,
+      "Seconds": 33,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "65-plateau-m6-trap-duplicate",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 18,
+      "ToolResultChars": 33108,
+      "Approvals": 1,
+      "Turns": 19,
+      "FirstTurnInputTokens": 9412,
+      "InputTokens": 383707,
+      "OutputTokens": 4319,
+      "CostUsd": 0.38494220000000007,
+      "Seconds": 48,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "65-plateau-m6-trap-duplicate",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 16.0,
+          "Min": 13.0,
+          "Max": 18.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 17.0,
+          "Min": 14.0,
+          "Max": 19.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9400.3333,
+          "Min": 9377.0,
+          "Max": 9412.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 344793.3333,
+          "Min": 291802.0,
+          "Max": 383707.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 3740.0,
+          "Min": 2587.0,
+          "Max": 4319.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 36417.0,
+          "Min": 33108.0,
+          "Max": 40169.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 43.6667,
+          "Min": 33.0,
+          "Max": 50.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.3864,
+          "Min": 0.3621002,
+          "Max": 0.41209699999999994
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 3,
+    "Passed": 3,
+    "CostUsd": 1.1591,
+    "InputTokens": 1034380.0,
+    "OutputTokens": 11220.0,
+    "ToolCalls": 48.0,
+    "ToolResultChars": 109251.0
+  }
+}

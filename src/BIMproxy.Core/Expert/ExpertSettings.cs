@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace BIMproxy.Core.Expert;
 
-/// <summary>Whether and how the AI may run free C# scripts in Revit (ADR 0027). Only the user changes it, in the BIMproxy panel.</summary>
+/// <summary>Whether and how the AI may run free C# scripts in Revit (ADR 0027).</summary>
 public enum ExpertMode
 {
     /// <summary>No script runs (the default).</summary>
@@ -16,7 +16,10 @@ public enum ExpertMode
     /// <summary>Every script is shown to the user in a Revit dialog and runs only after Run.</summary>
     AskEachTime = 1,
 
-    /// <summary>Scripts run without a dialog until Revit is closed; every script is still shown in the activity feed and the history.</summary>
+    /// <summary>
+    /// Scripts run without a dialog until Revit is closed; every script is still shown in the activity feed and the
+    /// history.
+    /// </summary>
     TrustUntilRevitCloses = 2,
 }
 
@@ -33,9 +36,10 @@ public enum DialogAnswerMode
     AsTheAiDecides = 2,
 }
 
-/// <summary>A rule written by the user: a dialog that matches <paramref name="Pattern"/> is answered with <paramref name="Button"/>.</summary>
-/// <param name="Pattern">Dialog id or part of the dialog text; '*' matches any characters.</param>
-/// <param name="Button">Button name, see <see cref="DialogButtons"/>.</param>
+/// <summary>
+/// A rule written by the user: a dialog that matches <paramref name="Pattern"/> is answered with <paramref
+/// name="Button"/>.
+/// </summary>
 public sealed record DialogRule(string Pattern, string Button);
 
 /// <summary>The <c>expert</c> section of the settings (ADR 0027): off by default, safe by default, unlimited by choice.</summary>
@@ -48,11 +52,6 @@ public sealed record ExpertSettings
     public const int MaxPatternLength = 200;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="mode">Expert mode.</param>
-    /// <param name="allowFilesAndNetwork">Scripts may use System.IO (except Path) and System.Net.</param>
-    /// <param name="allowPrograms">Scripts may start programs and use native or dynamic code.</param>
-    /// <param name="dialogAnswers">How Revit dialogs are answered.</param>
-    /// <param name="dialogRules">The user's dialog rules.</param>
     public ExpertSettings(
         ExpertMode mode = ExpertMode.Off,
         bool allowFilesAndNetwork = false,
@@ -73,10 +72,10 @@ public sealed record ExpertSettings
     /// <summary>Gets the expert mode.</summary>
     public ExpertMode Mode { get; }
 
-    /// <summary>Gets a value indicating whether scripts may use System.IO (except Path) and System.Net.</summary>
+    /// <summary>Whether scripts may use System.IO (except Path) and System.Net.</summary>
     public bool AllowFilesAndNetwork { get; }
 
-    /// <summary>Gets a value indicating whether scripts may start programs and use native or dynamic code.</summary>
+    /// <summary>Whether scripts may start programs and use native or dynamic code.</summary>
     public bool AllowPrograms { get; }
 
     /// <summary>Gets how Revit dialogs are answered.</summary>
@@ -85,12 +84,10 @@ public sealed record ExpertSettings
     /// <summary>Gets the user's dialog rules, in order (the first match wins).</summary>
     public IReadOnlyList<DialogRule> DialogRules { get; }
 
-    /// <summary>Gets a value indicating whether scripts may run at all.</summary>
+    /// <summary>Whether scripts may run at all.</summary>
     public bool ScriptsEnabled => Mode != ExpertMode.Off;
 
     /// <summary>Returns whether a rule is valid: a short non-empty pattern and a known button.</summary>
-    /// <param name="rule">The rule.</param>
-    /// <returns>True when valid.</returns>
     public static bool IsValidRule(DialogRule rule) =>
         rule is not null
         && !string.IsNullOrWhiteSpace(rule.Pattern)
@@ -100,37 +97,25 @@ public sealed record ExpertSettings
         && DialogButtons.TryGetResultCode(rule.Button, out _);
 
     /// <summary>Returns a copy whose rules are all valid (invalid ones dropped, at most <see cref="MaxRules"/> kept).</summary>
-    /// <returns>The sanitized settings.</returns>
     public ExpertSettings Sanitized() =>
         new(Mode, AllowFilesAndNetwork, AllowPrograms, DialogAnswers, DialogRules.Where(IsValidRule).Take(MaxRules).ToArray());
 
     /// <summary>Returns a copy with another mode.</summary>
-    /// <param name="mode">The new mode.</param>
-    /// <returns>The copy.</returns>
     public ExpertSettings WithMode(ExpertMode mode) => new(mode, AllowFilesAndNetwork, AllowPrograms, DialogAnswers, DialogRules);
 
     /// <summary>Returns a copy with other sub-options.</summary>
-    /// <param name="allowFilesAndNetwork">Files and network.</param>
-    /// <param name="allowPrograms">Programs and native code.</param>
-    /// <returns>The copy.</returns>
     public ExpertSettings WithPermissions(bool allowFilesAndNetwork, bool allowPrograms) =>
         new(Mode, allowFilesAndNetwork, allowPrograms, DialogAnswers, DialogRules);
 
     /// <summary>Returns a copy with another dialog answer mode.</summary>
-    /// <param name="dialogAnswers">The new mode.</param>
-    /// <returns>The copy.</returns>
     public ExpertSettings WithDialogAnswers(DialogAnswerMode dialogAnswers) =>
         new(Mode, AllowFilesAndNetwork, AllowPrograms, dialogAnswers, DialogRules);
 
     /// <summary>Returns a copy with other dialog rules.</summary>
-    /// <param name="rules">The rules.</param>
-    /// <returns>The copy.</returns>
     public ExpertSettings WithRules(IReadOnlyList<DialogRule> rules) =>
         new(Mode, AllowFilesAndNetwork, AllowPrograms, DialogAnswers, rules);
 
     /// <summary>Compares two settings by value (the rule list included).</summary>
-    /// <param name="other">The other settings.</param>
-    /// <returns>True when they are the same.</returns>
     public bool Equals(ExpertSettings? other) =>
         other is not null
         && Mode == other.Mode
@@ -143,10 +128,7 @@ public sealed record ExpertSettings
     public override int GetHashCode() =>
         ((((((int)Mode * 397) ^ (AllowFilesAndNetwork ? 1 : 0)) * 397) ^ (AllowPrograms ? 1 : 0)) * 397 ^ (int)DialogAnswers) * 397 ^ DialogRules.Count;
 
-    /// <summary>Describes what changed between two settings, in a short technical sentence for the audit journal (never model text).</summary>
-    /// <param name="before">Settings before.</param>
-    /// <param name="after">Settings after.</param>
-    /// <returns>The description, empty when nothing changed.</returns>
+    /// <summary>Describes what changed between two settings, in a short technical sentence for the audit journal.</summary>
     public static string Describe(ExpertSettings before, ExpertSettings after)
     {
         if (before is null)
@@ -190,6 +172,4 @@ public sealed record ExpertSettings
 }
 
 /// <summary>An update of the expert settings: what they were and what they are now.</summary>
-/// <param name="Before">Settings before the change.</param>
-/// <param name="After">Settings after the change.</param>
 public sealed record ExpertSettingsChange(ExpertSettings Before, ExpertSettings After);

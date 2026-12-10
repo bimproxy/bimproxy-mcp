@@ -12,10 +12,10 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Geometry;
 
 /// <summary>One validated 2D horizontal wall segment in project metres.</summary>
-/// <param name="StartX">Start X coordinate in metres (project frame).</param>
-/// <param name="StartY">Start Y coordinate in metres (project frame).</param>
-/// <param name="EndX">End X coordinate in metres (project frame).</param>
-/// <param name="EndY">End Y coordinate in metres (project frame).</param>
+/// <param name="StartX">Start X coordinate in metres (project frame)</param>
+/// <param name="StartY">Start Y coordinate in metres (project frame)</param>
+/// <param name="EndX">End X coordinate in metres (project frame)</param>
+/// <param name="EndY">End Y coordinate in metres (project frame)</param>
 public sealed record WallSegment2D(double StartX, double StartY, double EndX, double EndY)
 {
     /// <summary>Gets the Euclidean length of this segment in metres.</summary>
@@ -30,15 +30,13 @@ public sealed record WallSegment2D(double StartX, double StartY, double EndX, do
     }
 }
 
-/// <summary>
-/// Pure validation and geometry helpers for <c>create_wall</c> and <c>modify_wall</c> (no Revit dependency).
-/// </summary>
+/// <summary>Pure validation and geometry helpers for <c>create_wall</c> and <c>modify_wall</c> (no Revit dependency).</summary>
 public static class WallPathBuilder
 {
     /// <summary>Default minimum wall segment length in metres (exceeds Revit's ~0.78 mm short-curve tolerance).</summary>
     public const double DefaultMinSegmentLengthMetres = 0.001;
 
-    /// <summary>Distance below which a closed polyline's last point is considered already identical to its first point (metres).</summary>
+    /// <summary>Distance below which a closed polyline's last point is considered already identical to its first point.</summary>
     public const double ClosedLoopCoincidentToleranceMetres = 1e-6;
 
     /// <summary>Maximum absolute coordinate or offset magnitude in metres (safely within Revit's 30,000 ft bound).</summary>
@@ -48,10 +46,6 @@ public static class WallPathBuilder
     /// Validates <paramref name="points"/> (2 to 200 <c>[x, y]</c> pairs in metres) and builds the ordered list of
     /// consecutive wall segments, closing the loop back to the first point when <paramref name="closed"/> is true.
     /// </summary>
-    /// <param name="points">Input polyline vertices in project metres.</param>
-    /// <param name="closed">When true, closes the polyline back to the first point.</param>
-    /// <param name="minSegmentLengthMetres">Minimum allowed segment length in metres (at least <see cref="DefaultMinSegmentLengthMetres"/>).</param>
-    /// <returns>The validated wall segments.</returns>
     public static IReadOnlyList<WallSegment2D> BuildSegments(
         IReadOnlyList<IReadOnlyList<double>>? points,
         bool closed,
@@ -141,9 +135,12 @@ public static class WallPathBuilder
         return segments;
     }
 
-    /// <summary>Validates and normalizes a raw <c>locationLine</c> value, defaulting to <see cref="WallLocationLines.WallCenterline"/>.</summary>
-    /// <param name="rawLocationLine">Raw location line value, or null for default.</param>
-    /// <returns>Canonical snake_case location line identifier.</returns>
+    /// <summary>
+    /// Validates and normalizes a raw <c>locationLine</c> value, defaulting to <see
+    /// cref="WallLocationLines.WallCenterline"/>.
+    /// </summary>
+    /// <param name="rawLocationLine">Raw location line value, or null for default</param>
+    /// <returns>Canonical snake_case location line identifier</returns>
     public static string ParseLocationLine(string? rawLocationLine)
     {
         if (rawLocationLine is null)
@@ -168,8 +165,8 @@ public static class WallPathBuilder
     }
 
     /// <summary>Validates an unconnected wall height in metres.</summary>
-    /// <param name="heightMetres">Height in metres.</param>
-    /// <returns>The validated height in metres.</returns>
+    /// <param name="heightMetres">Height in metres</param>
+    /// <returns>The validated height in metres</returns>
     public static double ValidateHeight(double heightMetres)
     {
         if (!CoordinateFrameTransform.IsFinite(heightMetres) || heightMetres <= 0.0)
@@ -192,9 +189,9 @@ public static class WallPathBuilder
     }
 
     /// <summary>Validates a vertical wall offset (base or top) in metres.</summary>
-    /// <param name="offsetMetres">Offset in metres.</param>
-    /// <param name="parameterName">JSON parameter name (<c>baseOffset</c> or <c>topOffset</c>).</param>
-    /// <returns>The validated offset in metres.</returns>
+    /// <param name="offsetMetres">Offset in metres</param>
+    /// <param name="parameterName">JSON parameter name (<c>baseOffset</c> or <c>topOffset</c>)</param>
+    /// <returns>The validated offset in metres</returns>
     public static double ValidateOffset(double offsetMetres, string parameterName)
     {
         if (!CoordinateFrameTransform.IsFinite(offsetMetres))
@@ -217,8 +214,8 @@ public static class WallPathBuilder
     }
 
     /// <summary>Validates and deduplicates the target wall id list for <c>modify_wall</c>.</summary>
-    /// <param name="ids">Raw element id list.</param>
-    /// <returns>Deduplicated positive ids in request order.</returns>
+    /// <param name="ids">Raw element id list</param>
+    /// <returns>Deduplicated positive ids in request order</returns>
     public static IReadOnlyList<long> ValidateWallIds(IReadOnlyList<long>? ids)
     {
         if (ids is null || ids.Count == 0)

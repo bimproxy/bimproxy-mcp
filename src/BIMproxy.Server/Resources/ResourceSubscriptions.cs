@@ -10,13 +10,9 @@ using System.Threading;
 namespace BIMproxy.Server.Resources;
 
 /// <summary>
-/// Resource subscriptions of one MCP session, and detection of model changes from the <c>modelVersion</c> of responses.
+/// Resource subscriptions of one MCP session, and detection of model changes from the <c>modelVersion</c> of
+/// responses.
 /// </summary>
-/// <remarks>
-/// The server has no push channel from Revit for model changes: every tool or resource response carries the
-/// <c>modelVersion</c> token of its document, so a new token on any response means the model changed (by the AI or by the
-/// user in Revit) and every subscribed resource of that document may be stale. The first observation is a baseline.
-/// </remarks>
 internal sealed class ResourceSubscriptions
 {
     private readonly Lock _gate = new();
@@ -24,7 +20,6 @@ internal sealed class ResourceSubscriptions
     private readonly Dictionary<string, string> _versionByDocument = new(StringComparer.Ordinal);
 
     /// <summary>Adds a subscription.</summary>
-    /// <param name="uri">Resource URI (already validated).</param>
     public void Subscribe(string uri)
     {
         lock (_gate)
@@ -34,7 +29,6 @@ internal sealed class ResourceSubscriptions
     }
 
     /// <summary>Removes a subscription.</summary>
-    /// <param name="uri">Resource URI.</param>
     public void Unsubscribe(string uri)
     {
         lock (_gate)
@@ -44,11 +38,6 @@ internal sealed class ResourceSubscriptions
     }
 
     /// <summary>Observes a response envelope and returns the subscribed URIs to notify (empty when nothing changed).</summary>
-    /// <param name="responseJson">Text of the response.</param>
-    /// <param name="allResources">
-    /// True on protocol revisions where the SDK tracks subscriptions itself (<c>subscriptions/listen</c>, 2026-07-28 and later)
-    /// and delivers only the subscribed URIs: every resource URI of the changed document is returned.
-    /// </param>
     public IReadOnlyList<string> Observe(string? responseJson, bool allResources = false)
     {
         if (responseJson is null || !TryRead(responseJson, out string documentId, out bool isActive, out string version))

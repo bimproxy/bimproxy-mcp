@@ -15,9 +15,9 @@ using BIMproxy.Core.Writes;
 namespace BIMproxy.Core.Settings;
 
 /// <summary>
-/// User settings from <c>%LOCALAPPDATA%\BIMproxy\settings.json</c>, read at startup and persisted when edited in Settings:
-/// <c>{ "privacyLevel": "protected" | "strict" | "open", "openConfirmed": true, "thresholds": { "maxDeleteWithoutConfirm": 50, "maxModifyWithoutConfirm": 500, "cumulativeWindowMinutes": 10 }, "circuitBreaker": { "maxIdenticalCallsInWindow": 5, "maxConsecutiveFailures": 10, "maxCallsPerMinute": 120, "cooldownSeconds": 120 }, "liveViewEnabled": true }</c>.
-/// Missing or invalid → protected + default thresholds + live view on. <c>open</c> is accepted only with <c>openConfirmed: true</c>.
+/// User settings from <c>%LOCALAPPDATA%\BIMproxy\settings.json</c>, persisted when edited.
+/// Missing or invalid falls back to the safe defaults: protected level, default thresholds.
+/// <c>open</c> is accepted only with <c>openConfirmed: true</c>; the expert section only when signed.
 /// </summary>
 public sealed record BimproxySettings(
     PrivacyLevel PrivacyLevel,
@@ -65,9 +65,9 @@ public sealed record BimproxySettings(
     public ExpertSettings EffectiveExpert => Expert ?? ExpertSettings.Default;
 
     /// <summary>Loads the settings; never throws for a bad file.</summary>
-    /// <param name="path">Settings file path.</param>
-    /// <param name="warning">A technical warning to log when the file was ignored or adjusted, else null.</param>
-    /// <returns>The settings.</returns>
+    /// <param name="path">Settings file path</param>
+    /// <param name="warning">A technical warning to log when the file was ignored or adjusted</param>
+    /// <returns>The settings</returns>
     public static BimproxySettings Load(string path, out string? warning)
     {
         if (path is null)
@@ -101,7 +101,7 @@ public sealed record BimproxySettings(
 
         BimproxySettings parsed = Parse(json, out warning);
 
-        // The expert section is trusted only when this installation signed exactly these values (ADR 0027 §1); otherwise it is Off, all sub-options off.
+        // Expert section is trusted only if this installation signed exactly these values (ADR 0027 §1); else Off.
         if (!parsed.EffectiveExpert.Equals(ExpertSettings.Default))
         {
             string? signature = null;
@@ -127,9 +127,9 @@ public sealed record BimproxySettings(
     }
 
     /// <summary>Parses settings JSON; never throws.</summary>
-    /// <param name="json">The JSON text.</param>
-    /// <param name="warning">A technical warning when something was ignored, else null.</param>
-    /// <returns>The settings.</returns>
+    /// <param name="json">The JSON text</param>
+    /// <param name="warning">A technical warning when something was ignored, else null</param>
+    /// <returns>The settings</returns>
     public static BimproxySettings Parse(string json, out string? warning)
     {
         warning = null;
@@ -250,7 +250,7 @@ public sealed record BimproxySettings(
             return ExpertSettings.Default;
         }
 
-        // An unknown value never turns anything on: it falls back to the safe choice and says so.
+        // Unknown value never turns anything on: safe fallback, and says so.
         ExpertMode mode = ExpertMode.Off;
         switch (raw.Mode?.Trim().ToLowerInvariant())
         {
@@ -327,8 +327,6 @@ public sealed record BimproxySettings(
             signature);
 
     /// <summary>Persists these settings to <paramref name="path"/>; returns false on I/O failure.</summary>
-    /// <param name="path">Target settings file path.</param>
-    /// <returns>True when saved successfully.</returns>
     public bool TrySave(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -352,8 +350,7 @@ public sealed record BimproxySettings(
             };
             if (EffectiveExpert.Equals(ExpertSettings.Default))
             {
-                // Expert mode is off: advance the counter so a more permissive section signed earlier cannot be put back (best effort, a counter that
-                // cannot be read already makes every section untrusted).
+                // Expert off: advance the counter so an older, more permissive section cannot be put back (best effort).
                 _ = ExpertSettingsSigner.Revoke(path);
             }
 
@@ -392,35 +389,55 @@ public sealed record BimproxySettings(
 }
 
 /// <summary>Thread-safe live holder of <see cref="BimproxySettings"/> shared between the UI and write handlers.</summary>
-/// <remarks>
-/// <see cref="UpdateExpert"/> is called only by the BIMproxy panel, by the add-in at start (a trust that ends when Revit closes) and by the
-/// Debug-only dev handler: no tool can change expert mode (ADR 0027; a repository rule test keeps the list of callers).
-/// </remarks>
 public sealed class BimproxySettingsStore
 {
     private readonly object _gate = new();
     private readonly string _path;
     private BimproxySettings _current;
+    private PrivacyLevel _requestedLevel;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="initial">Initial settings.</param>
-    /// <param name="path">Settings persistence path; defaults to <see cref="BimproxySettings.DefaultPath"/>.</param>
     public BimproxySettingsStore(BimproxySettings initial, string? path = null)
     {
         _current = initial ?? throw new ArgumentNullException(nameof(initial));
+        _requestedLevel = initial.PrivacyLevel;
         _path = path ?? BimproxySettings.DefaultPath;
+    }
+
+    /// <summary>Raised when the user chose another privacy level in the panel (it applies at the next Revit start, ADR 0016).</summary>
+    public event EventHandler<PrivacyLevelChange>? PrivacyLevelChanged;
+
+    /// <summary>Gets the privacy level written in the settings file: the one the next Revit start applies.</summary>
+    public PrivacyLevel RequestedPrivacyLevel
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _requestedLevel;
+            }
+        }
+    }
+
+    // Save the level the user asked for, not the session's.
+    private bool Persist(BimproxySettings settings)
+    {
+        PrivacyLevel requested;
+        lock (_gate)
+        {
+            requested = _requestedLevel;
+        }
+
+        return (settings.PrivacyLevel == requested ? settings : settings with { PrivacyLevel = requested }).TrySave(_path);
     }
 
     /// <summary>Raised whenever settings change.</summary>
     public event EventHandler<BimproxySettings>? Changed;
 
     /// <summary>
-    /// Adds the default folder (<c>Documents\BIMproxy</c>, alias <c>BIMproxy</c>, write allowed) when the user has no allowed folder and it
-    /// was never offered. It is offered once: the <c>defaultFolderOffered</c> flag is persisted, so a user who removes the folder does not
-    /// get it back. Settings that already hold folders only get the flag set.
+    /// Adds the default folder (<c>Documents\BIMproxy</c>, alias <c>BIMproxy</c>, write allowed) when the user has no
+    /// allowed folder and it was never offered.
     /// </summary>
-    /// <param name="documentsFolder">The Documents folder; defaults to the user's Documents known folder.</param>
-    /// <returns>True when the folder was added.</returns>
     public bool EnsureDefaultFolder(string? documentsFolder = null)
     {
         BimproxySettings updated;
@@ -463,7 +480,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        _ = updated.TrySave(_path);
+        _ = Persist(updated);
         Changed?.Invoke(this, updated);
         return added;
     }
@@ -481,8 +498,8 @@ public sealed class BimproxySettingsStore
     }
 
     /// <summary>Updates the active thresholds and persists the settings file.</summary>
-    /// <param name="thresholds">Validated positive thresholds.</param>
-    /// <returns>True when persisted successfully.</returns>
+    /// <param name="thresholds">Validated positive thresholds</param>
+    /// <returns>True when persisted successfully</returns>
     public bool UpdateThresholds(WriteThresholds thresholds)
     {
         if (thresholds is null)
@@ -502,14 +519,12 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
 
     /// <summary>Updates the active circuit breaker thresholds and persists the settings file.</summary>
-    /// <param name="circuitBreaker">Validated circuit breaker settings.</param>
-    /// <returns>True when persisted successfully.</returns>
     public bool UpdateCircuitBreaker(CircuitBreakerSettings circuitBreaker)
     {
         if (circuitBreaker is null)
@@ -534,14 +549,12 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
 
     /// <summary>Updates whether live view highlighting in Revit is enabled and persists the settings file.</summary>
-    /// <param name="enabled">True to highlight AI actions in the active view; false to disable.</param>
-    /// <returns>True when persisted successfully.</returns>
     public bool UpdateLiveViewEnabled(bool enabled)
     {
         BimproxySettings updated;
@@ -556,14 +569,12 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
 
     /// <summary>Updates the folders allowed for family files and exports and persists the settings file.</summary>
-    /// <param name="files">Validated files settings.</param>
-    /// <returns>True when persisted successfully.</returns>
     public bool UpdateFiles(FilesSettings files)
     {
         if (files is null)
@@ -578,7 +589,7 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
@@ -586,12 +597,13 @@ public sealed class BimproxySettingsStore
     /// <summary>Raised after the expert settings changed, with the settings before and after (the audit journal records it).</summary>
     public event EventHandler<ExpertSettingsChange>? ExpertChanged;
 
-    /// <summary>Raised when expert mode could not be turned on because the section could not be signed (the key file is not writable): it stays off.</summary>
+    /// <summary>
+    /// Raised when expert mode could not be turned on because the section could not be signed (the key file is not
+    /// writable): it stays off.
+    /// </summary>
     public event EventHandler? ExpertSigningFailed;
 
     /// <summary>Updates the expert mode settings and persists the settings file. Never called by a tool (ADR 0027).</summary>
-    /// <param name="expert">The new expert settings.</param>
-    /// <returns>True when persisted successfully (also when nothing changed).</returns>
     public bool UpdateExpert(ExpertSettings expert)
     {
         if (expert is null)
@@ -602,7 +614,7 @@ public sealed class BimproxySettingsStore
         ExpertSettings clean = expert.Sanitized();
         if (!clean.Equals(ExpertSettings.Default) && !clean.Equals(Current.EffectiveExpert) && ExpertSettingsSigner.Sign(_path, clean) is null)
         {
-            // Without a signature the section would be read as Off at the next start: do not pretend it is on.
+            // Unsigned, it would read as Off at next start: do not pretend it is on.
             ExpertSigningFailed?.Invoke(this, EventArgs.Empty);
             return false;
         }
@@ -621,15 +633,13 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         ExpertChanged?.Invoke(this, new ExpertSettingsChange(before, clean));
         Changed?.Invoke(this, updated);
         return saved;
     }
 
     /// <summary>Updates the "Approve in Revit" mode settings and persists the settings file.</summary>
-    /// <param name="approvalMode">Approval mode settings.</param>
-    /// <returns>True when persisted successfully.</returns>
     public bool UpdateApprovalMode(ApprovalModeSettings approvalMode)
     {
         if (approvalMode is null)
@@ -649,33 +659,93 @@ public sealed class BimproxySettingsStore
             _current = updated;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
 
-    /// <summary>Puts a privacy level back. Used only by the self-protection of <c>execute_csharp</c> when a script changed it; no tool calls it.</summary>
-    /// <param name="level">The level to restore.</param>
-    /// <returns>True when persisted successfully (also when nothing changed).</returns>
+    /// <summary>Chooses the privacy level the next Revit start applies and persists it.</summary>
+    /// <param name="level">The level to apply at the next start.</param>
+    /// <returns>True when persisted (also when nothing changed); false when the file could not be written.</returns>
+    public bool RequestPrivacyLevel(PrivacyLevel level)
+    {
+        PrivacyLevel before;
+        BimproxySettings snapshot;
+        lock (_gate)
+        {
+            before = _requestedLevel;
+            if (before == level)
+            {
+                return true;
+            }
+
+            _requestedLevel = level;
+            snapshot = _current;
+        }
+
+        if (!Persist(snapshot))
+        {
+            lock (_gate)
+            {
+                _requestedLevel = before;
+            }
+
+            return false;
+        }
+
+        PrivacyLevelChanged?.Invoke(this, new PrivacyLevelChange(before, level, Environment.UserName, DateTimeOffset.UtcNow));
+        Changed?.Invoke(this, snapshot);
+        return true;
+    }
+
+    /// <summary>Puts the level of the session (and the level to apply at the next start) back.</summary>
     public bool RestorePrivacyLevel(PrivacyLevel level)
     {
         BimproxySettings updated;
         lock (_gate)
         {
-            if (_current.PrivacyLevel == level)
+            if (_current.PrivacyLevel == level && _requestedLevel == level)
             {
                 return true;
             }
 
             updated = _current with { PrivacyLevel = level };
             _current = updated;
+            _requestedLevel = level;
         }
 
-        bool saved = updated.TrySave(_path);
+        bool saved = Persist(updated);
         Changed?.Invoke(this, updated);
         return saved;
     }
+
+    /// <summary>Puts only the level to apply at the next start back.</summary>
+    public bool RestoreRequestedPrivacyLevel(PrivacyLevel level)
+    {
+        BimproxySettings snapshot;
+        lock (_gate)
+        {
+            if (_requestedLevel == level)
+            {
+                return true;
+            }
+
+            _requestedLevel = level;
+            snapshot = _current;
+        }
+
+        bool saved = Persist(snapshot);
+        Changed?.Invoke(this, snapshot);
+        return saved;
+    }
 }
+
+/// <summary>A change of the privacy level to apply at the next start, with who made it (the Windows user).</summary>
+/// <param name="From">Level written before</param>
+/// <param name="To">Level written now</param>
+/// <param name="WindowsUser">Name of the Windows user who chose it in the panel</param>
+/// <param name="At">UTC time of the choice</param>
+public sealed record PrivacyLevelChange(PrivacyLevel From, PrivacyLevel To, string WindowsUser, DateTimeOffset At);
 
 internal sealed record ThresholdsFile(int? MaxDeleteWithoutConfirm, int? MaxModifyWithoutConfirm, int? CumulativeWindowMinutes = null);
 

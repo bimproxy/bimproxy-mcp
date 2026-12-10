@@ -9,9 +9,9 @@ using BIMproxy.Core.Execution;
 namespace BIMproxy.Revit.UI;
 
 /// <summary>
-/// The only way IPC, host and timer events reach WPF. Every helper does nothing once Revit is shutting down or the
-/// dispatcher is stopping, and never lets an exception escape into the Revit message loop (it is reported to
-/// <see cref="Faulted"/>).
+/// The only way IPC, host and timer events reach WPF. Every helper does nothing once Revit is shutting down or
+/// the dispatcher is stopping, and never lets an exception escape into the Revit message loop (it is reported
+/// to <see cref="Faulted"/>).
 /// </summary>
 public static class UiDispatch
 {
@@ -19,8 +19,6 @@ public static class UiDispatch
     public static event Action<Exception>? Faulted;
 
     /// <summary>Gets a value indicating whether the dispatcher can still run UI work.</summary>
-    /// <param name="dispatcher">The UI dispatcher.</param>
-    /// <returns><see langword="true"/> when UI work may be queued.</returns>
     public static bool CanDispatch(Dispatcher dispatcher)
     {
         if (dispatcher is null)
@@ -32,8 +30,6 @@ public static class UiDispatch
     }
 
     /// <summary>Queues <paramref name="action"/> on the UI thread unless the application is shutting down.</summary>
-    /// <param name="dispatcher">The UI dispatcher.</param>
-    /// <param name="action">The UI work.</param>
     public static void BeginInvokeSafe(this Dispatcher dispatcher, Action action)
     {
         if (action is null)
@@ -59,9 +55,7 @@ public static class UiDispatch
     }
 
     /// <summary>Runs <paramref name="action"/> on the UI thread unless the application is shutting down.</summary>
-    /// <param name="dispatcher">The UI dispatcher.</param>
-    /// <param name="action">The UI work.</param>
-    /// <returns>A task completed when the work ran or was skipped; it never faults.</returns>
+    /// <returns>A task completed when the work ran or was skipped; it never faults</returns>
     public static Task InvokeAsyncSafe(this Dispatcher dispatcher, Action action)
     {
         if (action is null)
@@ -88,7 +82,6 @@ public static class UiDispatch
     }
 
     /// <summary>Runs UI work already on the UI thread (timer tick, event handler) with the same guarantees.</summary>
-    /// <param name="action">The UI work.</param>
     public static void RunGuarded(Action action)
     {
         if (action is null)

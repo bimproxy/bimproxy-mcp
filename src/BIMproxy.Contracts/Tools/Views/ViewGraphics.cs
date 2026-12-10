@@ -12,7 +12,9 @@ using BIMproxy.Contracts.Tools.Annotation;
 
 namespace BIMproxy.Contracts.Tools.Views;
 
-/// <summary>Graphic overrides of a view filter, a category or elements in a view; omitted fields keep their current value.</summary>
+/// <summary>
+/// Graphic overrides of a view filter, a category or elements in a view; omitted fields keep their current value.
+/// </summary>
 public sealed record GraphicOverrides
 {
     /// <summary>Gets the projection line colour.</summary>
@@ -88,10 +90,6 @@ public sealed record CreateViewFilterRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_view_filter</c>.</summary>
-/// <param name="Filter">The filter (pass its id to apply_view_filter).</param>
-/// <param name="Name">Filter name (untrusted).</param>
-/// <param name="Categories">Categories of the filter.</param>
-/// <param name="RuleCount">Number of rules.</param>
 [Description("View filter created by create_view_filter.")]
 public sealed record CreateViewFilterResult(ElementRef Filter, ModelText Name, IReadOnlyList<CategoryRef> Categories, int RuleCount);
 
@@ -104,17 +102,15 @@ public sealed record ListViewFiltersRequest : PagedDocumentRequest
 }
 
 /// <summary>State of a filter applied to a view.</summary>
-/// <param name="Visible">Whether the filtered elements are visible.</param>
-/// <param name="Enabled">Whether the filter is enabled in the view.</param>
 [Description("State of a filter in a view.")]
 public sealed record AppliedFilterState(bool Visible, bool Enabled);
 
 /// <summary>One view filter.</summary>
-/// <param name="Element">The filter.</param>
-/// <param name="Name">Filter name (untrusted).</param>
-/// <param name="Categories">Categories of the filter.</param>
-/// <param name="RuleBased">True for a rule-based filter, false for a selection filter.</param>
-/// <param name="InView">State in the requested view, or null when no view was given.</param>
+/// <param name="InView">State in the requested view, or null when no view was given</param>
+/// <param name="Element">The filter</param>
+/// <param name="Name">Filter name (untrusted)</param>
+/// <param name="Categories">Categories of the filter</param>
+/// <param name="RuleBased">True for a rule-based filter, false for a selection filter</param>
 [Description("A view filter of the model.")]
 public sealed record ViewFilterInfo(ElementRef Element, ModelText Name, IReadOnlyList<CategoryRef> Categories, bool RuleBased, AppliedFilterState? InView);
 
@@ -143,10 +139,6 @@ public sealed record ApplyViewFilterRequest : WriteRequest
 }
 
 /// <summary>Result of <c>apply_view_filter</c>.</summary>
-/// <param name="View">The view.</param>
-/// <param name="Filter">The filter.</param>
-/// <param name="Applied">Whether the filter is now applied to the view.</param>
-/// <param name="Visible">Whether the filtered elements are visible.</param>
 [Description("View filter state after apply_view_filter.")]
 public sealed record ApplyViewFilterResult(ElementRef View, ElementRef Filter, bool Applied, bool Visible);
 
@@ -180,9 +172,6 @@ public sealed record OverrideGraphicsRequest : WriteRequest
 }
 
 /// <summary>Result of <c>override_graphics</c>.</summary>
-/// <param name="View">The view.</param>
-/// <param name="Elements">Number of elements changed.</param>
-/// <param name="Categories">Categories changed.</param>
 [Description("Graphic overrides applied by override_graphics.")]
 public sealed record OverrideGraphicsResult(ElementRef View, int Elements, IReadOnlyList<CategoryRef> Categories);
 
@@ -211,17 +200,12 @@ public sealed record SetViewRangeRequest : WriteRequest
 }
 
 /// <summary>One plane of a plan's view range.</summary>
-/// <param name="Level">Level the plane is measured from, or null when unlimited.</param>
-/// <param name="Offset">Offset in metres from that level.</param>
+/// <param name="Level">Level the plane is measured from, or null when unlimited</param>
+/// <param name="Offset">Offset in metres from that level</param>
 [Description("A plane of a view range.")]
 public sealed record ViewRangePlane(ElementRef? Level, double Offset);
 
 /// <summary>Result of <c>set_view_range</c>.</summary>
-/// <param name="View">The plan.</param>
-/// <param name="Top">Top plane.</param>
-/// <param name="Cut">Cut plane.</param>
-/// <param name="Bottom">Bottom plane.</param>
-/// <param name="Depth">View depth plane.</param>
 [Description("View range of a plan after set_view_range.")]
 public sealed record SetViewRangeResult(ElementRef View, ViewRangePlane Top, ViewRangePlane Cut, ViewRangePlane Bottom, ViewRangePlane Depth);
 
@@ -259,11 +243,6 @@ public sealed record SetCropRegionRequest : WriteRequest
 }
 
 /// <summary>Result of <c>set_crop_region</c>.</summary>
-/// <param name="View">The view.</param>
-/// <param name="Active">Whether the view is cropped.</param>
-/// <param name="Visible">Whether the frame is shown.</param>
-/// <param name="Min">Lower-left corner in project coordinates (plans only).</param>
-/// <param name="Max">Upper-right corner in project coordinates (plans only).</param>
 [Description("Crop region of a view after set_crop_region.")]
 public sealed record SetCropRegionResult(ElementRef View, bool Active, bool Visible, PlanPoint? Min, PlanPoint? Max);
 

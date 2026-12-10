@@ -14,6 +14,7 @@
   <StackPanel>
     <!-- The pill: one at a time -->
     <Border x:Name="Pill"
+            HorizontalAlignment="Right"
             Style="{StaticResource Bn.Card}"
             CornerRadius="{StaticResource Bn.Radius.Overlay}"
             Padding="0"
@@ -29,7 +30,7 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- Icon of a finished pill; while working the thin progress line at the bottom replaces it (no spinner) -->
+        <!-- Icon of a pending or attention pill; while working the thin progress line at the bottom replaces it -->
         <Grid Grid.Column="0"
               Width="{StaticResource Bn.Size.Icon20}"
               Height="{StaticResource Bn.Size.Icon20}"
@@ -40,19 +41,51 @@
                                Tone="{Binding PillTone}" />
         </Grid>
 
-        <TextBlock Grid.Column="1"
+        <TextBlock
+                   Grid.Column="1"
                    Text="{Binding PillLabel}"
                    Style="{StaticResource Bn.Text.Body}"
                    TextWrapping="Wrap"
-                   VerticalAlignment="Center" />
+                   VerticalAlignment="Center"
+                   ToolTip="{Binding CountTip}"
+                   ToolTipService.IsEnabled="{Binding HasCountTip}"
+                   Visibility="{Binding IsCountLink, Converter={StaticResource NotToVis}}" />
 
-        <Button Grid.Column="2"
-                Content="{Binding PillActionLabel}"
-                Command="{Binding PillActionCommand}"
+        <!-- The count is a link while the live view is on: a click shows the changed elements in the view -->
+        <Button Grid.Column="1"
+                Content="{Binding PillLabel}"
+                Command="{Binding CountCommand}"
                 Style="{StaticResource Bn.Button.Link}"
-                Margin="{StaticResource Bn.Margin.Left8}"
-                Visibility="{Binding HasPillAction, Converter={StaticResource BoolToVis}}"
-                AutomationProperties.Name="{Binding PillActionLabel}" />
+                VerticalAlignment="Center"
+                ToolTip="{Binding CountTip}"
+                ToolTipService.IsEnabled="{Binding HasCountTip}"
+                Visibility="{Binding IsCountLink, Converter={StaticResource BoolToVis}}"
+                AutomationProperties.Name="{Binding PillLabel}" />
+
+        <!-- Buttons, right-aligned: Undo all (plain) before Keep (accented). A failure keeps its single link. -->
+        <StackPanel Grid.Column="2"
+                    Orientation="Horizontal"
+                    VerticalAlignment="Center"
+                    Margin="{StaticResource Bn.Margin.Left8}">
+          <Button Content="{Binding PillActionLabel}"
+                  Command="{Binding PillActionCommand}"
+                  Style="{StaticResource Bn.Button.Link}"
+                  Visibility="{Binding HasPillAction, Converter={StaticResource BoolToVis}}"
+                  AutomationProperties.Name="{Binding PillActionLabel}" />
+          <Button Content="{Binding UndoAllLabel}"
+                  Command="{Binding UndoAllCommand}"
+                  Style="{StaticResource Bn.Button.Secondary}"
+                  Margin="{StaticResource Bn.Margin.Right8}"
+                  ToolTip="{Binding UndoAllTip}"
+                  Visibility="{Binding HasUndoAll, Converter={StaticResource BoolToVis}}"
+                  AutomationProperties.Name="{Binding UndoAllLabel}" />
+          <Button Content="{Binding KeepLabel}"
+                  Command="{Binding KeepCommand}"
+                  Style="{StaticResource Bn.Button.Primary}"
+                  ToolTip="{Binding KeepTip}"
+                  Visibility="{Binding HasKeep, Converter={StaticResource BoolToVis}}"
+                  AutomationProperties.Name="{Binding KeepLabel}" />
+        </StackPanel>
       </Grid>
 
       <!-- Thin progress line: flush with the bottom border, same inset on both sides (the corner radius) -->
@@ -99,6 +132,7 @@
                       AutomationProperties.Name="{Binding ToggleCodeLabel}" />
               <TextBox Style="{StaticResource Bn.JsonViewer}"
                        Text="{Binding Code, Mode=OneWay}"
+                       AutomationProperties.Name="{x:Static controls:AutomationText.ScriptCode}"
                        TextWrapping="NoWrap"
                        MaxHeight="260"
                        Margin="{StaticResource Bn.Margin.Top8}"

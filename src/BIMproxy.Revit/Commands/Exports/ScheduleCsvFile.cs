@@ -10,13 +10,7 @@ namespace BIMproxy.Revit.Commands.Exports;
 /// <summary>Applies the spreadsheet formula guard to a schedule file that Revit wrote.</summary>
 internal static class ScheduleCsvFile
 {
-    /// <summary>
-    /// Rewrites <paramref name="path"/> with the cells that a spreadsheet would run as a formula protected (model text such as
-    /// a mark or a comment may start with <c>=</c>). The encoding Revit chose is kept: a byte order mark decides it, and a file without
-    /// one is read byte for byte (Latin-1), which round-trips any ASCII-compatible encoding because only ASCII characters are added.
-    /// </summary>
-    /// <param name="path">The exported file.</param>
-    /// <param name="delimiter">The field delimiter used for the export.</param>
+    /// <summary>Rewrites <paramref name="path"/> with the cells that a spreadsheet would run as a formula protected.</summary>
     public static void Guard(string path, char delimiter)
     {
         byte[] bytes = File.ReadAllBytes(path);

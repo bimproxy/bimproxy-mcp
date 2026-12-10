@@ -1,0 +1,9 @@
+{
+  "smoke": [
+    "01-create-level",
+    "05-wall-comments",
+    "09-wall-rectangle",
+    "20-count-doors",
+    "50-large-s1-doors-fire-walls"
+  ]
+}

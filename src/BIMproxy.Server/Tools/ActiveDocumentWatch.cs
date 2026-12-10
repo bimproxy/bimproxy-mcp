@@ -13,15 +13,6 @@ namespace BIMproxy.Server.Tools;
 /// Detects, for one MCP session, that the active Revit document changed since the previous call, and adds the
 /// <c>active_document_changed</c> warning to the response that reveals it.
 /// </summary>
-/// <remarks>
-/// Detection is a comparison at call time, not a <c>ViewActivated</c> subscription: every response of a tool that targets the
-/// active document carries <c>document.documentId</c> and <c>document.isActive</c> (built by the add-in on the Revit main thread,
-/// at the moment of the call), so the server compares it with the active document of the session's previous such response.
-/// A subscription would need session state in the add-in, which does not know MCP sessions, and would report view changes
-/// inside one document that do not matter. Consequences: the first observation of a session is a baseline (no warning),
-/// switches that happen and are reverted between two calls are not reported (the AI's knowledge is still correct),
-/// and responses that do not describe the active document (errors, calls targeting another document) neither warn nor reset the baseline.
-/// </remarks>
 internal sealed class ActiveDocumentWatch
 {
     /// <summary>Code of the warning.</summary>
@@ -32,7 +23,9 @@ internal sealed class ActiveDocumentWatch
     private readonly Lock _gate = new();
     private string? _lastActiveDocumentId;
 
-    /// <summary>Gets the id of the active document at the last observation of this session, or null before the first one.</summary>
+    /// <summary>
+    /// Gets the id of the active document at the last observation of this session, or null before the first one.
+    /// </summary>
     public string? LastActiveDocumentId
     {
         get
@@ -45,7 +38,6 @@ internal sealed class ActiveDocumentWatch
     }
 
     /// <summary>Records the active document found by a direct check (the new baseline of this session).</summary>
-    /// <param name="activeDocumentId">Id of the active document.</param>
     public void Observe(string activeDocumentId)
     {
         ArgumentNullException.ThrowIfNull(activeDocumentId);
@@ -56,8 +48,7 @@ internal sealed class ActiveDocumentWatch
     }
 
     /// <summary>Observes a successful tool response and adds the warning when the active document changed.</summary>
-    /// <param name="responseJson">The response envelope (text content of the tool result).</param>
-    /// <returns>The response with the warning added, or null when it must be sent unchanged.</returns>
+    /// <returns>The response with the warning added, or null when it must be sent unchanged</returns>
     public string? Annotate(string responseJson)
     {
         ArgumentNullException.ThrowIfNull(responseJson);
@@ -84,8 +75,7 @@ internal sealed class ActiveDocumentWatch
     }
 
     /// <summary>Reads the active document id from a <c>list_documents</c> result, or null when it cannot be told.</summary>
-    /// <param name="result">Result of <c>list_documents</c>.</param>
-    /// <returns>The id of the active document, or null.</returns>
+    /// <returns>The id of the active document, or null</returns>
     internal static string? TryReadActiveDocumentFromList(Contracts.Ipc.ToolCallResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

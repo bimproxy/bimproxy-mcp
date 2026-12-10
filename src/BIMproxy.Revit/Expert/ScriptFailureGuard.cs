@@ -8,18 +8,13 @@ using Autodesk.Revit.DB.Events;
 
 namespace BIMproxy.Revit.Expert;
 
-/// <summary>
-/// Keeps Revit's failure dialogs away from a script: while a script runs, the warnings of its own transactions are deleted (and counted) and
-/// a transaction with an error is rolled back, instead of a modal dialog waiting for the user. Active only during the script, on Revit's main
-/// thread (<c>Application.FailuresProcessing</c>, since Revit 2010).
-/// </summary>
+/// <summary>Keeps Revit's failure dialogs away from a script: while a script runs.</summary>
 internal sealed class ScriptFailureGuard : IDisposable
 {
     private readonly Application _application;
     private bool _disposed;
 
     /// <summary>Initializes a new instance and subscribes to the failures of the document.</summary>
-    /// <param name="application">Revit application.</param>
     public ScriptFailureGuard(Application application)
     {
         _application = application ?? throw new ArgumentNullException(nameof(application));
@@ -65,8 +60,7 @@ internal sealed class ScriptFailureGuard : IDisposable
         {
             ErrorsRolledBack++;
 
-            // FailuresAccessor.Get/SetFailureHandlingOptions and FailureHandlingOptions.SetClearAfterRollback: since Revit 2011. Rolling back
-            // without clearing the errors would still show them to the user in a dialog.
+            // Rolling back without clearing the errors would still show them to the user in a dialog.
             accessor.SetFailureHandlingOptions(accessor.GetFailureHandlingOptions().SetClearAfterRollback(true));
             e.SetProcessingResult(FailureProcessingResult.ProceedWithRollBack);
         }

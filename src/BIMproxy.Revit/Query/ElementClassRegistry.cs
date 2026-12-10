@@ -12,14 +12,6 @@ using Autodesk.Revit.DB.Plumbing;
 namespace BIMproxy.Revit.Query;
 
 /// <summary>Revit API type mapping for one allowed element class name.</summary>
-/// <param name="Name">Canonical class name from <c>AllowedElementClasses</c>.</param>
-/// <param name="QuickFilterType">Native Revit base type accepted by <see cref="ElementClassFilter"/> / <see cref="ElementMulticlassFilter"/>.</param>
-/// <param name="TargetType">Exact Revit API type matched by the filter.</param>
-/// <param name="RequiresRuntimeSubtypeCheck">
-/// True when <see cref="TargetType"/> is an API-only subclass not supported directly by <see cref="ElementClassFilter"/>
-/// (e.g. <see cref="Room"/>, <see cref="Space"/>, <see cref="Area"/>, <see cref="ModelCurve"/>, <see cref="DetailCurve"/>,
-/// <see cref="Mullion"/>, <see cref="Panel"/>).
-/// </param>
 internal sealed record RevitElementClassMapping(
     string Name,
     Type QuickFilterType,
@@ -35,8 +27,6 @@ internal static class ElementClassRegistry
     private static readonly Dictionary<string, RevitElementClassMapping> ByName = BuildMap();
 
     /// <summary>Gets the Revit type mapping for a validated canonical class name.</summary>
-    /// <param name="canonicalName">Canonical class name from <c>AllowedElementClasses</c>.</param>
-    /// <returns>The Revit type mapping.</returns>
     public static RevitElementClassMapping Get(string canonicalName)
     {
         if (ByName.TryGetValue(canonicalName, out RevitElementClassMapping? mapping))

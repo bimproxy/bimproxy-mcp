@@ -13,8 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 namespace BIMproxy.Server.Expert;
 
 /// <summary>What the user allowed scripts to do, beyond the allow-list (the two sub-options of expert mode).</summary>
-/// <param name="AllowFilesAndNetwork">System.IO, System.Net*, System.Xml*, and the Revit methods that read or write files (save, export, import, open).</param>
-/// <param name="AllowPrograms">Everything: no check is made. The user chose full trust; BIMproxy gives no guarantee.</param>
 internal sealed record ScriptPolicy(bool AllowFilesAndNetwork, bool AllowPrograms)
 {
     /// <summary>Gets the policy of a user who allowed nothing (the default).</summary>
@@ -32,19 +30,16 @@ internal enum ScriptRuleGroup
 }
 
 /// <summary>One thing a script uses that the static checks refuse.</summary>
-/// <param name="Rule">Stable identifier of the rule.</param>
-/// <param name="Group">The group of the rule.</param>
-/// <param name="Line">Line in the code of the AI, 1-based.</param>
-/// <param name="Column">Column in the code of the AI, 1-based.</param>
-/// <param name="Message">What is refused, naming the symbol (never contains model text).</param>
+/// <param name="Message">What is refused, naming the symbol (never contains model text)</param>
+/// <param name="Rule">Stable identifier of the rule</param>
+/// <param name="Group">The group of the rule</param>
+/// <param name="Line">Line in the code of the AI, 1-based</param>
+/// <param name="Column">Column in the code of the AI, 1-based</param>
 internal sealed record ScriptViolation(string Rule, ScriptRuleGroup Group, int Line, int Column, string Message);
 
 /// <summary>
-/// The static checks of a script (ADR 0027 §3): an ALLOW-LIST evaluated on the symbols of Roslyn's semantic model, not on names in the text. Every
-/// referenced type, member, invoked method, attribute, cast, <c>typeof</c>, extension method and the type of every expression must belong to the
-/// allow-list (the Revit API, the core value types, strings, collections, Linq, regular expressions, JSON, exceptions, the script's own types), or the
-/// script is refused with the symbol named. Reflection, delegates' targets, threads, windows (WPF), events, COM, VB, databases, processes, files and
-/// the network are therefore refused unless the user lifted a sub-option; "Start programs" lifts everything. A guard rail, not a sandbox.
+/// The static checks of a script (ADR 0027 §3): an ALLOW-LIST evaluated on the symbols of Roslyn's semantic
+/// model, not on names in the text
 /// </summary>
 internal static class ScriptStaticChecker
 {
@@ -69,7 +64,6 @@ internal static class ScriptStaticChecker
 
     private static readonly Regex FileParameterName = new("(path|file|folder|director|uri|url)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
-    // What a type of the script may implement or derive from: the Revit callbacks that only act while a call is running, and plain framework contracts.
     private static readonly HashSet<string> AllowedBaseTypes = new(StringComparer.Ordinal)
     {
         "Autodesk.Revit.UI.Selection.ISelectionFilter", "Autodesk.Revit.DB.IFamilyLoadOptions", "Autodesk.Revit.DB.IFailuresPreprocessor",
@@ -78,26 +72,22 @@ internal static class ScriptStaticChecker
 
     private static readonly Regex PersistenceMember = new(@"^(Register\w*|Unregister\w*|AddTrigger|AddRule|RemoveRule|AddService)$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
-    // Revit members that read or write files, talk to the cloud, print, link, write into linked files or change persistent settings. Case-sensitive on purpose.
     private static readonly Regex RevitIoMember = new(
         @"^(Close|Print\w*|SubmitPrint|\w*Cloud\w*|Download\w*|\w*Ini\w*|\w*LibraryPaths|OpenSharedParameterFile|Sync\w*|Reload\w*|Save\w*|Export\w*|Import\w*|Link\w*|PublishCoordinates|AcquireCoordinates|OpenDocumentFile|OpenIFCDocument|OpenAndActivateDocument|New\w*Document|PostCommand|WriteTransmissionData|ReadTransmissionData)$",
         RegexOptions.CultureInvariant,
         TimeSpan.FromMilliseconds(100));
 
-    // Extensible storage and entity writes: hidden persistent data in the model, so they need the "files" permission (reads stay allowed).
     private static readonly Regex StorageWriteMember = new(@"^(Set\w*|Clear|Erase\w*|Delete\w*)$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     private static readonly Regex ElementEntityWriteMember = new(@"^(SetEntity|DeleteEntity|Erase\w*Schema\w*)$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
-    // The System.Text.Json types a script may use: documents, elements and the low-level reader and writer. JsonSerializer, JsonSerializerOptions and everything under
-    // System.Text.Json.Serialization are a reflection engine over any object (property getters and setters of the Revit application): refused.
+    // JsonSerializer, JsonSerializerOptions and everything under System.Text.Json.Serialization are a reflection engine over any object (property getters and setters of the Revit application): refused.
     private static readonly HashSet<string> JsonTypes = new(StringComparer.Ordinal)
     {
         "JsonDocument", "JsonDocumentOptions", "JsonElement", "JsonProperty", "JsonValueKind", "JsonTokenType", "JsonCommentHandling", "JsonReaderOptions",
         "JsonReaderState", "JsonWriterOptions", "Utf8JsonReader", "Utf8JsonWriter", "JsonException", "JsonEncodedText",
     };
 
-    // What a script may do with the UIDocument and its selection: nothing that waits for the user or outlives the script.
     private static readonly HashSet<string> UiDocumentMembers = new(StringComparer.Ordinal)
     {
         "Selection", "ActiveView", "ActiveGraphicalView", "ShowElements", "Document", "RefreshActiveView",
@@ -108,7 +98,6 @@ internal static class ScriptStaticChecker
         "GetElementIds", "SetElementIds",
     };
 
-    // Revit types of the file, link and external-resource surface: refused in strict, unlocked by "files and network".
     private static readonly HashSet<string> RevitIoTypes = new(StringComparer.Ordinal)
     {
         "ParameterUtils", "CoordinationModelLinkUtils", "ModelPathUtils", "RevitLinkType", "CADLinkType", "PrintManager", "ModelPath", "ExternalResourceReference",
@@ -145,10 +134,10 @@ internal static class ScriptStaticChecker
     };
 
     /// <summary>Checks a script and returns everything it uses that is refused.</summary>
-    /// <param name="compilation">The compilation of the script (it must have no error: the semantic model is only reliable then).</param>
-    /// <param name="source">The trees of the script.</param>
-    /// <param name="policy">What the user allowed.</param>
-    /// <returns>The violations, ordered by position; empty when the script may run.</returns>
+    /// <param name="compilation">The compilation of the script</param>
+    /// <returns>The violations, ordered by position; empty when the script may run</returns>
+    /// <param name="source">The trees of the script</param>
+    /// <param name="policy">What the user allowed</param>
     public static IReadOnlyList<ScriptViolation> Check(Compilation compilation, ScriptSource source, ScriptPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(compilation);
@@ -204,8 +193,6 @@ internal static class ScriptStaticChecker
             }
         }
 
-        // The operation tree sees what the syntax hides: implicit conversions and operators, the Deconstruct and enumerator methods, writes through
-        // assignment, compound assignment, increment and deconstruction, and calls that come back to the method they are in.
         context.CheckOperations(source.User.GetRoot());
 
         return context.Violations
@@ -217,8 +204,6 @@ internal static class ScriptStaticChecker
     }
 
     /// <summary>Returns the groups a user must lift to run the code (for the hint of a refusal).</summary>
-    /// <param name="violations">The violations.</param>
-    /// <returns>The distinct groups, in a stable order.</returns>
     public static IReadOnlyList<ScriptRuleGroup> GroupsOf(IEnumerable<ScriptViolation> violations) =>
         violations.Select(v => v.Group).Distinct().OrderBy(g => g).ToArray();
 
@@ -331,7 +316,6 @@ internal static class ScriptStaticChecker
                 return;
             }
 
-            // Name, FullName... of a Type are declared on MemberInfo: allowed as members of Type only (checked in CheckMember).
             bool typeMember = string.Equals(owner.ToDisplayString(), "System.Reflection.MemberInfo", StringComparison.Ordinal) && TypeMembers.Contains(symbol.Name);
             if (!typeMember)
             {
@@ -381,8 +365,7 @@ internal static class ScriptStaticChecker
             }
         }
 
-        // A regular expression call is bounded when its options argument is a constant that includes RegexOptions.NonBacktracking (linear time), or when it
-        // passes a TimeSpan match timeout that is not an infinite one. Read from the operation (argument values and constants), never from the text of the call.
+        // A regular expression call is bounded when its options argument is a constant that includes RegexOptions.NonBacktracking.
         private bool RegexCallIsBounded(IMethodSymbol method, SyntaxNode node)
         {
             SyntaxNode? call = node.AncestorsAndSelf().FirstOrDefault(n => n is InvocationExpressionSyntax or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax);
@@ -421,7 +404,7 @@ internal static class ScriptStaticChecker
             return nonBacktracking || boundedTimeout;
         }
 
-        // Regex.InfiniteMatchTimeout, Timeout.InfiniteTimeSpan, a negative TimeSpan built from constants, or a local or script field initialized with one of them.
+        // Regex.InfiniteMatchTimeout, Timeout.InfiniteTimeSpan, a negative TimeSpan built from constants.
         private bool IsInfiniteTimeout(IOperation? value, int depth)
         {
             while (value is IConversionOperation conversion)
@@ -462,7 +445,6 @@ internal static class ScriptStaticChecker
                 _ => false,
             };
 
-        // The initializer of a local or of a field declared in the script, when it has exactly one in the script's own syntax tree.
         private IOperation? InitializerOf(ISymbol symbol)
         {
             if (symbol.DeclaringSyntaxReferences.Length != 1 || symbol.DeclaringSyntaxReferences[0].SyntaxTree != Model.SyntaxTree
@@ -497,7 +479,6 @@ internal static class ScriptStaticChecker
 
         private void CheckOperation(IOperation operation)
         {
-            // The types of expressions are checked from the syntax (an omitted optional argument is an implicit literal of the parameter type: not the script's own use).
             SyntaxNode node = operation.Syntax;
             switch (operation)
             {
@@ -538,7 +519,6 @@ internal static class ScriptStaticChecker
                     break;
             }
 
-            // Writes are read from the operation tree: assignment, compound assignment, ??=, ++ and --, and every target of a deconstruction.
             switch (operation)
             {
                 case IDeconstructionAssignmentOperation deconstruction:
@@ -615,8 +595,7 @@ internal static class ScriptStaticChecker
             string ns = NamespaceOf(owner.OriginalDefinition);
             string ownerName = owner.OriginalDefinition.Name;
 
-            // CultureInfo.CurrentCulture, DefaultThreadCurrentCulture and the number or date format of the current culture are process-wide: a write is refused
-            // wherever it hides (assignment, deconstruction, compound). Setting a member of an object the script has just created, in an initializer, is fine.
+            // CultureInfo.CurrentCulture, DefaultThreadCurrentCulture and the number or date format of the current culture are process-wide: a write is refused wherever it hides (assignment, deconstruction, compound).
             bool freshObject = IsInitializerOfNewGlobalizationObject(reference);
             if (IsNamespace(ns, "System.Globalization") && !freshObject)
             {
@@ -630,8 +609,6 @@ internal static class ScriptStaticChecker
             }
         }
 
-        // True only for `new NumberFormatInfo { Member = ... }`: the receiver is the object creation of a System.Globalization type itself. A nested initializer
-        // (`new W { NF = { Member = ... } }`) writes into an object that already exists (a property of a script type may return the current culture's format).
         private static bool IsInitializerOfNewGlobalizationObject(IPropertyReferenceOperation reference)
         {
             if (reference.Instance is not IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ImplicitReceiver })
@@ -648,7 +625,6 @@ internal static class ScriptStaticChecker
             return initializer?.Parent is IObjectCreationOperation { Type: INamedTypeSymbol created } && IsNamespace(NamespaceOf(created.OriginalDefinition), "System.Globalization");
         }
 
-        // The symbol a delegate is held in (a local, a field, a property), to see a lambda that calls itself through it.
         private static ISymbol? ReferencedSymbol(IOperation? operation)
         {
             while (operation is IConversionOperation conversion)
@@ -665,8 +641,7 @@ internal static class ScriptStaticChecker
             };
         }
 
-        // Direct self-recursion: a method, local function, lambda (through the variable that holds it), property or operator that uses itself. Unbounded recursion
-        // overflows the stack, which kills Revit and cannot be caught (ADR 0027, honest limits). Mutual recursion through several methods is not detected.
+        // Unbounded recursion overflows the stack, which kills Revit and cannot be caught (ADR 0027, honest limits).
         private void CheckRecursion(ISymbol? target, IOperation operation, ISymbol? delegateHolder)
         {
             if (target is null)
@@ -699,7 +674,6 @@ internal static class ScriptStaticChecker
             }
         }
 
-        // The variable, field or property a lambda is assigned to.
         private ISymbol? HeldBy(AnonymousFunctionExpressionSyntax lambda)
         {
             SyntaxNode? parent = lambda.Parent;
@@ -884,7 +858,7 @@ internal static class ScriptStaticChecker
                 return;
             }
 
-            // JsonValue.Create<T> and JsonArray.Add<T> serialize any object by reflection: only plain values and JSON nodes may be passed.
+            // JsonValue.Create<T> and JsonArray.Add<T> serialize any object by reflection.
             if (IsNamespace(ns, "System.Text.Json.Nodes") && symbol is IMethodSymbol { IsGenericMethod: true } generic && generic.TypeArguments.Any(t => !IsPlainJsonValue(t)))
             {
                 Add("allowlist", ScriptRuleGroup.Programs, node.GetLocation(), Refused(symbol, "it serializes an object by reflection: pass a string, a number or a JSON node"));
@@ -924,7 +898,7 @@ internal static class ScriptStaticChecker
                 return;
             }
 
-            // A settable string property named like a path or a file is refused wherever it appears, read or written, deconstruction included.
+            // A settable string property named like a path or a file is refused wherever it appears, read or written.
             if (symbol is IPropertySymbol { SetMethod: not null, Type.SpecialType: SpecialType.System_String } fileProperty && FileParameterName.IsMatch(fileProperty.Name))
             {
                 Add("file-property", ScriptRuleGroup.FilesAndNetwork, node.GetLocation(), Refused(symbol, "it is a file name or path that can be set"));

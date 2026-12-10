@@ -13,19 +13,12 @@ using BIMproxy.Core.Privacy;
 namespace BIMproxy.Core.Query;
 
 /// <summary>
-/// Replaces the aliases the AI writes in <c>query_elements</c> text criteria (family and type names, text filter values)
-/// with the real values of the project, so that <c>contains "PROJECT_1"</c> finds the real project name. Only the
-/// criteria change: results still leave through the egress filter, so the AI never receives the real value.
+/// Replaces the aliases the AI writes in <c>query_elements</c> text criteria (family and type names, text filter
+/// values) with the real values of the project, so that <c>contains "PROJECT_1"</c> finds the real project name.
 /// </summary>
 public static class QueryAliasRehydrator
 {
     /// <summary>Rehydrates the text criteria of a request (same rules as write requests: escape support, no-op in Open).</summary>
-    /// <param name="request">Request written by the AI.</param>
-    /// <param name="level">Active privacy level.</param>
-    /// <param name="table">Alias table of the request's project.</param>
-    /// <returns>The request with real values in its text criteria (the same instance when nothing changed).</returns>
-    /// <exception cref="BimproxyException"><c>unknown_alias</c> when a criterion uses an alias BIMproxy never issued;
-    /// <c>invalid_arguments</c> in Strict when a substring filter would probe masked free text.</exception>
     public static QueryElementsRequest Rehydrate(QueryElementsRequest request, PrivacyLevel level, AliasTable table)
     {
         if (request is null)
@@ -70,13 +63,9 @@ public static class QueryAliasRehydrator
     }
 
     /// <summary>
-    /// In Strict, free text values are masked in results; a <c>contains</c> or <c>startsWith</c> filter on them would let
-    /// the AI recover the hidden text one character at a time (query oracle). Those operators only apply to string
-    /// parameters, so they are refused. Residual risk (documented in ADR 0016): <c>eq</c>/<c>ne</c> and the Protected level.
+    /// In Strict, free text values are masked in results; a <c>contains</c> or <c>startsWith</c> filter on them would
+    /// let the AI recover the hidden text one character at a time.
     /// </summary>
-    /// <param name="request">Request written by the AI.</param>
-    /// <param name="level">Active privacy level.</param>
-    /// <exception cref="BimproxyException"><c>invalid_arguments</c> when the level is Strict and such a filter is present.</exception>
     public static void EnsureNoMaskedTextOracle(QueryElementsRequest request, PrivacyLevel level)
     {
         if (request is null)

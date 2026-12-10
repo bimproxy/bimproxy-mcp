@@ -1,0 +1,216 @@
+# Copyright 2026 The BIMproxy Authors
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release
+
+# Builds the published files on GitHub, from the public source, and signs them (docs/code-signing.md).
+# - A tag vX.Y.Z (equal to VersionPrefix in Directory.Build.props) tests, builds, signs and opens a DRAFT GitHub
+#   Release: the maintainer checks it and publishes it by hand.
+# - A manual run tests and builds the same files, unsigned, as a workflow artifact (a rehearsal: only a release is
+#   ever signed).
+# Signing uses SignPath (free code signing for open source, certificate by SignPath Foundation). It turns on when the
+# repository variable SIGNPATH_ORGANIZATION_ID is set; until then a tag builds unsigned files, like a local build.
+# Two signing requests per run, each approved by hand in SignPath:
+#   1. "payload": BIMproxy's own .exe/.dll, the PowerShell scripts of the setup and the uninstaller;
+#   2. "setup": the setup .exe compiled from the signed payload.
+# The artifact configurations are in .signpath/artifact-configurations; the file steps around signing are in
+# scripts/release-signing.ps1. release-rehearsal.yml plays these same steps with a test certificate.
+# Runs only in the public repository: the signed files must come from the public source.
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  CI: 'true'
+  SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag' }}
+  SIGNPATH_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'bimproxy-mcp' }}
+  SIGNPATH_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+
+jobs:
+  release:
+    name: Build, sign, draft release
+    if: github.repository == 'bimproxy/bimproxy-mcp'
+    runs-on: windows-latest
+    # Each signing request waits for a manual approval (up to one hour each).
+    timeout-minutes: 180
+    permissions:
+      contents: write # the draft release
+      actions: read # SignPath downloads the unsigned files from the workflow artifacts
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Version
+        id: version
+        run: |
+          $props = Get-Content Directory.Build.props -Raw
+          $version = [regex]::Match($props, '<VersionPrefix>(\d+\.\d+\.\d+)</VersionPrefix>').Groups[1].Value
+          if (-not $version) { throw 'VersionPrefix not found in Directory.Build.props.' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "The tag $env:GITHUB_REF_NAME does not match VersionPrefix $version."
+          }
+          # The commit the .NET build writes in the product version (<version>+<commit>), checked by SignPath.
+          $commit = "$(git rev-parse HEAD)".Trim()
+          if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Unexpected commit id '$commit'." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version, commit $commit, signing: $env:SIGN"
+
+      - name: Inno Setup
+        run: |
+          $candidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          Write-Host "Inno Setup $((Get-Item $iscc).VersionInfo.ProductVersion): $iscc"
+          "BIMPROXY_ISCC=$iscc" >> $env:GITHUB_ENV
+
+      # The same checks as the full CI job, on the released commit, before anything is signed.
+      - name: Tests
+        run: |
+          dotnet build BIMproxy.slnx -c Release.R27
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          dotnet test --solution BIMproxy.slnx -c Release.R27 --no-build --max-parallel-test-modules 1
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+
+      # --- Unsigned build (no SignPath project yet) ---
+      - name: Package (unsigned)
+        if: env.SIGN != 'true'
+        run: ./scripts/package.ps1 -Release
+
+      # --- Signed build ---
+      - name: Build the payload
+        if: env.SIGN == 'true'
+        run: ./scripts/package.ps1 -Release -Phase Stage
+
+      - name: Write the unsigned uninstaller
+        if: env.SIGN == 'true'
+        run: |
+          ./scripts/package.ps1 -Release -Phase Uninstaller
+          ./scripts/release-signing.ps1 -Step PrepareUninstaller
+
+      - name: Upload the payload to sign
+        if: env.SIGN == 'true'
+        id: upload-payload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-payload
+          path: |
+            artifacts/stage
+            artifacts/setup-files
+            artifacts/uninstaller
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the payload (approve the request in SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: payload
+          github-artifact-id: ${{ steps.upload-payload.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+            commit: "${{ steps.version.outputs.commit }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: artifacts/signed-payload
+
+      - name: Put the signed payload in place
+        if: env.SIGN == 'true'
+        run: ./scripts/release-signing.ps1 -Step PlaceSignedPayload -SignedDir artifacts/signed-payload
+
+      - name: Package from the signed payload
+        if: env.SIGN == 'true'
+        run: ./scripts/package.ps1 -Release -Phase Package -SignedUninstallerDir artifacts/uninstaller
+
+      - name: Upload the setup to sign
+        if: env.SIGN == 'true'
+        id: upload-setup
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-setup
+          path: artifacts/bimproxy-${{ steps.version.outputs.version }}-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the setup (approve the request in SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: artifacts/signed-setup
+
+      - name: Check the signatures and write the checksums
+        if: env.SIGN == 'true'
+        run: ./scripts/release-signing.ps1 -Step PlaceSignedSetup -SignedDir artifacts/signed-setup -Version ${{ steps.version.outputs.version }}
+
+      # --- Both builds ---
+      - name: Upload the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bimproxy-${{ steps.version.outputs.version }}
+          path: |
+            artifacts/bimproxy-${{ steps.version.outputs.version }}-setup.exe
+            artifacts/bimproxy-${{ steps.version.outputs.version }}-win-x64.zip
+            artifacts/SHA256SUMS.txt
+            artifacts/install-prompt.md
+          if-no-files-found: error
+
+      - name: Draft the GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Release notes: the CHANGELOG section of this version (up to the next version or the link definitions).
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $section = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($env:VERSION))\][^\n]*\n(.*?)(?=^## \[|^\[[^\]]+\]: |\z)").Groups[1].Value.Trim()
+          if (-not $section) { throw "No CHANGELOG section for $env:VERSION." }
+          # SignPath Foundation asks for the code signing policy on the release page of a signed release.
+          if ($env:SIGN -eq 'true') {
+            $section += "`n`n## Code signing policy`n`nFree code signing provided by [SignPath.io](https://about.signpath.io), " +
+              'certificate by [SignPath Foundation](https://signpath.org). What is signed, team roles and privacy: ' +
+              '[docs/code-signing.md](https://github.com/bimproxy/bimproxy-mcp/blob/main/docs/code-signing.md).'
+          }
+          $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
+          [System.IO.File]::WriteAllText($notes, $section + "`n", (New-Object System.Text.UTF8Encoding($false)))
+          # install-prompt.md too: the website links to it in the release of each version.
+          gh release create "v$env:VERSION" --draft --verify-tag --title "BIMproxy $env:VERSION" --notes-file $notes `
+            "artifacts/bimproxy-$env:VERSION-setup.exe" "artifacts/bimproxy-$env:VERSION-win-x64.zip" artifacts/SHA256SUMS.txt `
+            artifacts/install-prompt.md
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }

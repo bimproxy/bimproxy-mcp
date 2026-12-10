@@ -10,7 +10,6 @@ namespace BIMproxy.Revit.Hosting;
 public sealed class HostIdentity
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="revitVersion">Revit version number, e.g. "2027".</param>
     public HostIdentity(string revitVersion)
     {
         InstanceId = Guid.NewGuid().ToString("N");

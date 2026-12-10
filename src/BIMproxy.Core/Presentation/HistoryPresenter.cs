@@ -46,26 +46,21 @@ public enum RelativeTimeUnit
 }
 
 /// <summary>Structured relative time value ready for localized formatting.</summary>
-/// <param name="Unit">Granularity bucket.</param>
-/// <param name="Count">Numeric value for <see cref="RelativeTimeUnit.Minutes"/> and <see cref="RelativeTimeUnit.Hours"/>.</param>
-/// <param name="Timestamp">Local timestamp for date fallback.</param>
+/// <param name="Unit">Granularity bucket</param>
+/// <param name="Count">Numeric value for <see cref="RelativeTimeUnit.Minutes"/> and <see cref="RelativeTimeUnit.Hours"/></param>
+/// <param name="Timestamp">Local timestamp for date fallback</param>
 public sealed record RelativeTimeValue(RelativeTimeUnit Unit, int Count, DateTimeOffset Timestamp);
 
 /// <summary>A group of audit records sharing the same local calendar day.</summary>
-/// <param name="Kind">Whether this day is Today, Yesterday, or an earlier Date.</param>
-/// <param name="Date">The local calendar date (time component is 00:00:00).</param>
-/// <param name="Records">Records for that day, in the same order as the input (newest first).</param>
 public sealed record HistoryDayGroup(DayGroupKind Kind, DateTime Date, IReadOnlyList<AuditRecord> Records);
 
 /// <summary>Pure filtering, day grouping, duration, relative-time, and JSON formatting helpers for audit history.</summary>
 public static class HistoryPresenter
 {
     /// <summary>
-    /// Gets a value indicating whether the user lists (History) show this entry: read-only calls of known test clients
-    /// and the confirm handshake (<c>confirmation_required</c>) stay in the journal but are not listed. Calls that change the model are always listed.
+    /// Whether the user lists (History) show this entry: read-only calls of known test clients and the confirm
+    /// handshake (<c>confirmation_required</c>) stay in the journal but are not listed.
     /// </summary>
-    /// <param name="entry">Audit entry.</param>
-    /// <returns>True when the entry is listed.</returns>
     public static bool IsListedForUser(AuditEntry entry)
     {
         if (entry is null)
@@ -77,13 +72,7 @@ public static class HistoryPresenter
             && ErrorPresentation.Classify(entry.ErrorCode) != ErrorKind.Handshake;
     }
 
-    /// <summary>
-    /// Filters audit records by search query against the tool name and error code (case-insensitive).
-    /// An empty or whitespace query returns all records unchanged.
-    /// </summary>
-    /// <param name="records">Audit records to filter.</param>
-    /// <param name="query">Optional search query.</param>
-    /// <returns>Matching records in their original order.</returns>
+    /// <summary>Filters audit records by search query against the tool name and error code (case-insensitive).</summary>
     public static IReadOnlyList<AuditRecord> Filter(IReadOnlyList<AuditRecord> records, string? query)
     {
         if (records is null)
@@ -112,9 +101,6 @@ public static class HistoryPresenter
     }
 
     /// <summary>Groups audit records by local calendar day relative to <paramref name="now"/>, preserving newest-first order.</summary>
-    /// <param name="records">Audit records (newest first).</param>
-    /// <param name="now">Reference current time (with local offset).</param>
-    /// <returns>Ordered list of day groups.</returns>
     public static IReadOnlyList<HistoryDayGroup> GroupByDay(IReadOnlyList<AuditRecord> records, DateTimeOffset now)
     {
         if (records is null)
@@ -158,8 +144,6 @@ public static class HistoryPresenter
     }
 
     /// <summary>Maps an <see cref="AuditEntry"/> outcome to its <see cref="UiState"/>.</summary>
-    /// <param name="entry">Audit entry.</param>
-    /// <returns><see cref="UiState.Completed"/>, <see cref="UiState.Cancelled"/>, or <see cref="UiState.Error"/>.</returns>
     public static UiState ResolveState(AuditEntry entry)
     {
         if (entry is null)
@@ -178,9 +162,6 @@ public static class HistoryPresenter
     }
 
     /// <summary>Computes a structured relative time relative to <paramref name="now"/>.</summary>
-    /// <param name="timestamp">Timestamp of the event.</param>
-    /// <param name="now">Reference current time (with local offset).</param>
-    /// <returns>The relative time value.</returns>
     public static RelativeTimeValue ComputeRelativeTime(DateTimeOffset timestamp, DateTimeOffset now)
     {
         DateTimeOffset localTimestamp = timestamp.ToOffset(now.Offset);
@@ -211,9 +192,9 @@ public static class HistoryPresenter
     }
 
     /// <summary>Formats a duration in milliseconds as a concise string (e.g. <c>38 ms</c> or <c>1.4 s</c>).</summary>
-    /// <param name="durationMs">Duration in milliseconds.</param>
-    /// <param name="culture">Culture for decimal formatting; defaults to <see cref="CultureInfo.InvariantCulture"/>.</param>
-    /// <returns>The formatted duration.</returns>
+    /// <param name="durationMs">Duration in milliseconds</param>
+    /// <param name="culture">Culture for decimal formatting</param>
+    /// <returns>The formatted duration</returns>
     public static string FormatDuration(long durationMs, CultureInfo? culture = null)
     {
         CultureInfo effective = culture ?? CultureInfo.InvariantCulture;
@@ -228,15 +209,10 @@ public static class HistoryPresenter
     }
 
     /// <summary>Formats a <see cref="TimeSpan"/> as a concise duration string.</summary>
-    /// <param name="duration">The duration.</param>
-    /// <param name="culture">Culture for decimal formatting; defaults to <see cref="CultureInfo.InvariantCulture"/>.</param>
-    /// <returns>The formatted duration.</returns>
     public static string FormatDuration(TimeSpan duration, CultureInfo? culture = null) =>
         FormatDuration((long)Math.Round(Math.Max(0, duration.TotalMilliseconds)), culture);
 
     /// <summary>Indents valid JSON for readability in the History detail pane; falls back to the raw string on invalid JSON.</summary>
-    /// <param name="rawJson">Raw JSON stored in the audit journal.</param>
-    /// <returns>Formatted JSON text.</returns>
     public static string FormatJson(string? rawJson)
     {
         if (string.IsNullOrWhiteSpace(rawJson))

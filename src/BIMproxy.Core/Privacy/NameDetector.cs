@@ -10,19 +10,7 @@ using BIMproxy.Contracts.Privacy;
 
 namespace BIMproxy.Core.Privacy;
 
-/// <summary>
-/// Detects person names and company names in free texts (French and English), without any list of surnames. Work is a
-/// single linear pass over whitespace-delimited tokens: no regular expression, hence no backtracking and no timeout.
-/// <list type="bullet">
-/// <item>Company: a legal form (SARL, SAS, GmbH, Ltd, LLC...) next to 1 to 5 capitalized words, before or after it.</item>
-/// <item>Person (a): an honorific (M., Mme, Dr, Mr...) followed by 1 to 3 capitalized words.</item>
-/// <item>Person (b): a first name of an embedded list next to a capitalized surname (<c>Jean Martin</c>, <c>MARTIN Jean</c>).</item>
-/// <item>Person (c): capitalized words after a context word (<c>par</c>, <c>by</c>, <c>contact</c>, <c>responsable</c>,
-/// <c>chef de projet</c>, <c>architecte</c>, <c>client</c>, <c>maître d'ouvrage</c>, <c>MOA</c>, <c>MOE</c>...).</item>
-/// </list>
-/// A stop list of building vocabulary, Revit category and family words, and legal forms keeps architecture texts intact.
-/// A first name that is also a common word (<c>Pierre</c>, <c>Marine</c>, <c>Rose</c>...) only matches next to a surname.
-/// </summary>
+/// <summary>Detects person names and company names in free texts (French and English), without any list of surnames.</summary>
 internal static class NameDetector
 {
     private const int MaxCompanyWords = 5;
@@ -46,19 +34,19 @@ internal static class NameDetector
         "habitat", "builders", "building", "buildings", "steel", "roofing", "plumbing", "terrassement", "bureau", "etudes",
     };
 
-    // Short honorifics, any case, with or without a dot (except a lower case "me", a pronoun).
+    // Short honorifics, any case, with or without dot (except lower-case "me").
     private static readonly HashSet<string> ShortHonorifics = new(StringComparer.Ordinal)
     {
         "mme", "mmes", "mlle", "mlles", "me", "dr", "pr", "mr", "mrs", "ms", "miss", "sir", "sr", "sra",
     };
 
-    // Long honorifics, in any case.
+    // Long honorifics, any case.
     private static readonly HashSet<string> LongHonorifics = new(StringComparer.Ordinal)
     {
         "monsieur", "madame", "mademoiselle", "maitre", "prof", "professeur", "herr", "frau", "messieurs", "mesdames",
     };
 
-    // Context phrases, as normalized words (see TextNormalizer).
+    // Context phrases as normalized words (see TextNormalizer).
     private static readonly string[][] ContextPhrases =
     [
         ["par"], ["by"], ["de", "la", "part", "de"], ["contact"], ["responsable"], ["chef", "de", "projet"], ["architecte"],
@@ -66,8 +54,6 @@ internal static class NameDetector
     ];
 
     /// <summary>Finds person and company spans in a text.</summary>
-    /// <param name="text">The text.</param>
-    /// <returns>Candidate spans (may overlap each other; the caller keeps leftmost-longest).</returns>
     public static List<PiiSpan> Find(string text)
     {
         var spans = new List<PiiSpan>();
@@ -85,11 +71,9 @@ internal static class NameDetector
     }
 
     /// <summary>Tells whether a word is architecture vocabulary (stop list) that must never be taken for a name.</summary>
-    /// <param name="word">The word, any case.</param>
-    /// <returns>True when it is a stop word.</returns>
     public static bool IsStopWord(string word) => Lists.Value.IsStop(Fold(word));
 
-    // Lower case, no accent, compatibility forms and dash variants unified (same normalization as the matcher).
+    // Lower case, no accent, compatibility and dash forms unified (as the matcher).
     private static string Fold(string word) => TextNormalizer.Normalize(word).ToLowerInvariant();
 
     private static HashSet<string> BuildLegalFormSet()
@@ -132,7 +116,7 @@ internal static class NameDetector
                 continue;
             }
 
-            // After the form first ("SARL Durand Bâtiment"); "Limited" is a common word, so only after a name.
+            // After the form ("SARL Durand Bâtiment"); "Limited" is common, so only after a name.
             var run = new List<int>();
             int j = i + 1;
             while (form.Core != "Limited" && run.Count < MaxCompanyWords && j < tokens.Count && !tokens[j - 1].BreakAfter && TakesCompanyWord(tokens[j], tokens, j))
@@ -165,7 +149,7 @@ internal static class NameDetector
         }
     }
 
-    // Building words that are also the usual tail of a company name ("Durand Bâtiment", "Atlas Structures"): kept in a run.
+    // Building words that also end company names ("Durand Bâtiment"): kept in a run.
     private static bool IsCompanyWord(string folded) => CompanyWords.Contains(folded);
 
     private static bool TakesCompanyWord(Token token, List<Token> tokens, int index)
@@ -179,7 +163,7 @@ internal static class NameDetector
         return IsCapitalizedWord(token.Core) && !IsLegalForm(token);
     }
 
-    // Removes stop words (and connectors) at the far end of a run; the run is kept only when an identifying word remains.
+    // Trims stop words and connectors at the far end of a run; kept only if an identifying word remains.
     private static void TrimStopWords(List<Token> tokens, List<int> run, bool fromEnd)
     {
         while (run.Count > 0)
@@ -193,7 +177,7 @@ internal static class NameDetector
             run.RemoveAt(fromEnd ? run.Count - 1 : 0);
         }
 
-        // A leading stop word is a lead-in ("Voir Garnier Menuiseries SA", "Façade Moreau BV"): drop it from the start too.
+        // Leading stop word is a lead-in ("Voir Garnier Menuiseries SA"): drop it too.
         while (run.Count > 1 && Lists.Value.IsStop(tokens[run[0]].Core))
         {
             run.RemoveAt(0);
@@ -227,7 +211,7 @@ internal static class NameDetector
         }
     }
 
-    // "M.", "Mme", "MME", "Dr.", "Mr,", "Monsieur", "FRAU"...; a name must follow (checked by the caller).
+    // "M.", "Mme", "Dr.", "Monsieur"...; a name must follow (checked by the caller).
     private static bool IsHonorific(Token token)
     {
         if (token.Raw == "M." || token.Raw == "M.,")
@@ -259,7 +243,7 @@ internal static class NameDetector
             bool aAllCaps = IsAllCaps(a.Core);
             bool bAllCaps = IsAllCaps(b.Core);
 
-            // "Jean Martin", "John SMITH": the first name comes first.
+            // First name first ("Jean Martin").
             if (lists.IsFirstName(a.Folded, out bool aAmbiguous) && !(aAllCaps && aAmbiguous))
             {
                 bool bIsFirstName = lists.IsFirstName(b.Folded, out _);
@@ -272,7 +256,7 @@ internal static class NameDetector
                 }
             }
 
-            // "MARTIN Jean": surname in capitals first, then a first name.
+            // Surname in capitals first ("MARTIN Jean").
             if (aAllCaps && !bAllCaps && lists.IsFirstName(b.Folded, out bool bAmbiguous) && !bAmbiguous)
             {
                 Add(spans, a.Start, b.End, Aliases.Person);
@@ -281,7 +265,7 @@ internal static class NameDetector
         }
     }
 
-    // After "First Second", takes the capitalized non-stop words that follow ("Jean Pierre Martin"), up to the word limit.
+    // Takes the capitalized non-stop words after "First Second" ("Jean Pierre Martin"), up to the word limit.
     private static int ExtendNameRun(List<Token> tokens, int last, int words)
     {
         while (words < MaxPersonWords && !tokens[last].BreakAfter && last + 1 < tokens.Count)
@@ -313,7 +297,7 @@ internal static class NameDetector
         }
     }
 
-    // Returns the index of the token after the context phrase starting at i (a lone ":" is skipped), or -1.
+    // Index after the context phrase starting at i (a lone ":" skipped), or -1.
     private static int MatchContext(List<Token> tokens, int start)
     {
         foreach (string[] phrase in ContextPhrases)
@@ -328,7 +312,7 @@ internal static class NameDetector
                     break;
                 }
 
-                // Only the last word of the phrase may be followed by a colon or other punctuation.
+                // Only the last word of the phrase may be followed by punctuation.
                 if (w < phrase.Length - 1 && tokens[index].BreakAfter)
                 {
                     matched = false;
@@ -358,7 +342,7 @@ internal static class NameDetector
         return -1;
     }
 
-    // Adds the 1 to 3 capitalized, non-stop words starting at the index as one person span.
+    // Adds 1 to 3 capitalized non-stop words from the index as one person span.
     private static void AddNameRun(List<Token> tokens, int first, List<PiiSpan> spans, bool rejectAcronyms)
     {
         int end = -1;
@@ -390,8 +374,7 @@ internal static class NameDetector
 
     private static bool IsLegalForm(Token token) => LegalFormSet.Contains(token.Core);
 
-    // A word starting with a capital letter followed by lowercase letters, or all capitals (3 letters or more);
-    // apostrophes and hyphens join parts. No digit, no underscore.
+    // Capital then lowercase, or all capitals (3+ letters); apostrophes and hyphens join parts. No digit or underscore.
     private static bool IsCapitalizedWord(string core)
     {
         if (core.Length < 2)
@@ -428,7 +411,7 @@ internal static class NameDetector
             return letters >= 3;
         }
 
-        // Capitalized: every part after a hyphen or apostrophe starts with a capital, and there is no other capital.
+        // Every part after a hyphen or apostrophe starts with a capital, no other capital.
         for (int i = 1; i < core.Length; i++)
         {
             if (char.IsUpper(core[i]) && !(core[i - 1] is '-' or '\'' or '’'))
@@ -440,7 +423,7 @@ internal static class NameDetector
         return true;
     }
 
-    // A short word in capitals after a context word is an acronym ("by IFC", "client MCP"), not a surname in capitals.
+    // A short capitals word after a context word is an acronym ("by IFC"), not a surname.
     private static bool IsAcronym(string core) => IsAllCaps(core) && core.Length <= 4;
 
     private static bool IsAllCaps(string core)
@@ -500,7 +483,7 @@ internal static class NameDetector
                 coreEnd--;
             }
 
-            // "M." and "Dr." keep their meaning through Raw; the dot is not a break for them.
+            // "M." and "Dr." keep their meaning through Raw: the dot is not a break.
             string core = raw.Substring(coreStart, coreEnd - coreStart);
             tokens.Add(new Token(start + coreStart, start + coreEnd, raw, core, broke, colon, Fold(core)));
         }
@@ -550,7 +533,7 @@ internal static class NameDetector
             return new WordLists(stop, first, ambiguous);
         }
 
-        // A hyphenated word is a stop word when one of its parts is.
+        // A hyphenated word is a stop word when one part is.
         public bool IsStop(string normalized)
         {
             if (normalized.EndsWith("'s", StringComparison.Ordinal))
@@ -574,7 +557,7 @@ internal static class NameDetector
             return false;
         }
 
-        // A hyphenated first name ("Jean-Pierre") is one when every part is; it is ambiguous when one part is.
+        // A hyphenated first name is one when every part is; ambiguous when one part is.
         public bool IsFirstName(string normalized, out bool ambiguous)
         {
             ambiguous = false;

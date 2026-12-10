@@ -109,13 +109,13 @@ public sealed record CreateMepCurveRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_mep_curve</c>.</summary>
-/// <param name="Kind">Kind created.</param>
-/// <param name="Curves">The curves created, in order.</param>
-/// <param name="Fittings">The fittings created between them.</param>
-/// <param name="TotalLengthM">Total length of the curves in metres.</param>
-/// <param name="Type">The curve type used.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="SystemType">The system type used, or null.</param>
+/// <param name="Fittings">The fittings created between them</param>
+/// <param name="TotalLengthM">Total length of the curves in metres</param>
+/// <param name="SystemType">The system type used, or null</param>
+/// <param name="Kind">Kind created</param>
+/// <param name="Curves">The curves created, in order</param>
+/// <param name="Type">The curve type used</param>
+/// <param name="TypeName">Type name (untrusted)</param>
 [Description("MEP curves created by create_mep_curve.")]
 public sealed record CreateMepCurveResult(
     string Kind,
@@ -148,17 +148,17 @@ public sealed record ConnectMepRequest : WriteRequest
 }
 
 /// <summary>One connector pair joined by <c>connect_mep</c>.</summary>
-/// <param name="First">First element.</param>
-/// <param name="FirstConnectorId">Connector id on the first element.</param>
-/// <param name="Second">Second element.</param>
-/// <param name="SecondConnectorId">Connector id on the second element.</param>
+/// <param name="Second">Second element</param>
+/// <param name="SecondConnectorId">Connector id on the second element</param>
+/// <param name="First">First element</param>
+/// <param name="FirstConnectorId">Connector id on the first element</param>
 [Description("A connection made by connect_mep.")]
 public sealed record MepConnection(ElementRef First, int FirstConnectorId, ElementRef Second, int SecondConnectorId);
 
 /// <summary>Result of <c>connect_mep</c>.</summary>
-/// <param name="Mode">'direct' or the fitting kind.</param>
-/// <param name="Connections">Connector pairs joined directly (empty with a fitting).</param>
-/// <param name="Fitting">The fitting created, or null.</param>
+/// <param name="Connections">Connector pairs joined directly (empty with a fitting)</param>
+/// <param name="Fitting">The fitting created, or null</param>
+/// <param name="Mode">'direct' or the fitting kind</param>
 [Description("Result of connect_mep.")]
 public sealed record ConnectMepResult(string Mode, IReadOnlyList<MepConnection> Connections, ElementRef? Fitting);
 
@@ -187,12 +187,12 @@ public sealed record PlaceMepFamilyRequest : WriteRequest
 }
 
 /// <summary>Result of <c>place_mep_family</c>.</summary>
-/// <param name="Element">The instance created.</param>
-/// <param name="Type">Its family type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Host">The host used, or null.</param>
-/// <param name="Position">Position [x, y, z] in metres, project coordinates.</param>
-/// <param name="ConnectorCount">Number of MEP connectors of the instance.</param>
+/// <param name="Host">The host used, or null</param>
+/// <param name="Position">Position [x, y, z] in metres, project coordinates</param>
+/// <param name="Element">The instance created</param>
+/// <param name="Type">Its family type</param>
+/// <param name="TypeName">Type name (untrusted)</param>
+/// <param name="ConnectorCount">Number of MEP connectors of the instance</param>
 [Description("Family instance placed by place_mep_family.")]
 public sealed record PlaceMepFamilyResult(
     ElementRef Element,
@@ -230,10 +230,10 @@ public sealed record SetSystemClassificationRequest : WriteRequest
 }
 
 /// <summary>Result of <c>set_system_classification</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="System">The system created or changed, or null.</param>
-/// <param name="SystemName">Name of that system (untrusted), or null.</param>
-/// <param name="Elements">Elements changed.</param>
+/// <param name="System">The system created or changed, or null</param>
+/// <param name="SystemName">Name of that system (untrusted), or null</param>
+/// <param name="Operation">Operation done</param>
+/// <param name="Elements">Elements changed</param>
 [Description("Result of set_system_classification.")]
 public sealed record SetSystemClassificationResult(
     string Operation,

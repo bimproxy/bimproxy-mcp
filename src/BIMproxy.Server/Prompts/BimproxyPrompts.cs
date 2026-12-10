@@ -11,17 +11,9 @@ using ModelContextProtocol.Protocol;
 namespace BIMproxy.Server.Prompts;
 
 /// <summary>One argument of a prompt.</summary>
-/// <param name="Name">Argument name.</param>
-/// <param name="Description">Description for the client.</param>
 internal sealed record PromptArgumentDefinition(string Name, string Description);
 
 /// <summary>One task prompt with its English and French texts (ADR 0023).</summary>
-/// <param name="Name">Prompt name.</param>
-/// <param name="Title">Human title.</param>
-/// <param name="Description">Description for the client.</param>
-/// <param name="Arguments">Optional arguments, inserted in the text as <c>{name}</c>.</param>
-/// <param name="English">English text.</param>
-/// <param name="French">French text.</param>
 internal sealed record PromptDefinition(
     string Name,
     string Title,
@@ -30,9 +22,7 @@ internal sealed record PromptDefinition(
     string English,
     string French);
 
-/// <summary>
-/// Task prompts of BIMproxy. Texts name tools and never contain model data; argument values come from the user.
-/// </summary>
+/// <summary>Task prompts of BIMproxy. Texts name tools and never contain model data; argument values come from the user.</summary>
 internal static class BimproxyPrompts
 {
     /// <summary>Name of the language argument shared by every prompt.</summary>
@@ -224,9 +214,8 @@ internal static class BimproxyPrompts
         })];
 
     /// <summary>Builds the prompt for prompts/get.</summary>
-    /// <param name="name">Prompt name.</param>
-    /// <param name="arguments">Arguments given by the client, or null.</param>
-    /// <exception cref="McpProtocolException">Unknown prompt or invalid argument.</exception>
+    /// <param name="arguments">Arguments given by the client, or null</param>
+    /// <param name="name">Prompt name</param>
     public static GetPromptResult Get(string? name, IDictionary<string, JsonElement>? arguments)
     {
         PromptDefinition definition = All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal))

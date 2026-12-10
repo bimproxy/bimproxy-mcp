@@ -42,9 +42,6 @@ public sealed class FindAnnotationGapsHandler : RevitToolHandler<FindAnnotationG
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="categories">Category resolver.</param>
     public FindAnnotationGapsHandler(ToolHandlerServices services, Paginator paginator, CategoryCatalog categories)
         : base(services)
     {
@@ -155,7 +152,7 @@ public sealed class FindAnnotationGapsHandler : RevitToolHandler<FindAnnotationG
             {
                 if (element is Opening { Host: not Wall { Location: LocationCurve { Curve: Line } } })
                 {
-                    // Only openings of straight walls can be dimensioned by create_dimension: do not report what cannot be fixed.
+                    // Only openings of straight walls can be dimensioned by create_dimension.
                     continue;
                 }
 

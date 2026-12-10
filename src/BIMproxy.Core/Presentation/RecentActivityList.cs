@@ -8,17 +8,6 @@ using BIMproxy.Core.Activity;
 namespace BIMproxy.Core.Presentation;
 
 /// <summary>One tracked call in the live activity feed.</summary>
-/// <param name="CallId">Call identifier.</param>
-/// <param name="Tool">Tool name.</param>
-/// <param name="State">Latest activity state.</param>
-/// <param name="UiState">Mapped UI state.</param>
-/// <param name="StartedAt">When the call started.</param>
-/// <param name="UpdatedAt">When the latest state change happened.</param>
-/// <param name="Duration">Total duration for completed/failed/cancelled calls.</param>
-/// <param name="ErrorCode">Error code for failed calls.</param>
-/// <param name="Cause">Technical waiting cause when <paramref name="State"/> is <see cref="ActivityState.WaitingForRevit"/>.</param>
-/// <param name="ProgressCurrent">Completed step count when measurable.</param>
-/// <param name="ProgressTotal">Total step count when measurable.</param>
 public sealed record ActivityItem(
     string CallId,
     string Tool,
@@ -32,20 +21,20 @@ public sealed record ActivityItem(
     int? ProgressCurrent = null,
     int? ProgressTotal = null)
 {
-    /// <summary>Gets a value indicating whether the call is still running.</summary>
+    /// <summary>Whether the call is still running.</summary>
     public bool IsActive => StatePresentationMapper.IsInProgress(State);
 
     /// <summary>Gets how the failure is presented, or null when the call did not fail.</summary>
     public ErrorKind? ErrorKind => ErrorCode is null ? null : ErrorPresentation.Classify(ErrorCode);
 
-    /// <summary>Gets a value indicating whether this call requires user intervention in Revit.</summary>
+    /// <summary>Whether this call requires user intervention in Revit.</summary>
     public bool NeedsUser => State == ActivityState.WaitingForRevit && StatePresentationMapper.IsUserActionableCause(Cause);
 }
 
 /// <summary>
-/// Pure, deterministic state container for live activity events: tracks the active call,
-/// any user-blocking waiting state, the recent list (last 5 for compact, up to 100 for Activity page),
-/// and the unread error indicator for the ribbon badge.
+/// Pure, deterministic state container for live activity events: tracks the active call, any user-blocking waiting
+/// state, the recent list (last 5 for compact, up to 100 for the window), and the unread error indicator for the
+/// ribbon badge.
 /// </summary>
 public sealed class RecentActivityList
 {
@@ -59,7 +48,7 @@ public sealed class RecentActivityList
     private readonly List<ActivityItem> _items = [];
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="maxItems">Maximum number of items retained; defaults to <see cref="DefaultMaxItems"/>.</param>
+    /// <param name="maxItems">Maximum number of items retained</param>
     public RecentActivityList(int maxItems = DefaultMaxItems)
     {
         if (maxItems <= 0)
@@ -107,12 +96,10 @@ public sealed class RecentActivityList
         }
     }
 
-    /// <summary>Gets a value indicating whether an error has occurred since <see cref="AcknowledgeErrors"/> was last called.</summary>
+    /// <summary>Whether an error has occurred since <see cref="AcknowledgeErrors"/> was last called.</summary>
     public bool HasUnreadError { get; private set; }
 
     /// <summary>Applies an incoming <see cref="ActivityEvent"/> to the list.</summary>
-    /// <param name="activity">The event.</param>
-    /// <returns>True when the list changed; false when a stale out-of-order waiting event was ignored.</returns>
     public bool Apply(ActivityEvent activity)
     {
         if (activity is null)
@@ -122,14 +109,14 @@ public sealed class RecentActivityList
 
         if (ClientDisplayName.IsHiddenActivity(activity))
         {
-            // Test clients and internal calls stay in the journal but never reach a list the user sees.
+            // Test clients and internal calls stay in the journal, never in a user list.
             return false;
         }
 
         int existingIndex = FindIndex(activity.CallId);
         if (activity.State == ActivityState.Failed && ErrorPresentation.Classify(activity.ErrorCode) == ErrorKind.Handshake)
         {
-            // Not an error and not a failure: the call leaves the list, no row, no grey line.
+            // Not an error or failure: the call leaves the list.
             if (existingIndex < 0)
             {
                 return false;
@@ -146,7 +133,7 @@ public sealed class RecentActivityList
             if (activity.State == ActivityState.WaitingForRevit
                 && existing.State is ActivityState.Reading or ActivityState.Modifying or ActivityState.Completed or ActivityState.Cancelled or ActivityState.Failed)
             {
-                // Ignore a late waiting notification once the call has already started running or finished.
+                // Ignore a late waiting notification once the call started or finished.
                 return false;
             }
 
@@ -215,8 +202,6 @@ public sealed class RecentActivityList
     public void AcknowledgeErrors() => HasUnreadError = false;
 
     /// <summary>Returns the top recent finished items (up to <paramref name="limit"/>), newest first.</summary>
-    /// <param name="limit">Maximum number of items to return.</param>
-    /// <returns>Recent finished calls (excludes the currently running action so it is not duplicated under "Now").</returns>
     public IReadOnlyList<ActivityItem> GetCompactRecent(int limit = DefaultCompactLimit)
     {
         if (limit <= 0)

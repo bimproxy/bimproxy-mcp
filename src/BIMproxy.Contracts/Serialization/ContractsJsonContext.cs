@@ -39,8 +39,8 @@ using BIMproxy.Contracts.Tools.Worksets;
 namespace BIMproxy.Contracts.Serialization;
 
 /// <summary>
-/// Source-generated JSON metadata for every contract type (no runtime reflection, see docs/adr/0013-serialization.md).
-/// Every new DTO must be registered here; a contract test enforces it for tool request and result types.
+/// Source-generated JSON metadata for every contract type (no runtime reflection, see
+/// docs/adr/0013-serialization.md).
 /// </summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -65,6 +65,10 @@ namespace BIMproxy.Contracts.Serialization;
 [JsonSerializable(typeof(ParameterValue))]
 [JsonSerializable(typeof(ValueChange))]
 [JsonSerializable(typeof(UndoAvailability))]
+[JsonSerializable(typeof(WriteCheck))]
+[JsonSerializable(typeof(WriteCheckIssue))]
+[JsonSerializable(typeof(WriteCheckItem))]
+[JsonSerializable(typeof(WriteCheckSkipped))]
 [JsonSerializable(typeof(ListLevelsRequest))]
 [JsonSerializable(typeof(ToolResponse<Page<LevelInfo>>))]
 [JsonSerializable(typeof(ListGridsRequest))]
@@ -83,6 +87,8 @@ namespace BIMproxy.Contracts.Serialization;
 [JsonSerializable(typeof(ToolResponse<DescribeToolResult>))]
 [JsonSerializable(typeof(ToolResponse<IReadOnlyList<DescribeToolResult>>))]
 [JsonSerializable(typeof(RunToolRequest))]
+[JsonSerializable(typeof(ReadChainRequest))]
+[JsonSerializable(typeof(ReadChainReturnShape))]
 [JsonSerializable(typeof(ToolResponse<JsonElement>))]
 [JsonSerializable(typeof(GetChangesSinceRequest))]
 [JsonSerializable(typeof(ToolResponse<ChangesSinceResult>))]
@@ -136,6 +142,8 @@ namespace BIMproxy.Contracts.Serialization;
 [JsonSerializable(typeof(CreateGridRequest))]
 [JsonSerializable(typeof(ToolResponse<WriteResult<CreateGridResult>>))]
 [JsonSerializable(typeof(CreateWallRequest))]
+[JsonSerializable(typeof(BIMproxy.Contracts.Tools.Geometry.PlanPointInput))]
+[JsonSerializable(typeof(BIMproxy.Contracts.Responses.ResolvedReference))]
 [JsonSerializable(typeof(ToolResponse<WriteResult<CreateWallResult>>))]
 [JsonSerializable(typeof(ModifyWallRequest))]
 [JsonSerializable(typeof(ToolResponse<WriteResult<ModifyWallResult>>))]

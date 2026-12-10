@@ -11,20 +11,13 @@ using System.Windows.Media.Imaging;
 namespace BIMproxy.Revit.Vision;
 
 /// <summary>The final image sent to the AI.</summary>
-/// <param name="Bytes">Encoded bytes.</param>
-/// <param name="Format">"png" or "jpeg".</param>
-/// <param name="Width">Width in pixels.</param>
-/// <param name="Height">Height in pixels.</param>
 public sealed record EncodedImage(byte[] Bytes, string Format, int Width, int Height)
 {
     /// <summary>Gets the MIME type.</summary>
     public string MimeType => Format == "png" ? "image/png" : "image/jpeg";
 }
 
-/// <summary>
-/// Scales the exported image to the budget, covers sensitive areas with opaque boxes, and encodes it
-/// (PNG, JPEG above 1.5 MB). Re-rendering also drops any metadata of the exported file (docs/adr/0019-vision.md).
-/// </summary>
+/// <summary>Scales the exported image to the budget, covers sensitive areas with opaque boxes, and encodes it.</summary>
 public static class CaptureImageEncoder
 {
     /// <summary>Largest side of an image sent to the AI.</summary>
@@ -36,10 +29,6 @@ public static class CaptureImageEncoder
     private const double RedactionPadding = 4;
 
     /// <summary>Encodes the image.</summary>
-    /// <param name="path">Exported image file.</param>
-    /// <param name="maxWidth">Requested width.</param>
-    /// <param name="redactions">Areas to cover, in pixels of the exported image.</param>
-    /// <returns>The encoded image.</returns>
     public static EncodedImage Encode(string path, int maxWidth, IReadOnlyList<Rect> redactions)
     {
         if (redactions is null)

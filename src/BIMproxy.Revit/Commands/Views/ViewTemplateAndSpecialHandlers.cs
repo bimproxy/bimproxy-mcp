@@ -23,14 +23,12 @@ using BIMproxy.Revit.Vision;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>Handler for <c>manage_view_templates</c> (views, Write): create from a view, duplicate, rename and delete view templates.</summary>
+/// <summary>Handler for <c>manage_view_templates</c> (views, Write): create from a view, duplicate.</summary>
 public sealed class ManageViewTemplatesHandler : RevitWriteHandler<ManageViewTemplatesRequest, ManageViewTemplatesResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageViewTemplatesHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -135,7 +133,6 @@ public sealed class ManageViewTemplatesHandler : RevitWriteHandler<ManageViewTem
     {
         try
         {
-            // View.CreateViewTemplate: since Revit 2020.
             return source.CreateViewTemplate();
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
@@ -152,15 +149,13 @@ public sealed class ManageViewTemplatesHandler : RevitWriteHandler<ManageViewTem
     {
         try
         {
-            // View.Duplicate: since Revit 2013. Revit 2027 refuses it for view templates, so a template is copied with
-            // View.CreateViewTemplate (since Revit 2020) when Revit accepts it as a source.
+            // Revit 2027 refuses it for view templates.
             if (template.CanViewBeDuplicated(ViewDuplicateOption.Duplicate))
             {
                 return document.GetElement(template.Duplicate(ViewDuplicateOption.Duplicate)) as View
                     ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not return the duplicated template.", "Retry, or duplicate it in Revit.");
             }
 
-            // View.IsViewValidForTemplateCreation: since Revit 2020.
             if (template.IsViewValidForTemplateCreation())
             {
                 return template.CreateViewTemplate();
@@ -249,8 +244,6 @@ public sealed class CreateViewSpecialHandler : RevitWriteHandler<CreateViewSpeci
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateViewSpecialHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -290,9 +283,7 @@ public sealed class CreateViewSpecialHandler : RevitWriteHandler<CreateViewSpeci
             try
             {
                 view = prepared.Kind == SpecialViewKinds.Callout
-                    // ViewSection.CreateCallout: since Revit 2013.
                     ? ViewSection.CreateCallout(document, prepared.Parent!.Id, prepared.TypeId, prepared.Point1!, prepared.Point2!)
-                    // View3D.CreatePerspective: since Revit 2013.
                     : View3D.CreatePerspective(document, prepared.TypeId);
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException ex)

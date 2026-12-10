@@ -6,10 +6,7 @@ using System.Text.Json;
 
 namespace BIMproxy.Core.Updates;
 
-/// <summary>
-/// The one address BIMproxy may contact, and only when the user turned the update notice on (ADR 0029). Everything here is
-/// fixed: no address is ever read from a response, a setting or a tool argument.
-/// </summary>
+/// <summary>The one address BIMproxy may contact, and only when the user turned the update notice on (ADR 0029).</summary>
 public static class UpdateEndpoint
 {
     /// <summary>The public GitHub API address of the latest published release (drafts and pre-releases are never "latest").</summary>
@@ -28,11 +25,9 @@ public static class UpdateEndpoint
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Builds the release page address the user opens: a constant prefix and a version that passed
-    /// <see cref="ReleaseVersion.TryParseTag"/>, so the link cannot be steered by the response.
+    /// Builds the release page address the user opens: a constant prefix and a version that passed <see
+    /// cref="ReleaseVersion.TryParseTag"/>, so the link cannot be steered by the response.
     /// </summary>
-    /// <param name="version">A validated release version.</param>
-    /// <returns>The release page address.</returns>
     public static string ReleasePage(ReleaseVersion version)
     {
         if (version is null)
@@ -43,13 +38,7 @@ public static class UpdateEndpoint
         return "https://github.com/bimproxy/bimproxy-mcp/releases/tag/v" + version;
     }
 
-    /// <summary>
-    /// Reads the version of the latest release from the GitHub API answer. Only <c>tag_name</c>, <c>draft</c> and
-    /// <c>prerelease</c> are read; a draft, a pre-release or a tag that is not a plain version is refused. Never throws.
-    /// </summary>
-    /// <param name="json">The response body.</param>
-    /// <param name="version">The release version when the answer is valid.</param>
-    /// <returns>True when a valid release version was read.</returns>
+    /// <summary>Reads the version of the latest release from the GitHub API answer.</summary>
     public static bool TryReadLatest(string? json, out ReleaseVersion? version)
     {
         version = null;

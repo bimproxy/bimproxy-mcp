@@ -100,28 +100,18 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
     public static QueryFilterValue None => default;
 
     /// <summary>Creates a text filter value.</summary>
-    /// <param name="text">Text value.</param>
-    /// <returns>A text value.</returns>
     public static QueryFilterValue FromText(string text) => new(QueryFilterValueKind.Text, text ?? string.Empty, 0, 0, false);
 
     /// <summary>Creates an integer filter value.</summary>
-    /// <param name="value">64-bit integer value.</param>
-    /// <returns>An integer value.</returns>
     public static QueryFilterValue FromWholeNumber(long value) => new(QueryFilterValueKind.WholeNumber, null, value, value, false);
 
     /// <summary>Creates a floating-point filter value.</summary>
-    /// <param name="value">Finite double value.</param>
-    /// <returns>A floating-point value.</returns>
     public static QueryFilterValue FromRealNumber(double value) => new(QueryFilterValueKind.RealNumber, null, 0, value, false);
 
     /// <summary>Creates a boolean filter value.</summary>
-    /// <param name="value">Boolean value.</param>
-    /// <returns>A boolean value.</returns>
     public static QueryFilterValue FromBoolean(bool value) => new(QueryFilterValueKind.Boolean, null, value ? 1 : 0, value ? 1.0 : 0.0, value);
 
     /// <summary>Attempts to read the value as a string.</summary>
-    /// <param name="value">The text value when true.</param>
-    /// <returns>True when this value is a string.</returns>
     public bool TryAsString(out string value)
     {
         if (Kind == QueryFilterValueKind.Text)
@@ -135,8 +125,6 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
     }
 
     /// <summary>Attempts to read the value as a 32-bit integer (accepts whole numbers in Int32 range and booleans as 0/1).</summary>
-    /// <param name="value">The integer value when true.</param>
-    /// <returns>True when convertible without precision loss.</returns>
     public bool TryAsInt32(out int value)
     {
         if (Kind == QueryFilterValueKind.WholeNumber && _integer >= int.MinValue && _integer <= int.MaxValue)
@@ -156,8 +144,6 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
     }
 
     /// <summary>Attempts to read the value as a 64-bit integer (for ElementId parameters).</summary>
-    /// <param name="value">The 64-bit integer when true.</param>
-    /// <returns>True when this value is a whole number.</returns>
     public bool TryAsInt64(out long value)
     {
         if (Kind == QueryFilterValueKind.WholeNumber)
@@ -171,8 +157,6 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
     }
 
     /// <summary>Attempts to read the value as a finite double (accepts whole numbers and real numbers).</summary>
-    /// <param name="value">The double value when true.</param>
-    /// <returns>True when numeric and finite.</returns>
     public bool TryAsDouble(out double value)
     {
         if (Kind == QueryFilterValueKind.WholeNumber)
@@ -216,26 +200,13 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
     };
 
     /// <summary>Equality operator.</summary>
-    /// <param name="left">Left operand.</param>
-    /// <param name="right">Right operand.</param>
-    /// <returns>True when equal.</returns>
     public static bool operator ==(QueryFilterValue left, QueryFilterValue right) => left.Equals(right);
 
     /// <summary>Inequality operator.</summary>
-    /// <param name="left">Left operand.</param>
-    /// <param name="right">Right operand.</param>
-    /// <returns>True when different.</returns>
     public static bool operator !=(QueryFilterValue left, QueryFilterValue right) => !left.Equals(right);
 }
 
 /// <summary>Validated 3D bounding box filter in project coordinates (metres).</summary>
-/// <param name="MinX">Minimum X in metres.</param>
-/// <param name="MinY">Minimum Y in metres.</param>
-/// <param name="MinZ">Minimum Z in metres.</param>
-/// <param name="MaxX">Maximum X in metres.</param>
-/// <param name="MaxY">Maximum Y in metres.</param>
-/// <param name="MaxZ">Maximum Z in metres.</param>
-/// <param name="Mode">Spatial test mode.</param>
 public sealed record ValidatedBoundingBox(
     double MinX,
     double MinY,
@@ -246,23 +217,15 @@ public sealed record ValidatedBoundingBox(
     QueryBoundingBoxMode Mode);
 
 /// <summary>Validated parameter filter predicate prior to Revit parameter lookup.</summary>
-/// <param name="RawParameter">Trimmed parameter identifier or display name.</param>
-/// <param name="Op">Validated operator.</param>
-/// <param name="Value">Parsed comparison value.</param>
+/// <param name="RawParameter">Trimmed parameter identifier or display name</param>
+/// <param name="Op">Validated operator</param>
+/// <param name="Value">Parsed comparison value</param>
 public sealed record ValidatedParameterFilter(
     string RawParameter,
     QueryOperator Op,
     QueryFilterValue Value);
 
 /// <summary>Validated set of fields and parameter queries to project for each matching element.</summary>
-/// <param name="IncludeName">Include element name.</param>
-/// <param name="IncludeCategory">Include category reference.</param>
-/// <param name="IncludeType">Include element type summary.</param>
-/// <param name="IncludeLevel">Include associated level reference.</param>
-/// <param name="IncludeBoundingBox">Include 3D bounding box in project metres.</param>
-/// <param name="IncludeLocation">Include element location in project metres.</param>
-/// <param name="IncludeUniqueId">Include the UniqueId on the element reference.</param>
-/// <param name="ParameterQueries">Additional parameter ids/GUIDs/display names to read per element.</param>
 public sealed record ValidatedFieldSelection(
     bool IncludeName,
     bool IncludeCategory,
@@ -274,17 +237,6 @@ public sealed record ValidatedFieldSelection(
     IReadOnlyList<string> ParameterQueries);
 
 /// <summary>Pure validated representation of a <see cref="QueryElementsRequest"/> ready for Revit execution.</summary>
-/// <param name="Page">Validated keyset window.</param>
-/// <param name="Categories">Optional category ids/names to resolve in Revit.</param>
-/// <param name="Classes">Optional resolved allow-list element classes.</param>
-/// <param name="FamilyName">Optional trimmed exact family name filter.</param>
-/// <param name="TypeName">Optional trimmed exact type name filter.</param>
-/// <param name="LevelId">Optional positive 64-bit Level id.</param>
-/// <param name="ViewId">Optional positive 64-bit View id.</param>
-/// <param name="BoundingBox">Optional validated bounding box in project metres.</param>
-/// <param name="ParameterFilters">Validated parameter filters.</param>
-/// <param name="IncludeTypes">Whether to include ElementType elements.</param>
-/// <param name="Fields">Validated field selection.</param>
 public sealed record ValidatedElementQuery(
     QueryPageWindow Page,
     IReadOnlyList<string> Categories,
@@ -334,10 +286,6 @@ public static class ElementQueryValidator
     ];
 
     /// <summary>Validates <paramref name="request"/> and returns a pure <see cref="ValidatedElementQuery"/>.</summary>
-    /// <param name="request">Raw MCP request.</param>
-    /// <param name="limits">Configured limits.</param>
-    /// <returns>The validated query specification.</returns>
-    /// <exception cref="BimproxyException">When any argument or combination is invalid.</exception>
     public static ValidatedElementQuery Validate(QueryElementsRequest request, BimproxyLimits limits)
     {
         if (request is null)

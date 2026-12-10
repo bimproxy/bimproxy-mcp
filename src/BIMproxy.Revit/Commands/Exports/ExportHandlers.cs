@@ -36,8 +36,6 @@ public sealed class ListExportSettingsHandler : RevitToolHandler<ListExportSetti
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ListExportSettingsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -58,13 +56,10 @@ public sealed class ListExportSettingsHandler : RevitToolHandler<ListExportSetti
     {
         Document document = toolCall.Document.Document;
 
-        // BaseExportOptions.GetPredefinedSetupNames (DWG and DXF share their setups): since Revit 2013.
         IEnumerable<string> dwgDxf = BaseExportOptions.GetPredefinedSetupNames(document);
 
-        // DGNExportOptions.GetPredefinedSetupNames: since Revit 2013.
         IEnumerable<string> dgn = DGNExportOptions.GetPredefinedSetupNames(document);
 
-        // ViewSheetSet.Name and ViewSheetSet.Views: old API, no <since> tag.
         using var elementCollector1 = new FilteredElementCollector(document);
         List<ExportSheetSet> sets = elementCollector1
             .OfClass(typeof(ViewSheetSet))
@@ -76,11 +71,10 @@ public sealed class ListExportSettingsHandler : RevitToolHandler<ListExportSetti
         // IFCVersion names depend on the Revit version (IFC4x3 appeared later): read them, never hard-code them.
         string[] ifcVersions = ExportHandler.IfcVersionNames();
 
-        // OptionalFunctionalityUtils.IsNavisworksExporterAvailable: since Revit 2014.
         bool nwc = OptionalFunctionalityUtils.IsNavisworksExporterAvailable();
 
         List<ExportFolderInfo> folders = Services.Settings.Current.EffectiveFiles.Folders
-            .Select(f => new ExportFolderInfo(f.Alias, f.Write))
+            .Select(f => new ExportFolderInfo(_text.Create(f.Alias, DataClass.Technical), f.Write))
             .ToList();
         return new ExportSettingsResult(
             ExportFormats.All,
@@ -93,11 +87,7 @@ public sealed class ListExportSettingsHandler : RevitToolHandler<ListExportSetti
     }
 }
 
-/// <summary>
-/// Handler for <c>export</c> (toolset export, risk View): writes files to a folder the user allowed, never overwriting
-/// without <c>confirm</c>. Revit writes in a staging folder inside the target; the files are moved once the export is over.
-/// The model is not changed: formats that Revit exports from a transaction use one that is rolled back.
-/// </summary>
+/// <summary>Handler for <c>export</c> (toolset export, risk View): writes files to a folder the user allowed.</summary>
 public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult>
 {
     private const int MaxListedProblems = 10;
@@ -106,10 +96,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
     private readonly ElementsDataExporter _elementsData;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
     public ExportHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories, ElementParameterResolver resolver)
         : base(services)
     {
@@ -137,7 +123,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         }
 
         var folders = new AllowedFolders(Services.Settings.Current.EffectiveFiles);
-        string target = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: true);
+        string target = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: true, toolCall.Egress);
 
         var problems = new List<ExportProblem>();
         string baseName = arguments.FileName ?? ExportNaming.Sanitize(document.Title, "export");
@@ -146,9 +132,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         // Everything that can be refused is refused before Revit does any work and before a file is written.
         List<string> expected = Prepare(context);
 
-        // The AI sets 'confirm' itself, so with "Approve in Revit" on for destructive writes, overwriting a file of the user
-        // needs the user's own approval in the BIMproxy window (the same mechanism as a destructive write); 'confirm' alone is
-        // not enough then. Without approval mode, 'confirm' keeps its meaning.
+        // The AI sets 'confirm' itself, so with "Approve in Revit" on for destructive writes.
         bool needsApproval = Services.Settings.Current.EffectiveApprovalMode.RequiresApproval(RiskLevel.Destructive);
         bool approved = needsApproval && Services.Approvals?.TryConsumeGrant(toolCall.CallId, Descriptor.Name) == true;
         bool overwrite = needsApproval ? approved : arguments.Overwrite;
@@ -203,7 +187,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         {
             if (folders.ToRelative(file.FullPath) is { } relative)
             {
-                files.Add(new ExportedFile(relative.Alias, _text.Create(relative.RelativePath, DataClass.FilePath), file.SizeBytes));
+                files.Add(new ExportedFile(_text.Create(relative.Alias, DataClass.Technical), _text.Create(relative.RelativePath, DataClass.FilePath), file.SizeBytes));
             }
         }
 
@@ -258,8 +242,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             ErrorDetails.Technical(pairs.ToArray()));
     }
 
-    // ---- preparation -------------------------------------------------------------------------------------------
-
     private List<string> Prepare(Run run)
     {
         ValidatedExport v = run.Arguments;
@@ -276,7 +258,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
                 return [run.BaseName + ".ifc"];
 
             case ExportFormats.Nwc:
-                // OptionalFunctionalityUtils.IsNavisworksExporterAvailable: since Revit 2014.
                 if (!OptionalFunctionalityUtils.IsNavisworksExporterAvailable())
                 {
                     throw Invalid(
@@ -448,7 +429,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             return "FBX only exports 3D views.";
         }
 
-        // View.CanBePrinted: old API, no <since> tag.
         if (format is ExportFormats.Pdf or ExportFormats.Dwg or ExportFormats.Dxf or ExportFormats.Dgn or ExportFormats.Dwf && !view.CanBePrinted)
         {
             return "This view cannot be printed, so it cannot be exported in this format.";
@@ -477,8 +457,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
         return false;
     }
-
-    // ---- export -------------------------------------------------------------------------------------------------
 
     private void Export(Run run)
     {
@@ -550,7 +528,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
     private static void ExportPdf(Run run)
     {
-        // PDFExportOptions, Document.Export(string, IList<ElementId>, PDFExportOptions): since Revit 2022.
         var options = new PDFExportOptions { Combine = run.Arguments.Combine, StopOnError = false };
         if (run.Arguments.Combine)
         {
@@ -565,7 +542,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
     private static void ExportSchedules(Run run)
     {
-        // ViewScheduleExportOptions and ViewSchedule.Export(string, string, ViewScheduleExportOptions): since Revit 2013 (Title: 2014).
         var options = new ViewScheduleExportOptions
         {
             FieldDelimiter = run.Arguments.Tab ? "\t" : ",",
@@ -584,7 +560,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             {
                 schedule.Export(run.Staging, file, options);
 
-                // Model text (a mark, a comment...) that starts with = + - or @ would run as a formula when the file is opened in a spreadsheet.
+                // Model text (a mark, a comment...) that starts with = +.
                 ScheduleCsvFile.Guard(Path.Combine(run.Staging, file), run.Arguments.Tab ? '\t' : ',');
             }
             catch (Exception ex) when (IsRevitFailure(ex))
@@ -628,7 +604,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         {
             run.Call.CancellationToken.ThrowIfCancellationRequested();
 
-            // Room.Number, Room.Area, Room.Volume: old API, no <since> tag. Room.Name returns "name number": ROOM_NAME holds the name alone.
+            // Room.Name returns "name number": ROOM_NAME holds the name alone.
             csv.AddMixedRow(
                 [
                     room.Number,
@@ -647,10 +623,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
     private static string Number(double value) => Math.Round(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
 
-    /// <summary>
-    /// Exports each view alone in its own sub-folder of the staging folder, then names the main file after the view
-    /// (Revit's own naming of a prefix is not relied upon) and moves it to the staging root.
-    /// </summary>
+    /// <summary>Exports each view alone in its own sub-folder of the staging folder.</summary>
     private static void ExportEach(Run run, Func<View, string, string, bool> exportOne)
     {
         int total = run.Views.Count;
@@ -707,8 +680,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         }
     }
 
-    // ---- options -------------------------------------------------------------------------------------------------
-
     private static T CadOptions<T>(Run run, Func<Document, string, T?> predefined)
         where T : class, new()
     {
@@ -717,7 +688,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             return new T();
         }
 
-        // XExportOptions.GetPredefinedOptions(Document, string): since Revit 2012 (DWG), 2012 (DXF), 2013 (DGN).
         return predefined(run.Document, setup)
             ?? throw Invalid("This export setup does not exist in the document.", "Use a name from list_export_settings, or omit 'setupName'.");
     }
@@ -745,7 +715,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             ShouldCreateWebSite = false,
         };
 
-        // ImageExportOptions.SetViewsAndSheets and Document.ExportImage: since Revit 2011.
         options.SetViewsAndSheets([view.Id]);
         run.Document.ExportImage(options);
         return true;
@@ -753,7 +722,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
     private static IFCExportOptions IfcOptions(Run run)
     {
-        // IFCExportOptions.FileVersion and FilterViewId: since Revit 2011.
         var options = new IFCExportOptions { FileVersion = run.IfcVersion };
         if (run.Single is { } view)
         {
@@ -765,7 +733,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
     private static NavisworksExportOptions NwcOptions(Run run)
     {
-        // NavisworksExportOptions.ExportScope and ViewId: since Revit 2014.
         var options = new NavisworksExportOptions
         {
             ExportScope = run.Single is null ? NavisworksExportScope.Model : NavisworksExportScope.View,
@@ -788,8 +755,6 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
         return set;
     }
-
-    // ---- helpers -------------------------------------------------------------------------------------------------
 
     private void InRolledBackTransaction(Run run, Action action)
     {
@@ -835,8 +800,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         run.Call.ReportProgress(1, 1);
     }
 
-    /// <summary>Gets the names of the IFC versions of this Revit (the list grows with the Revit version; Enum.GetNames&lt;T&gt; does not exist on .NET Framework).</summary>
-    /// <returns>The names.</returns>
+    /// <summary>Gets the names of the IFC versions of this Revit.</summary>
     internal static string[] IfcVersionNames() =>
         typeof(IFCVersion).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static).Select(f => f.Name).ToArray();
 

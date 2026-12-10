@@ -10,15 +10,12 @@ namespace BIMproxy.Transport;
 public sealed class TransportException : IOException
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="message">Description of the failure.</param>
     public TransportException(string message)
         : base(message)
     {
     }
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="message">Description of the failure.</param>
-    /// <param name="innerException">Underlying exception.</param>
     public TransportException(string message, Exception innerException)
         : base(message, innerException)
     {

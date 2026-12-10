@@ -11,9 +11,8 @@ using BIMproxy.Revit.Documents;
 namespace BIMproxy.Revit.LiveView;
 
 /// <summary>
-/// Revit <see cref="IDirectContext3DServer"/> that draws temporary bounding-box edges and light transparent
-/// fills in the BIMproxy accent color without modifying the document or the user's selection
-/// (docs/adr/0021-live-view.md). Buffers are built once per action and reused across frames.
+/// Revit <see cref="IDirectContext3DServer"/> that draws temporary bounding-box edges and light transparent fills in the
+/// BIMproxy accent color without modifying the document or the user's selection (docs/adr/0021-live-view.md).
 /// </summary>
 internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
 {
@@ -62,9 +61,7 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
         }
     }
 
-    /// <summary>Updates the enabled flag. Turning off immediately clears any active highlight.</summary>
-    /// <param name="enabled">New enabled state.</param>
-    /// <returns>True when an active highlight was cleared and views should be refreshed.</returns>
+    /// <summary>Updates the enabled flag.</summary>
     public bool SetEnabled(bool enabled)
     {
         lock (_stateGate)
@@ -81,7 +78,6 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
     }
 
     /// <summary>Replaces the active highlight snapshot atomically.</summary>
-    /// <param name="snapshot">New snapshot, or null to clear.</param>
     public void SetSnapshot(LiveViewSnapshot? snapshot)
     {
         lock (_stateGate)
@@ -100,9 +96,9 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
         }
     }
 
-    /// <summary>Clears the active highlight only when the current snapshot matches <paramref name="expectedGeneration"/>.</summary>
-    /// <param name="expectedGeneration">Generation to clear.</param>
-    /// <returns>True if the snapshot was cleared; false if it was already cleared or replaced by a newer action.</returns>
+    /// <summary>
+    /// Clears the active highlight only when the current snapshot matches <paramref name="expectedGeneration"/>.
+    /// </summary>
     public bool ClearIfGeneration(long expectedGeneration)
     {
         lock (_stateGate)
@@ -118,7 +114,6 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
     }
 
     /// <summary>Clears any active highlight immediately.</summary>
-    /// <returns>True if a highlight was active.</returns>
     public bool Clear()
     {
         lock (_stateGate)
@@ -134,8 +129,6 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
     }
 
     /// <summary>Returns a thread-safe status snapshot for diagnostics and integration tests.</summary>
-    /// <param name="isRegistered">Whether the server is currently registered with Revit.</param>
-    /// <returns>The status snapshot.</returns>
     public LiveViewStatus GetStatus(bool isRegistered)
     {
         lock (_stateGate)
@@ -349,7 +342,7 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
         var fillAccent = new ColorWithTransparency(snapshot.AccentR, snapshot.AccentG, snapshot.AccentB, FillVertexTransparency);
         var solidAccent = new Color(snapshot.AccentR, snapshot.AccentG, snapshot.AccentB);
 
-        // 1. Line buffer: 8 vertices and 12 edges per box.
+        // Line buffer: 8 vertices and 12 edges per box.
         int lineVertexCount = boxCount * 8;
         int linePrimitiveCount = boxCount * LiveViewGeometry.BoxEdges.Length;
         int lineIndexCount = linePrimitiveCount * 2;
@@ -393,7 +386,7 @@ internal sealed class LiveViewServer : IDirectContext3DServer, IDisposable
         lineEffect.SetEmissiveColor(solidAccent);
         lineEffect.SetTransparency(0.0);
 
-        // 2. Transparent fill buffer: 6 faces * 4 vertices = 24 vertices and 12 triangles per box.
+        // Transparent fill buffer: 6 faces * 4 vertices = 24 vertices and 12 triangles per box.
         int fillVertexCount = boxCount * 24;
         int fillPrimitiveCount = boxCount * 12;
         int fillIndexCount = fillPrimitiveCount * 3;

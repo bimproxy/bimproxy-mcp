@@ -17,14 +17,10 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Levels;
 
-/// <summary>
-/// <c>delete_level</c> (core, Destructive): deletes a level and its cascading dependent views and hosted elements.
-/// Always requires confirmation (ADR 0020 §3) and reports exact dependent view and hosted element counts in <c>Plan</c>.
-/// </summary>
+/// <summary><c>delete_level</c> (core, Destructive)</summary>
 public sealed class DeleteLevelHandler : RevitWriteHandler<DeleteLevelRequest, DeleteLevelResult>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public DeleteLevelHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -109,7 +105,6 @@ public sealed class DeleteLevelHandler : RevitWriteHandler<DeleteLevelRequest, D
     {
         var impacted = new HashSet<ElementId> { level.Id };
 
-        // Element.GetDependentElements(null): since Revit 2018.1 — lists all elements Revit deletes with this level.
         IList<ElementId> dependents = level.GetDependentElements(null);
         foreach (ElementId depId in dependents)
         {

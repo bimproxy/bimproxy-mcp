@@ -10,8 +10,8 @@ using BIMproxy.Revit.UI.Themes;
 namespace BIMproxy.Revit.UI.Ribbon;
 
 /// <summary>
-/// Updates the Revit ribbon button's badged <see cref="System.Windows.Media.DrawingImage"/> and tooltip
-/// on Revit's UI thread, throttled to at most once every 250 ms.
+/// Updates the Revit ribbon button's badged <see cref="System.Windows.Media.DrawingImage"/> and tooltip on Revit's
+/// UI thread, throttled to at most once every 250 ms.
 /// </summary>
 public sealed class RibbonBadgeController : IDisposable
 {
@@ -30,10 +30,6 @@ public sealed class RibbonBadgeController : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance and renders the initial ribbon button image.</summary>
-    /// <param name="button">The Revit ribbon push button.</param>
-    /// <param name="viewModel">BIMproxy panel view model.</param>
-    /// <param name="themeManager">Theme manager.</param>
-    /// <param name="dispatcher">UI dispatcher (Revit main thread).</param>
     public RibbonBadgeController(
         PushButton button,
         PanelViewModel viewModel,

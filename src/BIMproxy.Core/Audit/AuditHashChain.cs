@@ -12,8 +12,8 @@ using System.Text.Json.Serialization;
 namespace BIMproxy.Core.Audit;
 
 /// <summary>
-/// Hash chain of the audit journal: each record hashes the previous hash, its sequence and its canonical entry,
-/// so any modification, deletion or reordering of a past record is detected by <see cref="Verify(IEnumerable{AuditRecord})"/>.
+/// Hash chain of the audit journal: each record hashes the previous hash, its sequence and its entry.
+/// Any change, deletion or reordering of a past record is detected by <see cref="Verify(IEnumerable{AuditRecord})"/>.
 /// </summary>
 public static class AuditHashChain
 {
@@ -21,9 +21,6 @@ public static class AuditHashChain
     public static readonly string GenesisHash = new('0', 64);
 
     /// <summary>Creates the record following <paramref name="previous"/>.</summary>
-    /// <param name="previous">The last stored record, or null for the first one.</param>
-    /// <param name="entry">The entry to append.</param>
-    /// <returns>The chained record.</returns>
     public static AuditRecord Chain(AuditRecord? previous, AuditEntry entry)
     {
         if (entry is null)
@@ -37,18 +34,18 @@ public static class AuditHashChain
     }
 
     /// <summary>Verifies a sequence of records read from storage, in order.</summary>
-    /// <param name="records">The records, ordered by sequence.</param>
-    /// <returns>The sequence number of the first invalid record, or null when the chain is intact.</returns>
+    /// <param name="records">The records, ordered by sequence</param>
+    /// <returns>The sequence number of the first invalid record</returns>
     public static long? Verify(IEnumerable<AuditRecord> records) => Verify(records, 0, GenesisHash);
 
     /// <summary>
-    /// Verifies a sequence of records that starts after a retention purge: the first record must follow the
-    /// purge checkpoint (the sequence and hash of the last record that was removed).
+    /// Verifies a sequence of records that starts after a retention purge: the first record must follow the purge
+    /// checkpoint.
     /// </summary>
-    /// <param name="records">The records, ordered by sequence.</param>
-    /// <param name="checkpointSequence">Sequence of the last removed record (0 when nothing was purged).</param>
-    /// <param name="checkpointHash">Hash of the last removed record (<see cref="GenesisHash"/> when nothing was purged).</param>
-    /// <returns>The sequence number of the first invalid record, or null when the chain is intact.</returns>
+    /// <param name="records">The records, ordered by sequence</param>
+    /// <param name="checkpointSequence">Sequence of the last removed record (0 when nothing was purged)</param>
+    /// <param name="checkpointHash">Hash of the last removed record</param>
+    /// <returns>The sequence number of the first invalid record</returns>
     public static long? Verify(IEnumerable<AuditRecord> records, long checkpointSequence, string checkpointHash)
     {
         if (records is null)

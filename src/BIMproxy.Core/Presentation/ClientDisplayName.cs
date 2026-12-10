@@ -24,10 +24,7 @@ public enum ClientKind
     Hidden,
 }
 
-/// <summary>
-/// Turns the raw MCP client name into the name shown to the user, and tells which clients are never shown
-/// (tests, development tools, BIMproxy itself). Pure logic, no UI.
-/// </summary>
+/// <summary>Turns the raw MCP client name into the name shown to the user, and tells which clients are never shown.</summary>
 public static class ClientDisplayName
 {
     /// <summary>Name shown for Claude Desktop.</summary>
@@ -39,9 +36,8 @@ public static class ClientDisplayName
     /// <summary>Generic name used when the caller supplies none.</summary>
     public const string DefaultGenericName = "AI assistant";
 
-    // The exact names of the development and test clients seen in the audit journal. No substring rule: a real client
-    // whose name merely contains "test" must stay visible. The former product name is built from pieces (the repository
-    // rule only allows it in the migration code).
+    // Exact names of dev and test clients, no substring rule (a real "test" client stays visible). Former product
+    // name built from pieces (repository rule).
     private static readonly string Former = "BIM" + "node";
 
     private static readonly string[] HiddenNames =
@@ -56,8 +52,8 @@ public static class ClientDisplayName
     ];
 
     /// <summary>Classifies a raw client name.</summary>
-    /// <param name="rawName">The raw MCP <c>clientInfo.name</c>; may be null or empty.</param>
-    /// <returns>The kind of client.</returns>
+    /// <param name="rawName">The raw MCP <c>clientInfo.name</c>; may be null or empty</param>
+    /// <returns>The kind of client</returns>
     public static ClientKind Classify(string? rawName)
     {
         if (string.IsNullOrWhiteSpace(rawName))
@@ -85,24 +81,16 @@ public static class ClientDisplayName
             : ClientKind.Other;
     }
 
-    /// <summary>Gets a value indicating whether this client is a known development or test client (exact name match).</summary>
-    /// <param name="rawName">The raw MCP client name.</param>
-    /// <returns>True for the listed test and development clients.</returns>
+    /// <summary>Whether this client is a known development or test client (exact name match).</summary>
     public static bool IsHidden(string? rawName) => Classify(rawName) == ClientKind.Hidden;
 
     /// <summary>
-    /// Gets a value indicating whether a call stays out of the user lists (pill, compact list, Activity, History): only the
-    /// read-only calls of a known test client. A call that changes the model is always shown.
+    /// Whether a call stays out of the user lists (pill, compact list, Activity, History): only the read-only calls
+    /// of a known test client.
     /// </summary>
-    /// <param name="rawName">The raw MCP client name.</param>
-    /// <param name="tool">Tool name.</param>
-    /// <returns>True when the call is hidden.</returns>
     public static bool IsHiddenCall(string? rawName, string? tool) => IsHidden(rawName) && IsReadOnlyTool(tool);
 
     /// <summary>Gets the display name of a client.</summary>
-    /// <param name="rawName">The raw MCP client name.</param>
-    /// <param name="genericName">Localized name used for unknown clients; defaults to <see cref="DefaultGenericName"/>.</param>
-    /// <returns>"Claude Desktop", "Claude Code" or the generic name.</returns>
     public static string From(string? rawName, string? genericName = null) => Classify(rawName) switch
     {
         ClientKind.ClaudeDesktop => ClaudeDesktopName,
@@ -110,9 +98,7 @@ public static class ClientDisplayName
         _ => string.IsNullOrWhiteSpace(genericName) ? DefaultGenericName : genericName!,
     };
 
-    /// <summary>Gets a value indicating whether an activity event must stay out of every user-facing list.</summary>
-    /// <param name="activity">The event.</param>
-    /// <returns>True for internal calls and read-only calls of test clients.</returns>
+    /// <summary>Whether an activity event must stay out of every user-facing list.</summary>
     public static bool IsHiddenActivity(ActivityEvent activity)
     {
         if (activity is null)
@@ -123,7 +109,7 @@ public static class ClientDisplayName
         return activity.IsInternal || IsHiddenCall(activity.ClientName, activity.Tool);
     }
 
-    // Only a tool the catalog declares read-only is ever hidden; an unknown tool counts as a write and is shown.
+    // Only declared read-only tools are hidden; unknown counts as a write.
     private static bool IsReadOnlyTool(string? tool)
     {
         if (string.IsNullOrEmpty(tool))

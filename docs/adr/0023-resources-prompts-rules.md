@@ -42,4 +42,4 @@ rules file. The MCP SDK 2.4.0 provides `ListResourcesHandler`, `ReadResourceHand
   Free guidance is returned in a field marked as user preference data (`untrustedFields`), never as instructions.
 - Rule texts go through the leak filter like any model text (class `FreeText`).
 - QA checks use naming and required parameter rules when the file is present.
-- An enterprise policy may impose a common rules file (planned, not available in 0.1.0).
+- An enterprise policy may impose a common rules file (planned, not available yet).

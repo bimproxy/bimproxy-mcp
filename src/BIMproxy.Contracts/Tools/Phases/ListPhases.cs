@@ -12,9 +12,6 @@ namespace BIMproxy.Contracts.Tools.Phases;
 public sealed record ListPhasesRequest : PagedDocumentRequest;
 
 /// <summary>One phase of the document.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Name">Phase name, read from the file (untrusted).</param>
-/// <param name="Sequence">1-based chronological sequence position of the phase.</param>
 [Description("A phase of the Revit document.")]
 public sealed record PhaseInfo(ElementRef Element, ModelText Name, int Sequence);
 

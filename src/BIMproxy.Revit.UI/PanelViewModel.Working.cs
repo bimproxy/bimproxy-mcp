@@ -10,10 +10,9 @@ using BIMproxy.Revit.UI.Resources;
 namespace BIMproxy.Revit.UI;
 
 /// <summary>
-/// "The AI is working" indicator without flicker: most calls last a few milliseconds, so the bar appears only when an
-/// action is still running after <see cref="WorkingShowDelay"/> (or immediately once determinate progress arrives),
-/// and once shown it stays at least <see cref="WorkingMinimumVisible"/>.
-/// Also exposes the window Cancel command for active write operations.
+/// "The AI is working" indicator without flicker: most calls last a few milliseconds, so the bar appears only
+/// when an action is still running after <see cref="WorkingShowDelay"/> (or immediately once determinate
+/// progress arrives), and once shown it stays at least <see cref="WorkingMinimumVisible"/>
 /// </summary>
 public sealed partial class PanelViewModel
 {
@@ -67,7 +66,6 @@ public sealed partial class PanelViewModel
         _cancelCurrentActionCommand ??= new ViewModels.RelayCommand(CancelCurrentAction, () => CanCancelCurrentAction);
 
     /// <summary>Attaches the active-call canceller so the window Cancel button can stop running writes.</summary>
-    /// <param name="canceller">Active-call canceller.</param>
     public void AttachCanceller(ICallCanceller canceller)
     {
         _callCanceller = canceller ?? throw new ArgumentNullException(nameof(canceller));

@@ -12,13 +12,13 @@ namespace BIMproxy.Contracts.Tools.Worksets;
 public sealed record ListWorksetsRequest : PagedDocumentRequest;
 
 /// <summary>One user workset of a workshared document.</summary>
-/// <param name="Id">Integer workset id (session-scoped).</param>
-/// <param name="UniqueId">Stable GUID string of the workset.</param>
-/// <param name="Name">Workset name, read from the file (untrusted).</param>
-/// <param name="IsOpen">Whether the workset is currently open.</param>
-/// <param name="IsEditable">Whether the workset is editable by the current user.</param>
-/// <param name="IsDefault">Whether this is the default workset.</param>
-/// <param name="Owner">User name of the workset owner (personal data, aliased by default), or empty when none.</param>
+/// <param name="IsDefault">Whether this is the default workset</param>
+/// <param name="Owner">User name of the workset owner (personal data, aliased by default), or empty when none</param>
+/// <param name="Id">Integer workset id (session-scoped)</param>
+/// <param name="UniqueId">Stable GUID string of the workset</param>
+/// <param name="Name">Workset name, read from the file (untrusted)</param>
+/// <param name="IsOpen">Whether the workset is currently open</param>
+/// <param name="IsEditable">Whether the workset is editable by the current user</param>
 [Description("A user workset of a workshared Revit document.")]
 public sealed record WorksetInfo(
     int Id,

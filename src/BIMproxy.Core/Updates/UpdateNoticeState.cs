@@ -11,9 +11,8 @@ using System.Text.Json.Serialization;
 namespace BIMproxy.Core.Updates;
 
 /// <summary>
-/// The update notice file <c>%LOCALAPPDATA%\BIMproxy\updates.json</c> (ADR 0029): the user's choice and what the last check found.
-/// <c>{ "notify": true, "lastCheckUtc": "2026-12-04T09:00:00Z", "latestVersion": "0.2.0", "dismissedVersion": "0.2.0", "etag": "W/\"...\"" }</c>.
-/// <c>notify</c> absent means the user never chose: nothing is checked. The setup writes <c>{ "notify": true|false }</c>.
+/// The update notice file <c>%LOCALAPPDATA%\BIMproxy\updates.json</c> (ADR 0029): the user's choice and what the last
+/// check found.
 /// </summary>
 /// <param name="Notify">The user's choice; null when never asked (treated as off).</param>
 /// <param name="LastCheckUtc">When the last answer was received (success only).</param>
@@ -39,15 +38,13 @@ public sealed record UpdateNoticeState(
         "BIMproxy",
         "updates.json");
 
-    /// <summary>Gets a value indicating whether the user turned the notice on.</summary>
+    /// <summary>Whether the user turned the notice on.</summary>
     public bool IsOn => Notify == true;
 
     /// <summary>Gets the latest version found, when it is valid.</summary>
     public ReleaseVersion? Latest => ReleaseVersion.TryParseTag(LatestVersion, out ReleaseVersion? version) ? version : null;
 
     /// <summary>Loads the state; a missing, oversized or damaged file gives <see cref="Empty"/>. Never throws.</summary>
-    /// <param name="path">The file path.</param>
-    /// <returns>The state.</returns>
     public static UpdateNoticeState Load(string path)
     {
         try
@@ -67,8 +64,6 @@ public sealed record UpdateNoticeState(
     }
 
     /// <summary>Parses the file text; invalid parts are dropped. Never throws.</summary>
-    /// <param name="json">The JSON text.</param>
-    /// <returns>The state.</returns>
     public static UpdateNoticeState Parse(string? json)
     {
         UpdateNoticeFile? file;
@@ -101,9 +96,7 @@ public sealed record UpdateNoticeState(
             IsValidETag(file.ETag) ? file.ETag : null);
     }
 
-    /// <summary>Gets a value indicating whether an entity tag is safe to send back (printable ASCII, short).</summary>
-    /// <param name="etag">The entity tag.</param>
-    /// <returns>True when valid.</returns>
+    /// <summary>Whether an entity tag is safe to send back (printable ASCII, short).</summary>
     public static bool IsValidETag(string? etag)
     {
         if (etag is null || etag.Length is 0 or > 200)
@@ -123,8 +116,6 @@ public sealed record UpdateNoticeState(
     }
 
     /// <summary>Writes the state (whole file replaced at once); returns false on I/O failure.</summary>
-    /// <param name="path">The file path.</param>
-    /// <returns>True when saved.</returns>
     public bool TrySave(string path)
     {
         string temporary = path + ".tmp";
@@ -163,7 +154,7 @@ public sealed record UpdateNoticeState(
             }
             catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
             {
-                // Best effort: a stale temporary file is replaced by the next save.
+                // Best effort: the next save replaces a stale temp file.
             }
 
             return false;

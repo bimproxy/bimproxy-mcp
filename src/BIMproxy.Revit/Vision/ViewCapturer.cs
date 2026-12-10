@@ -21,17 +21,9 @@ using Rect = System.Windows.Rect;
 namespace BIMproxy.Revit.Vision;
 
 /// <summary>The view a capture exports, prepared inside the rolled-back transaction group.</summary>
-/// <param name="View">View or sheet to export.</param>
-/// <param name="Description">Description returned to the AI.</param>
-/// <param name="Direction">View direction of a 3D capture.</param>
-/// <param name="SectionBox">Section box or section volume, in project coordinates.</param>
-/// <param name="AlsoMask">Other views to mask (the views placed on a sheet).</param>
 public sealed record PreparedView(View View, CapturedView Description, string? Direction = null, BoundingBox3D? SectionBox = null, IReadOnlyList<View>? AlsoMask = null);
 
-/// <summary>
-/// Runs a capture end to end (docs/adr/0019-vision.md): rolled-back transaction group, masking, export, local OCR
-/// check, redaction, encoding. Main thread only.
-/// </summary>
+/// <summary>Runs a capture end to end (docs/adr/0019-vision.md): rolled-back transaction group, masking, export.</summary>
 public sealed partial class ViewCapturer
 {
     /// <summary>Default image width.</summary>
@@ -55,10 +47,6 @@ public sealed partial class ViewCapturer
     private readonly ModelVersionTracker _versions;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="ocr">Local OCR client.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="versions">Model version tracker (captures leave no trace in the change history).</param>
-    /// <param name="logger">Logger.</param>
     public ViewCapturer(OcrClient ocr, ModelTextFactory text, ModelVersionTracker versions, ILogger<ViewCapturer> logger)
     {
         _ocr = ocr;
@@ -69,8 +57,6 @@ public sealed partial class ViewCapturer
     }
 
     /// <summary>Validates the requested image width.</summary>
-    /// <param name="width">Requested width, or null.</param>
-    /// <returns>The width to use.</returns>
     public static int ValidateWidth(int? width)
     {
         int value = width ?? DefaultWidth;
@@ -83,11 +69,6 @@ public sealed partial class ViewCapturer
     }
 
     /// <summary>Captures the view prepared by <paramref name="prepare"/> and attaches the image to the call.</summary>
-    /// <typeparam name="TRequest">Arguments type.</typeparam>
-    /// <param name="call">The tool call.</param>
-    /// <param name="width">Validated image width.</param>
-    /// <param name="prepare">Creates or selects the view, inside an open transaction of the rolled-back group.</param>
-    /// <returns>The result data.</returns>
     public CaptureResult Capture<TRequest>(ToolCall<TRequest> call, int width, Func<Document, PreparedView> prepare)
     {
         Document document = call.Document.Document;
@@ -168,8 +149,7 @@ public sealed partial class ViewCapturer
                     "The image could not be checked for sensitive text on this computer, so it was not sent.",
                     "The local Windows OCR is unavailable. Tell the user; do not retry. Use the other read tools meanwhile.");
 
-                // Fail-closed: skipped readings (small or vertical text) mean the check cannot be trusted. A complete
-                // reading that finds no text is a clean pass (a view of bare geometry has none).
+                // Fail-closed: skipped readings (small or vertical text) mean the check cannot be trusted.
                 if (read.Partial)
                 {
                     throw new BimproxyException(
@@ -201,8 +181,7 @@ public sealed partial class ViewCapturer
         }
     }
 
-    // Text drawn inside families is geometry. Opening a family needs a document with no open transaction: the prepare
-    // transaction is committed (the group stays open), the families are checked, then a second transaction hides them.
+    // Opening a family needs a document with no open transaction.
     private static void HideTextCarriers(Document document, PreparedView prepared, SortedSet<string> masked)
     {
         List<View> views = [prepared.View, .. prepared.AlsoMask ?? []];
@@ -231,7 +210,6 @@ public sealed partial class ViewCapturer
     }
 
     /// <summary>Sets a transaction to drop Revit warnings silently (errors still roll it back).</summary>
-    /// <param name="transaction">The started transaction.</param>
     public static void Quiet(Transaction transaction)
     {
         FailureHandlingOptions options = transaction.GetFailureHandlingOptions()
@@ -285,7 +263,7 @@ public sealed partial class ViewCapturer
             .Select(c => new VisibleCategory(CategoryCatalog.ToRef(c.Category, _text), c.Count))
             .ToList();
 
-    // A capture folder left behind by a crash or a locked file: removed once per process, when older than an hour.
+    // A capture folder left behind by a crash or a locked file: removed once per process.
     private void SweepStaleFolders()
     {
         if (System.Threading.Interlocked.Exchange(ref _swept, 1) != 0)

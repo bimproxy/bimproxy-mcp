@@ -11,14 +11,13 @@ namespace BIMproxy.Contracts.Tools.Selection;
 /// <summary>Arguments of <c>set_selection</c>.</summary>
 public sealed record SetSelectionRequest : DocumentRequest
 {
-    /// <summary>Gets the 64-bit ElementIds to select (0-1000). Pass an empty list to clear the selection.</summary>
-    [Description("0 to 1000 ElementIds to select in the active UI document; [] clears. Required.")]
+    /// <summary>Gets the 64-bit ElementIds to select (0-1000).</summary>
+    [Description("ElementIds to select in the active UI document; [] clears.")]
     [ItemCount(0, 1000)]
     public required IReadOnlyList<long> Ids { get; init; }
 }
 
 /// <summary>Result of <c>set_selection</c>.</summary>
-/// <param name="Count">Number of elements selected after applying the change.</param>
 [Description("New selection count in the active Revit UI document.")]
 public sealed record SetSelectionResult(int Count);
 

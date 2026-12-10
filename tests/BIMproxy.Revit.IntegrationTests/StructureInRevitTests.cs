@@ -107,7 +107,7 @@ public sealed class StructureInRevitTests
             JsonElement instance = await CallSuccessAsync(client, "run_write_tool", Gateway("place_instance", new()
             {
                 ["typeId"] = archColumnType,
-                ["point"] = new Dictionary<string, object?> { ["x"] = 16.0, ["y"] = 6.0 },
+                ["point"] = new[] { 16.0, 6.0 },
                 ["levelId"] = l00Id,
                 ["rotationDegrees"] = 45,
                 ["idempotencyKey"] = NewKey("instance"),
@@ -118,7 +118,7 @@ public sealed class StructureInRevitTests
             CallToolResult door = await client.CallToolRoutedAsync("run_write_tool", Gateway("place_instance", new()
             {
                 ["typeId"] = doorType,
-                ["point"] = new Dictionary<string, object?> { ["x"] = 16.0, ["y"] = 6.0 },
+                ["point"] = new[] { 16.0, 6.0 },
                 ["levelId"] = l00Id,
                 ["idempotencyKey"] = NewKey("door"),
             }), cancellationToken: TestContext.Current.CancellationToken);
@@ -128,7 +128,7 @@ public sealed class StructureInRevitTests
             CallToolResult hosted = await client.CallToolRoutedAsync("run_write_tool", Gateway("place_instance", new()
             {
                 ["typeId"] = archColumnType,
-                ["point"] = new Dictionary<string, object?> { ["x"] = 16.0, ["y"] = 6.0 },
+                ["point"] = new[] { 16.0, 6.0 },
                 ["levelId"] = l00Id,
                 ["hostId"] = grids[0],
                 ["idempotencyKey"] = NewKey("hosted"),

@@ -10,6 +10,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Geometry.References;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Geometry;
@@ -19,11 +20,7 @@ namespace BIMproxy.Revit.Commands.Structural;
 /// <summary>Shared helpers of the structure and placement tools: family types, grids, project points.</summary>
 internal static class StructureSupport
 {
-    /// <summary>Resolves a family type of a category, or the first one of the model when <paramref name="typeId"/> is null.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="typeId">Requested type id, or null.</param>
-    /// <param name="category">Accepted category.</param>
-    /// <param name="noun">Noun for messages.</param>
+    /// <summary>Resolves a family type of a category.</summary>
     public static FamilySymbol ResolveSymbol(Document document, long? typeId, BuiltInCategory category, string noun)
     {
         string categoryId = category.ToString();
@@ -55,10 +52,8 @@ internal static class StructureSupport
     }
 
     /// <summary>Activates a family type before its first placement (Revit requires it).</summary>
-    /// <param name="symbol">The type.</param>
     public static void Activate(FamilySymbol symbol)
     {
-        // FamilySymbol.IsActive and Activate: since Revit 2016.
         if (!symbol.IsActive)
         {
             symbol.Activate();
@@ -67,9 +62,6 @@ internal static class StructureSupport
     }
 
     /// <summary>Resolves a grid with a straight line.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="gridId">Grid id.</param>
-    /// <param name="parameterName">JSON parameter name.</param>
     public static Line GridLine(Document document, long gridId, string parameterName)
     {
         if (gridId > 0 && document.GetElement(new ElementId(gridId)) is Grid { Curve: Line line })
@@ -85,37 +77,17 @@ internal static class StructureSupport
     }
 
     /// <summary>Returns the intersection of two grid lines at elevation 0 (internal coordinates), or null.</summary>
-    /// <param name="a">First line (flat).</param>
-    /// <param name="b">Second line (flat).</param>
-    public static XYZ? Intersection(Line a, Line b)
-    {
-        XYZ p = a.GetEndPoint(0);
-        XYZ r = a.GetEndPoint(1) - p;
-        XYZ q = b.GetEndPoint(0);
-        XYZ s = b.GetEndPoint(1) - q;
-        double denominator = (r.X * s.Y) - (r.Y * s.X);
-        if (Math.Abs(denominator) < 1e-9 * r.GetLength() * s.GetLength())
-        {
-            return null;
-        }
+    public static XYZ? Intersection(Line a, Line b) =>
+        PlanGeometry.IntersectSegments(ToPlan(a), ToPlan(b)) is { } hit ? new XYZ(hit.X, hit.Y, 0) : null;
 
-        double t = (((q.X - p.X) * s.Y) - ((q.Y - p.Y) * s.X)) / denominator;
-        double u = (((q.X - p.X) * r.Y) - ((q.Y - p.Y) * r.X)) / denominator;
-        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? p + (r * t) : null;
-    }
+    private static PlanLine ToPlan(Line line) =>
+        new(line.GetEndPoint(0).X, line.GetEndPoint(0).Y, line.GetEndPoint(1).X, line.GetEndPoint(1).Y);
 
     /// <summary>Converts a project point (metres) to internal coordinates at an elevation.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="point">Point.</param>
-    /// <param name="elevationFeet">Elevation in internal feet.</param>
     public static XYZ ToInternal(Document document, PlanPoint point, double elevationFeet) =>
         ToInternal(document, point.X, point.Y, elevationFeet);
 
     /// <summary>Converts project coordinates (metres) to internal coordinates at an elevation.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="x">X in metres.</param>
-    /// <param name="y">Y in metres.</param>
-    /// <param name="elevationFeet">Elevation in internal feet.</param>
     public static XYZ ToInternal(Document document, double x, double y, double elevationFeet)
     {
         if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
@@ -129,8 +101,6 @@ internal static class StructureSupport
     }
 
     /// <summary>Converts an internal point to project coordinates in metres (X, Y).</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="point">Internal point.</param>
     public static (double X, double Y) ToProject(Document document, XYZ point)
     {
         XYZ project = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.OfPoint(point);
@@ -138,10 +108,6 @@ internal static class StructureSupport
     }
 
     /// <summary>Rotates an element around the vertical axis through a point.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="element">Element.</param>
-    /// <param name="point">Point of the axis.</param>
-    /// <param name="degrees">Angle in degrees, counter-clockwise.</param>
     public static void Rotate(Document document, Element element, XYZ point, double degrees)
     {
         if (Math.Abs(degrees) < 1e-9)
@@ -149,12 +115,10 @@ internal static class StructureSupport
             return;
         }
 
-        // ElementTransformUtils.RotateElement: since Revit 2012.
         ElementTransformUtils.RotateElement(document, element.Id, Line.CreateBound(point, point + XYZ.BasisZ), degrees * Math.PI / 180);
     }
 
     /// <summary>Validates a rotation angle.</summary>
-    /// <param name="degrees">Angle, or null.</param>
     public static double Rotation(double? degrees)
     {
         double value = degrees ?? 0;
@@ -167,8 +131,6 @@ internal static class StructureSupport
     }
 
     /// <summary>Returns the distinct intersections of every pair of grids.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="gridIds">Grid ids.</param>
     public static List<XYZ> GridIntersections(Document document, IReadOnlyList<long> gridIds)
     {
         if (gridIds.Count is < 2 or > 50)

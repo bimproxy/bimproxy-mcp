@@ -79,12 +79,26 @@ public sealed class DefaultFolderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(@"C:\Work\My Families", "My-Families")]
+    [InlineData(@"C:\Work\My Families", "folder")]
     [InlineData(@"C:\Work\Exports\", "Exports")]
-    [InlineData(@"D:\", "D")]
+    [InlineData(@"C:\Work\EXPORTS", "EXPORTS")]
+    [InlineData(@"C:\Work\Familles", "Familles")]
+    [InlineData(@"C:\Work\BIMproxy", "BIMproxy")]
+    [InlineData(@"C:\Clients\Dupont-Tour-A", "folder")]
+    [InlineData(@"D:\", "folder")]
     [InlineData(@"C:\é\", "folder")]
-    public void Alias_is_derived_from_the_folder_name(string path, string expected) =>
+    public void Alias_is_the_folder_name_only_when_it_is_a_generic_word(string path, string expected) =>
         FilesSettings.DeriveAlias(path, []).Should().Be(expected);
+
+    [Fact]
+    public void Folders_with_a_private_name_get_numbered_neutral_aliases()
+    {
+        string first = FilesSettings.DeriveAlias(@"C:\Clients\Dupont", []);
+        string second = FilesSettings.DeriveAlias(@"C:\Clients\Martin", [first]);
+        string third = FilesSettings.DeriveAlias(@"C:\Clients\Durand", [first, second]);
+
+        new[] { first, second, third }.Should().Equal("folder", "folder2", "folder3");
+    }
 
     [Fact]
     public void Alias_is_made_unique_and_stays_valid()

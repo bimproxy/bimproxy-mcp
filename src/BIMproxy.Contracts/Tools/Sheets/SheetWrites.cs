@@ -10,8 +10,8 @@ using BIMproxy.Contracts.Responses;
 namespace BIMproxy.Contracts.Tools.Sheets;
 
 /// <summary>A point on a sheet, in metres from the sheet origin (bottom left of the sheet in most title blocks).</summary>
-/// <param name="X">Horizontal coordinate in metres.</param>
-/// <param name="Y">Vertical coordinate in metres.</param>
+/// <param name="X">Horizontal coordinate in metres</param>
+/// <param name="Y">Vertical coordinate in metres</param>
 [Description("A point [x, y] on a sheet, in metres (an A1 sheet is about 0.84 x 0.59 m).")]
 [System.Text.Json.Serialization.JsonConverter(typeof(BIMproxy.Contracts.Serialization.SheetPointJsonConverter))]
 public sealed record SheetPoint(double X, double Y);
@@ -39,9 +39,9 @@ public sealed record CreateSheetRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>create_sheet</c>.</summary>
-/// <param name="Sheet">The created sheet.</param>
-/// <param name="TitleBlock">The title block instance placed on the sheet, or null.</param>
-/// <param name="Outline">Size of the sheet in metres (width and height of its outline).</param>
+/// <param name="TitleBlock">The title block instance placed on the sheet, or null</param>
+/// <param name="Outline">Size of the sheet in metres (width and height of its outline)</param>
+/// <param name="Sheet">The created sheet</param>
 [Description("Details of a sheet created by create_sheet.")]
 public sealed record CreateSheetResult(
     SheetInfo Sheet,
@@ -65,11 +65,11 @@ public sealed record PlaceViewOnSheetRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>place_view_on_sheet</c>.</summary>
-/// <param name="Placement">The viewport or schedule instance created on the sheet.</param>
-/// <param name="Kind"><c>viewport</c> or <c>schedule</c>.</param>
-/// <param name="Sheet">The sheet after placement.</param>
-/// <param name="View">Reference of the placed view.</param>
-/// <param name="Position">Position used, in metres on the sheet.</param>
+/// <param name="Position">Position used, in metres on the sheet</param>
+/// <param name="Placement">The viewport or schedule instance created on the sheet</param>
+/// <param name="Kind"><c>viewport</c> or <c>schedule</c></param>
+/// <param name="Sheet">The sheet after placement</param>
+/// <param name="View">Reference of the placed view</param>
 [Description("Details of a view placed on a sheet by place_view_on_sheet.")]
 public sealed record PlaceViewOnSheetResult(
     ElementRef Placement,

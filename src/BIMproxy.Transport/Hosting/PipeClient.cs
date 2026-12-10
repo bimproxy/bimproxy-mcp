@@ -48,16 +48,13 @@ public sealed class ClientSession : IDisposable
 public static class PipeClient
 {
     /// <summary>Connects to a host and authenticates.</summary>
-    /// <param name="session">Session file of the host.</param>
-    /// <param name="clientName">Client name, recorded in the audit journal.</param>
-    /// <param name="clientVersion">Client version.</param>
-    /// <param name="maxMessageBytes">Maximum message size.</param>
-    /// <param name="timeout">Connection and handshake timeout.</param>
-    /// <param name="logger">Logger.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The authenticated session.</returns>
-    /// <exception cref="TransportException">When the host cannot be reached.</exception>
-    /// <exception cref="JsonRpcException">When the host rejects the client (token, protocol version).</exception>
+    /// <param name="maxMessageBytes">Maximum message size</param>
+    /// <param name="timeout">Connection and handshake timeout</param>
+    /// <param name="session">Session file of the host</param>
+    /// <param name="clientName">Client name, recorded in the audit journal</param>
+    /// <param name="clientVersion">Client version</param>
+    /// <param name="logger">Logger</param>
+    /// <param name="cancellationToken">Cancellation token</param>
     public static Task<ClientSession> ConnectAsync(
         SessionInfo session,
         string clientName,
@@ -69,17 +66,14 @@ public static class PipeClient
         ConnectAsync(session, clientName, clientVersion, maxMessageBytes, timeout, logger, incomingHandler: null, cancellationToken);
 
     /// <summary>Connects to a host, authenticates, and optionally handles incoming host-to-client JSON-RPC requests.</summary>
-    /// <param name="session">Session file of the host.</param>
-    /// <param name="clientName">Client name, recorded in the audit journal.</param>
-    /// <param name="clientVersion">Client version.</param>
-    /// <param name="maxMessageBytes">Maximum message size.</param>
-    /// <param name="timeout">Connection and handshake timeout.</param>
-    /// <param name="logger">Logger.</param>
-    /// <param name="incomingHandler">Optional handler for requests initiated by the host; null for a pure client.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The authenticated session.</returns>
-    /// <exception cref="TransportException">When the host cannot be reached.</exception>
-    /// <exception cref="JsonRpcException">When the host rejects the client (token, protocol version).</exception>
+    /// <param name="maxMessageBytes">Maximum message size</param>
+    /// <param name="timeout">Connection and handshake timeout</param>
+    /// <param name="incomingHandler">Optional handler for requests initiated by the host; null for a pure client</param>
+    /// <param name="session">Session file of the host</param>
+    /// <param name="clientName">Client name, recorded in the audit journal</param>
+    /// <param name="clientVersion">Client version</param>
+    /// <param name="logger">Logger</param>
+    /// <param name="cancellationToken">Cancellation token</param>
     public static async Task<ClientSession> ConnectAsync(
         SessionInfo session,
         string clientName,
@@ -123,8 +117,7 @@ public static class PipeClient
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
-                // The host accepted the pipe but did not answer the handshake in time (busy host, or a host that is
-                // shutting down): same meaning for the caller as an unreachable host.
+                // The host accepted the pipe but did not answer the handshake in time (busy or shutting down).
                 throw new TransportException("The BIMproxy add-in did not answer the handshake in time.", ex);
             }
             catch (IOException ex)

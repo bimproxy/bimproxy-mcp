@@ -17,10 +17,7 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Materials;
 
-/// <summary>
-/// Reads the thermal, structural and common appearance values of the assets of materials, in SI units, for
-/// <c>list_materials</c> ('includeAssets') and <c>manage_materials</c> ('set_appearance'). Texture files are aliased.
-/// </summary>
+/// <summary>Reads the thermal, structural and common appearance values of the assets of materials, in SI units.</summary>
 internal sealed class MaterialAssetReader
 {
     private readonly Document _document;
@@ -31,9 +28,6 @@ internal sealed class MaterialAssetReader
     private readonly Dictionary<long, int> _structuralUsers = new();
 
     /// <summary>Initializes a new instance and counts how many materials use each asset.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="folders">Allowed folders, to alias texture files.</param>
     public MaterialAssetReader(Document document, ModelTextFactory text, AllowedFolders folders)
     {
         _document = document ?? throw new ArgumentNullException(nameof(document));
@@ -49,13 +43,9 @@ internal sealed class MaterialAssetReader
     }
 
     /// <summary>Gets the number of materials that use an appearance asset.</summary>
-    /// <param name="assetId">Appearance asset element.</param>
-    /// <returns>The number of materials.</returns>
     public int AppearanceUsers(ElementId assetId) => _appearanceUsers.TryGetValue(RevitElements.ToInt64(assetId), out int n) ? n : 0;
 
     /// <summary>Reads the assets of a material.</summary>
-    /// <param name="material">The material.</param>
-    /// <returns>The asset values.</returns>
     public MaterialAssets Read(Material material) =>
         new(ReadThermal(material), ReadStructural(material), ReadAppearance(material));
 
@@ -104,7 +94,6 @@ internal sealed class MaterialAssetReader
             return null;
         }
 
-        // PropertySetElement.GetThermalAsset: since Revit 2013 (no <since> tag in the reference).
         ThermalAsset asset = set.GetThermalAsset();
         return new MaterialThermalAsset(
             _text.Create(set.Name, DataClass.Technical),
@@ -127,7 +116,6 @@ internal sealed class MaterialAssetReader
             return null;
         }
 
-        // PropertySetElement.GetStructuralAsset: since Revit 2013 (no <since> tag in the reference).
         StructuralAsset asset = set.GetStructuralAsset();
         return new MaterialStructuralAsset(
             _text.Create(set.Name, DataClass.Technical),
@@ -151,7 +139,7 @@ internal sealed class MaterialAssetReader
             return null;
         }
 
-        // AppearanceAssetElement.GetRenderingAsset: since Revit 2014. The asset may be empty (library preset never edited).
+        // The asset may be empty (library preset never edited).
         Asset asset = element.GetRenderingAsset();
         string? color = null;
         string? texture = null;
@@ -187,7 +175,7 @@ internal sealed class MaterialAssetReader
             return null;
         }
 
-        // A full path never leaves BIMproxy: below an allowed folder it is 'alias/relative', else the file name only; both are file-path text.
+        // A full path never leaves BIMproxy: below an allowed folder it is 'alias/relative'.
         string shown;
         try
         {

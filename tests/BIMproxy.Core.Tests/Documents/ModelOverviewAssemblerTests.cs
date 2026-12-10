@@ -39,6 +39,8 @@ public sealed class ModelOverviewAssemblerTests
         result.Views.Should().NotBeNull();
         result.Sheets.Should().Be(2);
         result.Rules.Should().Be(new OverviewRules(Present: false));
+        result.Grids.Should().NotBeNull();
+        result.Types.Should().ContainSingle();
 
         string[] expectedBlocks =
         [
@@ -52,6 +54,8 @@ public sealed class ModelOverviewAssemblerTests
             OverviewBlockNames.Views,
             OverviewBlockNames.Sheets,
             OverviewBlockNames.Rules,
+            OverviewBlockNames.Grids,
+            OverviewBlockNames.Types,
         ];
 
         foreach (string block in expectedBlocks)
@@ -74,6 +78,8 @@ public sealed class ModelOverviewAssemblerTests
             ReadViews = () => throw new InvalidOperationException("Must not read views on a family."),
             ReadSheets = () => throw new InvalidOperationException("Must not read sheets on a family."),
             ReadRules = () => throw new InvalidOperationException("Must not read rules on a family."),
+            ReadGrids = () => throw new InvalidOperationException("Must not read grids on a family."),
+            ReadTypes = () => throw new InvalidOperationException("Must not read types on a family."),
         };
 
         ModelOverviewResult result = ModelOverviewAssembler.Build(
@@ -93,6 +99,8 @@ public sealed class ModelOverviewAssemblerTests
         result.Views.Should().BeNull();
         result.Sheets.Should().BeNull();
         result.Rules.Should().BeNull();
+        result.Grids.Should().BeNull();
+        result.Types.Should().BeNull();
 
         warnings.Should().ContainSingle().Which.Code.Should().Be(GetModelOverviewTool.FamilyDocumentWarningCode);
     }
@@ -227,6 +235,89 @@ public sealed class ModelOverviewAssemblerTests
     }
 
     [Fact]
+    public void Failing_grids_and_types_blocks_are_omitted_with_a_warning_and_the_rest_is_intact()
+    {
+        var warnings = new List<(string Code, string Message)>();
+        var sources = CreateProjectSources() with
+        {
+            ReadGrids = () => throw new InvalidOperationException("grid detail"),
+            ReadTypes = () => throw new InvalidOperationException("type detail"),
+        };
+
+        ModelOverviewResult result = ModelOverviewAssembler.Build(
+            sources,
+            (code, message) => warnings.Add((code, message)),
+            new RecordingLogger(),
+            CancellationToken.None);
+
+        result.Grids.Should().BeNull();
+        result.Types.Should().BeNull();
+        result.Levels.Should().NotBeNull();
+        result.ElementCounts.Should().NotBeNull();
+        warnings.Should().HaveCount(2).And.OnlyContain(w => w.Code == GetModelOverviewTool.BlockFailedWarningCode);
+        warnings[0].Message.Should().Contain(OverviewBlockNames.Grids).And.NotContain("grid detail");
+        warnings[1].Message.Should().Contain(OverviewBlockNames.Types).And.NotContain("type detail");
+    }
+
+    [Fact]
+    public void Natural_name_order_puts_letters_before_numbers_and_compares_numbers_by_value()
+    {
+        string[] names = ["10", "2", "B", "1", "A", "A2", "A10", "a1", "01"];
+
+        string[] sorted = names.OrderBy(n => n, NaturalNameComparer.Instance).ThenBy(n => n, StringComparer.Ordinal).ToArray();
+
+        sorted.Should().Equal("A", "a1", "A2", "A10", "B", "01", "1", "2", "10");
+    }
+
+    [Fact]
+    public void Summarize_grids_sorts_naturally_and_cuts_at_40_with_truncated()
+    {
+        OverviewGridItem[] fortyFive = Enumerable.Range(1, 45).Select(i => Grid(i.ToString(CultureInfo.InvariantCulture), i)).Reverse().ToArray();
+
+        OverviewGrids cut = ModelOverviewAssembler.SummarizeGrids(fortyFive);
+
+        cut.Count.Should().Be(45);
+        cut.Truncated.Should().BeTrue();
+        cut.Items.Should().HaveCount(40);
+        cut.Items.Select(g => g.Name.Value).Should().Equal(Enumerable.Range(1, 40).Select(i => i.ToString(CultureInfo.InvariantCulture)));
+
+        OverviewGrids exact = ModelOverviewAssembler.SummarizeGrids(fortyFive.Take(40).ToArray());
+        exact.Truncated.Should().BeFalse();
+        exact.Items.Should().HaveCount(40);
+
+        OverviewGrids empty = ModelOverviewAssembler.SummarizeGrids([]);
+        empty.Count.Should().Be(0);
+        empty.Items.Should().BeEmpty();
+        empty.Truncated.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Summarize_types_keeps_the_five_largest_breaks_ties_by_name_and_flags_truncation()
+    {
+        OverviewTypeItem[] six =
+        [
+            Type(1, "Zeta", 5),
+            Type(2, "Alpha", 5),
+            Type(3, "Big", 20),
+            Type(4, "Small", 1),
+            Type(5, "Mid", 9),
+            Type(6, "Low", 2),
+        ];
+        CategoryRef doors = new("OST_Doors", new ModelText("Doors", false, DataClass.Technical));
+
+        IReadOnlyList<OverviewTypeGroup> groups = ModelOverviewAssembler.SummarizeTypes(
+            [(WallsRef, six), (doors, []), (doors, [Type(7, "Door", 2)])]);
+
+        groups.Should().HaveCount(2, "a category without type in use has no entry");
+        groups[0].Items.Select(t => t.Name.Value).Should().Equal("Big", "Mid", "Alpha", "Zeta", "Low");
+        groups[0].Truncated.Should().BeTrue();
+        groups[1].Items.Should().ContainSingle();
+        groups[1].Truncated.Should().BeNull();
+
+        ModelOverviewAssembler.SummarizeTypes([(WallsRef, six.Take(5).ToArray())])[0].Truncated.Should().BeNull();
+    }
+
+    [Fact]
     public void Cancellation_propagates_instead_of_being_swallowed_as_block_failure()
     {
         using var cts = new CancellationTokenSource();
@@ -261,7 +352,21 @@ public sealed class ModelOverviewAssemblerTests
         ReadElementCounts: () => [new OverviewCategoryCount(new CategoryRef("OST_Walls", new ModelText("Walls", false, DataClass.Technical)), 3)],
         ReadViews: () => new OverviewViews(4, 2, 0, 1, 1, 0, 0, 0),
         ReadSheets: () => 2,
-        ReadRules: () => new OverviewRules(Present: false));
+        ReadRules: () => new OverviewRules(Present: false),
+        ReadGrids: () => [Grid("A", 1), Grid("B", 2)],
+        ReadTypes: () => [(WallsRef, [Type(900, "Generic - 200mm", 3)])]);
+
+    private static readonly CategoryRef WallsRef = new("OST_Walls", new ModelText("Walls", false, DataClass.Technical));
+
+    private static OverviewGridItem Grid(string name, long id, bool curved = false) => new(
+        new ElementRef(id, "g-" + id.ToString(CultureInfo.InvariantCulture)),
+        new ModelText(name, false, DataClass.Technical),
+        curved ? null : [0.0, id],
+        curved ? null : [10.0, id],
+        curved ? true : null);
+
+    private static OverviewTypeItem Type(long id, string name, int count) =>
+        new(id, new ModelText(name, false, DataClass.Technical), count);
 
     private sealed class RecordingLogger : ILogger
     {

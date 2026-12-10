@@ -10,10 +10,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>
-/// Revision values and the undo of their changes (<see cref="UndoOperationKind.RestoreRevisions"/>): <c>manage_revisions</c>
-/// records the value of each field it changes and the revisions a sheet listed by itself before an assign or unassign.
-/// </summary>
+/// <summary>Revision values and the undo of their changes (<see cref="UndoOperationKind.RestoreRevisions"/>)</summary>
 internal static class RevisionSupport
 {
     /// <summary>Key of the revision description.</summary>
@@ -35,8 +32,6 @@ internal static class RevisionSupport
     public const string SheetKey = "sheet";
 
     /// <summary>Builds the undo operation that restores the current value of a revision field.</summary>
-    /// <param name="revision">The revision, before the change.</param>
-    /// <param name="key">One of the field keys.</param>
     public static UndoOperation CaptureField(Revision revision, string key)
     {
         long id = RevitElements.ToInt64(revision.Id);
@@ -48,17 +43,13 @@ internal static class RevisionSupport
     }
 
     /// <summary>Builds the undo operation that restores the revisions a sheet lists by itself.</summary>
-    /// <param name="sheet">The sheet, before the change.</param>
     public static UndoOperation CaptureSheet(ViewSheet sheet)
     {
-        // ViewSheet.GetAdditionalRevisionIds: since Revit 2015.
         string ids = string.Join(",", sheet.GetAdditionalRevisionIds().Select(i => RevitElements.ToInt64(i).ToString(CultureInfo.InvariantCulture)));
         return new UndoOperation(RevitElements.ToInt64(sheet.Id), sheet.UniqueId, UndoOperationKind.RestoreRevisions, SheetKey, ValueKind: UndoValueKind.Text, StringValue: ids);
     }
 
     /// <summary>Applies one recorded revision undo operation.</summary>
-    /// <param name="element">The revision or the sheet.</param>
-    /// <param name="op">The recorded operation.</param>
     public static void Undo(Element element, UndoOperation op)
     {
         if (element is ViewSheet sheet && op.ParameterKey == SheetKey)
@@ -72,7 +63,6 @@ internal static class RevisionSupport
                 }
             }
 
-            // ViewSheet.SetAdditionalRevisionIds: since Revit 2015.
             sheet.SetAdditionalRevisionIds(ids);
             return;
         }
@@ -103,8 +93,6 @@ internal static class RevisionSupport
     }
 
     /// <summary>Reads a text field of a revision.</summary>
-    /// <param name="revision">The revision.</param>
-    /// <param name="key">One of the text field keys.</param>
     public static string ReadField(Revision revision, string key) => key switch
     {
         DescriptionKey => revision.Description ?? string.Empty,
@@ -115,9 +103,6 @@ internal static class RevisionSupport
     };
 
     /// <summary>Writes a text field of a revision (it must not be issued).</summary>
-    /// <param name="revision">The revision.</param>
-    /// <param name="key">One of the text field keys.</param>
-    /// <param name="value">New value.</param>
     public static void WriteField(Revision revision, string key, string value)
     {
         switch (key)

@@ -63,7 +63,7 @@ public partial class OverlayMenuView : UserControl
 
     private void OnActionClick(object sender, RoutedEventArgs e) => ActionInvoked?.Invoke(this, EventArgs.Empty);
 
-    // The only moment BIMproxy opens the network side of the machine: the user clicks the link, the default browser opens.
+    // The only moment BIMproxy opens the network side of the machine: the user clicks the link.
     private void OnWebsiteClick(object sender, RoutedEventArgs e)
     {
         try

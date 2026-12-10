@@ -9,26 +9,26 @@ using BIMproxy.Contracts.Privacy;
 namespace BIMproxy.Contracts.Tools;
 
 /// <summary>
-/// Static description of a tool: identity, risk, annotations, input and output contracts.
-/// Descriptors are the single source of truth for the MCP tool list and for the generated docs/tools.md.
+/// Static description of a tool: identity, risk, annotations, input and output contracts. Descriptors are the
+/// single source of truth for the MCP tool list and for the generated docs/tools.md.
 /// </summary>
 public sealed class ToolDescriptor
 {
-    /// <summary>Initializes a new descriptor. Annotations default to <see cref="ToolAnnotations.DefaultFor"/>.</summary>
-    /// <param name="name">MCP tool name, snake_case, unique.</param>
-    /// <param name="version">Schema version of the tool. Incremented on any incompatible change.</param>
-    /// <param name="toolset">Toolset the tool belongs to (see <see cref="Toolsets"/>).</param>
-    /// <param name="risk">Risk level.</param>
-    /// <param name="title">Short human-readable title.</param>
-    /// <param name="description">Description read by the AI: purpose, inputs, units, limits, side effects, risk.</param>
-    /// <param name="requestType">Type of the arguments object.</param>
-    /// <param name="resultType">Type of the <c>data</c> member of the response envelope.</param>
-    /// <param name="modelFields">JSON paths of the response that carry text read from the Revit file, with their data class.</param>
-    /// <param name="typicalResponseSize">Typical size of a response, documented for context budgeting.</param>
-    /// <param name="annotations">Explicit annotations; null means the defaults for <paramref name="risk"/>.</param>
-    /// <param name="executesInServer">Whether the tool runs inside the MCP server process without calling Revit.</param>
-    /// <param name="documentKinds">Kinds of Revit documents accepted by the tool. Defaults to <see cref="DocumentKinds.Project"/>.</param>
-    /// <param name="longRunning">Whether the tool may legitimately run for minutes (export, clash detection, batches): the server then uses the long call timeout.</param>
+    /// <summary>Initializes a new descriptor.</summary>
+    /// <param name="description">Description read by the AI: purpose, inputs, units, limits, side effects, risk</param>
+    /// <param name="annotations">Explicit annotations; null means the defaults for <paramref name="risk"/></param>
+    /// <param name="documentKinds">Kinds of Revit documents accepted by the tool</param>
+    /// <param name="longRunning">Whether the tool may legitimately run for minutes</param>
+    /// <param name="name">MCP tool name, snake_case, unique</param>
+    /// <param name="version">Schema version of the tool</param>
+    /// <param name="toolset">Toolset the tool belongs to (see <see cref="Toolsets"/>)</param>
+    /// <param name="risk">Risk level</param>
+    /// <param name="title">Short human-readable title</param>
+    /// <param name="requestType">Type of the arguments object</param>
+    /// <param name="resultType">Type of the <c>data</c> member of the response envelope</param>
+    /// <param name="modelFields">JSON paths of the response that carry text read from the Revit file</param>
+    /// <param name="typicalResponseSize">Typical size of a response, documented for context budgeting</param>
+    /// <param name="executesInServer">Whether the tool runs inside the MCP server process without calling Revit</param>
     public ToolDescriptor(
         string name,
         int version,
@@ -89,7 +89,9 @@ public sealed class ToolDescriptor
     /// <summary>Gets the fields of the response that carry text read from the Revit file, with their data class.</summary>
     public IReadOnlyList<ModelField> ModelFields { get; }
 
-    /// <summary>Gets the JSON paths of <see cref="ModelFields"/>, as listed in the <c>untrustedFields</c> of every response.</summary>
+    /// <summary>
+    /// Gets the JSON paths of <see cref="ModelFields"/>, as listed in the <c>untrustedFields</c> of every response.
+    /// </summary>
     public IReadOnlyList<string> UntrustedFields { get; }
 
     /// <summary>Gets the documented typical response size.</summary>
@@ -104,7 +106,9 @@ public sealed class ToolDescriptor
     /// <summary>Gets the kinds of Revit documents this tool accepts.</summary>
     public DocumentKinds DocumentKinds { get; }
 
-    /// <summary>Gets a value indicating whether the tool may legitimately run for minutes and gets the long call timeout.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the tool may legitimately run for minutes and gets the long call timeout.
+    /// </summary>
     public bool LongRunning { get; }
 }
 
@@ -126,6 +130,4 @@ public enum DocumentKinds
 }
 
 /// <summary>A response field carrying model text, and its data class (drives anonymization).</summary>
-/// <param name="Path">JSON path, e.g. <c>data.items[].name</c>.</param>
-/// <param name="Class">Data class of the values at this path.</param>
 public sealed record ModelField(string Path, DataClass Class);

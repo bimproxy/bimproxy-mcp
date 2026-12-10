@@ -21,16 +21,11 @@ using BIMproxy.Revit.Execution;
 using BIMproxy.Revit.Expert;
 using BIMproxy.Revit.LiveView;
 using BIMproxy.Revit.Privacy;
+using BIMproxy.Revit.Verification;
 
 namespace BIMproxy.Revit.Tools;
 
 /// <summary>Outcome of a handler: the exact MCP result and the document it concerned.</summary>
-/// <param name="Result">The result returned to the AI.</param>
-/// <param name="PrivacyLevel">Privacy level of the result (for the audit journal).</param>
-/// <param name="Document">The document, when one was resolved.</param>
-/// <param name="ProjectKey">Project whose alias table filtered the result (local History display only).</param>
-/// <param name="AffectedElements">Elements created, modified, or highlighted by the call (stored in the audit journal for History live-view replay).</param>
-/// <param name="Approval">Approval decision recorded in the audit journal (e.g. <c>direct</c>, <c>confirmed</c>, <c>approved-revit</c>).</param>
 public sealed record ToolOutcome(
     ToolCallResult Result,
     DocumentRef? Document,
@@ -46,13 +41,6 @@ public interface IRevitToolHandler
     ToolDescriptor Descriptor { get; }
 
     /// <summary>Executes the tool. Called by the dispatcher, on Revit's main thread only.</summary>
-    /// <param name="app">Revit application.</param>
-    /// <param name="arguments">Raw JSON arguments.</param>
-    /// <param name="callId">Correlation id of this call.</param>
-    /// <param name="cancellationToken">Cancellation token, to observe between batches.</param>
-    /// <param name="reportProgress">Optional callback reporting <c>(done, total)</c> progress between chunks.</param>
-    /// <param name="mcpSessionId">Optional active MCP session identifier for one-shot alias reveals.</param>
-    /// <returns>The outcome.</returns>
     ToolOutcome Execute(
         UIApplication app,
         JsonElement arguments,
@@ -63,18 +51,6 @@ public interface IRevitToolHandler
 }
 
 /// <summary>Services every handler needs, grouped to keep constructors short.</summary>
-/// <param name="Documents">Document resolver.</param>
-/// <param name="Versions">Model version tracker.</param>
-/// <param name="Egress">Gives the single exit point towards the AI for the call's project.</param>
-/// <param name="StateGuard">Revit and document state guard.</param>
-/// <param name="Harvester">Registers the project's sensitive values before anything is read.</param>
-/// <param name="Settings">Live settings store (privacy, write safety thresholds, and approval mode).</param>
-/// <param name="UndoStore">Persistent per-call undo record store.</param>
-/// <param name="LiveView">Live-view DirectContext3D highlight controller.</param>
-/// <param name="Approvals">Optional Revit-window approval state machine.</param>
-/// <param name="Reveals">Optional one-shot alias reveal store.</param>
-/// <param name="Safety">Optional state of the write pipeline that spans calls (plans the user confirmed, cumulative thresholds).</param>
-/// <param name="Dialogs">Optional answers to Revit dialogs, active only when the user chose so in the settings (expert mode, ADR 0027).</param>
 public sealed record ToolHandlerServices(
     DocumentResolver Documents,
     ModelVersionTracker Versions,
@@ -87,22 +63,20 @@ public sealed record ToolHandlerServices(
     ApprovalStateMachine? Approvals = null,
     OneShotRevealStore? Reveals = null,
     WriteSafetyState? Safety = null,
-    DialogAnswerService? Dialogs = null);
+    DialogAnswerService? Dialogs = null,
+    WriteCheckService? Checks = null,
+    PendingChangesRecorder? Pending = null);
 
 /// <summary>
-/// Base class of document tools: strict argument parsing, document resolution, envelope building.
-/// Derived classes only implement <c>Execute(ToolCall)</c>.
-/// The reference implementation is <c>Commands/Levels/ListLevelsHandler</c>.
+/// Base class of document tools: strict argument parsing, document resolution, envelope building. Derived classes only
+/// implement <c>Execute(ToolCall)</c>.
 /// </summary>
-/// <typeparam name="TRequest">Arguments type.</typeparam>
-/// <typeparam name="TData">Data type of the response.</typeparam>
 public abstract class RevitToolHandler<TRequest, TData> : IRevitToolHandler
     where TRequest : DocumentRequest
 {
     private readonly ToolHandlerServices _services;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared services.</param>
     protected RevitToolHandler(ToolHandlerServices services)
     {
         _services = services;
@@ -168,22 +142,14 @@ public abstract class RevitToolHandler<TRequest, TData> : IRevitToolHandler
     }
 
     /// <summary>
-    /// Gets the document the response envelope describes once <see cref="Execute(ToolCall{TRequest})"/> returned. The default is the
-    /// document the call started with; a tool that changes the identity of its document (save as) returns the re-resolved one.
+    /// Gets the document the response envelope describes once <see cref="Execute(ToolCall{TRequest})"/> returned.
     /// </summary>
-    /// <param name="app">Revit application.</param>
-    /// <param name="document">Document resolved before the call.</param>
-    /// <returns>The document of the envelope.</returns>
     protected virtual ResolvedDocument ResolveAfterExecute(UIApplication app, ResolvedDocument document) => document;
 
     /// <summary>Executes the tool logic on the resolved document.</summary>
-    /// <param name="toolCall">The call: document, validated arguments, warnings collector, cancellation token.</param>
-    /// <returns>The data of the response.</returns>
     protected abstract TData Execute(ToolCall<TRequest> toolCall);
 
     /// <summary>Parses raw JSON arguments using <see cref="RequestTypeInfo"/>.</summary>
-    /// <param name="arguments">Raw JSON arguments.</param>
-    /// <returns>The validated request instance.</returns>
     protected TRequest Parse(JsonElement arguments)
     {
         try
@@ -193,18 +159,12 @@ public abstract class RevitToolHandler<TRequest, TData> : IRevitToolHandler
         }
         catch (JsonException ex)
         {
-            IReadOnlyDictionary<string, ModelText> details = ErrorDetails.Technical(("path", ex.Path ?? "$"));
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or invalid value).",
-                "Check the input schema of '" + Descriptor.Name + "' and retry with valid arguments.",
-                details);
+            throw ArgumentErrors.Describe(ex, arguments, RequestTypeInfo, Descriptor.Name);
         }
     }
 }
 
 /// <summary>One execution of a document tool, passed to the handler logic.</summary>
-/// <typeparam name="TRequest">Arguments type.</typeparam>
 public sealed class ToolCall<TRequest>
 {
     private readonly List<ToolWarning> _warnings;
@@ -256,11 +216,7 @@ public sealed class ToolCall<TRequest>
 
     internal void SetApprovalDecision(string decision) => ApprovalDecision = decision;
 
-    /// <summary>
-    /// Records the elements to highlight in Revit's live view and store in the audit entry
-    /// (writes and eligible read tools per docs/adr/0021-live-view.md).
-    /// </summary>
-    /// <param name="elements">Ordered, deduplicated element references (capped at 200).</param>
+    /// <summary>Records the elements to highlight in Revit's live view and store in the audit entry.</summary>
     public void RecordLiveViewHighlight(IReadOnlyList<ElementRef> elements)
     {
         LiveViewElements = elements ?? Array.Empty<ElementRef>();
@@ -268,7 +224,6 @@ public sealed class ToolCall<TRequest>
     }
 
     /// <summary>Attaches an image to the result: it is sent after the JSON envelope (vision tools only).</summary>
-    /// <param name="image">The masked and checked image.</param>
     public void AttachImage(ToolImage image) => Image = image ?? throw new System.ArgumentNullException(nameof(image));
 
     /// <summary>Gets the resolved document.</summary>
@@ -280,20 +235,17 @@ public sealed class ToolCall<TRequest>
     /// <summary>Gets the cancellation token, to observe between batches.</summary>
     public CancellationToken CancellationToken { get; }
 
-    /// <summary>Adds a non-blocking warning to the response. The message is written by BIMproxy; it is filtered like every Revit-derived technical text (a Revit message or a name that slipped into it never reaches the AI).</summary>
-    /// <param name="code">Stable machine-readable code (snake_case).</param>
-    /// <param name="message">Message for the AI.</param>
+    /// <summary>
+    /// Adds a non-blocking warning to the response. The message is written by BIMproxy; it is filtered like every Revit-derived
+    /// technical text (a Revit message or a name that slipped into it never reaches the AI).
+    /// </summary>
     public void Warn(string code, string message) => _warnings.Add(new ToolWarning(code, Egress.FilterTechnicalText(message)));
 
-    /// <summary>Adds a warning whose message the caller already filtered (for example as free text): it is not filtered a second time.</summary>
-    /// <param name="code">Stable machine-readable code (snake_case).</param>
-    /// <param name="filteredMessage">Message already filtered through the egress filter.</param>
+    /// <summary>Adds a warning whose message the caller already filtered (for example as free text)</summary>
     internal void WarnPrefiltered(string code, string filteredMessage) => _warnings.Add(new ToolWarning(code, filteredMessage));
 
     internal void ReportProgress(int done, int total) => _reportProgress?.Invoke(done, total);
 }
 
 /// <summary>An encoded image attached to a tool result.</summary>
-/// <param name="Bytes">Encoded bytes.</param>
-/// <param name="MimeType">MIME type.</param>
 public sealed record ToolImage(byte[] Bytes, string MimeType);

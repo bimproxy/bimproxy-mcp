@@ -41,8 +41,9 @@
 
       <TextBlock Grid.Column="1"
                  Text="{Binding AppName}"
-                 Style="{StaticResource Bn.Text.PageTitle}"
-                 VerticalAlignment="Center" />
+                 Style="{StaticResource Bn.Text.SectionTitle}"
+                 VerticalAlignment="Center"
+                 controls:Heading.Level="1" />
 
 
       <Button Grid.Column="3"
@@ -120,7 +121,8 @@
                 Visibility="{Binding HasNeedsYou, Converter={StaticResource BoolToVis}}">
       <TextBlock Text="{Binding SectionNeedsYou}"
                  Style="{StaticResource Bn.Text.SectionHeader}"
-                 Margin="{StaticResource Bn.Margin.Bottom8}" />
+                 Margin="{StaticResource Bn.Margin.Bottom8}"
+                 controls:Heading.Level="2" />
       <controls:ApprovalCard Title="{Binding NeedsYouTitle}"
                              Summary="{Binding NeedsYouSummary}"
                              Meta="{Binding NeedsYouMeta}"
@@ -152,7 +154,15 @@
         <TextBlock Grid.Column="0"
                    Text="{Binding SectionRecent}"
                    Style="{StaticResource Bn.Text.SectionHeader}"
-                   VerticalAlignment="Center" />
+                   VerticalAlignment="Center"
+                   controls:Heading.Level="2" />
+        <Button Grid.Column="1"
+                Style="{StaticResource Bn.Button.Link}"
+                Content="{Binding SeeAllLabel}"
+                Command="{Binding SeeAllHistoryCommand}"
+                VerticalAlignment="Center"
+                Visibility="{Binding HasRecentItems, Converter={StaticResource BoolToVis}}"
+                AutomationProperties.Name="{Binding SeeAllLabel}" />
       </Grid>
 
       <Border Grid.Row="1"
@@ -168,7 +178,9 @@
 
             <ItemsControl ItemsSource="{Binding RecentItems}"
                           Visibility="{Binding HasRecentItems, Converter={StaticResource BoolToVis}}"
-                          AlternationCount="100">
+                          Focusable="False"
+                          AlternationCount="100"
+                          AutomationProperties.Name="{x:Static controls:AutomationText.LiveActivity}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <StackPanel>

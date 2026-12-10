@@ -10,24 +10,13 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Vision;
 
-/// <summary>
-/// Finds the family instances, among those visible in the views of a capture, whose family draws text (model text elements
-/// live inside families, never directly in a project). Such text is geometry, not an annotation: only hiding the instances
-/// keeps it out of a capture. Every model category is checked, one check per family; families nested in a family are
-/// checked too (a family with a nested family that cannot be verified counts as carrying text). A family that cannot be
-/// checked (generic model that is in-place or not editable, open failure, time budget spent) is treated as carrying text
-/// for this capture: fail-closed. Families of linked models are not opened (the OCR is the barrier there).
-/// Must run on the Revit main thread with no open transaction (<c>EditFamily</c>).
-/// </summary>
+/// <summary>Finds the family instances, among those visible in the views of a capture, whose family draws text.</summary>
 public static class FamilyTextScanner
 {
     private const int MaxNestingDepth = 2;
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
 
     /// <summary>Finds the instances to hide in a capture.</summary>
-    /// <param name="document">The document (must not be modifiable).</param>
-    /// <param name="views">The views that are exported (the view of the capture and the views placed on a sheet).</param>
-    /// <returns>Ids of the visible instances whose family carries, or may carry, text.</returns>
     public static IReadOnlyCollection<ElementId> FindInstancesCarryingText(Document document, IEnumerable<View> views)
     {
         if (document is null)
@@ -73,7 +62,7 @@ public static class FamilyTextScanner
 
     private static bool Check(Document document, Family family, FamilyInstance instance, Stopwatch spent)
     {
-        // Cheap checks first: an in-place or non-editable family cannot be opened. Only generic models are hidden then.
+        // Cheap checks first: an in-place or non-editable family cannot be opened.
         if (!family.IsEditable || family.IsInPlace)
         {
             return instance.Category is { } category && category.BuiltInCategory == BuiltInCategory.OST_GenericModel;
@@ -85,7 +74,7 @@ public static class FamilyTextScanner
             return known;
         }
 
-        // The budget is checked before each EditFamily call. An answer given because the budget is spent is not kept.
+        // An answer given because the budget is spent is not kept.
         if (document.IsModifiable || document.IsReadOnly || spent.Elapsed > Budget)
         {
             return true;
@@ -100,8 +89,7 @@ public static class FamilyTextScanner
         return hasText;
     }
 
-    // True when the family (or a family nested in it) holds model text or cannot be verified. reliable is false when the
-    // answer comes from the budget or a failure that may not repeat.
+    // True when the family (or a family nested in it) holds model text or cannot be verified.
     private static bool Scan(Document owner, Family family, Stopwatch spent, int depth, out bool reliable)
     {
         reliable = true;
@@ -172,21 +160,13 @@ public static class FamilyTextScanner
     }
 }
 
-/// <summary>
-/// Answers of <see cref="FamilyTextScanner"/> kept per project. An entry is dropped when its family or one of its types
-/// changes (see <see cref="Invalidate"/>), and all the entries of a project when its document closes
-/// (see <see cref="Evict"/>): the cache is bounded by the open documents.
-/// </summary>
+/// <summary>Answers of <see cref="FamilyTextScanner"/> kept per project.</summary>
 public static class FamilyTextCache
 {
     private static readonly object Gate = new();
     private static readonly Dictionary<Guid, Dictionary<long, bool>> Entries = [];
 
     /// <summary>Gets a cached answer.</summary>
-    /// <param name="project">Project key (creation GUID).</param>
-    /// <param name="family">Family element id.</param>
-    /// <param name="hasText">The cached answer.</param>
-    /// <returns>True when an answer is cached.</returns>
     public static bool TryGet(Guid project, long family, out bool hasText)
     {
         lock (Gate)
@@ -197,9 +177,6 @@ public static class FamilyTextCache
     }
 
     /// <summary>Stores an answer.</summary>
-    /// <param name="project">Project key.</param>
-    /// <param name="family">Family element id.</param>
-    /// <param name="hasText">The answer.</param>
     public static void Set(Guid project, long family, bool hasText)
     {
         lock (Gate)
@@ -215,8 +192,6 @@ public static class FamilyTextCache
     }
 
     /// <summary>Drops the answer of a family (it or one of its types changed).</summary>
-    /// <param name="project">Project key.</param>
-    /// <param name="family">Family element id.</param>
     public static void Invalidate(Guid project, long family)
     {
         lock (Gate)
@@ -229,7 +204,6 @@ public static class FamilyTextCache
     }
 
     /// <summary>Drops every answer of a project (its document closed).</summary>
-    /// <param name="project">Project key.</param>
     public static void Evict(Guid project)
     {
         lock (Gate)

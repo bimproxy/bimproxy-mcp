@@ -15,17 +15,10 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// Shared validation and projection helpers for the view write handlers (<c>create_view</c>,
-/// <c>rename_view</c>, <c>duplicate_view</c>, <c>apply_view_template</c>). Main thread only.
-/// </summary>
+/// <summary>Shared validation and projection helpers for the view write handlers.</summary>
 internal static class ViewWriteHelpers
 {
     /// <summary>Resolves a supported non-sheet <see cref="View"/> by 64-bit element id.</summary>
-    /// <param name="document">Target document.</param>
-    /// <param name="viewId">64-bit element id.</param>
-    /// <param name="allowTemplates">Whether view templates are accepted.</param>
-    /// <returns>The resolved view.</returns>
     public static View ResolveView(Document document, long viewId, bool allowTemplates)
     {
         if (viewId <= 0)
@@ -72,9 +65,6 @@ internal static class ViewWriteHelpers
     }
 
     /// <summary>Resolves a view template by 64-bit element id.</summary>
-    /// <param name="document">Target document.</param>
-    /// <param name="templateId">64-bit element id.</param>
-    /// <returns>The resolved template view.</returns>
     public static View ResolveViewTemplate(Document document, long templateId)
     {
         if (templateId <= 0)
@@ -97,8 +87,6 @@ internal static class ViewWriteHelpers
     }
 
     /// <summary>Validates that a requested view name is non-empty and allowed by Revit.</summary>
-    /// <param name="name">Requested view name (already alias-rehydrated).</param>
-    /// <returns>The validated name.</returns>
     public static string ValidateViewName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -109,7 +97,6 @@ internal static class ViewWriteHelpers
                 "Provide a non-empty view name without Revit prohibited characters.");
         }
 
-        // NamingUtils.IsValidName: since Revit 2015.
         if (!NamingUtils.IsValidName(name))
         {
             throw new BimproxyException(
@@ -122,14 +109,9 @@ internal static class ViewWriteHelpers
     }
 
     /// <summary>
-    /// Checks that no other view in the same naming namespace already uses <paramref name="name"/>
-    /// (case-insensitive) and throws <see cref="ErrorCodes.InvalidArguments"/> on conflict.
+    /// Checks that no other view in the same naming namespace already uses <paramref name="name"/> (case-insensitive) and
+    /// throws <see cref="ErrorCodes.InvalidArguments"/> on conflict.
     /// </summary>
-    /// <param name="document">Target document.</param>
-    /// <param name="viewType">View type of the target view.</param>
-    /// <param name="isTemplate">Whether the target view is a view template.</param>
-    /// <param name="name">Validated candidate view name.</param>
-    /// <param name="excludeViewId">Optional id of the view being renamed.</param>
     public static void EnsureUniqueViewName(
         Document document,
         ViewType viewType,
@@ -159,8 +141,6 @@ internal static class ViewWriteHelpers
     }
 
     /// <summary>Assigns <c>Element.Name</c> on a view, translating Revit naming exceptions to structured errors.</summary>
-    /// <param name="view">Target view inside an open transaction.</param>
-    /// <param name="name">Validated name.</param>
     public static void SetViewName(View view, string name)
     {
         try
@@ -186,9 +166,6 @@ internal static class ViewWriteHelpers
     }
 
     /// <summary>Builds a <see cref="ViewInfo"/> matching <c>list_views</c> for the given view.</summary>
-    /// <param name="view">The view.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The view info record.</returns>
     public static ViewInfo ToViewInfo(View view, ModelTextFactory text) => new(
         RevitElements.ToRef(view),
         text.Create(view.Name, DataClass.Technical),
@@ -198,8 +175,6 @@ internal static class ViewWriteHelpers
         GetScale(view));
 
     /// <summary>Returns the view's scale denominator, or null when scale is not applicable.</summary>
-    /// <param name="view">The view.</param>
-    /// <returns>The scale denominator, or null.</returns>
     public static int? GetScale(View view)
     {
         if (view is ViewSchedule || view is View3D { IsTemplate: false, IsPerspective: true })
@@ -216,10 +191,7 @@ internal static class ViewWriteHelpers
         return scale > 0 ? scale : null;
     }
 
-    /// <summary>Returns the <see cref="ElementRef"/> of the active view template on <paramref name="view"/>, or null when none.</summary>
-    /// <param name="document">Owning document.</param>
-    /// <param name="view">The view.</param>
-    /// <returns>Template reference or null.</returns>
+    /// <summary>Returns the <see cref="ElementRef"/> of the active view template on <paramref name="view"/>.</summary>
     public static ElementRef? GetTemplateRef(Document document, View view)
     {
         ElementId templateId = view.ViewTemplateId;
@@ -232,7 +204,6 @@ internal static class ViewWriteHelpers
     }
 
     /// <summary>Validates an optional scale denominator against Revit's 1..24000 range.</summary>
-    /// <param name="scale">Optional scale denominator.</param>
     public static void ValidateOptionalScale(int? scale)
     {
         if (scale is { } value && (value < CreateViewTool.MinScale || value > CreateViewTool.MaxScale))
@@ -248,9 +219,9 @@ internal static class ViewWriteHelpers
         }
     }
 
-    /// <summary>Returns true when <paramref name="viewType"/> is an internal/browser/sheet type excluded from view tools.</summary>
-    /// <param name="viewType">Revit view type.</param>
-    /// <returns>True when excluded.</returns>
+    /// <summary>
+    /// Returns true when <paramref name="viewType"/> is an internal/browser/sheet type excluded from view tools.
+    /// </summary>
     public static bool IsExcludedViewType(ViewType viewType) => viewType is
         ViewType.ProjectBrowser
         or ViewType.SystemBrowser

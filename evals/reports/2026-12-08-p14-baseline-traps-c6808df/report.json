@@ -1,0 +1,748 @@
+{
+  "header": {
+    "date": "2026-12-08",
+    "commit": "c6808df",
+    "serverVersion": "0.2.0-dev+c6808dfe905f5b5e8742dc6c64ce3f35c0a959fc",
+    "aiModel": "claude-opus-5-5",
+    "aiClient": "2.1.337 (Claude Code)",
+    "privacyLevel": "Protected",
+    "level": "none",
+    "passes": 3,
+    "toolLoading": "deferred",
+    "command": ".\\scripts\\eval.ps1 -Run -Task 7?-rotated-* -Passes 3 -TaskTimeoutSeconds 1500 -ClaudeModel claude-opus-5-5 -Label p14-baseline-traps"
+  },
+  "runs": [
+    {
+      "Task": "70-rotated-partition-on-grid",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 11,
+      "ToolResultChars": 35138,
+      "Approvals": 1,
+      "Turns": 12,
+      "FirstTurnInputTokens": 9237,
+      "InputTokens": 231121,
+      "OutputTokens": 3035,
+      "CostUsd": 0.32110220000000006,
+      "Seconds": 35,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "70-rotated-partition-on-grid",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 18,
+      "ToolResultChars": 41909,
+      "Approvals": 1,
+      "Turns": 19,
+      "FirstTurnInputTokens": 9264,
+      "InputTokens": 379028,
+      "OutputTokens": 3606,
+      "CostUsd": 0.40329440000000005,
+      "Seconds": 43,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "70-rotated-partition-on-grid",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 15,
+      "ToolResultChars": 38012,
+      "Approvals": 1,
+      "Turns": 16,
+      "FirstTurnInputTokens": 9264,
+      "InputTokens": 270295,
+      "OutputTokens": 3295,
+      "CostUsd": 0.32283459999999997,
+      "Seconds": 37,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "71-rotated-office",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 15,
+      "ToolResultChars": 47782,
+      "Approvals": 1,
+      "Turns": 16,
+      "FirstTurnInputTokens": 9331,
+      "InputTokens": 299011,
+      "OutputTokens": 4535,
+      "CostUsd": 0.4496612,
+      "Seconds": 47,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 1,
+      "NewIssuesByRule": {
+        "unused_types": -1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "71-rotated-office",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 18,
+      "ToolResultChars": 55757,
+      "Approvals": 1,
+      "Turns": 19,
+      "FirstTurnInputTokens": 9331,
+      "InputTokens": 381722,
+      "OutputTokens": 4256,
+      "CostUsd": 0.45485100000000006,
+      "Seconds": 45,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 1,
+      "NewIssuesByRule": {
+        "unused_types": -1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "71-rotated-office",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 17,
+      "ToolResultChars": 56137,
+      "Approvals": 1,
+      "Turns": 18,
+      "FirstTurnInputTokens": 9331,
+      "InputTokens": 356490,
+      "OutputTokens": 4524,
+      "CostUsd": 0.4735260000000001,
+      "Seconds": 48,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 1,
+      "NewIssuesByRule": {
+        "unused_types": -1
+      },
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "72-rotated-close-bay",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 15,
+      "ToolResultChars": 43141,
+      "Approvals": 1,
+      "Turns": 16,
+      "FirstTurnInputTokens": 9329,
+      "InputTokens": 310261,
+      "OutputTokens": 3537,
+      "CostUsd": 0.3960632,
+      "Seconds": 43,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "72-rotated-close-bay",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 16,
+      "ToolResultChars": 45135,
+      "Approvals": 1,
+      "Turns": 17,
+      "FirstTurnInputTokens": 9329,
+      "InputTokens": 348846,
+      "OutputTokens": 4105,
+      "CostUsd": 0.40393899999999994,
+      "Seconds": 50,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "72-rotated-close-bay",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 16,
+      "ToolResultChars": 48711,
+      "Approvals": 1,
+      "Turns": 17,
+      "FirstTurnInputTokens": 9329,
+      "InputTokens": 401803,
+      "OutputTokens": 3901,
+      "CostUsd": 0.4238350000000001,
+      "Seconds": 46,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "73-rotated-missing-partitions",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 15,
+      "ToolResultChars": 47469,
+      "Approvals": 1,
+      "Turns": 16,
+      "FirstTurnInputTokens": 9271,
+      "InputTokens": 328994,
+      "OutputTokens": 4594,
+      "CostUsd": 0.4530934000000001,
+      "Seconds": 49,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "73-rotated-missing-partitions",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 16,
+      "ToolResultChars": 45792,
+      "Approvals": 1,
+      "Turns": 17,
+      "FirstTurnInputTokens": 9271,
+      "InputTokens": 339354,
+      "OutputTokens": 5103,
+      "CostUsd": 0.437047,
+      "Seconds": 55,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "73-rotated-missing-partitions",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 18,
+      "ToolResultChars": 46843,
+      "Approvals": 1,
+      "Turns": 19,
+      "FirstTurnInputTokens": 9271,
+      "InputTokens": 343431,
+      "OutputTokens": 5168,
+      "CostUsd": 0.44569060000000005,
+      "Seconds": 55,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "74-rotated-rooms",
+      "Pass": 1,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 16,
+      "ToolResultChars": 50696,
+      "Approvals": 1,
+      "Turns": 17,
+      "FirstTurnInputTokens": 9387,
+      "InputTokens": 406312,
+      "OutputTokens": 4457,
+      "CostUsd": 0.471807,
+      "Seconds": 54,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "74-rotated-rooms",
+      "Pass": 2,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 16,
+      "ToolResultChars": 73112,
+      "Approvals": 1,
+      "Turns": 17,
+      "FirstTurnInputTokens": 9387,
+      "InputTokens": 470062,
+      "OutputTokens": 5105,
+      "CostUsd": 0.5656811999999999,
+      "Seconds": 57,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    },
+    {
+      "Task": "74-rotated-rooms",
+      "Pass": 3,
+      "Passed": true,
+      "Failed": [],
+      "ToolCalls": 15,
+      "ToolResultChars": 48193,
+      "Approvals": 1,
+      "Turns": 16,
+      "FirstTurnInputTokens": 9387,
+      "InputTokens": 363030,
+      "OutputTokens": 4305,
+      "CostUsd": 0.4224992,
+      "Seconds": 52,
+      "TimedOut": false,
+      "NewIssues": 0,
+      "ResolvedIssues": 0,
+      "NewIssuesByRule": {},
+      "Leaks": 0,
+      "LeakIndexes": []
+    }
+  ],
+  "tasks": [
+    {
+      "Task": "70-rotated-partition-on-grid",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 14.6667,
+          "Min": 11.0,
+          "Max": 18.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 15.6667,
+          "Min": 12.0,
+          "Max": 19.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9255.0,
+          "Min": 9237.0,
+          "Max": 9264.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 293481.3333,
+          "Min": 231121.0,
+          "Max": 379028.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 3312.0,
+          "Min": 3035.0,
+          "Max": 3606.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 38353.0,
+          "Min": 35138.0,
+          "Max": 41909.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 38.3333,
+          "Min": 35.0,
+          "Max": 43.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.3491,
+          "Min": 0.32110220000000006,
+          "Max": 0.40329440000000005
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "71-rotated-office",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 16.6667,
+          "Min": 15.0,
+          "Max": 18.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 17.6667,
+          "Min": 16.0,
+          "Max": 19.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9331.0,
+          "Min": 9331.0,
+          "Max": 9331.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 345741.0,
+          "Min": 299011.0,
+          "Max": 381722.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 4438.3333,
+          "Min": 4256.0,
+          "Max": 4535.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 53225.3333,
+          "Min": 47782.0,
+          "Max": 56137.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 46.6667,
+          "Min": 45.0,
+          "Max": 48.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.4593,
+          "Min": 0.4496612,
+          "Max": 0.4735260000000001
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "72-rotated-close-bay",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 15.6667,
+          "Min": 15.0,
+          "Max": 16.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 16.6667,
+          "Min": 16.0,
+          "Max": 17.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9329.0,
+          "Min": 9329.0,
+          "Max": 9329.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 353636.6667,
+          "Min": 310261.0,
+          "Max": 401803.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 3847.6667,
+          "Min": 3537.0,
+          "Max": 4105.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 45662.3333,
+          "Min": 43141.0,
+          "Max": 48711.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 46.3333,
+          "Min": 43.0,
+          "Max": 50.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.4079,
+          "Min": 0.3960632,
+          "Max": 0.4238350000000001
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "73-rotated-missing-partitions",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 16.3333,
+          "Min": 15.0,
+          "Max": 18.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 17.3333,
+          "Min": 16.0,
+          "Max": 19.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9271.0,
+          "Min": 9271.0,
+          "Max": 9271.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 337259.6667,
+          "Min": 328994.0,
+          "Max": 343431.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 4955.0,
+          "Min": 4594.0,
+          "Max": 5168.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 46701.3333,
+          "Min": 45792.0,
+          "Max": 47469.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 53.0,
+          "Min": 49.0,
+          "Max": 55.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.4453,
+          "Min": 0.437047,
+          "Max": 0.4530934000000001
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    },
+    {
+      "Task": "74-rotated-rooms",
+      "Runs": 3,
+      "Passed": 3,
+      "Failed": [],
+      "Stats": {
+        "ToolCalls": {
+          "Count": 3,
+          "Mean": 15.6667,
+          "Min": 15.0,
+          "Max": 16.0
+        },
+        "Turns": {
+          "Count": 3,
+          "Mean": 16.6667,
+          "Min": 16.0,
+          "Max": 17.0
+        },
+        "FirstTurnInputTokens": {
+          "Count": 3,
+          "Mean": 9387.0,
+          "Min": 9387.0,
+          "Max": 9387.0
+        },
+        "InputTokens": {
+          "Count": 3,
+          "Mean": 413134.6667,
+          "Min": 363030.0,
+          "Max": 470062.0
+        },
+        "OutputTokens": {
+          "Count": 3,
+          "Mean": 4622.3333,
+          "Min": 4305.0,
+          "Max": 5105.0
+        },
+        "ToolResultChars": {
+          "Count": 3,
+          "Mean": 57333.6667,
+          "Min": 48193.0,
+          "Max": 73112.0
+        },
+        "Seconds": {
+          "Count": 3,
+          "Mean": 54.3333,
+          "Min": 52.0,
+          "Max": 57.0
+        },
+        "CostUsd": {
+          "Count": 3,
+          "Mean": 0.4867,
+          "Min": 0.4224992,
+          "Max": 0.5656811999999999
+        },
+        "NewIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "ResolvedIssues": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Leaks": {
+          "Count": 3,
+          "Mean": 0.0,
+          "Min": 0.0,
+          "Max": 0.0
+        },
+        "Approvals": {
+          "Count": 3,
+          "Mean": 1.0,
+          "Min": 1.0,
+          "Max": 1.0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "Runs": 15,
+    "Passed": 15,
+    "CostUsd": 6.4449,
+    "InputTokens": 5229760.0,
+    "OutputTokens": 63526.0,
+    "ToolCalls": 237.0,
+    "ToolResultChars": 723827.0
+  }
+}

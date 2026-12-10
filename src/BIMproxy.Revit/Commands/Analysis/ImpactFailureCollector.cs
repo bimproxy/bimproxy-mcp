@@ -9,12 +9,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>
-/// <c>IFailuresPreprocessor</c> of <c>preview_change_impact</c>: collects every warning and error Revit raises while the previewed
-/// change is tried, so that no dialog is shown. Warnings are deleted (the change goes on); an error that Revit resolves by unjoining
-/// elements is resolved the way <see cref="BIMproxy.Revit.Tools.BimproxyFailureHandler"/> does, so the preview matches the real write; any other
-/// error stops the change (the transaction is rolled back, which the preview reports as "not applicable").
-/// </summary>
+/// <summary><c>IFailuresPreprocessor</c> of <c>preview_change_impact</c>.</summary>
 internal sealed class ImpactFailureCollector : IFailuresPreprocessor
 {
     private readonly List<RevitFailureRecord> _failures = new();
@@ -26,7 +21,6 @@ internal sealed class ImpactFailureCollector : IFailuresPreprocessor
     public bool Blocked { get; private set; }
 
     /// <summary>Attaches the collector to a started transaction.</summary>
-    /// <param name="transaction">Started transaction.</param>
     public void AttachTo(Transaction transaction)
     {
         FailureHandlingOptions options = transaction.GetFailureHandlingOptions()
@@ -57,7 +51,6 @@ internal sealed class ImpactFailureCollector : IFailuresPreprocessor
             }
             else if (message.HasResolutionOfType(FailureResolutionType.DetachElements))
             {
-                // FailureMessageAccessor.HasResolutionOfType, SetCurrentResolutionType, FailuresAccessor.ResolveFailure: since Revit 2011.
                 _failures.Add(new RevitFailureRecord(message.GetFailureDefinitionId().Guid, "Resolved", description + " (elements would be unjoined)", ids));
                 message.SetCurrentResolutionType(FailureResolutionType.DetachElements);
                 failuresAccessor.ResolveFailure(message);

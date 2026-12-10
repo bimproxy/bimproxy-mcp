@@ -20,14 +20,17 @@ internal enum ScriptForm
 }
 
 /// <summary>The syntax trees of one script and what is needed to report its diagnostics against the AI's own text.</summary>
-/// <param name="Prelude">The generated tree: global usings and <c>ScriptContext</c> (not checked, not reported).</param>
-/// <param name="User">The tree made of the code of the AI.</param>
-/// <param name="Form">The form of the script.</param>
-/// <param name="LineOffset">Lines the wrapper adds before the AI's first line (subtracted from reported line numbers).</param>
-/// <param name="AssemblyName">Unique assembly name.</param>
+/// <param name="LineOffset">Lines the wrapper adds before the AI's first line (subtracted from reported line numbers)</param>
+/// <param name="Prelude">The generated tree: global usings and <c>ScriptContext</c></param>
+/// <param name="User">The tree made of the code of the AI</param>
+/// <param name="Form">The form of the script</param>
+/// <param name="AssemblyName">Unique assembly name</param>
 internal sealed record ScriptSource(SyntaxTree Prelude, SyntaxTree User, ScriptForm Form, int LineOffset, string AssemblyName);
 
-/// <summary>Builds the syntax trees of a script: the generated <c>ScriptContext</c> and the AI's code, wrapped when it is made of statements.</summary>
+/// <summary>
+/// Builds the syntax trees of a script: the generated <c>ScriptContext</c> and the AI's code, wrapped when it
+/// is made of statements.
+/// </summary>
 internal static class ScriptSourceBuilder
 {
     /// <summary>Name of the type that holds the script context in the compiled assembly (global namespace).</summary>
@@ -48,7 +51,7 @@ internal static class ScriptSourceBuilder
     /// <summary>Name of the file that holds the code of the AI.</summary>
     public const string UserPath = "script.cs";
 
-    // The generated context. The compiled assembly never references BIMproxy: the add-in finds the type by name and fills it by reflection.
+    // The compiled assembly never references BIMproxy: the add-in finds the type by name and fills it by reflection.
     private const string Prelude = """
         global using System;
         global using System.Collections.Generic;
@@ -59,7 +62,6 @@ internal static class ScriptSourceBuilder
         public sealed class ScriptContext
         {
             private const int MaxLogLines = 1000;
-            // Set by the host before the script runs: ONLY the aliases found in the string literals of this code, as a plain dictionary.
             private static Dictionary<string, string> _aliases;
             private readonly List<string> _logs = new List<string>();
 
@@ -70,7 +72,7 @@ internal static class ScriptSourceBuilder
                 Cancellation = cancellation;
             }
 
-            /// <summary>Gives back the real values of the aliases (PROJECT_1, PERSON_3) written in a text. BIMproxy puts it around the string literals that contain aliases.</summary>
+            /// <summary>Gives back the real values of the aliases (PROJECT_1, PERSON_3) written in a text.</summary>
             public static string Restore(string text)
             {
                 Dictionary<string, string> map = _aliases;
@@ -129,8 +131,6 @@ internal static class ScriptSourceBuilder
         """;
 
     /// <summary>Builds the trees of a script.</summary>
-    /// <param name="code">The code of the AI.</param>
-    /// <returns>The source.</returns>
     public static ScriptSource Build(string code)
     {
         if (code is null)
@@ -151,7 +151,7 @@ internal static class ScriptSourceBuilder
             return new ScriptSource(prelude, probe, ScriptForm.Class, 0, assemblyName);
         }
 
-        // The wrapper is one line above the code: line numbers of diagnostics are shifted back by LineOffset, columns are exact.
+        // The wrapper is one line above the code: line numbers of diagnostics are shifted back by LineOffset.
         string wrapped =
             "namespace " + WrapperNamespace + " { public static class " + WrapperTypeName + " { public static void " + EntryMethodName + "(" + ContextTypeName + " ctx) {\n"
             + code
@@ -161,8 +161,6 @@ internal static class ScriptSourceBuilder
     }
 
     /// <summary>Finds the method the add-in runs, in the compilation of the class form.</summary>
-    /// <param name="user">The user tree.</param>
-    /// <returns>True when a method <c>Execute</c> with one parameter exists.</returns>
     public static bool HasEntryMethod(SyntaxTree user)
     {
         if (user is null)

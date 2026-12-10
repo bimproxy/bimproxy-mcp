@@ -36,14 +36,6 @@ public enum ParameterSpecKind
 }
 
 /// <summary>Revit-independent metadata describing a resolved target parameter before value conversion.</summary>
-/// <param name="ElementId">Requested 64-bit ElementId (for error details).</param>
-/// <param name="ParameterKey">Technical canonical identifier (built-in id, shared GUID, or param id).</param>
-/// <param name="StorageKind">Revit parameter storage type.</param>
-/// <param name="IsReadOnly">Whether Revit marks the parameter read-only.</param>
-/// <param name="IsBoolean">True when the parameter is an integer Yes/No parameter (<c>SpecTypeId.Boolean.YesNo</c>).</param>
-/// <param name="SpecKind">Physical quantity kind for double parameters.</param>
-/// <param name="ExpectedUnitId">Expected ForgeTypeId unit identifier (e.g. <c>autodesk.unit.unit:meters-1.0.1</c>), or null when unitless/non-double.</param>
-/// <param name="ExpectedUnitLabel">Human-readable unit label for hints (e.g. <c>metres</c>, <c>degrees</c>), or null when unitless/non-double.</param>
 public sealed record ParameterTargetDescriptor(
     long ElementId,
     string ParameterKey,
@@ -77,36 +69,37 @@ public readonly struct ConvertedParameterValue : IEquatable<ConvertedParameterVa
     /// <summary>Gets the string value when <see cref="StorageKind"/> is <see cref="ParameterStorageKind.Text"/>.</summary>
     public string? StringValue { get; }
 
-    /// <summary>Gets the 32-bit integer value (or 0/1 for Yes/No) when <see cref="StorageKind"/> is <see cref="ParameterStorageKind.WholeNumber"/>.</summary>
+    /// <summary>
+    /// Gets the 32-bit integer value (or 0/1 for Yes/No) when <see cref="StorageKind"/> is <see
+    /// cref="ParameterStorageKind.WholeNumber"/>.
+    /// </summary>
     public int IntValue { get; }
 
-    /// <summary>Gets the value in Revit internal units when <see cref="StorageKind"/> is <see cref="ParameterStorageKind.RealNumber"/>.</summary>
+    /// <summary>
+    /// Gets the value in Revit internal units when <see cref="StorageKind"/> is <see
+    /// cref="ParameterStorageKind.RealNumber"/>.
+    /// </summary>
     public double DoubleValue { get; }
 
-    /// <summary>Gets the 64-bit ElementId value (-1 for InvalidElementId) when <see cref="StorageKind"/> is <see cref="ParameterStorageKind.ElementId"/>.</summary>
+    /// <summary>
+    /// Gets the 64-bit ElementId value (-1 for InvalidElementId) when <see cref="StorageKind"/> is <see
+    /// cref="ParameterStorageKind.ElementId"/>.
+    /// </summary>
     public long ElementIdValue { get; }
 
     /// <summary>Creates a string value.</summary>
-    /// <param name="value">Text value.</param>
-    /// <returns>The converted value.</returns>
     public static ConvertedParameterValue FromText(string value) =>
         new(ParameterStorageKind.Text, value ?? string.Empty, 0, 0, -1L);
 
     /// <summary>Creates an integer value.</summary>
-    /// <param name="value">32-bit integer (or 0/1 for Yes/No).</param>
-    /// <returns>The converted value.</returns>
     public static ConvertedParameterValue FromWholeNumber(int value) =>
         new(ParameterStorageKind.WholeNumber, null, value, 0, -1L);
 
     /// <summary>Creates a double value in Revit internal units.</summary>
-    /// <param name="internalValue">Finite value in Revit internal units.</param>
-    /// <returns>The converted value.</returns>
     public static ConvertedParameterValue FromRealNumber(double internalValue) =>
         new(ParameterStorageKind.RealNumber, null, 0, internalValue, -1L);
 
     /// <summary>Creates an ElementId value (-1 for InvalidElementId).</summary>
-    /// <param name="elementId">64-bit ElementId or -1.</param>
-    /// <returns>The converted value.</returns>
     public static ConvertedParameterValue FromElementId(long elementId) =>
         new(ParameterStorageKind.ElementId, null, 0, 0, elementId);
 
@@ -134,23 +127,13 @@ public readonly struct ConvertedParameterValue : IEquatable<ConvertedParameterVa
     };
 
     /// <summary>Equality operator.</summary>
-    /// <param name="left">Left operand.</param>
-    /// <param name="right">Right operand.</param>
-    /// <returns>True when equal.</returns>
     public static bool operator ==(ConvertedParameterValue left, ConvertedParameterValue right) => left.Equals(right);
 
     /// <summary>Inequality operator.</summary>
-    /// <param name="left">Left operand.</param>
-    /// <param name="right">Right operand.</param>
-    /// <returns>True when different.</returns>
     public static bool operator !=(ConvertedParameterValue left, ConvertedParameterValue right) => !left.Equals(right);
 }
 
-/// <summary>
-/// Pure validation and typed value conversion for <c>set_parameters</c>.
-/// Enforces storage-type matching, read-only refusal, SI unit conversion, and actionable error hints naming
-/// expected types and units before touching Revit.
-/// </summary>
+/// <summary>Pure validation and typed value conversion for <c>set_parameters</c>.</summary>
 public static class ParameterWriteConverter
 {
     /// <summary>Exact international foot length in metres (Revit internal length unit).</summary>
@@ -169,8 +152,8 @@ public static class ParameterWriteConverter
     public const string DefaultAngleUnitId = "autodesk.unit.unit:degrees-1.0.1";
 
     /// <summary>Validates the syntactic shape of <see cref="SetParametersRequest.Changes"/> (1 to 500 entries).</summary>
-    /// <param name="changes">Requested parameter changes.</param>
-    /// <param name="maxChanges">Maximum accepted entries (default <see cref="SetParametersTool.MaxChanges"/>).</param>
+    /// <param name="changes">Requested parameter changes</param>
+    /// <param name="maxChanges">Maximum accepted entries (default <see cref="SetParametersTool.MaxChanges"/>)</param>
     public static void ValidateRequestEntries(IReadOnlyList<ParameterChangeInput>? changes, int maxChanges = SetParametersTool.MaxChanges)
     {
         if (changes is null || changes.Count == 0)
@@ -252,13 +235,6 @@ public static class ParameterWriteConverter
     /// Validates <paramref name="value"/> against <paramref name="target"/> and converts it into a typed
     /// Revit-internal <see cref="ConvertedParameterValue"/>.
     /// </summary>
-    /// <param name="target">Resolved target parameter metadata.</param>
-    /// <param name="value">JSON value supplied by the caller.</param>
-    /// <param name="explicitUnit">Optional explicit ForgeTypeId unit string.</param>
-    /// <param name="convertDoubleToInternal">
-    /// Optional Revit <c>UnitUtils.ConvertToInternalUnits</c> adapter; when null, uses exact pure SI-to-Revit-internal factors.
-    /// </param>
-    /// <returns>The validated, converted parameter value.</returns>
     public static ConvertedParameterValue Convert(
         ParameterTargetDescriptor target,
         JsonElement value,
@@ -315,13 +291,7 @@ public static class ParameterWriteConverter
         };
     }
 
-    /// <summary>
-    /// Converts a canonical SI numeric value (metres, m², m³, degrees) to Revit internal units
-    /// (feet, ft², ft³, radians). Used as the pure reference conversion in unit tests.
-    /// </summary>
-    /// <param name="siValue">Numeric value in canonical SI units.</param>
-    /// <param name="specKind">Physical specification kind.</param>
-    /// <returns>Value in Revit internal units.</returns>
+    /// <summary>Converts a canonical SI numeric value (metres, m², m³, degrees) to Revit internal units.</summary>
     public static double ConvertSiToRevitInternal(double siValue, ParameterSpecKind specKind) => specKind switch
     {
         ParameterSpecKind.Length => siValue / MetresPerFoot,
@@ -332,11 +302,11 @@ public static class ParameterWriteConverter
     };
 
     /// <summary>Builds the one-line technical summary for <c>set_parameters</c> (never contains model text).</summary>
-    /// <param name="changeCount">Number of parameter assignments requested.</param>
-    /// <param name="directElementCount">Number of distinct directly targeted instance elements.</param>
-    /// <param name="modifiedTypeCount">Number of distinct targeted element types.</param>
-    /// <param name="affectedTypeInstanceCount">Number of distinct instances belonging to modified types.</param>
-    /// <returns>Technical summary string.</returns>
+    /// <param name="changeCount">Number of parameter assignments requested</param>
+    /// <param name="directElementCount">Number of distinct directly targeted instance elements</param>
+    /// <param name="modifiedTypeCount">Number of distinct targeted element types</param>
+    /// <param name="affectedTypeInstanceCount">Number of distinct instances belonging to modified types</param>
+    /// <returns>Technical summary string</returns>
     public static string BuildPlanSummary(
         int changeCount,
         int directElementCount,

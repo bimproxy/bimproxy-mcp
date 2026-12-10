@@ -26,7 +26,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>Handler for <c>create_stairs</c> (architecture, Write): straight or L-shaped assembled stairs between two levels.</summary>
+/// <summary>Handler for <c>create_stairs</c> (architecture, Write)</summary>
 public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest, CreateStairsResult>
 {
     private const double DefaultWidthMetres = 1.0;
@@ -36,8 +36,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateStairsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -81,8 +79,7 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
         Prepared prepared = Prepare(document, request);
         double widthFeet = WallSupport.MetresToFeet(prepared.Width);
 
-        // StairsEditScope: since Revit 2014. It must start outside any transaction; the runs are created in a transaction
-        // inside it, and its commit merges everything into one change.
+        // It must start outside any transaction; the runs are created in a transaction inside it.
         using var scope = new StairsEditScope(document, "BIMproxy: create stairs");
         ElementId stairsId;
         try
@@ -107,7 +104,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
                     document.Regenerate();
                 }
 
-                // Stairs.DesiredRisersNumber and ActualTreadDepth: since Revit 2013.
                 int count = stairs.DesiredRisersNumber;
                 double tread = stairs.ActualTreadDepth;
                 double riserFeet = (prepared.Top.Elevation - prepared.Base.Elevation) / count;
@@ -122,7 +118,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
                         StructureSupport.ToInternal(document, run.End.X, run.End.Y, elevation));
                     try
                     {
-                        // StairsRun.CreateStraightRun: since Revit 2014; ActualRunWidth: since 2013.
                         StairsRun newRun = StairsRun.CreateStraightRun(document, stairsId, line, StairsRunJustification.Center);
                         newRun.ActualRunWidth = widthFeet;
                         runs.Add(newRun);
@@ -139,9 +134,7 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
                     elevation += run.Risers * riserFeet;
                 }
 
-                // A run that does not reach the top level makes Revit show a warning dialog when the edit scope commits,
-                // which no failure preprocessor can silence: the riser count is checked before, and the edit scope is
-                // cancelled instead.
+                // A run that does not reach the top level makes Revit show a warning dialog when the edit scope commits.
                 document.Regenerate();
                 int created = runs.Sum(r => r.ActualRisersNumber);
                 if (created != count)
@@ -154,7 +147,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
 
                 if (runs.Count == 2)
                 {
-                    // StairsLanding.CanCreateAutomaticLanding and CreateAutomaticLanding: since Revit 2014.
                     if (!StairsLanding.CanCreateAutomaticLanding(document, runs[0].Id, runs[1].Id))
                     {
                         throw new BimproxyException(
@@ -200,7 +192,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
 
         context.RecordCreated(done);
 
-        // Stairs.GetStairsRuns, GetStairsLandings and GetAssociatedRailings: since Revit 2014.
         return new CreateStairsResult(
             RevitElements.ToRef(done),
             RevitElements.ToRef(prepared.Type),
@@ -229,7 +220,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
                     ErrorDetails.Technical(("typeId", id.ToString(CultureInfo.InvariantCulture))));
         }
 
-        // Document.GetDefaultElementTypeId: since Revit 2014.
         if (document.GetElement(document.GetDefaultElementTypeId(ElementTypeGroup.StairsType)) is StairsType defaultType)
         {
             return defaultType;
@@ -252,7 +242,6 @@ public sealed class CreateStairsHandler : RevitWriteHandler<CreateStairsRequest,
 
         StairsType type = ResolveType(document, request.TypeId);
 
-        // StairsType.MinRunWidth, MaxRiserHeight and MinTreadDepth: since Revit 2013.
         double minWidth = WallSupport.FeetToRoundedMetres(type.MinRunWidth);
         double width = request.Width ?? Math.Max(DefaultWidthMetres, minWidth);
         if (double.IsNaN(width) || width < minWidth || width > MaxWidthMetres)

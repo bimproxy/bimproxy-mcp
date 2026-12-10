@@ -8,12 +8,10 @@ using System.Text.Json;
 
 namespace BIMproxy.Revit.Hosting;
 
-/// <summary>Builds the small JSON documents of audit entries written by the add-in itself, always escaped by a JSON writer.</summary>
+/// <summary>Builds the small JSON documents of audit entries written by the add-in itself.</summary>
 internal static class AuditJson
 {
     /// <summary>Builds a JSON document with <paramref name="write"/>.</summary>
-    /// <param name="write">Writes the root value.</param>
-    /// <returns>The JSON text.</returns>
     public static string Build(Action<Utf8JsonWriter> write)
     {
         using var stream = new MemoryStream();
@@ -26,9 +24,6 @@ internal static class AuditJson
     }
 
     /// <summary>Response journaled when an approval ended without the call running.</summary>
-    /// <param name="errorCode">Error code of the call.</param>
-    /// <param name="decision">Approval label.</param>
-    /// <returns>The JSON text.</returns>
     public static string ApprovalOutcome(string errorCode, string decision) =>
         Build(writer =>
         {
@@ -41,8 +36,6 @@ internal static class AuditJson
         });
 
     /// <summary>Arguments journaled for a reveal.</summary>
-    /// <param name="alias">The alias token.</param>
-    /// <returns>The JSON text.</returns>
     public static string RevealArguments(string alias) =>
         Build(writer =>
         {
@@ -52,8 +45,6 @@ internal static class AuditJson
         });
 
     /// <summary>Response journaled for a reveal.</summary>
-    /// <param name="alias">The alias token.</param>
-    /// <returns>The JSON text.</returns>
     public static string RevealResponse(string alias) =>
         Build(writer =>
         {

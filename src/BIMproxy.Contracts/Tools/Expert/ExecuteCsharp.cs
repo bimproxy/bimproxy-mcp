@@ -33,15 +33,15 @@ public sealed record ExecuteCsharpRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>execute_csharp</c>.</summary>
-/// <param name="Mode">The mode the script ran in (<c>read</c> or <c>write</c>).</param>
-/// <param name="Compiled">True when the code compiled and passed the static checks (always true when a script ran).</param>
-/// <param name="Executed">False for a dry run (compile and static checks only), true when the script ran.</param>
-/// <param name="Approval">How the script was allowed to run: <c>not_run</c>, <c>approved</c> or <c>trusted</c>.</param>
-/// <param name="DurationMs">Time the script took in Revit, in milliseconds.</param>
-/// <param name="Result">What the script returned with <c>ctx.Return</c>, as JSON text; null when it returned nothing. Untrusted data.</param>
-/// <param name="ResultBytes">Size of <paramref name="Result"/> in UTF-8 bytes.</param>
-/// <param name="Logs">Lines written with <c>ctx.Log</c>, at most 200. Untrusted data.</param>
-/// <param name="Notes">Technical notes of the static checks (what was allowed because the user enabled it).</param>
+/// <param name="DurationMs">Time the script took in Revit, in milliseconds</param>
+/// <param name="Result">What the script returned with <c>ctx.Return</c>, as JSON text</param>
+/// <param name="ResultBytes">Size of <paramref name="Result"/> in UTF-8 bytes</param>
+/// <param name="Logs">Lines written with <c>ctx.Log</c>, at most 200</param>
+/// <param name="Mode">The mode the script ran in (<c>read</c> or <c>write</c>)</param>
+/// <param name="Compiled">True when the code compiled and passed the static checks</param>
+/// <param name="Executed">False for a dry run</param>
+/// <param name="Approval">How the script was allowed to run</param>
+/// <param name="Notes">Technical notes of the static checks</param>
 [Description("Result of execute_csharp.")]
 public sealed record ExecuteCsharpResult(
     string Mode,
@@ -55,8 +55,8 @@ public sealed record ExecuteCsharpResult(
     IReadOnlyList<string> Notes);
 
 /// <summary>
-/// What the server sends to Revit for <c>execute_csharp</c>: the AI arguments, the compiled assembly and a seal that proves
-/// the server compiled and checked exactly this code (never exposed in the tool schema; ADR 0027).
+/// What the server sends to Revit for <c>execute_csharp</c>: the AI arguments, the compiled assembly and a seal
+/// that proves the server compiled and checked exactly this code (never exposed in the tool schema; ADR 0027).
 /// </summary>
 public sealed record ExecuteCsharpCompiledRequest : WriteRequest
 {
@@ -81,13 +81,18 @@ public sealed record ExecuteCsharpCompiledRequest : WriteRequest
     /// <summary>Gets a value indicating whether the static checks ran with "programs and native code" allowed.</summary>
     public bool AllowPrograms { get; init; }
 
-    /// <summary>Gets the alias tokens (PROJECT_1) found in the string literals of the code: the add-in builds the map <c>ScriptContext.Restore</c> reads from them.</summary>
+    /// <summary>
+    /// Gets the alias tokens (PROJECT_1) found in the string literals of the code: the add-in builds the map
+    /// <c>ScriptContext.Restore</c> reads from them.
+    /// </summary>
     public IReadOnlyList<string>? AliasTokens { get; init; }
 
     /// <summary>Gets the static check notes, shown on the approval card.</summary>
     public IReadOnlyList<string>? Notes { get; init; }
 
-    /// <summary>Gets the seal (HMAC-SHA256 with the session token) over the code, the assembly, the mode and the permissions.</summary>
+    /// <summary>
+    /// Gets the seal (HMAC-SHA256 with the session token) over the code, the assembly, the mode and the permissions.
+    /// </summary>
     public required string Seal { get; init; }
 }
 

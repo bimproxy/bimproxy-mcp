@@ -14,8 +14,6 @@ internal static class RevitRefusal
     /// Gets whether <paramref name="ex"/> is a Revit refusal: <c>ApplicationException</c>, <c>InvalidOperationException</c> or
     /// <c>ArgumentException</c> of <c>Autodesk.Revit.Exceptions</c>. Use it in a <c>catch ... when</c> filter.
     /// </summary>
-    /// <param name="ex">The exception.</param>
-    /// <returns>True for a Revit refusal.</returns>
     public static bool Is(Exception ex) =>
         ex is Autodesk.Revit.Exceptions.ApplicationException
             or Autodesk.Revit.Exceptions.InvalidOperationException
@@ -25,8 +23,6 @@ internal static class RevitRefusal
     /// Maps a Revit refusal that no handler anticipated to an actionable <c>revit_failure</c> (instead of an
     /// <c>internal_error</c> that tells the AI not to retry). The Revit message is filtered like every Revit text.
     /// </summary>
-    /// <param name="ex">The Revit refusal.</param>
-    /// <returns>The exception to throw.</returns>
     public static BimproxyException ToException(Exception ex) =>
         new(
             ErrorCodes.RevitFailure,

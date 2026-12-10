@@ -13,10 +13,7 @@ namespace BIMproxy.Revit.Execution;
 
 /// <summary>
 /// Scoped <c>UIApplication.DialogBoxShowing</c> observer active only while a BIMproxy write call is executing
-/// (docs/adr/0020-write-pipeline.md §5). By default it never answers or dismisses any dialog: it records that a dialog appeared
-/// so the write rolls back and fails cleanly with <c>revit_dialog_open</c>. Only when the user chose "With my rules" or "As the AI
-/// decides" in the BIMproxy settings (ADR 0027 §3), a dialog that matches an answer is answered; any other one is left alone as before.
-/// Outside BIMproxy calls, unsubscribed.
+/// (docs/adr/0020-write-pipeline.md §5).
 /// </summary>
 public sealed class CallDialogWatch : IDisposable
 {
@@ -25,8 +22,6 @@ public sealed class CallDialogWatch : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance and subscribes to <c>UIApplication.DialogBoxShowing</c>.</summary>
-    /// <param name="uiApplication">Revit UI application (main thread only).</param>
-    /// <param name="answers">The dialog answers the user allowed for this call, or null (the default: no dialog is answered).</param>
     public CallDialogWatch(UIApplication uiApplication, DialogCallScope? answers = null)
     {
         _uiApplication = uiApplication ?? throw new ArgumentNullException(nameof(uiApplication));
@@ -69,8 +64,8 @@ public sealed class CallDialogWatch : IDisposable
 
     private void OnDialogBoxShowing(object? sender, DialogBoxShowingEventArgs e)
     {
-        // Unknown dialogs are never dismissed blindly (ADR 0020 §5): only a dialog that matches an answer the USER allowed is answered.
-        // The message is read for matching and for the journal (anonymized there); it is never kept here nor sent anywhere.
+        // Unknown dialogs are never dismissed blindly (ADR 0020 §5): only a dialog that matches an answer the USER allowed is
+        // answered.
         if (_answers is not null)
         {
             string? message = e switch
@@ -80,7 +75,6 @@ public sealed class CallDialogWatch : IDisposable
                 _ => null,
             };
 
-            // OverrideResult(int): since Revit 2010; returns false when the result code does not fit the buttons of the dialog.
             if (_answers.TryAnswer(e.DialogId, message, out int result) && e.OverrideResult(result))
             {
                 return;

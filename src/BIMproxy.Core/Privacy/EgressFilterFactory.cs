@@ -13,8 +13,8 @@ public interface IEgressFilterFactory
     PrivacyLevel Level { get; }
 
     /// <summary>Gets the filter for a project; a filter with an empty, throw-away table when the key is null.</summary>
-    /// <param name="projectKey">Project key, or null when no document is known.</param>
-    /// <returns>The filter.</returns>
+    /// <param name="projectKey">Project key, or null when no document is known</param>
+    /// <returns>The filter</returns>
     EgressFilter ForProject(string? projectKey);
 }
 
@@ -24,8 +24,6 @@ public sealed class EgressFilterFactory : IEgressFilterFactory
     private readonly IAliasTableProvider _tables;
 
     /// <summary>Initializes a new instance of the <see cref="EgressFilterFactory"/> class.</summary>
-    /// <param name="level">Configured privacy level.</param>
-    /// <param name="tables">Per-project alias tables.</param>
     public EgressFilterFactory(PrivacyLevel level, IAliasTableProvider tables)
     {
         Level = level;

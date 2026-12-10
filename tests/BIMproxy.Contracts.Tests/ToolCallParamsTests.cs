@@ -36,6 +36,31 @@ public sealed class ToolCallParamsTests
     }
 
     [Fact]
+    public void A_call_outside_a_chain_writes_no_chain_field()
+    {
+        using JsonDocument empty = JsonDocument.Parse("{}");
+        var call = new ToolCallParams("list_levels", empty.RootElement.Clone(), "c3", "claude-code");
+
+        string json = JsonSerializer.Serialize(call, ContractsJsonContext.Default.ToolCallParams);
+
+        json.Should().NotContain("chain", "the chain fields are optional and omitted: an add-in of the same version reads them, nothing else changes");
+    }
+
+    [Fact]
+    public void The_chain_fields_round_trip()
+    {
+        using JsonDocument empty = JsonDocument.Parse("{}");
+        var call = new ToolCallParams("list_levels", empty.RootElement.Clone(), "c4", "claude-code", ChainId: "chain-1", ChainStep: 2, ChainDefinition: "{\"steps\":[]}");
+
+        string json = JsonSerializer.Serialize(call, ContractsJsonContext.Default.ToolCallParams);
+        ToolCallParams? back = JsonSerializer.Deserialize(json, ContractsJsonContext.Default.ToolCallParams);
+
+        back!.ChainId.Should().Be("chain-1");
+        back.ChainStep.Should().Be(2);
+        back.ChainDefinition.Should().Be("{\"steps\":[]}");
+    }
+
+    [Fact]
     public void The_protocol_version_did_not_change()
     {
         IpcProtocol.Version.Should().Be(2, "the flag is optional: old servers omit it, so no version bump");

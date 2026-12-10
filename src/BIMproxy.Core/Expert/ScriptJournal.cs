@@ -12,16 +12,19 @@ using BIMproxy.Contracts.Tools.Expert;
 
 namespace BIMproxy.Core.Expert;
 
-/// <summary>What the audit journal keeps of a script call (ADR 0027 §2): the code, the purpose, the mode and the limits, not the binary.</summary>
+/// <summary>
+/// What the audit journal keeps of a script call (ADR 0027 §2): the code, the purpose, the mode and the limits, not
+/// the binary.
+/// </summary>
 public static class ScriptJournal
 {
     /// <summary>Approval label recorded when the user refused a script (or did not answer).</summary>
     public const string RefusedLabel = "refused-user";
 
-    /// <summary>Returns the arguments to store in the journal: the compiled assembly is replaced by its size, the seal is dropped.</summary>
-    /// <param name="tool">Tool name.</param>
-    /// <param name="argumentsJson">The exact arguments received.</param>
-    /// <returns>The arguments to journal.</returns>
+    /// <summary>
+    /// Returns the arguments to store in the journal: the compiled assembly is replaced by its size, the seal is
+    /// dropped.
+    /// </summary>
     public static string RedactArguments(string tool, string argumentsJson)
     {
         if (!string.Equals(tool, ExecuteCsharpTool.Name, StringComparison.Ordinal))
@@ -64,14 +67,14 @@ public static class ScriptJournal
         }
         catch (JsonException)
         {
-            // Not an object we can read: the journal keeps what was received, which never holds a valid assembly then.
+            // Unreadable object: keep what was received (never a valid assembly).
             return argumentsJson;
         }
     }
 
     /// <summary>Returns the approval label of a failed call that deserves its own (the user refused the script), else null.</summary>
-    /// <param name="errorCode">Error code of the call, or null.</param>
-    /// <returns>The label, or null.</returns>
+    /// <param name="errorCode">Error code of the call, or null</param>
+    /// <returns>The label, or null</returns>
     public static string? ApprovalLabelFor(string? errorCode) =>
         string.Equals(errorCode, ErrorCodes.UserRefused, StringComparison.Ordinal) ? RefusedLabel : null;
 }

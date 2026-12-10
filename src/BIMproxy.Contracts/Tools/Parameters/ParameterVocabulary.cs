@@ -6,8 +6,9 @@ using System.Collections.Generic;
 namespace BIMproxy.Contracts.Tools.Parameters;
 
 /// <summary>
-/// Short, language-independent names of the parameter data types and parameter groups that the parameter tools accept
-/// and report. The Revit side maps each name to a <c>ForgeTypeId</c> (<c>SpecTypeId</c> or <c>GroupTypeId</c>).
+/// Short, language-independent names of the parameter data types and parameter groups that the parameter tools
+/// accept and report. The Revit side maps each name to a <c>ForgeTypeId</c> (<c>SpecTypeId</c> or
+/// <c>GroupTypeId</c>).
 /// </summary>
 public static class ParameterVocabulary
 {

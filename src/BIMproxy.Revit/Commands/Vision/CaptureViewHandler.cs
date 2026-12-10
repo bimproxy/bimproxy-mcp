@@ -38,9 +38,6 @@ public sealed class CaptureViewHandler : RevitToolHandler<CaptureViewRequest, Ca
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="capturer">Capture pipeline.</param>
-    /// <param name="text">Model text factory.</param>
     public CaptureViewHandler(ToolHandlerServices services, ViewCapturer capturer, ModelTextFactory text)
         : base(services)
     {
@@ -61,9 +58,6 @@ public sealed class CaptureViewHandler : RevitToolHandler<CaptureViewRequest, Ca
     protected override UnitsInfo? Units => UnitsInfo.MetresProject;
 
     /// <summary>Describes an existing view for the AI.</summary>
-    /// <param name="view">The view.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <returns>The description.</returns>
     internal static CapturedView Describe(View view, ModelTextFactory text) => new(
         RevitElements.ToRef(view),
         text.Create(view.Name, DataClass.Technical),

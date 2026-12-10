@@ -16,12 +16,7 @@ using Autodesk.Revit.DB.Structure;
 
 namespace BIMproxy.Revit.Dev;
 
-/// <summary>
-/// Generates <c>BIMproxy-Test-MEP.rvt</c>: one level <c>M L00</c> at 0 m, from a systems (or mechanical)
-/// template when one is installed next to the default template, with air terminals and plumbing fixtures loaded from the Revit
-/// libraries when they can be found. What could not be created is written to <c>BIMproxy-Test-MEP.notes.txt</c> next to the model.
-/// Debug add-in only. No model name is hardcoded: templates and families are found by file name patterns and checked by category.
-/// </summary>
+/// <summary>Generates <c>BIMproxy-Test-MEP.rvt</c>: one level <c>M L00</c> at 0 m.</summary>
 internal static class MepTestModel
 {
     /// <summary>Name of the only level of the model.</summary>
@@ -33,10 +28,6 @@ internal static class MepTestModel
     private static readonly string[] PlumbingTokens = ["sanitair", "sanitary", "plumbing", "lavabo", "sink", "toilet", "wc", "basin"];
 
     /// <summary>Creates the model and its notes file.</summary>
-    /// <param name="app">Revit application.</param>
-    /// <param name="defaultTemplate">The default project template, used when no MEP template exists.</param>
-    /// <param name="outputDirectory">Folder of the generated models.</param>
-    /// <returns>The path of the model.</returns>
     public static string Create(Application app, string defaultTemplate, string outputDirectory)
     {
         var notes = new List<string>();
@@ -148,7 +139,7 @@ internal static class MepTestModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The template folder cannot be read: no MEP template is found, the generator falls back to the default template.
+            // The template folder cannot be read: no MEP template is found.
             return null;
         }
 

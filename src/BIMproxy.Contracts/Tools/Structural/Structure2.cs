@@ -57,18 +57,14 @@ public sealed record CreateFoundationRequest : WriteRequest
 }
 
 /// <summary>One foundation created.</summary>
-/// <param name="Element">The foundation.</param>
-/// <param name="Support">The column or wall it sits under, or null for a free point.</param>
-/// <param name="X">X in metres (project coordinates) of an isolated footing, else null.</param>
-/// <param name="Y">Y in metres (project coordinates) of an isolated footing, else null.</param>
+/// <param name="Support">The column or wall it sits under, or null for a free point</param>
+/// <param name="X">X in metres (project coordinates) of an isolated footing, else null</param>
+/// <param name="Y">Y in metres (project coordinates) of an isolated footing, else null</param>
+/// <param name="Element">The foundation</param>
 [Description("A foundation created by create_foundation.")]
 public sealed record CreatedFoundation(ElementRef Element, ElementRef? Support, double? X, double? Y);
 
 /// <summary>Result of <c>create_foundation</c>.</summary>
-/// <param name="Kind">Kind created.</param>
-/// <param name="Type">Footing type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Foundations">Foundations created.</param>
 [Description("Foundations created by create_foundation.")]
 public sealed record CreateFoundationResult(string Kind, ElementRef Type, ModelText TypeName, IReadOnlyList<CreatedFoundation> Foundations);
 
@@ -128,14 +124,14 @@ public sealed record CreateRebarRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_rebar</c>.</summary>
-/// <param name="Kind">Kind created.</param>
-/// <param name="Rebar">The rebar set.</param>
-/// <param name="Host">The host.</param>
-/// <param name="BarType">Bar type.</param>
-/// <param name="BarTypeName">Bar type name (untrusted).</param>
-/// <param name="Quantity">Number of bars in the set.</param>
-/// <param name="Spacing">Spacing in metres, or null for a single bar.</param>
-/// <param name="TotalLength">Total length of the bars in metres.</param>
+/// <param name="Spacing">Spacing in metres, or null for a single bar</param>
+/// <param name="TotalLength">Total length of the bars in metres</param>
+/// <param name="Kind">Kind created</param>
+/// <param name="Rebar">The rebar set</param>
+/// <param name="Host">The host</param>
+/// <param name="BarType">Bar type</param>
+/// <param name="BarTypeName">Bar type name (untrusted)</param>
+/// <param name="Quantity">Number of bars in the set</param>
 [Description("Rebar created by create_rebar.")]
 public sealed record CreateRebarResult(
     string Kind,
@@ -161,14 +157,14 @@ public sealed record ListRebarRequest : PagedDocumentRequest
 }
 
 /// <summary>One rebar set.</summary>
-/// <param name="Element">The rebar set.</param>
-/// <param name="Host">The host, or null.</param>
-/// <param name="BarType">Bar type, or null.</param>
-/// <param name="BarTypeName">Bar type name (untrusted).</param>
-/// <param name="Quantity">Number of bars.</param>
-/// <param name="Layout">Layout rule (single, fixed_number, maximum_spacing, number_with_spacing, minimum_clear_spacing).</param>
-/// <param name="Spacing">Spacing in metres, or null when the layout has none.</param>
-/// <param name="TotalLength">Total length of the bars in metres.</param>
+/// <param name="Host">The host, or null</param>
+/// <param name="BarType">Bar type, or null</param>
+/// <param name="Layout">Layout rule: single, fixed_number, maximum_spacing, number_with_spacing, minimum_clear_spacing</param>
+/// <param name="Spacing">Spacing in metres, or null when the layout has none</param>
+/// <param name="TotalLength">Total length of the bars in metres</param>
+/// <param name="Element">The rebar set</param>
+/// <param name="BarTypeName">Bar type name (untrusted)</param>
+/// <param name="Quantity">Number of bars</param>
 [Description("A rebar set with its host, bar type, count, spacing and total length.")]
 public sealed record RebarInfo(
     ElementRef Element,
@@ -300,14 +296,14 @@ public sealed record StructuralLoadsRequest : WriteRequest
 }
 
 /// <summary>A structural load.</summary>
-/// <param name="Element">The load.</param>
-/// <param name="Kind">'point', 'line' or 'area'.</param>
-/// <param name="Host">The analytical element that hosts it, or null.</param>
-/// <param name="LoadCase">Its load case, or null.</param>
-/// <param name="LoadCaseName">Load case name (untrusted).</param>
-/// <param name="Force">Force vector (first reference point for line and area loads) in kN, kN/m or kN/m2.</param>
-/// <param name="Moment">Moment vector in kN.m or kN.m/m, or null for area loads.</param>
-/// <param name="Point">Position [x, y, z] in metres of a point load, else null.</param>
+/// <param name="Host">The analytical element that hosts it, or null</param>
+/// <param name="LoadCase">Its load case, or null</param>
+/// <param name="Moment">Moment vector in kN.m or kN.m/m, or null for area loads</param>
+/// <param name="Point">Position [x, y, z] in metres of a point load, else null</param>
+/// <param name="Element">The load</param>
+/// <param name="Kind">'point', 'line' or 'area'</param>
+/// <param name="LoadCaseName">Load case name (untrusted)</param>
+/// <param name="Force">Force vector (first reference point for line and area loads) in kN</param>
 [Description("A point, line or area load.")]
 public sealed record LoadInfo(
     ElementRef Element,
@@ -320,38 +316,31 @@ public sealed record LoadInfo(
     IReadOnlyList<double>? Point);
 
 /// <summary>A load nature.</summary>
-/// <param name="Element">The nature.</param>
-/// <param name="Name">Nature name (untrusted).</param>
 [Description("A load nature (dead, live...).")]
 public sealed record LoadNatureInfo(ElementRef Element, ModelText Name);
 
 /// <summary>A load case.</summary>
-/// <param name="Element">The load case.</param>
-/// <param name="Name">Case name (untrusted).</param>
-/// <param name="Number">Unique case number.</param>
-/// <param name="Nature">Its nature, or null.</param>
-/// <param name="NatureName">Nature name (untrusted).</param>
+/// <param name="Nature">Its nature, or null</param>
+/// <param name="Element">The load case</param>
+/// <param name="Name">Case name (untrusted)</param>
+/// <param name="Number">Unique case number</param>
+/// <param name="NatureName">Nature name (untrusted)</param>
 [Description("A load case.")]
 public sealed record LoadCaseInfo(ElementRef Element, ModelText Name, int Number, ElementRef? Nature, ModelText NatureName);
 
 /// <summary>A load combination.</summary>
-/// <param name="Element">The combination.</param>
-/// <param name="Name">Combination name (untrusted).</param>
-/// <param name="Type">Combination type.</param>
-/// <param name="State">Combination state (limit state).</param>
-/// <param name="Components">Number of components.</param>
 [Description("A load combination.")]
 public sealed record LoadCombinationInfo(ElementRef Element, ModelText Name, string Type, string State, int Components);
 
 /// <summary>Result of <c>structural_loads</c> and <c>list_structural_loads</c>.</summary>
-/// <param name="Operation">Operation done ('list' for list_structural_loads).</param>
-/// <param name="Loads">Loads listed (one page), created or changed (up to 500).</param>
-/// <param name="LoadCases">Load cases (list, create_load_case).</param>
-/// <param name="Natures">Load natures (list).</param>
-/// <param name="Combinations">Load combinations (list).</param>
-/// <param name="Truncated">True when the load cases, natures or combinations were cut to 500 entries.</param>
-/// <param name="NextCursor">list_structural_loads: cursor of the next page of loads; null on the last page.</param>
-/// <param name="TotalLoads">list_structural_loads: number of loads in the model, across all pages.</param>
+/// <param name="Truncated">True when the load cases, natures or combinations were cut to 500 entries</param>
+/// <param name="NextCursor">list_structural_loads: cursor of the next page of loads; null on the last page</param>
+/// <param name="Operation">Operation done ('list' for list_structural_loads)</param>
+/// <param name="Loads">Loads listed (one page), created or changed (up to 500)</param>
+/// <param name="LoadCases">Load cases (list, create_load_case)</param>
+/// <param name="Natures">Load natures (list)</param>
+/// <param name="Combinations">Load combinations (list)</param>
+/// <param name="TotalLoads">list_structural_loads: number of loads in the model, across all pages</param>
 [Description("Result of structural_loads and list_structural_loads.")]
 public sealed record StructuralLoadsResult(
     string Operation,
@@ -384,20 +373,17 @@ public sealed record AnalyzeStructuralConnectionsRequest : PagedDocumentRequest
 }
 
 /// <summary>One end of a column, beam or brace.</summary>
-/// <param name="Joined">Elements joined at this end (beams and braces).</param>
-/// <param name="Supports">Structural elements touching this end (columns, framing, foundations, walls, floors).</param>
-/// <param name="Supported">True when something joins or touches this end.</param>
 [Description("The elements joined to, or touching, one end of a structural element.")]
 public sealed record ConnectionEnd(IReadOnlyList<ElementRef> Joined, IReadOnlyList<ElementRef> Supports, bool Supported);
 
 /// <summary>Connection analysis of one structural element.</summary>
-/// <param name="Element">The element.</param>
-/// <param name="Kind">'column', 'beam' or 'brace'.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Start">Start of a beam or brace, base of a column.</param>
-/// <param name="End">End of a beam or brace, top of a column.</param>
-/// <param name="Foundation">Columns: the foundation below the base, or null.</param>
-/// <param name="Issues">Issues: 'no_foundation', 'start_unsupported', 'end_unsupported'.</param>
+/// <param name="Foundation">Columns: the foundation below the base, or null</param>
+/// <param name="Element">The element</param>
+/// <param name="Kind">'column', 'beam' or 'brace'</param>
+/// <param name="TypeName">Type name (untrusted)</param>
+/// <param name="Start">Start of a beam or brace, base of a column</param>
+/// <param name="End">End of a beam or brace, top of a column</param>
+/// <param name="Issues">Issues: 'no_foundation', 'start_unsupported', 'end_unsupported'</param>
 [Description("Joined and supporting elements at each end of a column, beam or brace, with its issues.")]
 public sealed record StructuralConnectionInfo(
     ElementRef Element,
@@ -429,10 +415,10 @@ public sealed record CreateLineBasedRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_line_based</c>.</summary>
-/// <param name="Type">The family type.</param>
-/// <param name="TypeName">Type name (untrusted).</param>
-/// <param name="Instances">Instances created.</param>
-/// <param name="TotalLength">Total length in metres.</param>
+/// <param name="TotalLength">Total length in metres</param>
+/// <param name="Type">The family type</param>
+/// <param name="TypeName">Type name (untrusted)</param>
+/// <param name="Instances">Instances created</param>
 [Description("Line-based instances created by create_line_based.")]
 public sealed record CreateLineBasedResult(ElementRef Type, ModelText TypeName, IReadOnlyList<ElementRef> Instances, double TotalLength);
 
@@ -495,17 +481,19 @@ public sealed record CreateDirectShapeRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_direct_shape</c>.</summary>
-/// <param name="Element">The DirectShape.</param>
-/// <param name="Category">Built-in category id.</param>
-/// <param name="Name">Name given, or null (untrusted).</param>
-/// <param name="Volume">Volume in cubic metres (0 for an open mesh).</param>
-/// <param name="Shape">Shape kind that was built.</param>
-/// <param name="Triangles">Number of triangles of a mesh, or null.</param>
-/// <param name="IsSolid">True when the geometry is a solid (always for box and extrusion; for a mesh only when closed).</param>
+/// <param name="Name">Name given, or null (untrusted)</param>
+/// <param name="Volume">Volume in cubic metres (0 for an open mesh)</param>
+/// <param name="Triangles">Number of triangles of a mesh, or null</param>
+/// <param name="Element">The DirectShape</param>
+/// <param name="Category">Built-in category id</param>
+/// <param name="Shape">Shape kind that was built</param>
+/// <param name="IsSolid">True when the geometry is a solid</param>
 [Description("DirectShape created by create_direct_shape.")]
 public sealed record CreateDirectShapeResult(ElementRef Element, string Category, ModelText? Name, double Volume, string Shape = DirectShapeKinds.Extrusion, int? Triangles = null, bool IsSolid = true);
 
-/// <summary>Descriptors of the structure 2 tools (foundations, rebar, loads, connections, line-based elements, DirectShape).</summary>
+/// <summary>
+/// Descriptors of the structure 2 tools (foundations, rebar, loads, connections, line-based elements, DirectShape).
+/// </summary>
 public static class Structure2Tools
 {
     /// <summary>MCP name of <c>create_foundation</c>.</summary>

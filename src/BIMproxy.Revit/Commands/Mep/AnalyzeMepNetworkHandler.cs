@@ -19,7 +19,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>analyze_mep_network</c> (mep, Read): walks connected elements and summarizes the graph.</summary>
+/// <summary>Handler for <c>analyze_mep_network</c> (mep, Read)</summary>
 public sealed class AnalyzeMepNetworkHandler : RevitToolHandler<AnalyzeMepNetworkRequest, AnalyzeMepNetworkResult>
 {
     private const int DefaultMaxElements = 2000;
@@ -29,8 +29,6 @@ public sealed class AnalyzeMepNetworkHandler : RevitToolHandler<AnalyzeMepNetwor
     private readonly Paginator _paginator;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
     public AnalyzeMepNetworkHandler(ToolHandlerServices services, Paginator paginator)
         : base(services)
     {
@@ -83,7 +81,7 @@ public sealed class AnalyzeMepNetworkHandler : RevitToolHandler<AnalyzeMepNetwor
                     "Pass the 'systemId' of a duct or piping system, or start from an 'elementId' (cable trays and conduits).");
             }
 
-            // MEPSystem.Elements holds the terminals only: the ducts, pipes and fittings come from the network, plus the base equipment.
+            // MEPSystem.Elements holds the terminals only: the ducts, pipes and fittings come from the network.
             allowed = [];
             foreach (Element member in MepSupport.MembersOf(system))
             {

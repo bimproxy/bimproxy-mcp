@@ -23,18 +23,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>
-/// Handler for <c>manage_line_styles</c> (annotation, Write): creates, changes and deletes line patterns and line styles in one
-/// transaction. Created patterns are deleted on undo; created styles and changed values record an inverse
-/// (<see cref="UndoOperationKind.RestoreLineStyle"/>); a request with deletions is restored with Ctrl+Z in Revit.
-/// </summary>
+/// <summary>Handler for <c>manage_line_styles</c> (annotation, Write): creates.</summary>
 public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStylesRequest, ManageLineStylesResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageLineStylesHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -200,7 +194,6 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
             return Result(operation with { Outcome = LineStylePlanner.Updated }, RevitElements.ToRef(existing), 0);
         }
 
-        // LinePatternElement.Create, LinePattern.SetSegments: since Revit 2012 / old API.
         var pattern = new LinePattern(operation.Name);
         pattern.SetSegments(segments);
         LinePatternElement created = LinePatternElement.Create(document, pattern);
@@ -219,7 +212,6 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
                 throw Missing(operation, "line style");
             }
 
-            // Categories.NewSubcategory: no <since> tag in the reference (old API).
             Category sub = document.Settings.Categories.NewSubcategory(LineStyleSupport.GetLinesCategory(document), operation.Name);
             GraphicsStyle graphics = sub.GetGraphicsStyle(GraphicsStyleType.Projection)
                 ?? throw new BimproxyException(
@@ -373,7 +365,7 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
             return;
         }
 
-        // The plan refuses what cannot be captured; this guards against a value that changed since, so an undo never lies.
+        // The plan refuses what cannot be captured; this guards against a value that changed since.
         if (intValue is null && elementIdValue is null && stringValue is null)
         {
             throw new BimproxyException(

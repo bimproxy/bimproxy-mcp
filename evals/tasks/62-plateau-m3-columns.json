@@ -1,0 +1,78 @@
+{
+  "id": "62-plateau-m3-columns",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "prompt": "Sur le niveau PM L2, place un poteau « PM Column » à chaque intersection de files, sauf à l'intérieur du noyau. Du niveau PM L2 au niveau PM L3.",
+  "checks": [
+    {
+      "description": "One column on level PM L2 at every grid intersection outside the core (fact)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_StructuralColumns"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "max": [
+            45,
+            30,
+            7.1
+          ],
+          "mode": "inside",
+          "min": [
+            -5,
+            -5,
+            3.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:m3.columns"
+      }
+    },
+    {
+      "description": "No column inside the core",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_StructuralColumns"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "max": [
+            23.6,
+            16.55,
+            7.1
+          ],
+          "mode": "intersects",
+          "min": [
+            20.0,
+            11.05,
+            3.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "No two columns at the same place",
+      "tool": "find_duplicates",
+      "arguments": {
+        "categories": [
+          "OST_StructuralColumns"
+        ],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    }
+  ]
+}

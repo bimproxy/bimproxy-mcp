@@ -11,24 +11,14 @@ using Microsoft.Extensions.Logging;
 namespace BIMproxy.Revit.Vision;
 
 /// <summary>A line of text read in an image, with its box in image pixels.</summary>
-/// <param name="Text">Recognised text.</param>
-/// <param name="X">Left edge.</param>
-/// <param name="Y">Top edge.</param>
-/// <param name="Width">Width.</param>
-/// <param name="Height">Height.</param>
 public sealed record OcrLine(string Text, double X, double Y, double Width, double Height);
 
 /// <summary>The result of reading an image with the local OCR.</summary>
-/// <param name="Lines">The recognised lines.</param>
-/// <param name="Partial">
-/// True when the helper skipped readings (upscaled or rotated passes) or did not say: the lines may be incomplete, so the
-/// result is never a clean check (fail-closed).
-/// </param>
 public sealed record OcrReadResult(IReadOnlyList<OcrLine> Lines, bool Partial);
 
 /// <summary>
-/// Runs the local OCR helper (<c>ocr\BIMproxy.Ocr.exe</c> next to the add-in, or <c>BIMPROXY_OCR_EXE</c>) on an image
-/// file (docs/adr/0019-vision.md). Offline; the helper only receives the image path.
+/// Runs the local OCR helper (<c>ocr\BIMproxy.Ocr.exe</c> next to the add-in, or <c>BIMPROXY_OCR_EXE</c>) on an image file
+/// (docs/adr/0019-vision.md).
 /// </summary>
 public sealed partial class OcrClient
 {
@@ -40,15 +30,12 @@ public sealed partial class OcrClient
     private readonly ILogger<OcrClient> _logger;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="logger">Logger.</param>
     public OcrClient(ILogger<OcrClient> logger)
     {
         _logger = logger;
     }
 
     /// <summary>Reads the text of an image.</summary>
-    /// <param name="imagePath">Full path of the image.</param>
-    /// <returns>The recognised lines and whether the reading is partial, or null when the OCR is unavailable (helper missing, no engine, failure).</returns>
     public OcrReadResult? Read(string imagePath)
     {
         string exe = Environment.GetEnvironmentVariable(ExecutableVariable)

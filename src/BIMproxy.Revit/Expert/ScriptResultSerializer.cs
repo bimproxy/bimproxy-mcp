@@ -17,22 +17,13 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Expert;
 
-/// <summary>
-/// Turns what a script gave to <c>ctx.Return</c> into JSON text (ADR 0027). Primitives, strings, enums, dates, collections, dictionaries, Revit ids,
-/// points and elements are written as such; the objects of the script itself (anonymous types, records, classes) by their public members; any
-/// other object by its <c>ToString()</c>. Depth, size and node count are limited. The text is model text: it only leaves through the egress filter.
-/// </summary>
+/// <summary>Turns what a script gave to <c>ctx.Return</c> into JSON text (ADR 0027).</summary>
 internal static class ScriptResultSerializer
 {
     private const int MaxDepth = 10;
     private const int MaxNodes = 200_000;
 
     /// <summary>Serializes a value.</summary>
-    /// <param name="value">What the script returned.</param>
-    /// <param name="scriptAssembly">The assembly of the script (its own types are written member by member).</param>
-    /// <param name="maxBytes">Maximum size of the JSON, in UTF-8 bytes.</param>
-    /// <param name="filter">Filters every leaf string (and dictionary key) as free text BEFORE it is written: the egress filter of the document.</param>
-    /// <returns>The JSON text.</returns>
     public static string Serialize(object? value, Assembly scriptAssembly, int maxBytes, Func<string, string> filter)
     {
         using var buffer = new MemoryStream();
@@ -164,7 +155,7 @@ internal static class ScriptResultSerializer
             return;
         }
 
-        // Any other object (a Revit API object, a framework object): its text, never its members (they may throw or be huge).
+        // Any other object (a Revit API object, a framework object): its text, never its members.
         writer.WriteStringValue(filter(value.ToString() ?? string.Empty));
     }
 

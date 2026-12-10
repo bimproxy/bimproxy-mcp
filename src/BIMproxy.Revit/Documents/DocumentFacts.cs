@@ -10,8 +10,6 @@ namespace BIMproxy.Revit.Documents;
 
 /// <summary>
 /// Reads facts about a Revit document for <c>get_document_info</c> and <c>get_model_overview</c>. Main thread only.
-/// Every API member used here exists with the same behaviour in Revit 2024 to 2027,
-/// so no version conditional is needed.
 /// </summary>
 public static class DocumentFacts
 {
@@ -22,8 +20,6 @@ public static class DocumentFacts
     private const double AngleToleranceRadians = 1e-9;
 
     /// <summary>Returns the contract document kind (<c>project</c> or <c>family</c>).</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The document kind name.</returns>
     public static string GetKind(Document document)
     {
         if (document is null)
@@ -35,9 +31,7 @@ public static class DocumentFacts
     }
 
     /// <summary>Reads the coordinate systems summary of a project document relative to the internal origin.</summary>
-    /// <param name="document">The project document.</param>
-    /// <returns>Base points in metres (<c>internal</c> frame), angle to true north in degrees, and shared-coordinates flag.</returns>
-    public static DocumentCoordinates GetCoordinates(Document document)
+    public static DocumentCoordinates GetCoordinates(Document document, bool withholdSurveyPoint = false)
     {
         if (document is null)
         {
@@ -53,14 +47,12 @@ public static class DocumentFacts
 
         return new DocumentCoordinates(
             ToPoint(projectBase.Position),
-            ToPoint(survey.Position),
+            withholdSurveyPoint ? null : ToPoint(survey.Position),
             angleDegrees,
             HasSharedCoordinates(position));
     }
 
     /// <summary>Returns the Revit version (e.g. <c>2027</c>) that last saved the file of the document.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The version, or null when the document was never saved or its file cannot be read.</returns>
     public static string? GetSavedInRevitVersion(Document document)
     {
         if (document is null)
@@ -102,8 +94,6 @@ public static class DocumentFacts
     }
 
     /// <summary>Returns the length unit of the project units of a document.</summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The Forge unit id and the display symbol.</returns>
     public static DocumentLengthUnit GetLengthUnit(Document document)
     {
         if (document is null)
@@ -129,13 +119,7 @@ public static class DocumentFacts
         return new DocumentLengthUnit(unit.TypeId, symbol);
     }
 
-    /// <summary>
-    /// Tells whether a project has shared coordinates: its shared coordinate system differs from the internal one.
-    /// Revit exposes no flag for "acquired coordinates", so the position of the internal origin in shared coordinates
-    /// and the angle to true north are compared with the defaults of a new project (all zero).
-    /// </summary>
-    /// <param name="position">Project position of the internal origin in the active project location.</param>
-    /// <returns>True when any offset or rotation is set.</returns>
+    /// <summary>Tells whether a project has shared coordinates.</summary>
     public static bool HasSharedCoordinates(ProjectPosition position)
     {
         if (position is null)

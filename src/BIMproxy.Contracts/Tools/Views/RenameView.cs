@@ -23,8 +23,6 @@ public sealed record RenameViewRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>rename_view</c>.</summary>
-/// <param name="View">Reference and updated metadata of the renamed view (pass <c>view.element.id</c> to <c>capture_view</c>).</param>
-/// <param name="PreviousName">View name before the rename (untrusted).</param>
 [Description("Details of a view renamed by rename_view.")]
 public sealed record RenameViewResult(
     ViewInfo View,

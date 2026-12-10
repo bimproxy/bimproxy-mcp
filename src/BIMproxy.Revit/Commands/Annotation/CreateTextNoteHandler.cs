@@ -21,7 +21,6 @@ public sealed class CreateTextNoteHandler : RevitWriteHandler<CreateTextNoteRequ
     private const int MaxLength = 2000;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public CreateTextNoteHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -67,7 +66,6 @@ public sealed class CreateTextNoteHandler : RevitWriteHandler<CreateTextNoteRequ
         {
             try
             {
-                // TextNote.Create (type id overload): since Revit 2016.
                 return TextNote.Create(document, view.Id, point, context.Request.Text, typeId);
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -116,7 +114,6 @@ public sealed class CreateTextNoteHandler : RevitWriteHandler<CreateTextNoteRequ
         }
         else
         {
-            // Document.GetDefaultElementTypeId: since Revit 2014.
             typeId = document.GetDefaultElementTypeId(ElementTypeGroup.TextNoteType);
         }
 

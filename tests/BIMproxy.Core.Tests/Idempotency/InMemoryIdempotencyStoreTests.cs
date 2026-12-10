@@ -6,7 +6,7 @@ using BIMproxy.Core.Idempotency;
 
 namespace BIMproxy.Core.Tests.Idempotency;
 
-/// <summary>Purge on Put and size caps of the in-memory idempotency store (audit item 12).</summary>
+/// <summary>Purge on Put and size caps of the in-memory idempotency store.</summary>
 public sealed class InMemoryIdempotencyStoreTests
 {
     private static readonly DateTimeOffset BaseTime = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);

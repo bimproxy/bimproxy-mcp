@@ -19,8 +19,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Hosting;
 
 /// <summary>
-/// Tracks live authenticated IPC connections and identifies the active MCP server session so one-shot
-/// alias reveals apply strictly to the next response of that same MCP session and clear on disconnect.
+/// Tracks live authenticated IPC connections and identifies the active MCP server session so one-shot alias reveals apply
+/// strictly to the next response of that same MCP session and clear on disconnect.
 /// </summary>
 public sealed class McpSessionTracker
 {
@@ -34,15 +34,12 @@ public sealed class McpSessionTracker
     private string? _lastClientName;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="reveals">One-shot reveal store cleared when a session disconnects.</param>
     public McpSessionTracker(OneShotRevealStore reveals)
     {
         _reveals = reveals ?? throw new ArgumentNullException(nameof(reveals));
     }
 
     /// <summary>Records a newly authenticated IPC connection.</summary>
-    /// <param name="connectionId">Unique connection identifier.</param>
-    /// <param name="clientName">Hello client name (e.g. <c>BIMproxy.Server</c>).</param>
     public void OnConnectionOpened(string connectionId, string clientName)
     {
         if (string.IsNullOrWhiteSpace(connectionId))
@@ -59,7 +56,6 @@ public sealed class McpSessionTracker
     }
 
     /// <summary>Records a closed IPC connection and immediately clears any unconsumed reveals for it.</summary>
-    /// <param name="connectionId">Closed connection identifier.</param>
     public void OnConnectionClosed(string connectionId)
     {
         if (string.IsNullOrWhiteSpace(connectionId))
@@ -81,8 +77,6 @@ public sealed class McpSessionTracker
     }
 
     /// <summary>Records that an MCP tool call arrived on <paramref name="connectionId"/>.</summary>
-    /// <param name="connectionId">Connection identifier.</param>
-    /// <param name="clientName">Optional MCP client display name.</param>
     public void RecordToolCallSession(string? connectionId, string? clientName)
     {
         if (string.IsNullOrWhiteSpace(connectionId))
@@ -100,9 +94,7 @@ public sealed class McpSessionTracker
         }
     }
 
-    /// <summary>Returns the currently active MCP session identifier and client name, or null when no MCP server is connected.</summary>
-    /// <param name="clientName">Last known MCP client display name.</param>
-    /// <returns>The active session id, or null.</returns>
+    /// <summary>Returns the currently active MCP session identifier and client name.</summary>
     public string? GetActiveMcpSessionId(out string? clientName)
     {
         lock (_gate)
@@ -184,7 +176,7 @@ internal sealed class AddinApprovalResponder : IApprovalResponder, IDisposable
 
     private void OnApprovalResolved(object? sender, ApprovalResolution resolution)
     {
-        // Approved calls continue to ToolDispatcher, which writes the final AuditEntry with Approval = "approved-revit".
+        // Approved calls continue to ToolDispatcher.
         if (resolution.Approved)
         {
             return;
@@ -242,8 +234,8 @@ internal sealed class AddinApprovalResponder : IApprovalResponder, IDisposable
 }
 
 /// <summary>
-/// Authorizes one-shot clear-text reveals from "What the AI sees" for the active MCP session only
-/// and appends a hash-chained <c>reveal</c> audit journal entry carrying only the alias (never the real value).
+/// Authorizes one-shot clear-text reveals from "What the AI sees" for the active MCP session only and appends a hash-chained
+/// <c>reveal</c> audit journal entry carrying only the alias (never the real value).
 /// </summary>
 internal sealed class AddinRevealController : IRevealController
 {

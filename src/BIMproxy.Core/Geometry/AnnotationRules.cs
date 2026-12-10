@@ -23,13 +23,9 @@ public static class AnnotationRules
     private const string MultiCategoryTags = "OST_MultiCategoryTags";
 
     /// <summary>
-    /// Tells whether a tag type of <paramref name="tagCategory"/> can tag elements of <paramref name="elementCategory"/>
-    /// (built-in category names such as <c>OST_Doors</c> and <c>OST_DoorTags</c>). Keynote and multi-category tags suit
-    /// every element but rooms and areas, which have their own tags.
+    /// Tells whether a tag type of <paramref name="tagCategory"/> can tag elements of <paramref
+    /// name="elementCategory"/>.
     /// </summary>
-    /// <param name="elementCategory">Built-in name of the tagged element category.</param>
-    /// <param name="tagCategory">Built-in name of the category of the tag type.</param>
-    /// <returns>True when the tag type suits the category.</returns>
     public static bool IsTagCategoryFor(string elementCategory, string tagCategory)
     {
         if (string.IsNullOrEmpty(elementCategory) || string.IsNullOrEmpty(tagCategory))
@@ -49,12 +45,11 @@ public static class AnnotationRules
     }
 
     /// <summary>Validates the points of a detail polyline (open, or closed implicitly) and returns them.</summary>
-    /// <param name="points">Points <c>[x, y]</c> in metres.</param>
-    /// <param name="closed">Whether the last point joins the first one.</param>
-    /// <param name="minSegmentMetres">Shortest segment accepted.</param>
-    /// <param name="parameterName">JSON parameter name for error messages.</param>
-    /// <returns>The points, without a repeated closing point when closed.</returns>
-    /// <exception cref="BimproxyException">The points are invalid.</exception>
+    /// <param name="points">Points <c>[x, y]</c> in metres</param>
+    /// <param name="closed">Whether the last point joins the first one</param>
+    /// <param name="minSegmentMetres">Shortest segment accepted</param>
+    /// <param name="parameterName">JSON parameter name for error messages</param>
+    /// <returns>The points, without a repeated closing point when closed</returns>
     public static IReadOnlyList<Point2D> ValidatePolyline(IReadOnlyList<IReadOnlyList<double>>? points, bool closed, double minSegmentMetres, string parameterName = "points")
     {
         if (closed)
@@ -94,8 +89,6 @@ public static class AnnotationRules
     }
 
     /// <summary>Returns the points of a closed outline in clockwise order (the order a revision cloud needs).</summary>
-    /// <param name="points">Closed outline without repeated closing point.</param>
-    /// <returns>The same points, reversed when they ran counter-clockwise.</returns>
     public static IReadOnlyList<Point2D> Clockwise(IReadOnlyList<Point2D> points)
     {
         if (points is null)

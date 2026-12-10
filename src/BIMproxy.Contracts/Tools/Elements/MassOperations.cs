@@ -57,15 +57,10 @@ public sealed record RenameElementsRequest : WriteRequest
 }
 
 /// <summary>One renamed element.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="PreviousName">Name before (untrusted).</param>
-/// <param name="Name">Name after (untrusted).</param>
 [Description("An element renamed by rename_elements.")]
 public sealed record RenamedElement(ElementRef Element, ModelText PreviousName, ModelText Name);
 
 /// <summary>Tool-specific payload of <c>rename_elements</c>.</summary>
-/// <param name="ChangedCount">Number of elements whose name changed.</param>
-/// <param name="Items">Every element of the request, with its previous and new name.</param>
 [Description("Elements renamed by rename_elements.")]
 public sealed record RenameElementsResult(int ChangedCount, IReadOnlyList<RenamedElement> Items);
 
@@ -108,16 +103,10 @@ public sealed record RenumberRequest : WriteRequest
 }
 
 /// <summary>One renumbered element.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Previous">Value before (untrusted).</param>
-/// <param name="Value">Value after (untrusted).</param>
 [Description("An element renumbered by renumber.")]
 public sealed record RenumberedElement(ElementRef Element, ModelText Previous, ModelText Value);
 
 /// <summary>Tool-specific payload of <c>renumber</c>.</summary>
-/// <param name="Parameter">Built-in parameter written (SHEET_NUMBER, ROOM_NUMBER or ALL_MODEL_MARK).</param>
-/// <param name="ChangedCount">Number of elements whose value changed.</param>
-/// <param name="Items">Every element of the request, in order, with its previous and new value.</param>
 [Description("Elements renumbered by renumber.")]
 public sealed record RenumberResult(string Parameter, int ChangedCount, IReadOnlyList<RenumberedElement> Items);
 

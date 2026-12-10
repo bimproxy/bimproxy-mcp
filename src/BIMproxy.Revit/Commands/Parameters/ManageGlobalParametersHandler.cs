@@ -22,7 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Parameters;
 
-/// <summary>Handler for <c>manage_global_parameters</c> (parameters, Write): create, set, delete, associate and dissociate global parameters.</summary>
+/// <summary>Handler for <c>manage_global_parameters</c> (parameters, Write): create, set, delete.</summary>
 public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlobalParametersRequest, ManageGlobalParametersResult>
 {
     private const string Create = "create";
@@ -35,9 +35,6 @@ public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlob
     private readonly ElementParameterResolver _resolver;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="resolver">Element parameter resolver.</param>
     public ManageGlobalParametersHandler(ToolHandlerServices services, ModelTextFactory text, ElementParameterResolver resolver)
         : base(services)
     {
@@ -119,7 +116,6 @@ public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlob
         ForgeTypeId dataType = ParameterDefinitionSupport.DataTypeId(prepared.DataType!);
         GlobalParameter created = context.Transaction("BIMproxy: create global parameter", () =>
         {
-            // GlobalParameter.Create(Document, string, ForgeTypeId): since Revit 2022.
             GlobalParameter parameter = GlobalParameter.Create(document, prepared.Name!, dataType);
             if (!string.IsNullOrEmpty(request.Formula))
             {
@@ -217,7 +213,6 @@ public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlob
         ParameterSlot slot = prepared.Slot!;
         Parameter parameter = slot.Parameter;
 
-        // Parameter.GetAssociatedGlobalParameter / AssociateWithGlobalParameter / DissociateFromGlobalParameter: since Revit 2016.
         ElementId current = parameter.GetAssociatedGlobalParameter();
         if (prepared.Operation == Associate)
         {
@@ -234,7 +229,7 @@ public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlob
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "This parameter is read-only.", "Pick a parameter that can be edited.");
             }
 
-            // The parameter takes the value of the global parameter: its own value is restored on undo, after the dissociation.
+            // The parameter takes the value of the global parameter: its own value is restored on undo.
             context.RecordUndoParameter(owner, parameter, slot.CanonicalId, owner is ElementType);
             context.RecordUndoOperation(ParameterDefinitionSupport.CaptureAssociation(owner, slot.CanonicalId, current));
             context.Transaction("BIMproxy: associate parameter", () => parameter.AssociateWithGlobalParameter(prepared.Global!.Id));
@@ -290,7 +285,6 @@ public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlob
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'operation' is not supported.", "Use create, set, delete, associate or dissociate.");
         }
 
-        // GlobalParametersManager.AreGlobalParametersAllowed / IsUniqueName / FindByName: since Revit 2016.
         if (!GlobalParametersManager.AreGlobalParametersAllowed(document))
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "This document does not allow global parameters.", "Global parameters exist in project documents only.");
@@ -309,7 +303,7 @@ public sealed class ManageGlobalParametersHandler : RevitWriteHandler<ManageGlob
             return new Prepared(operation, name, dataType, null, null, null);
         }
 
-        // 'dissociate' needs no global parameter: the one the parameter is associated with is read from the parameter itself.
+        // 'dissociate' needs no global parameter.
         GlobalParameter? global = operation == Dissociate && request.GlobalParameterId is not > 0 && string.IsNullOrWhiteSpace(request.Name)
             ? null
             : FindGlobal(document, request);

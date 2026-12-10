@@ -120,6 +120,40 @@ public sealed class SqliteAuditJournalTests : IDisposable
     }
 
     [Fact]
+    public void Chain_fields_are_stored_only_when_set_and_keep_the_chain_verifiable()
+    {
+        string dbPath = DbPath("chain.db");
+        AuditEntry plain = CreateEntry("c-plain");
+        AuditEntry inner = CreateEntry("c-inner") with
+        {
+            ChainId = "chain-1",
+            ChainStep = 1,
+            ChainDefinitionJson = "{\"steps\":[{\"tool\":\"list_levels\",\"arguments\":{}}],\"return\":{\"from\":\"$1.data.items\",\"count\":true}}",
+        };
+
+        using (var journal = new SqliteAuditJournal(dbPath))
+        {
+            journal.Append(plain);
+            journal.Append(inner);
+        }
+
+        using (var reopened = new SqliteAuditJournal(dbPath))
+        {
+            reopened.VerifyAll().Should().BeNull();
+            AuditRecord[] records = [.. reopened.GetRecent(10).Reverse()];
+            records[0].Entry.ChainId.Should().BeNull();
+            records[1].Entry.ChainId.Should().Be("chain-1");
+            records[1].Entry.ChainStep.Should().Be(1);
+            records[1].Entry.ChainDefinitionJson.Should().Be(inner.ChainDefinitionJson);
+        }
+
+        using SqliteConnection raw = OpenRaw(dbPath);
+        using SqliteCommand cmd = raw.CreateCommand();
+        cmd.CommandText = "SELECT entry_json FROM entries WHERE sequence = 1;";
+        ((string)cmd.ExecuteScalar()!).Should().NotContain("chain", "an entry outside a chain is written as before, so its hash is unchanged");
+    }
+
+    [Fact]
     public void Record_read_back_verifies_with_audit_hash_chain_and_uses_canonical_json()
     {
         string dbPath = DbPath("canonical.db");

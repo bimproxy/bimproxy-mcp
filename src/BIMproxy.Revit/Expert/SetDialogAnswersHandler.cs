@@ -16,17 +16,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Expert;
 
-/// <summary>
-/// <c>set_dialog_answers</c> (toolset <c>expert</c>, ADR 0027 §3): registers the answers the AI wants for the dialogs of its NEXT call that changes the
-/// model. Refused unless the user chose "As the AI decides" in the BIMproxy settings; the answers are discarded after that call.
-/// </summary>
+/// <summary><c>set_dialog_answers</c> (toolset <c>expert</c>, ADR 0027 §3)</summary>
 public sealed class SetDialogAnswersHandler : RevitToolHandler<SetDialogAnswersRequest, SetDialogAnswersResult>
 {
     private readonly ExpertSession _session;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="session">Expert session (holds the registered answers).</param>
     public SetDialogAnswersHandler(ToolHandlerServices services, ExpertSession session)
         : base(services)
     {

@@ -18,8 +18,8 @@ using ModelContextProtocol.Server;
 namespace BIMproxy.Server;
 
 /// <summary>
-/// Builds the MCP server configuration and handlers (capabilities, session-scoped tool listing, tool call dispatch).
-/// Shared between the stdio host and in-process protocol tests.
+/// Builds the MCP server configuration and handlers (capabilities, session-scoped tool listing, tool call
+/// dispatch). Shared between the stdio host and in-process protocol tests.
 /// </summary>
 internal static class BimproxyMcpServer
 {
@@ -135,10 +135,7 @@ internal static class BimproxyMcpServer
         };
     }
 
-    /// <summary>
-    /// Turns the error envelope of a failed resource read into an MCP error: a resource that cannot be read must not look like a
-    /// successful resource body. The message carries the (already egress-filtered) message and hint of the envelope.
-    /// </summary>
+    /// <summary>Turns the error envelope of a failed resource read into an MCP error.</summary>
     internal static McpProtocolException ToProtocolException(string envelopeText)
     {
         string message = "The resource could not be read.";

@@ -16,24 +16,20 @@ using ModelContextProtocol.Protocol;
 namespace BIMproxy.Server.Resources;
 
 /// <summary>One read-only MCP resource, served by a read tool of the add-in (ADR 0023).</summary>
-/// <param name="Name">Resource name, the last segment of its URI.</param>
-/// <param name="Title">Human title.</param>
-/// <param name="Description">Description for the client.</param>
-/// <param name="Tool">Read tool that produces the content.</param>
-/// <param name="Paged">True when the tool is paginated: the resource returns the first page of the largest size.</param>
-/// <param name="ExtraArguments">Fixed arguments added to the tool call (JSON object members), or null.</param>
+/// <param name="ExtraArguments">Fixed arguments added to the tool call (JSON object members), or null</param>
+/// <param name="Name">Resource name, the last segment of its URI</param>
+/// <param name="Title">Human title</param>
+/// <param name="Description">Description for the client</param>
+/// <param name="Tool">Read tool that produces the content</param>
+/// <param name="Paged">True when the tool is paginated</param>
 internal sealed record ResourceDefinition(string Name, string Title, string Description, string Tool, bool Paged, string? ExtraArguments);
 
 /// <summary>Target of a resource URI after parsing.</summary>
-/// <param name="Definition">The resource.</param>
-/// <param name="DocumentId">Document id of a <c>bimproxy://document/{id}/{name}</c> URI, or null for the active document.</param>
+/// <param name="DocumentId">Document id of a <c>bimproxy://document/{id}/{name}</c> URI</param>
+/// <param name="Definition">The resource</param>
 internal sealed record ResourceTarget(ResourceDefinition Definition, string? DocumentId);
 
 /// <summary>Catalog of BIMproxy MCP resources and URI parsing.</summary>
-/// <remarks>
-/// A resource read is the matching read tool called with fixed arguments: same IPC queue, same egress filter, same journal
-/// entry as the tool. Clients that ignore resources lose nothing, every resource has an equivalent tool.
-/// </remarks>
 internal static class BimproxyResources
 {
     /// <summary>URI prefix of the resources of the active document.</summary>
@@ -85,7 +81,6 @@ internal static class BimproxyResources
         })];
 
     /// <summary>Parses a resource URI, or returns null when it is not a BIMproxy resource.</summary>
-    /// <param name="uri">URI requested by the client.</param>
     public static ResourceTarget? Parse(string? uri)
     {
         if (string.IsNullOrEmpty(uri))
@@ -105,14 +100,12 @@ internal static class BimproxyResources
     }
 
     /// <summary>Builds the tool arguments of a resource read.</summary>
-    /// <param name="target">Parsed resource.</param>
     public static JsonElement BuildArguments(ResourceTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
         var members = new List<string>(3);
         if (target.DocumentId is not null)
         {
-            // The id matched [0-9A-Za-z_-], so it needs no JSON escaping.
             members.Add("\"documentId\":\"" + target.DocumentId + "\"");
         }
 

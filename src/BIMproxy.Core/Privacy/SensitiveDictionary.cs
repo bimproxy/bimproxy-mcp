@@ -10,12 +10,7 @@ using BIMproxy.Contracts.Privacy;
 
 namespace BIMproxy.Core.Privacy;
 
-/// <summary>
-/// User and enterprise dictionaries of sensitive terms. Format: UTF-8 text, one term per line, optional
-/// <c>CATEGORY:</c> prefix (an alias category such as <c>CLIENT</c> or <c>PERSON</c>; default <c>TEXT</c>), lines starting
-/// with <c>#</c> are comments. Duplicates (after case and accent normalization) are merged, the first one wins: the
-/// enterprise dictionary is read first. Malformed lines are reported, never fatal; problems never contain the line text.
-/// </summary>
+/// <summary>User and enterprise dictionaries of sensitive terms.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711", Justification = "A dictionary of sensitive terms (specification wording), not a collection type.")]
 public static class SensitiveDictionary
 {
@@ -42,9 +37,6 @@ public static class SensitiveDictionary
         "dictionary.txt");
 
     /// <summary>Loads the enterprise dictionary (when a path is given) then the user dictionary.</summary>
-    /// <param name="userPath">User dictionary path; a missing file is not a problem.</param>
-    /// <param name="enterprisePath">Optional enterprise dictionary path; a missing file is reported.</param>
-    /// <returns>Merged terms and problems.</returns>
     public static SensitiveDictionaryResult Load(string userPath, string? enterprisePath = null)
     {
         if (userPath is null)
@@ -66,9 +58,6 @@ public static class SensitiveDictionary
     }
 
     /// <summary>Parses dictionary text (exposed for tests and for dictionaries obtained another way).</summary>
-    /// <param name="content">The dictionary content.</param>
-    /// <param name="source">Where it comes from.</param>
-    /// <returns>Terms and problems.</returns>
     public static SensitiveDictionaryResult Parse(string content, DictionarySource source)
     {
         if (content is null)
@@ -110,7 +99,7 @@ public static class SensitiveDictionary
                 return;
             }
 
-            // Strict UTF-8 (BOM accepted): invalid bytes are reported instead of silently replaced.
+            // Strict UTF-8 (BOM accepted): invalid bytes are reported, not replaced.
             content = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true));
         }
         catch (DecoderFallbackException)
@@ -206,7 +195,7 @@ public static class SensitiveDictionary
         }
     }
 
-    // "CLIENT: Acme" is a prefix; "Note: call back" or "http://x" are plain terms (prefix must be letters only, no space).
+    // "CLIENT: Acme" is a prefix; "Note: call back" or "http://x" are plain terms (letters-only prefix, no space).
     private static bool IsCategoryToken(string line, int colon)
     {
         if (colon + 2 < line.Length && line[colon + 1] == '/' && line[colon + 2] == '/')
@@ -256,9 +245,6 @@ public enum DictionarySource
 }
 
 /// <summary>A sensitive term from a dictionary.</summary>
-/// <param name="Value">The term as written.</param>
-/// <param name="Category">Alias category.</param>
-/// <param name="Source">Where it comes from.</param>
 public sealed record SensitiveTerm(string Value, string Category, DictionarySource Source);
 
 /// <summary>Kind of dictionary problem.</summary>
@@ -293,12 +279,7 @@ public enum DictionaryProblemKind
 }
 
 /// <summary>A dictionary problem. Never carries the line text (it may be sensitive).</summary>
-/// <param name="Source">Which dictionary.</param>
-/// <param name="Line">1-based line number, 0 for the whole file.</param>
-/// <param name="Kind">The problem.</param>
 public sealed record DictionaryProblem(DictionarySource Source, int Line, DictionaryProblemKind Kind);
 
 /// <summary>Result of loading dictionaries.</summary>
-/// <param name="Terms">Merged terms, in load order.</param>
-/// <param name="Problems">Problems found.</param>
 public sealed record SensitiveDictionaryResult(IReadOnlyList<SensitiveTerm> Terms, IReadOnlyList<DictionaryProblem> Problems);

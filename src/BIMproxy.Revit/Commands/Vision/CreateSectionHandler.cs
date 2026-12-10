@@ -29,9 +29,6 @@ public sealed class CreateSectionHandler : RevitToolHandler<CreateSectionRequest
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="capturer">Capture pipeline.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateSectionHandler(ToolHandlerServices services, ViewCapturer capturer, ModelTextFactory text)
         : base(services)
     {

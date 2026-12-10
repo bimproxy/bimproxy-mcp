@@ -16,17 +16,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// Handler for <c>apply_view_template</c> (core, Write): assigns a compatible view template to a view,
-/// or removes the current template when <c>templateId</c> is null/omitted.
-/// </summary>
+/// <summary>Handler for <c>apply_view_template</c> (core, Write): assigns a compatible view template to a view.</summary>
 public sealed class ApplyViewTemplateHandler : RevitWriteHandler<ApplyViewTemplateRequest, ApplyViewTemplateResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ApplyViewTemplateHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -106,7 +101,6 @@ public sealed class ApplyViewTemplateHandler : RevitWriteHandler<ApplyViewTempla
                 context.RecordUndoViewTemplate(view);
                 try
                 {
-                    // View.ViewTemplateId: since Revit 2013.
                     view.ViewTemplateId = targetTemplateId;
                 }
                 catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -142,7 +136,6 @@ public sealed class ApplyViewTemplateHandler : RevitWriteHandler<ApplyViewTempla
 
         View template = ViewWriteHelpers.ResolveViewTemplate(document, templateId.Value);
 
-        // View.IsValidViewTemplate: since Revit 2013.
         if (!view.IsValidViewTemplate(template.Id))
         {
             throw new BimproxyException(

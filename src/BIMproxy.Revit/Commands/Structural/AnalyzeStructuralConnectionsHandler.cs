@@ -22,10 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
 
-/// <summary>
-/// Handler for <c>analyze_structural_connections</c> (structure, Read): for columns, beams and braces, the elements joined and touching
-/// at each end, the foundation below a column, and the issues found.
-/// </summary>
+/// <summary>Handler for <c>analyze_structural_connections</c> (structure, Read): for columns, beams and braces.</summary>
 public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<AnalyzeStructuralConnectionsRequest, Page<StructuralConnectionInfo>>
 {
     private const string Column = "column";
@@ -40,9 +37,6 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public AnalyzeStructuralConnectionsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -157,8 +151,7 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
 
     private static ElementId ReferenceLevelOf(FamilyInstance instance)
     {
-        // Element.LevelId is the base level of a column but can be invalid for a beam or brace: use its 'Reference Level' parameter then.
-        // BuiltInParameter.INSTANCE_REFERENCE_LEVEL_PARAM: since Revit 2014.
+        // Element.LevelId is the base level of a column but can be invalid for a beam or brace.
         if (instance.LevelId != ElementId.InvalidElementId)
         {
             return instance.LevelId;
@@ -216,7 +209,6 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
         var joined = new List<ElementRef>();
         if (useJoins && element.Location is LocationCurve location)
         {
-            // LocationCurve.get_ElementsAtJoin(int): since Revit 2008.
             using ElementArray array = location.get_ElementsAtJoin(endIndex);
             foreach (Element other in array)
             {
@@ -320,7 +312,6 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
                         solids.Add(solid);
                         break;
                     case GeometryInstance instance:
-                        // GeometryInstance.GetInstanceGeometry(): since Revit 2008.
                         Collect(instance.GetInstanceGeometry(), solids);
                         break;
                 }
@@ -329,7 +320,7 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
 
         private static bool IsNearSolid(Solid solid, XYZ point, double tolerance)
         {
-            // Face.Project: since Revit 2008. Distance to the surface.
+            // Distance to the surface.
             foreach (Face face in solid.Faces)
             {
                 if (face.Project(point) is { } projection && projection.Distance <= tolerance)
@@ -342,7 +333,6 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
             try
             {
                 using Line probe = Line.CreateBound(point, point + new XYZ(0, 0, 0.001));
-                // Solid.IntersectWithCurve: since Revit 2013.
                 SolidCurveIntersection hit = solid.IntersectWithCurve(probe, new SolidCurveIntersectionOptions());
                 return hit.SegmentCount > 0;
             }

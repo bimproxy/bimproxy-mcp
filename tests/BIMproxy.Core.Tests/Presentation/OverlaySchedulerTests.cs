@@ -16,6 +16,9 @@ public sealed class OverlaySchedulerTests
 
     private void Advance(double milliseconds) => _now = _now.AddMilliseconds(milliseconds);
 
+    private static PendingSnapshot Set(string documentId, int count, bool canUndoAll = true) =>
+        new(documentId, count, [], canUndoAll);
+
     private ActivityEvent Event(string callId, string tool, ActivityState state, string? errorCode = null, string? client = "claude-code", int? current = null, int? total = null) =>
         new(callId, tool, state, _now, null, errorCode, ProgressCurrent: current, ProgressTotal: total, ClientName: client);
 
@@ -54,7 +57,7 @@ public sealed class OverlaySchedulerTests
     }
 
     [Fact]
-    public void A_long_read_shows_working_but_no_done_pill()
+    public void A_long_read_shows_working_and_ends_silently()
     {
         OverlayScheduler queue = Create();
         queue.OnActivity(Event("r1", "get_model_overview", ActivityState.Reading));
@@ -67,31 +70,103 @@ public sealed class OverlaySchedulerTests
     }
 
     [Fact]
-    public void A_write_ends_with_a_done_pill_for_four_seconds()
+    public void A_write_that_succeeds_shows_nothing_by_itself()
     {
         OverlayScheduler queue = Create();
         queue.OnActivity(Event("w1", "create_level", ActivityState.Modifying));
         Advance(50);
         queue.OnActivity(Event("w1", "create_level", ActivityState.Completed));
 
-        OverlayPill? done = queue.Current;
-        done.Should().NotBeNull();
-        done!.Kind.Should().Be(OverlayPillKind.Done);
-        done.CallId.Should().Be("w1");
-
-        Advance(3999);
-        queue.Current.Should().NotBeNull();
-        Advance(1);
-        queue.Current.Should().BeNull("the done pill stays 4 s");
+        queue.Current.Should().BeNull("the pending set speaks for a write, not the write");
+        queue.Top.Should().Be(OverlayTop.None);
+        queue.IsBusy.Should().BeFalse();
     }
 
     [Fact]
-    public void Hovering_pauses_the_done_timer_and_gives_the_time_back()
+    public void A_non_empty_set_shows_pending_with_its_count_and_stays_until_the_user_chooses()
     {
         OverlayScheduler queue = Create();
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Modifying));
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Completed));
-        Advance(3000);
+        queue.SetPending(Set("doc-a", 12));
+
+        OverlayPill pill = queue.Current!;
+        pill.Kind.Should().Be(OverlayPillKind.Pending);
+        pill.ElementCount.Should().Be(12);
+        queue.Top.Should().Be(OverlayTop.Pending);
+
+        Advance(3_600_000);
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Pending, "no timer keeps or undoes by itself");
+        queue.IsBusy.Should().BeTrue();
+    }
+
+    [Fact]
+    public void An_empty_set_hides_the_pill()
+    {
+        OverlayScheduler queue = Create();
+        queue.SetPending(Set("doc-a", 3));
+        queue.Current.Should().NotBeNull();
+
+        queue.SetPending(Set("doc-a", 0));
+        queue.Current.Should().BeNull();
+
+        queue.SetPending(Set("doc-a", 3));
+        queue.SetPending(null);
+        queue.Current.Should().BeNull();
+    }
+
+    [Fact]
+    public void Another_active_document_replaces_the_set_that_is_shown()
+    {
+        OverlayScheduler queue = Create();
+        queue.SetPending(Set("doc-a", 12));
+        queue.SetPending(Set("doc-b", 2));
+
+        queue.Current!.ElementCount.Should().Be(2);
+
+        queue.SetPending(null);
+        queue.Current.Should().BeNull("the other document has nothing pending");
+    }
+
+    [Fact]
+    public void A_real_failure_shows_for_six_seconds_wins_over_working_and_pending_then_the_pill_returns_to_pending()
+    {
+        OverlayScheduler queue = Create();
+        queue.SetPending(Set("doc-a", 5));
+        queue.OnActivity(Event("w2", "create_wall", ActivityState.Modifying));
+        Advance(500);
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Working);
+
+        queue.OnActivity(Event("w2", "create_wall", ActivityState.Failed, ErrorCodes.RevitFailure));
+        OverlayPill failed = queue.Current!;
+        failed.Kind.Should().Be(OverlayPillKind.Attention);
+        failed.Reason.Should().Be(OverlayAttentionReason.Failed);
+        failed.ErrorCode.Should().Be(ErrorCodes.RevitFailure);
+        queue.Top.Should().Be(OverlayTop.Attention);
+
+        Advance(5999);
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Attention);
+        Advance(1);
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Pending, "the failure is over and the set is still there");
+        queue.Current.ElementCount.Should().Be(5);
+    }
+
+    [Fact]
+    public void A_failure_with_nothing_pending_shows_nothing_afterwards()
+    {
+        OverlayScheduler queue = Create();
+        queue.OnActivity(Event("w2", "create_wall", ActivityState.Modifying));
+        queue.OnActivity(Event("w2", "create_wall", ActivityState.Failed, ErrorCodes.RevitFailure));
+        Advance(6000);
+
+        queue.Current.Should().BeNull();
+    }
+
+    [Fact]
+    public void Hovering_pauses_the_failure_timer_and_gives_the_time_back()
+    {
+        OverlayScheduler queue = Create();
+        queue.OnActivity(Event("w1", "create_wall", ActivityState.Modifying));
+        queue.OnActivity(Event("w1", "create_wall", ActivityState.Failed, ErrorCodes.RevitFailure));
+        Advance(5000);
 
         queue.SetHovered(true);
         queue.IsHovered.Should().BeTrue();
@@ -100,46 +175,71 @@ public sealed class OverlaySchedulerTests
 
         queue.SetHovered(false);
         Advance(999);
-        queue.Current.Should().NotBeNull("one second of the four was left");
+        queue.Current.Should().NotBeNull("one second of the six was left");
         Advance(1);
         queue.Current.Should().BeNull();
     }
 
     [Fact]
-    public void A_newer_done_replaces_an_older_one()
+    public void A_blocked_set_shows_attention_with_keep_only_for_as_long_as_it_exists()
     {
         OverlayScheduler queue = Create();
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Modifying));
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Completed));
-        Advance(1000);
-        queue.OnActivity(Event("w2", "create_grid", ActivityState.Modifying));
-        queue.OnActivity(Event("w2", "create_grid", ActivityState.Completed));
+        queue.SetPending(Set("doc-a", 4, canUndoAll: false));
 
-        queue.Current!.CallId.Should().Be("w2");
-        Advance(3999);
-        queue.Current.Should().NotBeNull("the newer pill restarted the 4 s");
+        OverlayPill pill = queue.Current!;
+        pill.Kind.Should().Be(OverlayPillKind.Attention);
+        pill.Reason.Should().Be(OverlayAttentionReason.Blocked);
+        PillText text = PendingPillText.Describe(pill, liveViewEnabled: true, workshared: false);
+        text.ShowKeep.Should().BeTrue();
+        text.ShowUndoAll.Should().BeFalse("an Undo all that would be refused is never shown");
+        text.LabelKey.Should().Be("Overlay_Blocked");
+
+        Advance(3_600_000);
+        queue.Current!.Reason.Should().Be(OverlayAttentionReason.Blocked);
+
+        queue.SetPending(null);
+        queue.Current.Should().BeNull();
     }
 
     [Fact]
-    public void A_real_failure_shows_for_six_seconds_and_wins_over_working_and_done()
+    public void Undo_all_in_progress_is_working_without_buttons_and_success_leaves_nothing()
     {
         OverlayScheduler queue = Create();
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Modifying));
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Completed));
-        queue.OnActivity(Event("w2", "create_wall", ActivityState.Modifying));
-        Advance(500);
-        queue.Current!.Kind.Should().Be(OverlayPillKind.Working);
+        queue.SetPending(Set("doc-a", 4));
 
-        queue.OnActivity(Event("w2", "create_wall", ActivityState.Failed, ErrorCodes.RevitFailure));
-        OverlayPill failed = queue.Current!;
-        failed.Kind.Should().Be(OverlayPillKind.Failed);
-        failed.ErrorCode.Should().Be(ErrorCodes.RevitFailure);
-        queue.Top.Should().Be(OverlayTop.Failed);
+        queue.BeginUndoAll();
+        OverlayPill working = queue.Current!;
+        working.Kind.Should().Be(OverlayPillKind.Working);
+        working.IsUndoingAll.Should().BeTrue();
+        PillText text = PendingPillText.Describe(working, liveViewEnabled: true, workshared: false);
+        text.LabelKey.Should().Be("Overlay_UndoingAll");
+        text.ShowKeep.Should().BeFalse();
+        text.ShowUndoAll.Should().BeFalse("a second click is impossible");
+        text.ShowDetails.Should().BeFalse();
 
-        Advance(5999);
-        queue.Current!.Kind.Should().Be(OverlayPillKind.Failed);
-        Advance(1);
-        queue.Current.Should().BeNull("the failure is over and the older done pill expired long ago");
+        queue.SetPending(null);
+        queue.EndUndoAll(refused: false);
+        queue.Current.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_refused_undo_all_says_so_with_keep_until_the_set_changes()
+    {
+        OverlayScheduler queue = Create();
+        queue.SetPending(Set("doc-a", 4));
+        queue.BeginUndoAll();
+        queue.EndUndoAll(refused: true);
+
+        OverlayPill pill = queue.Current!;
+        pill.Kind.Should().Be(OverlayPillKind.Attention);
+        pill.Reason.Should().Be(OverlayAttentionReason.UndoRefused);
+        PillText text = PendingPillText.Describe(pill, liveViewEnabled: true, workshared: false);
+        text.LabelKey.Should().Be("Overlay_UndoRefused");
+        text.ShowKeep.Should().BeTrue();
+        text.ShowUndoAll.Should().BeFalse();
+
+        queue.SetPending(Set("doc-a", 5));
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Pending, "the next change of the set returns to the normal rule");
     }
 
     [Theory]
@@ -161,19 +261,23 @@ public sealed class OverlaySchedulerTests
     }
 
     [Fact]
-    public void Priority_is_approval_then_failure_then_working_then_done()
+    public void Priority_is_approval_then_failure_then_working_then_pending_or_blocked()
     {
         OverlayScheduler queue = Create();
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Modifying));
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Completed));
-        queue.Top.Should().Be(OverlayTop.Done);
+        queue.SetPending(Set("doc-a", 3));
+        queue.Top.Should().Be(OverlayTop.Pending);
+
+        queue.SetPending(Set("doc-a", 3, canUndoAll: false));
+        queue.Top.Should().Be(OverlayTop.Attention, "a blocked set is an attention pill at the lowest priority");
+        queue.Current!.Reason.Should().Be(OverlayAttentionReason.Blocked);
 
         queue.OnActivity(Event("w2", "create_wall", ActivityState.Modifying));
         Advance(450);
-        queue.Top.Should().Be(OverlayTop.Working);
+        queue.Top.Should().Be(OverlayTop.Working, "working wins over the pending set, blocked or not");
 
         queue.OnActivity(Event("w2", "create_wall", ActivityState.Failed, ErrorCodes.RevitFailure));
-        queue.Top.Should().Be(OverlayTop.Failed);
+        queue.Top.Should().Be(OverlayTop.Attention);
+        queue.Current!.Reason.Should().Be(OverlayAttentionReason.Failed, "a failure wins over the blocked set");
 
         queue.PendingApprovals = 1;
         queue.Top.Should().Be(OverlayTop.Approval);
@@ -181,7 +285,21 @@ public sealed class OverlaySchedulerTests
     }
 
     [Fact]
-    public void A_batch_shows_one_pill_with_its_progress_and_one_done()
+    public void Undo_all_in_progress_wins_over_a_running_call_and_a_failure_wins_over_undo_all()
+    {
+        OverlayScheduler queue = Create();
+        queue.SetPending(Set("doc-a", 3));
+        queue.OnActivity(Event("w1", "create_wall", ActivityState.Modifying));
+        Advance(500);
+        queue.BeginUndoAll();
+        queue.Current!.IsUndoingAll.Should().BeTrue();
+
+        queue.OnActivity(Event("w1", "create_wall", ActivityState.Failed, ErrorCodes.RevitFailure));
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Attention);
+    }
+
+    [Fact]
+    public void A_batch_shows_one_pill_with_its_progress_and_nothing_when_it_ends()
     {
         OverlayScheduler queue = Create();
         queue.OnActivity(Event("b1", OverlayScheduler.BatchTool, ActivityState.Modifying, current: 0, total: 12));
@@ -195,9 +313,7 @@ public sealed class OverlaySchedulerTests
         working.ProgressTotal.Should().Be(12);
 
         queue.OnActivity(Event("b1", OverlayScheduler.BatchTool, ActivityState.Completed));
-        OverlayPill done = queue.Current!;
-        done.Kind.Should().Be(OverlayPillKind.Done);
-        done.IsBatch.Should().BeTrue();
+        queue.Current.Should().BeNull();
     }
 
     [Fact]
@@ -234,9 +350,9 @@ public sealed class OverlaySchedulerTests
     {
         OverlayScheduler queue = Create();
         queue.OnActivity(Event("t2", "create_level", ActivityState.Modifying, client: "BIMproxy.Revit.IntegrationTests"));
-        queue.OnActivity(Event("t2", "create_level", ActivityState.Completed, client: "BIMproxy.Revit.IntegrationTests"));
+        Advance(500);
 
-        queue.Current!.Kind.Should().Be(OverlayPillKind.Done);
+        queue.Current!.Kind.Should().Be(OverlayPillKind.Working);
     }
 
     [Fact]
@@ -264,11 +380,12 @@ public sealed class OverlaySchedulerTests
     }
 
     [Fact]
-    public void Dismiss_removes_the_done_and_failure_pills_at_once()
+    public void Dismiss_removes_the_failure_pill_at_once()
     {
         OverlayScheduler queue = Create();
         queue.OnActivity(Event("w1", "create_level", ActivityState.Modifying));
-        queue.OnActivity(Event("w1", "create_level", ActivityState.Completed));
+        queue.OnActivity(Event("w1", "create_level", ActivityState.Failed, ErrorCodes.RevitFailure));
+        queue.Current.Should().NotBeNull();
 
         queue.Dismiss();
 

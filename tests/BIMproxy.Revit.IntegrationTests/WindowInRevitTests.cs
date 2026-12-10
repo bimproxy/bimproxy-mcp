@@ -97,36 +97,45 @@ public sealed class WindowInRevitTests
         {
             string escapedDir = JsonEncodedText.Encode(outputDir).ToString();
 
-            // Every view in both themes, each at 1x and 2x: the expected count comes from the lists, not from a number.
-            string[] views = ["compact", "activity", "history", "approvals", "settings", "status", "menu", "pill-working", "pill-done", "pill-failed", "approval", "expert-settings", "script-approval"];
+            // Every view in both themes and both languages, each at 100 % and 150 %: the expected count comes from the lists, not from a number.
+            string[] views = ["compact", "status", "history", "settings", "settings-privacy-open", "settings-safety", "settings-expert", "settings-expert-warning", "menu", "pill-working", "pill-pending", "pill-pending-one", "pill-attention-failed", "pill-attention-blocked", "pill-attention-refused", "approval", "expert-settings", "script-approval"];
             string[] themes = ["light", "dark"];
-            int[] scales = [1, 2];
+            string[] languages = ["en", "fr"];
+            int[] scales = [100, 150];
             var all = new List<JsonElement>();
             foreach (string theme in themes)
             {
-                JsonElement result = await dev.Connection.SendRequestAsync(
-                    CapturePanelMethod,
-                    Json("{\"theme\":\"" + theme + "\",\"view\":\"all\",\"outputDirectory\":\"" + escapedDir + "\"}"),
-                    TestContext.Current.CancellationToken);
-                all.AddRange(result.GetProperty("images").EnumerateArray());
+                foreach (string language in languages)
+                {
+                    JsonElement result = await dev.Connection.SendRequestAsync(
+                        CapturePanelMethod,
+                        Json("{\"theme\":\"" + theme + "\",\"language\":\"" + language + "\",\"view\":\"all\",\"outputDirectory\":\"" + escapedDir + "\"}"),
+                        TestContext.Current.CancellationToken);
+                    all.AddRange(result.GetProperty("images").EnumerateArray());
+                }
             }
 
             JsonElement[] images = all.ToArray();
-            images.Should().HaveCount(views.Length * themes.Length * scales.Length);
+            images.Should().HaveCount(views.Length * themes.Length * languages.Length * scales.Length);
             foreach (string theme in themes)
             {
-                foreach (string view in views)
+                foreach (string language in languages)
                 {
-                    foreach (int scale in scales)
+                    foreach (string view in views)
                     {
-                        images.Should().Contain(
-                            i => i.GetProperty("view").GetString() == view
-                                && i.GetProperty("theme").GetString() == theme
-                                && i.GetProperty("scale").GetInt32() == scale,
-                            "view {0} must be produced in {1} at {2}x",
-                            view,
-                            theme,
-                            scale);
+                        foreach (int scale in scales)
+                        {
+                            images.Should().Contain(
+                                i => i.GetProperty("view").GetString() == view
+                                    && i.GetProperty("theme").GetString() == theme
+                                    && i.GetProperty("language").GetString() == language
+                                    && i.GetProperty("scale").GetInt32() == scale,
+                                "view {0} must be produced in {1}, {2}, at {3} %",
+                                view,
+                                theme,
+                                language,
+                                scale);
+                        }
                     }
                 }
             }

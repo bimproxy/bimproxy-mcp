@@ -7,7 +7,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
 using BIMproxy.Contracts.Responses;
-using BIMproxy.Contracts.Tools.Annotation;
+using BIMproxy.Contracts.Tools.Geometry;
 
 namespace BIMproxy.Contracts.Tools.Architecture;
 
@@ -19,8 +19,8 @@ public sealed record CreateRoomRequest : WriteRequest
     public required long LevelId { get; init; }
 
     /// <summary>Gets the point inside the room.</summary>
-    [Description("A point [x, y] inside the space enclosed by walls or room separators, in project coordinates (metres). Pass either 'point' or 'allClosedSpaces'.")]
-    public PlanPoint? Point { get; init; }
+    [Description("A point [x, y] inside the space enclosed by walls or room separators, in project coordinates (metres), or a reference as in create_wall 'points'. Pass either 'point' or 'allClosedSpaces'.")]
+    public PlanPointInput? Point { get; init; }
 
     /// <summary>Gets whether every closed space without a room gets one.</summary>
     [Description("True to place a room in every closed space of the level that has none yet. Pass either 'point' or 'allClosedSpaces'.")]
@@ -38,16 +38,16 @@ public sealed record CreateRoomRequest : WriteRequest
 }
 
 /// <summary>One room created by <c>create_room</c>.</summary>
-/// <param name="Element">The room.</param>
-/// <param name="Name">Room name (untrusted).</param>
-/// <param name="Number">Room number (untrusted).</param>
-/// <param name="Area">Area in square metres.</param>
+/// <param name="Area">Area in square metres</param>
+/// <param name="Element">The room</param>
+/// <param name="Name">Room name (untrusted)</param>
+/// <param name="Number">Room number (untrusted)</param>
 [Description("A room created by create_room.")]
 public sealed record CreatedRoom(ElementRef Element, ModelText Name, ModelText Number, double Area);
 
 /// <summary>Result of <c>create_room</c>.</summary>
-/// <param name="Level">Level of the rooms.</param>
-/// <param name="Rooms">Rooms created (empty when every closed space already had a room).</param>
+/// <param name="Rooms">Rooms created (empty when every closed space already had a room)</param>
+/// <param name="Level">Level of the rooms</param>
 [Description("Rooms created by create_room.")]
 public sealed record CreateRoomResult(ElementRef Level, IReadOnlyList<CreatedRoom> Rooms);
 
@@ -68,8 +68,6 @@ public sealed record CreateRoomSeparatorRequest : WriteRequest
 }
 
 /// <summary>Result of <c>create_room_separator</c>.</summary>
-/// <param name="Lines">Separator lines created, in order.</param>
-/// <param name="Level">Level of the lines.</param>
 [Description("Room separation lines created by create_room_separator.")]
 public sealed record CreateRoomSeparatorResult(IReadOnlyList<ElementRef> Lines, ElementRef Level);
 

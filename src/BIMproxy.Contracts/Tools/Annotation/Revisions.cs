@@ -14,15 +14,15 @@ namespace BIMproxy.Contracts.Tools.Annotation;
 public sealed record ListRevisionsRequest : PagedDocumentRequest;
 
 /// <summary>One revision of the project.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Sequence">Position in the revision sequence (1 is the first).</param>
-/// <param name="Number">Revision number, or empty when numbering is per sheet (untrusted).</param>
-/// <param name="Date">Revision date, free text (untrusted).</param>
-/// <param name="Description">Revision description (untrusted).</param>
-/// <param name="Issued">Whether the revision is issued (then it is locked).</param>
-/// <param name="IssuedBy">Who issued or will issue it (untrusted).</param>
-/// <param name="IssuedTo">To whom it was or will be issued (untrusted).</param>
-/// <param name="SheetIds">Ids of the sheets whose revision schedule lists this revision (assigned to them or with a cloud on them).</param>
+/// <param name="Sequence">Position in the revision sequence (1 is the first)</param>
+/// <param name="Number">Revision number, or empty when numbering is per sheet (untrusted)</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Date">Revision date, free text (untrusted)</param>
+/// <param name="Description">Revision description (untrusted)</param>
+/// <param name="Issued">Whether the revision is issued (then it is locked)</param>
+/// <param name="IssuedBy">Who issued or will issue it (untrusted)</param>
+/// <param name="IssuedTo">To whom it was or will be issued (untrusted)</param>
+/// <param name="SheetIds">Ids of the sheets whose revision schedule lists this revision</param>
 [Description("A revision of the Revit project.")]
 public sealed record RevisionInfo(
     ElementRef Element,
@@ -78,9 +78,6 @@ public sealed record ManageRevisionsRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>manage_revisions</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Revision">The revision created or changed.</param>
-/// <param name="Sheets">Sheets whose revisions changed (assign, unassign).</param>
 [Description("Result of manage_revisions.")]
 public sealed record ManageRevisionsResult(string Operation, ElementRef Revision, IReadOnlyList<ElementRef> Sheets);
 
@@ -93,9 +90,9 @@ public sealed record ListKeynotesRequest : PagedDocumentRequest
 }
 
 /// <summary>One entry of the keynote table.</summary>
-/// <param name="Key">Keynote key (untrusted).</param>
-/// <param name="Text">Keynote text (untrusted).</param>
-/// <param name="ParentKey">Key of the parent entry, empty for a top-level entry (untrusted).</param>
+/// <param name="ParentKey">Key of the parent entry, empty for a top-level entry (untrusted)</param>
+/// <param name="Key">Keynote key (untrusted)</param>
+/// <param name="Text">Keynote text (untrusted)</param>
 [Description("An entry of the keynote table.")]
 public sealed record KeynoteInfo(ModelText Key, ModelText Text, ModelText ParentKey);
 

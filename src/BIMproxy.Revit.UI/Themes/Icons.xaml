@@ -76,6 +76,15 @@
   <!-- Chevron right (fluent: chevron_right_20_regular) -->
   <StreamGeometry x:Key="Icon.ChevronRight">M 7.8,5.2 L 12.6,10 L 7.8,14.8</StreamGeometry>
 
+  <!-- Back (fluent: chevron_left_20_regular) -->
+  <StreamGeometry x:Key="Icon.ChevronLeft">M 12.2,5.2 L 7.4,10 L 12.2,14.8</StreamGeometry>
+
+  <!-- Open a list (fluent: chevron_down_20_regular) -->
+  <StreamGeometry x:Key="Icon.ChevronDown">M 5.2,7.8 L 10,12.6 L 14.8,7.8</StreamGeometry>
+
+  <!-- Locked by the organization (fluent: lock_closed_20_regular) -->
+  <StreamGeometry x:Key="Icon.Lock">M 5.5,9 L 14.5,9 L 14.5,16.5 L 5.5,16.5 Z M 7.5,9 L 7.5,6.5 A 2.5,2.5 0 0 1 12.5,6.5 L 12.5,9</StreamGeometry>
+
   <!-- Refresh (fluent: arrow_clockwise_20_regular) -->
   <StreamGeometry x:Key="Icon.Refresh">M 15.5,10 A 5.5,5.5 0 1 1 14,6.2 M 14.5,3.5 L 14.5,6.5 L 11.5,6.5</StreamGeometry>
 </ResourceDictionary>

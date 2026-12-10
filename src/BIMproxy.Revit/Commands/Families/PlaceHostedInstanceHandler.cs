@@ -27,11 +27,7 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Families;
 
-/// <summary>
-/// <c>place_hosted_instance</c> (core, Write): places one wall-hosted door or window (<c>OST_Doors</c> or
-/// <c>OST_Windows</c>) in an existing basic wall, activating an inactive symbol inside the transaction,
-/// enforcing wall-fit validation, and returning the instance, host, level, and project-frame location point.
-/// </summary>
+/// <summary><c>place_hosted_instance</c> (core, Write)</summary>
 public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedInstanceRequest, PlaceHostedInstanceResult>
 {
     private const int MaxListedTypes = 50;
@@ -45,8 +41,6 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public PlaceHostedInstanceHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -100,7 +94,6 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
             {
                 if (!validated.Symbol.IsActive)
                 {
-                    // FamilySymbol.IsActive / Activate: since Revit 2014.
                     validated.Symbol.Activate();
                     document.Regenerate();
                 }
@@ -115,7 +108,6 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
                 FamilyInstance? instance;
                 try
                 {
-                    // Creation.Document.NewFamilyInstance(XYZ, FamilySymbol, Element, Level, StructuralType): pre-2024 API.
                     instance = document.Create.NewFamilyInstance(
                         placementPoint,
                         validated.Symbol,
@@ -174,7 +166,6 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
 
                 if (context.Request.FlipFacing)
                 {
-                    // FamilyInstance.CanFlipFacing / flipFacing: pre-2024 API.
                     if (!instance.CanFlipFacing || !instance.flipFacing())
                     {
                         throw new BimproxyException(
@@ -186,7 +177,6 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
 
                 if (context.Request.FlipHand)
                 {
-                    // FamilyInstance.CanFlipHand / flipHand: pre-2024 API.
                     if (!instance.CanFlipHand || !instance.flipHand())
                     {
                         throw new BimproxyException(
@@ -415,7 +405,7 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
                 BuildAvailableTypesDetails(matches));
         }
 
-        // Check if a door/window symbol matched by name exists but is face-based or unhosted (give a targeted reason).
+        // Check if a door/window symbol matched by name exists but is face-based or unhosted.
         using var elementCollector1 = new FilteredElementCollector(document);
         FamilySymbol? unsupportedDoorOrWindow = elementCollector1
             .WherePasses(new ElementMulticategoryFilter(AllowedCategories))
@@ -450,7 +440,7 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
                 BuildAvailableTypesDetails(availableSymbols, ("actualCategory", actualCategory)));
         }
 
-        // Family.FamilyPlacementType: since Revit 2013. Rejects face-based (WorkPlaneBased) and unhosted (OneLevelBased).
+        // Rejects face-based (WorkPlaneBased) and unhosted (OneLevelBased).
         FamilyPlacementType placementType = symbol.Family.FamilyPlacementType;
         if (placementType != FamilyPlacementType.OneLevelBasedHosted)
         {
@@ -499,7 +489,6 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
                 typeWidthMetres);
 
             double normalized = Math.Max(0.0, Math.Min(1.0, MetresToFeet(validatedDistance) / wallCurve.Length));
-            // Curve.Evaluate(double, bool): pre-2024 API (uniform arc-length for Line and Arc walls).
             XYZ pointOnCurve = wallCurve.Evaluate(normalized, normalized: true);
             return (validatedDistance, pointOnCurve);
         }
@@ -527,13 +516,12 @@ public sealed class PlaceHostedInstanceHandler : RevitWriteHandler<PlaceHostedIn
             return (projection.DistanceAlongWallMetres, pointOnCurve);
         }
 
-        // Curved (Arc or general bound curve) host wall: transform query point to internal XY at wall curve Z and project.
+        // Curved (Arc or general bound curve) host wall.
         Transform projectToInternal = projectFrame.InternalToFrame.Inverse;
         XYZ inputProjectFeet = new(MetresToFeet(pointX), MetresToFeet(pointY), 0.0);
         XYZ inputInternalXy = projectToInternal.OfPoint(inputProjectFeet);
         XYZ queryInternal = new(inputInternalXy.X, inputInternalXy.Y, wallCurve.GetEndPoint(0).Z);
 
-        // Curve.Project / Curve.ComputeNormalizedParameter: pre-2024 API.
         IntersectionResult? projected = wallCurve.Project(queryInternal);
         if (projected is null)
         {

@@ -12,18 +12,6 @@ using BIMproxy.Core.Errors;
 namespace BIMproxy.Core.Coordination;
 
 /// <summary>The checked arguments of one <c>manage_links</c> call.</summary>
-/// <param name="Operation">Operation (see <see cref="ManageLinkOperations"/>).</param>
-/// <param name="Folder">Folder alias, when the operation reads a file.</param>
-/// <param name="Path">Relative path of the file, when the operation reads a file.</param>
-/// <param name="FileExtension">Lower-case extension of the file (with the dot), or null.</param>
-/// <param name="LinkTypeId">Link type id, when the operation needs one.</param>
-/// <param name="InstanceId">Link instance id (remove).</param>
-/// <param name="Placement">Placement (new links), see <see cref="LinkPlacements"/>.</param>
-/// <param name="ViewId">Guiding view of a CAD file.</param>
-/// <param name="Units">CAD units.</param>
-/// <param name="ThisViewOnly">Whether a CAD file is visible in one view only.</param>
-/// <param name="NeedsConfirm">Whether the call needs <c>confirm</c>.</param>
-/// <param name="RunsOutsideTransactionGroup">Whether Revit refuses the operation inside a transaction group.</param>
 public sealed record ManageLinksPlan(
     string Operation,
     string? Folder,
@@ -49,15 +37,6 @@ public enum BasePointMoveMode
 }
 
 /// <summary>The checked arguments of one <c>set_coordinates</c> call.</summary>
-/// <param name="Operation">Operation (see <see cref="CoordinateOperations"/>).</param>
-/// <param name="Mode">Move mode (moves only).</param>
-/// <param name="Position">Internal position in metres: x, y and optional z (moves by position).</param>
-/// <param name="EastWest">Shared east/west in metres.</param>
-/// <param name="NorthSouth">Shared north/south in metres.</param>
-/// <param name="Elevation">Shared elevation in metres.</param>
-/// <param name="AngleDegrees">Angle to true north in degrees.</param>
-/// <param name="LinkInstanceId">Link instance id (acquire, publish).</param>
-/// <param name="NeedsConfirm">Whether the call needs <c>confirm</c>.</param>
 public sealed record SetCoordinatesPlan(
     string Operation,
     BasePointMoveMode? Mode,
@@ -88,9 +67,6 @@ public static class CoordinationRules
     public const double MaxCoordinateMetres = 10_000_000;
 
     /// <summary>Checks the arguments of <c>manage_links</c> and says what the operation needs.</summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The checked arguments.</returns>
-    /// <exception cref="BimproxyException">An argument is missing, unknown for this operation or out of range.</exception>
     public static ManageLinksPlan CheckManageLinks(ManageLinksRequest request)
     {
         if (request is null)
@@ -149,9 +125,6 @@ public static class CoordinationRules
     }
 
     /// <summary>Checks the arguments of <c>set_coordinates</c> and says what the operation needs.</summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The checked arguments.</returns>
-    /// <exception cref="BimproxyException">An argument is missing, unknown for this operation or out of range.</exception>
     public static SetCoordinatesPlan CheckSetCoordinates(SetCoordinatesRequest request)
     {
         if (request is null)
@@ -192,9 +165,6 @@ public static class CoordinationRules
     }
 
     /// <summary>Checks the arguments of <c>assign_worksets</c>.</summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The distinct element ids, in request order.</returns>
-    /// <exception cref="BimproxyException">The ids or the workset are invalid.</exception>
     public static IReadOnlyList<long> CheckAssignWorksets(AssignWorksetsRequest request)
     {
         if (request is null)
@@ -223,8 +193,6 @@ public static class CoordinationRules
     }
 
     /// <summary>Gets the lower-case extension of a relative path, with the dot.</summary>
-    /// <param name="path">The path.</param>
-    /// <returns>The extension, or an empty string.</returns>
     public static string ExtensionOf(string path)
     {
         int slash = path.LastIndexOfAny(['/', '\\']);
@@ -318,7 +286,7 @@ public static class CoordinationRules
 
         if (string.IsNullOrWhiteSpace(request.Path))
         {
-            // No path: the folder must hold exactly one file of the right type (checked where the folder is read).
+            // No path: the folder must hold exactly one file of the right type.
             return (request.Folder!.Trim(), null, null);
         }
 

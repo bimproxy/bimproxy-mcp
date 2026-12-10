@@ -11,9 +11,6 @@ namespace BIMproxy.Core.Geometry;
 public static class DimensionChainOrder
 {
     /// <summary>Returns the items sorted by increasing position; items at the same position keep their input order.</summary>
-    /// <typeparam name="T">Item type.</typeparam>
-    /// <param name="items">The items, in request order.</param>
-    /// <param name="position">Position of an item projected on the direction of the dimension line.</param>
     public static List<T> ByPosition<T>(IEnumerable<T> items, Func<T, double> position)
     {
         if (items is null)
@@ -26,7 +23,7 @@ public static class DimensionChainOrder
             throw new ArgumentNullException(nameof(position));
         }
 
-        // Enumerable.OrderBy is a stable sort.
+        // OrderBy is stable.
         return items.OrderBy(position).ToList();
     }
 }

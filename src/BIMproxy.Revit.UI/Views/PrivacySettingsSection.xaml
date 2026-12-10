@@ -1,0 +1,78 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Views.PrivacySettingsSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             Background="Transparent"
+             Focusable="False">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+  </UserControl.Resources>
+
+  <!-- Privacy: Protected (default) | Strict | Open. Applies at the next Revit start; Open asks for a confirmation first (ADR 0016). -->
+  <StackPanel>
+    <controls:SettingsGroup Header="{Binding SettingsPrivacySection}"
+                            Footer="{Binding SettingsPrivacyFooter}">
+      <StackPanel>
+        <!-- One choice among three: Tab enters the group once, the arrow keys move between the choices -->
+        <StackPanel KeyboardNavigation.TabNavigation="Once"
+                    KeyboardNavigation.DirectionalNavigation="Cycle"
+                    AutomationProperties.Name="{Binding SettingsPrivacyLabel}"
+                    AutomationProperties.HelpText="{Binding SettingsPrivacyDescription}">
+          <controls:ChoiceRow Label="{Binding SettingsPrivacyProtected}"
+                              Description="{Binding SettingsPrivacyLineProtected}"
+                              IsSelected="{Binding IsPrivacyProtected, Mode=OneWay}"
+                              ShowSeparator="False"
+                              ToolTip="{Binding SettingsPrivacyDescription}"
+                              Command="{Binding SetPrivacyLevelCommand}"
+                              CommandParameter="protected" />
+          <controls:ChoiceRow Label="{Binding SettingsPrivacyStrict}"
+                              Description="{Binding SettingsPrivacyLineStrict}"
+                              IsSelected="{Binding IsPrivacyStrict, Mode=OneWay}"
+                              Command="{Binding SetPrivacyLevelCommand}"
+                              CommandParameter="strict" />
+          <controls:ChoiceRow Label="{Binding SettingsPrivacyOpen}"
+                              Description="{Binding SettingsPrivacyLineOpen}"
+                              IsSelected="{Binding IsPrivacyOpen, Mode=OneWay}"
+                              IsCaution="True"
+                              Command="{Binding SetPrivacyLevelCommand}"
+                              CommandParameter="open" />
+        </StackPanel>
+
+        <!-- Open: nothing is masked. The safe button is the default one. -->
+        <Border Style="{StaticResource Bn.WarnCard}"
+                Margin="{StaticResource Bn.Margin.InsetCard}"
+                AutomationProperties.LiveSetting="Assertive"
+                Visibility="{Binding PrivacyOpenConfirmationVisible, Converter={StaticResource BoolToVis}}">
+          <StackPanel>
+            <TextBlock Text="{Binding SettingsPrivacyOpenTitle}" Style="{StaticResource Bn.Text.BodyStrong}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SettingsPrivacyOpenBody}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       Margin="{StaticResource Bn.Margin.Top4}" />
+            <StackPanel Orientation="Horizontal" Margin="{StaticResource Bn.Margin.Top8}">
+              <Button Style="{StaticResource Bn.Button.Primary}"
+                      Content="{Binding SettingsPrivacyOpenCancel}"
+                      Command="{Binding CancelPrivacyOpenCommand}"
+                      IsDefault="True"
+                      IsCancel="True"
+                      Margin="{StaticResource Bn.Margin.Right8}" />
+              <Button Style="{StaticResource Bn.Button.Secondary}"
+                      Content="{Binding SettingsPrivacyOpenConfirm}"
+                      Command="{Binding ConfirmPrivacyOpenCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </controls:SettingsGroup>
+
+    <!-- A change waits for the next Revit start: said in the text colour, and announced to screen readers -->
+    <TextBlock Text="{Binding SettingsPrivacyPending}"
+               Style="{StaticResource Bn.Text.Body}"
+               TextWrapping="Wrap"
+               Margin="{StaticResource Bn.Margin.GroupFooter}"
+               AutomationProperties.LiveSetting="Polite"
+               Visibility="{Binding IsPrivacyChangePending, Converter={StaticResource BoolToVis}}" />
+  </StackPanel>
+</UserControl>

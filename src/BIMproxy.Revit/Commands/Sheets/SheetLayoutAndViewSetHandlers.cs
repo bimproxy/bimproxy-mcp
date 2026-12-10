@@ -26,7 +26,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Sheets;
 
-/// <summary>Handler for <c>analyze_sheet_layout</c> (sheets, Read): title block size, viewport boxes, overlaps and empty sheets.</summary>
+/// <summary>Handler for <c>analyze_sheet_layout</c> (sheets, Read): title block size, viewport boxes.</summary>
 public sealed class AnalyzeSheetLayoutHandler : RevitToolHandler<AnalyzeSheetLayoutRequest, Page<SheetLayout>>
 {
     private const int MaxSheetIds = 100;
@@ -35,9 +35,6 @@ public sealed class AnalyzeSheetLayoutHandler : RevitToolHandler<AnalyzeSheetLay
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public AnalyzeSheetLayoutHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -114,7 +111,6 @@ public sealed class AnalyzeSheetLayoutHandler : RevitToolHandler<AnalyzeSheetLay
                 new SheetPoint(rectangles[i].MaxX, rectangles[i].MaxY)));
         }
 
-        // ScheduleSheetInstance.IsTitleblockRevisionSchedule: since Revit 2013.
         using var collector = new FilteredElementCollector(document, sheet.Id);
         int schedules = collector.OfClass(typeof(ScheduleSheetInstance)).Cast<ScheduleSheetInstance>().Count(s => !s.IsTitleblockRevisionSchedule);
 
@@ -168,7 +164,7 @@ public sealed class AnalyzeSheetLayoutHandler : RevitToolHandler<AnalyzeSheetLay
     }
 }
 
-/// <summary>Handler for <c>manage_view_sets</c> (sheets, Write): creates, updates and deletes named sets of views and sheets.</summary>
+/// <summary>Handler for <c>manage_view_sets</c> (sheets, Write): creates.</summary>
 public sealed class ManageViewSetsHandler : RevitWriteHandler<ManageViewSetsRequest, ManageViewSetsResult>
 {
     private const int MaxViews = 500;
@@ -176,8 +172,6 @@ public sealed class ManageViewSetsHandler : RevitWriteHandler<ManageViewSetsRequ
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public ManageViewSetsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -264,7 +258,6 @@ public sealed class ManageViewSetsHandler : RevitWriteHandler<ManageViewSetsRequ
 
     private static void Run(ViewSheetSetting setting, Prepared prepared, Action<string, string> warn)
     {
-        // ViewSheetSetting, ViewSheetSet and ViewSet: since Revit 2008 (the print setup API).
         switch (prepared.Operation)
         {
             case ViewSetOperations.Create:

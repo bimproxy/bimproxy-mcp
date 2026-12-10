@@ -24,7 +24,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>place_mep_family</c> (mep, Write): MEP family instance at a point, on a level or on a host.</summary>
+/// <summary>Handler for <c>place_mep_family</c> (mep, Write): MEP family instance at a point.</summary>
 public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequest, PlaceMepFamilyResult>
 {
     private static readonly BuiltInCategory[] AllowedCategories =
@@ -48,8 +48,6 @@ public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequ
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public PlaceMepFamilyHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -90,19 +88,16 @@ public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequ
                 switch (v.Placement)
                 {
                     case FamilyPlacementType.WorkPlaneBased:
-                        // PlanarFace.XVector and FaceNormal: old. The reference direction lies in the face: its X axis turned about the normal.
+                        // The reference direction lies in the face: its X axis turned about the normal.
                         XYZ direction = Transform.CreateRotation(v.Face!.FaceNormal, v.Rotation * Math.PI / 180).OfVector(v.Face.XVector);
 
-                        // ItemFactoryBase.NewFamilyInstance(Reference, XYZ, XYZ, FamilySymbol): since Revit 2013 (face-based families).
                         created = document.Create.NewFamilyInstance(v.Face!.Reference, v.FacePoint!, direction, v.Symbol);
                         break;
                     case FamilyPlacementType.OneLevelBasedHosted:
-                        // Creation.Document.NewFamilyInstance(XYZ, FamilySymbol, Element, Level, StructuralType): since Revit 2013.
                         created = document.Create.NewFamilyInstance(v.Point, v.Symbol, v.Host!, v.Level, StructuralType.NonStructural);
                         StructureSupport.Rotate(document, created, v.Point, v.Rotation);
                         break;
                     default:
-                        // Creation.Document.NewFamilyInstance(XYZ, FamilySymbol, Level, StructuralType): since Revit 2013.
                         created = document.Create.NewFamilyInstance(v.Point, v.Symbol, v.Level, StructuralType.NonStructural);
                         StructureSupport.Rotate(document, created, v.Point, v.Rotation);
                         break;
@@ -159,7 +154,6 @@ public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequ
             ? AnalysisSupport.ToInternal(AnalysisSupport.ProjectToInternal(document), (point[0], point[1], point[2]))
             : StructureSupport.ToInternal(document, point[0], point[1], level.Elevation);
 
-        // Family.FamilyPlacementType: since Revit 2013.
         FamilyPlacementType placement = family.FamilyPlacementType;
         Element? host = null;
         if (request.HostId is { } hostId)
@@ -222,7 +216,6 @@ public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequ
                     continue;
                 }
 
-                // Face.Project: no since tag (old).
                 IntersectionResult? projection = planar.Project(point);
                 if (projection is not null && projection.Distance < bestDistance)
                 {

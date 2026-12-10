@@ -6,15 +6,10 @@ using BIMproxy.Contracts.Privacy;
 
 namespace BIMproxy.Core.Privacy;
 
-/// <summary>
-/// Start-up self-check of the privacy core. Accent folding relies on the platform's Unicode data: a process that runs
-/// without it (for example with invariant globalization) would let accented personal data ("Maître Garnier", "Zürich")
-/// through. A process that fails the check must not serve anything (fail-closed).
-/// </summary>
+/// <summary>Start-up self-check of the privacy core.</summary>
 public static class PrivacySelfCheck
 {
     /// <summary>Runs the check.</summary>
-    /// <returns>True when accented sensitive values are found and replaced as expected.</returns>
     public static bool Run()
     {
         try

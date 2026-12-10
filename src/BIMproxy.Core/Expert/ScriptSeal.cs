@@ -8,22 +8,10 @@ using System.Text;
 
 namespace BIMproxy.Core.Expert;
 
-/// <summary>
-/// Proves to the add-in that the server compiled and checked exactly the code it is asked to run (ADR 0027 §2). The seal is an
-/// HMAC-SHA256 over the source, the assembly, the mode and the permissions, keyed with the session token that only the server
-/// and the add-in know. An AI that forges the arguments of <c>execute_batch</c> or any other call cannot produce it, so the code
-/// shown in the approval dialog is always the code that runs.
-/// </summary>
+/// <summary>Proves to the add-in that the server compiled and checked exactly the code it is asked to run.</summary>
 public static class ScriptSeal
 {
     /// <summary>Computes the seal.</summary>
-    /// <param name="sessionToken">Session token of the IPC pipe.</param>
-    /// <param name="code">The C# source.</param>
-    /// <param name="assembly">The compiled assembly bytes.</param>
-    /// <param name="mode"><c>read</c> or <c>write</c>.</param>
-    /// <param name="allowFilesAndNetwork">Permission the static checks ran with.</param>
-    /// <param name="allowPrograms">Permission the static checks ran with.</param>
-    /// <returns>The seal, lower-case hexadecimal.</returns>
     public static string Compute(string sessionToken, string code, byte[] assembly, string mode, bool allowFilesAndNetwork, bool allowPrograms)
     {
         if (string.IsNullOrEmpty(sessionToken))
@@ -59,14 +47,6 @@ public static class ScriptSeal
     }
 
     /// <summary>Checks a seal in constant time.</summary>
-    /// <param name="sessionToken">Session token of the IPC pipe.</param>
-    /// <param name="code">The C# source.</param>
-    /// <param name="assembly">The compiled assembly bytes.</param>
-    /// <param name="mode"><c>read</c> or <c>write</c>.</param>
-    /// <param name="allowFilesAndNetwork">Permission the static checks ran with.</param>
-    /// <param name="allowPrograms">Permission the static checks ran with.</param>
-    /// <param name="seal">The seal to check.</param>
-    /// <returns>True when the seal is valid.</returns>
     public static bool Verify(string sessionToken, string code, byte[] assembly, string mode, bool allowFilesAndNetwork, bool allowPrograms, string? seal)
     {
         if (string.IsNullOrEmpty(seal) || string.IsNullOrEmpty(sessionToken))
@@ -90,8 +70,6 @@ public static class ScriptSeal
     }
 
     /// <summary>Gets the SHA-256 of a code, lower-case hexadecimal: the user's approval of a script is bound to it.</summary>
-    /// <param name="code">The sealed C# source.</param>
-    /// <returns>The hash.</returns>
     public static string CodeHash(string code)
     {
         if (code is null)

@@ -19,8 +19,8 @@ using BIMproxy.Revit.Execution;
 namespace BIMproxy.Revit.Tools;
 
 /// <summary>
-/// Internal host contract allowing a batch step's <see cref="WriteContext{TRequest}"/> to delegate
-/// Revit sub-transactions, change tracking, and undo recording into the enclosing batch context.
+/// Internal host contract allowing a batch step's <see cref="WriteContext{TRequest}"/> to delegate Revit sub-transactions,
+/// change tracking, and undo recording into the enclosing batch context.
 /// </summary>
 internal interface IWriteContextHost
 {
@@ -37,12 +37,7 @@ internal interface IWriteContextHost
     void SetActiveStepDocumentChangesSink(Action<IReadOnlyList<long>, IReadOnlyList<long>, IReadOnlyList<long>>? sink);
 }
 
-/// <summary>
-/// Execution context of one write tool call, shared across <c>Plan</c> and <c>Apply</c>
-/// (docs/adr/0020-write-pipeline.md §1). Manages sub-transactions inside the outer <c>TransactionGroup</c>
-/// and collects touched elements and before/after value changes.
-/// </summary>
-/// <typeparam name="TRequest">Write request type.</typeparam>
+/// <summary>Execution context of one write tool call, shared across <c>Plan</c> and <c>Apply</c>.</summary>
 public sealed class WriteContext<TRequest> : IWriteContextHost
     where TRequest : WriteRequest
 {
@@ -55,6 +50,7 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     private readonly IWriteContextHost? _host;
     private readonly bool? _dryRunOverride;
     private readonly List<UndoOperation> _undoOperations = new();
+    private readonly HashSet<long> _checkedForOwnership = new();
     private Action<IReadOnlyList<long>, IReadOnlyList<long>, IReadOnlyList<long>>? _activeStepDocumentChangesSink;
     private bool _inApply;
     private bool _inTransaction;
@@ -93,7 +89,7 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     /// <summary>Gets the validated (and alias-rehydrated) request.</summary>
     public TRequest Request { get; internal set; }
 
-    /// <summary>Gets a value indicating whether this context is a step of <c>execute_batch</c> (one shared transaction group).</summary>
+    /// <summary>Gets a value indicating whether this context is a step of <c>execute_batch</c>.</summary>
     public bool IsInBatch => _host is not null;
 
     /// <summary>Gets the correlation id of this call.</summary>
@@ -118,27 +114,26 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
 
     internal CallDialogWatch? DialogWatch => _dialogWatch;
 
-    /// <summary>Gets or sets a value indicating whether the user confirmed or approved this call (the policy asked and was answered).</summary>
+    /// <summary>Gets or sets a value indicating whether the user confirmed or approved this call.</summary>
     internal bool UserConfirmed { get; set; }
 
     internal WriteChangeLog ChangeLog { get; }
 
-    /// <summary>Gets or sets the state a handler keeps for this one call (the handler itself is a singleton and holds none).</summary>
+    /// <summary>Gets or sets the state a handler keeps for this one call.</summary>
     internal object? HandlerState { get; set; }
 
-    /// <summary>Gets the failures and warnings Revit raised in the transactions of this call (kept for the last-write report).</summary>
+    /// <summary>Gets the failures and warnings Revit raised in the transactions of this call.</summary>
     internal List<LastWriteFailure> RaisedFailures { get; } = [];
 
-    /// <summary>Gets a value indicating whether a Revit transaction was started by this call (a refusal before that leaves the last-write report alone).</summary>
+    /// <summary>Gets a value indicating whether a Revit transaction was started by this call.</summary>
     internal bool ReachedTransaction { get; private set; }
 
-    /// <summary>Gets or sets the 1-based batch step being applied, or null outside a batch; recorded on the failures raised meanwhile.</summary>
+    /// <summary>Gets or sets the 1-based batch step being applied, or null outside a batch.</summary>
     internal int? BatchStep { get; set; }
 
     internal IReadOnlyList<UndoOperation> UndoOperations => _undoOperations;
 
     /// <summary>Records one inverse undo operation before a value is modified.</summary>
-    /// <param name="operation">The inverse operation capturing the before-state.</param>
     public void RecordUndoOperation(UndoOperation operation)
     {
         if (operation is null)
@@ -150,23 +145,19 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
         _host?.RecordUndoOperationFromStep(operation);
     }
 
-    /// <summary>
-    /// Captures the current value of <paramref name="parameter"/> as an undo operation without recording it, for a caller that records
-    /// it only once the write succeeded (see <see cref="RecordUndoOperation"/>).
-    /// </summary>
-    /// <param name="element">Owning element (instance or element type).</param>
-    /// <param name="parameter">Target Revit parameter prior to modification.</param>
-    /// <param name="parameterKey">Stable key (built-in parameter name, shared GUID, or display name).</param>
-    /// <param name="isTypeParameter">True when the parameter belongs to an element type.</param>
-    /// <returns>The undo operation, or null when nothing can be captured.</returns>
-    public UndoOperation? CaptureUndoParameter(Element element, Parameter parameter, string parameterKey, bool isTypeParameter) =>
-        CaptureParameter(element, parameter, parameterKey, isTypeParameter);
+    /// <summary>Captures the current value of <paramref name="parameter"/> as an undo operation without recording it.</summary>
+    public UndoOperation? CaptureUndoParameter(Element element, Parameter parameter, string parameterKey, bool isTypeParameter)
+    {
+        if (element is null)
+        {
+            throw new ArgumentNullException(nameof(element));
+        }
+
+        EnsureEditable(element);
+        return CaptureParameter(element, parameter, parameterKey, isTypeParameter);
+    }
 
     /// <summary>Captures the current value of <paramref name="parameter"/> so <c>undo_action</c> can restore it later.</summary>
-    /// <param name="element">Owning element (instance or element type).</param>
-    /// <param name="parameter">Target Revit parameter prior to modification.</param>
-    /// <param name="parameterKey">Stable key (built-in parameter name, shared GUID, or display name).</param>
-    /// <param name="isTypeParameter">True when the parameter belongs to an element type.</param>
     public void RecordUndoParameter(Element element, Parameter parameter, string parameterKey, bool isTypeParameter)
     {
         if (element is null)
@@ -178,6 +169,8 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
         {
             throw new ArgumentNullException(nameof(parameter));
         }
+
+        EnsureEditable(element);
 
         UndoOperation? op = CaptureParameter(element, parameter, parameterKey, isTypeParameter);
         if (op is not null)
@@ -191,8 +184,7 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
         long id = RevitElements.ToInt64(element.Id);
         string uniqueId = element.UniqueId;
 
-        // A parameter without a value (Parameter.HasValue: since Revit 2012) is recorded as such: restoring a default value instead
-        // would give it a value it never had. The undo clears it again where Revit allows it (see UndoApplier).
+        // The undo clears it again where Revit allows it (see UndoApplier).
         if (!parameter.HasValue && parameter.StorageType != StorageType.None)
         {
             return new UndoOperation(
@@ -243,13 +235,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Captures the current <c>Element.Name</c> before renaming.</summary>
-    /// <param name="element">Element prior to rename.</param>
     public void RecordUndoElementName(Element element)
     {
         if (element is null)
         {
             throw new ArgumentNullException(nameof(element));
         }
+
+        EnsureEditable(element);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(element.Id),
@@ -260,13 +253,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Captures the current <c>Level.Elevation</c> (internal feet) before moving a level.</summary>
-    /// <param name="level">Level prior to move.</param>
     public void RecordUndoLevelElevation(Level level)
     {
         if (level is null)
         {
             throw new ArgumentNullException(nameof(level));
         }
+
+        EnsureEditable(level);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(level.Id),
@@ -276,14 +270,17 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             DoubleValue: level.Elevation));
     }
 
-    /// <summary>Captures the current <c>LocationCurve</c> line endpoints (internal feet) before moving a curve-based element.</summary>
-    /// <param name="element">Curve-based element prior to modification.</param>
+    /// <summary>
+    /// Captures the current <c>LocationCurve</c> line endpoints (internal feet) before moving a curve-based element.
+    /// </summary>
     public void RecordUndoLocationLine(Element element)
     {
         if (element is null)
         {
             throw new ArgumentNullException(nameof(element));
         }
+
+        EnsureEditable(element);
 
         if (element.Location is LocationCurve { Curve: Line line })
         {
@@ -299,13 +296,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Captures the current <c>LocationPoint</c> position (internal feet) before moving a point-based element.</summary>
-    /// <param name="element">Point-based element prior to modification.</param>
     public void RecordUndoLocationPoint(Element element)
     {
         if (element is null)
         {
             throw new ArgumentNullException(nameof(element));
         }
+
+        EnsureEditable(element);
 
         if (element.Location is LocationPoint lp)
         {
@@ -319,13 +317,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Captures the current element type id before calling <c>Element.ChangeTypeId</c>.</summary>
-    /// <param name="element">Element prior to type change.</param>
     public void RecordUndoTypeId(Element element)
     {
         if (element is null)
         {
             throw new ArgumentNullException(nameof(element));
         }
+
+        EnsureEditable(element);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(element.Id),
@@ -336,13 +335,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records a wall flip inverse operation before calling <c>Wall.Flip()</c>.</summary>
-    /// <param name="wall">Wall prior to flip.</param>
     public void RecordUndoFlipWall(Wall wall)
     {
         if (wall is null)
         {
             throw new ArgumentNullException(nameof(wall));
         }
+
+        EnsureEditable(wall);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(wall.Id),
@@ -351,13 +351,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Captures the current <c>View.ViewTemplateId</c> before applying or removing a template.</summary>
-    /// <param name="view">View prior to modification.</param>
     public void RecordUndoViewTemplate(View view)
     {
         if (view is null)
         {
             throw new ArgumentNullException(nameof(view));
         }
+
+        EnsureEditable(view);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(view.Id),
@@ -368,13 +369,14 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Captures the current <c>View.Scale</c> before changing view scale.</summary>
-    /// <param name="view">View prior to modification.</param>
     public void RecordUndoViewScale(View view)
     {
         if (view is null)
         {
             throw new ArgumentNullException(nameof(view));
         }
+
+        EnsureEditable(view);
 
         RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(view.Id),
@@ -384,19 +386,83 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             IntValue: view.Scale));
     }
 
+    /// <summary>
+    /// Refuses the call with <c>element_owned_by_other</c> when one of the elements is borrowed by another user (or has a newer
+    /// change in central) in a workshared model.
+    /// </summary>
+    public void EnsureEditable(params Element[] elements)
+    {
+        if (elements is null)
+        {
+            throw new ArgumentNullException(nameof(elements));
+        }
+
+        Document doc = _call.Document.Document;
+        if (!doc.IsWorkshared || WorksharingCheck.IsDisabled)
+        {
+            return;
+        }
+
+        var ids = new List<ElementId>(elements.Length);
+        foreach (Element element in elements)
+        {
+            if (element is not null)
+            {
+                ids.Add(element.Id);
+            }
+        }
+
+        EnsureEditable(ids);
+    }
+
+    /// <summary>Same check as the check on elements, from element ids.</summary>
+    public void EnsureEditable(IEnumerable<ElementId> elementIds)
+    {
+        if (elementIds is null)
+        {
+            throw new ArgumentNullException(nameof(elementIds));
+        }
+
+        Document doc = _call.Document.Document;
+        if (!doc.IsWorkshared || WorksharingCheck.IsDisabled)
+        {
+            return;
+        }
+
+        var statuses = new List<ElementEditStatus>();
+        var fresh = new List<long>();
+        foreach (ElementId id in elementIds)
+        {
+            long value = RevitElements.ToInt64(id);
+            if (_checkedForOwnership.Add(value))
+            {
+                fresh.Add(value);
+                statuses.Add(WorksharingCheck.Read(doc, id));
+            }
+        }
+
+        OwnershipRefusal? refusal = ElementOwnership.Decide(statuses);
+        if (refusal is not null)
+        {
+            // Forget the ids so a later call of the same context is refused again rather than waved through.
+            foreach (long value in fresh)
+            {
+                _ = _checkedForOwnership.Remove(value);
+            }
+
+            throw ElementOwnership.CreateException(refusal);
+        }
+    }
+
     /// <summary>Adds a non-blocking warning to the response envelope.</summary>
-    /// <param name="code">Stable machine-readable warning code.</param>
-    /// <param name="message">BIMproxy-authored message (never contains model text); filtered anyway before it is returned.</param>
     public void Warn(string code, string message) => _call.Warn(code, message);
 
     internal void WarnPrefiltered(string code, string filteredMessage) => _call.WarnPrefiltered(code, filteredMessage);
 
     /// <summary>
-    /// Reports determinate progress (<paramref name="done"/> of <paramref name="total"/>) to the BIMproxy window
-    /// and, when the MCP client supplied a progress token, forwards an MCP <c>notifications/progress</c> update.
+    /// Reports determinate progress (<paramref name="done"/> of <paramref name="total"/>) to the BIMproxy window and, when
+    /// the MCP client supplied a progress token, forwards an MCP <c>notifications/progress</c> update.
     /// </summary>
-    /// <param name="done">Number of completed items (clamped to <c>0..total</c>).</param>
-    /// <param name="total">Total expected items; calls with a non-positive total are ignored.</param>
     public void Report(int done, int total)
     {
         if (total <= 0)
@@ -409,14 +475,10 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>
-    /// Processes <paramref name="items"/> in internal chunks (default 100) inside the call's <c>TransactionGroup</c>,
-    /// opening one sub-transaction per chunk, reporting progress between chunks, and observing cancellation before and after each chunk.
+    /// Processes <paramref name="items"/> in internal chunks (default 100) inside the call's <c>TransactionGroup</c>, opening
+    /// one sub-transaction per chunk, reporting progress between chunks, and observing cancellation before and after each
+    /// chunk.
     /// </summary>
-    /// <typeparam name="TItem">Item type.</typeparam>
-    /// <param name="items">Items to process.</param>
-    /// <param name="transactionName">Base Revit transaction name for each chunk.</param>
-    /// <param name="processChunk">Action executed inside each chunk's sub-transaction.</param>
-    /// <param name="chunkSize">Maximum items per chunk; defaults to <see cref="DefaultChunkSize"/> (100).</param>
     public void RunInChunks<TItem>(
         IReadOnlyList<TItem> items,
         string transactionName,
@@ -453,7 +515,6 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records an element created by this call.</summary>
-    /// <param name="element">Created Revit element.</param>
     public void RecordCreated(Element element)
     {
         if (element is null)
@@ -465,7 +526,6 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records an element created by this call.</summary>
-    /// <param name="element">Element reference.</param>
     public void RecordCreated(ElementRef element)
     {
         ChangeLog.RecordCreated(element);
@@ -473,7 +533,6 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records an element modified by this call.</summary>
-    /// <param name="element">Modified Revit element.</param>
     public void RecordModified(Element element)
     {
         if (element is null)
@@ -485,7 +544,6 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records an element modified by this call.</summary>
-    /// <param name="element">Element reference.</param>
     public void RecordModified(ElementRef element)
     {
         ChangeLog.RecordModified(element);
@@ -493,10 +551,6 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records one before/after value change on an element.</summary>
-    /// <param name="elementId">64-bit element id.</param>
-    /// <param name="field">Technical property or parameter identifier.</param>
-    /// <param name="before">Value before the change, or null.</param>
-    /// <param name="after">Value after the change, or null.</param>
     public void RecordChange(long elementId, string field, ParameterData? before, ParameterData? after)
     {
         ChangeLog.RecordChange(elementId, field, before, after);
@@ -504,10 +558,6 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>Records one before/after value change on an element.</summary>
-    /// <param name="elementId">Revit element id.</param>
-    /// <param name="field">Technical property or parameter identifier.</param>
-    /// <param name="before">Value before the change, or null.</param>
-    /// <param name="after">Value after the change, or null.</param>
     public void RecordChange(ElementId elementId, string field, ParameterData? before, ParameterData? after)
     {
         if (elementId is null)
@@ -519,11 +569,9 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>
-    /// Opens one sub-transaction inside the call's <c>TransactionGroup</c>, executes <paramref name="body"/>,
-    /// and commits it. Refuses execution outside <c>Apply</c> or nested inside another transaction.
+    /// Opens one sub-transaction inside the call's <c>TransactionGroup</c>, executes <paramref name="body"/>, and commits it.
+    /// Refuses execution outside <c>Apply</c> or nested inside another transaction.
     /// </summary>
-    /// <param name="name">Transaction name.</param>
-    /// <param name="body">Action modifying the Revit document.</param>
     public void Transaction(string name, Action body)
     {
         if (body is null)
@@ -539,13 +587,9 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>
-    /// Opens one sub-transaction inside the call's <c>TransactionGroup</c>, executes <paramref name="body"/>,
-    /// and commits it. Refuses execution outside <c>Apply</c> or nested inside another transaction.
+    /// Opens one sub-transaction inside the call's <c>TransactionGroup</c>, executes <paramref name="body"/>, and commits it.
+    /// Refuses execution outside <c>Apply</c> or nested inside another transaction.
     /// </summary>
-    /// <typeparam name="T">Return type of the body.</typeparam>
-    /// <param name="name">Transaction name.</param>
-    /// <param name="body">Function modifying the Revit document.</param>
-    /// <returns>The value returned by <paramref name="body"/>.</returns>
     public T Transaction<T>(string name, Func<T> body)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -634,7 +678,10 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
 
                 if (failureHandler.BlockingFailures.Count > 0)
                 {
-                    throw FailureClassifier.CreateBlockingException(failureHandler.BlockingFailures);
+                    throw FailureClassifier.CreateBlockingException(
+                        failureHandler.BlockingFailures,
+                        WorksharingCheck.OwnedByOtherFailureIds,
+                        WorksharingCheck.OutOfDateFailureIds);
                 }
 
                 if (commitStatus != TransactionStatus.Committed)
@@ -647,7 +694,7 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
 
                 foreach (RevitFailureRecord warning in failureHandler.HandledWarnings)
                 {
-                    // The description comes from Revit and may embed an element or family name: filtered as free text (masked at Strict).
+                    // The description comes from Revit and may embed an element or family name: filtered as free text.
                     string filteredDescription = Egress.FilterFreeText(warning.Description);
                     WarnPrefiltered(
                         FailureClassifier.RevitWarningCode,
@@ -674,8 +721,9 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     }
 
     /// <summary>
-    /// Counts the transactions that a script committed on its own (<c>execute_csharp</c> in write mode, ADR 0027): they are not opened through
-    /// <see cref="Transaction(string, Action)"/>, so the pipeline would otherwise see no commit and roll the whole group back.
+    /// Counts the transactions that a script committed on its own (<c>execute_csharp</c> in write mode, ADR 0027): they are not
+    /// opened through <see cref="Transaction(string, Action)"/>, so the pipeline would otherwise see no commit and roll the
+    /// whole group back.
     /// </summary>
     internal void NoteTransactionsCommittedByScript() => CommittedTransactionCount++;
 
@@ -697,12 +745,19 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
     internal void ApplyDocumentChanges(IReadOnlyList<long> addedIds, IReadOnlyList<long> modifiedIds, IReadOnlyList<long> deletedIds)
     {
         Document document = Document.Document;
+
+        // Elements Revit touches on its own (no category, plain data class) are kept out of what is shown and counted.
+        var internalIds = new HashSet<long>();
         var addedRefs = new List<ElementRef>(addedIds.Count);
         foreach (long id in addedIds)
         {
             if (document.GetElement(new ElementId(id)) is { } element)
             {
                 addedRefs.Add(RevitElements.ToRef(element));
+                if (IsInternalElement(element))
+                {
+                    _ = internalIds.Add(id);
+                }
             }
         }
 
@@ -712,12 +767,19 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
             if (document.GetElement(new ElementId(id)) is { } element)
             {
                 modifiedRefs.Add(RevitElements.ToRef(element));
+                if (IsInternalElement(element))
+                {
+                    _ = internalIds.Add(id);
+                }
             }
         }
 
-        ChangeLog.ApplyDocumentChanges(addedRefs, modifiedRefs, deletedIds);
+        ChangeLog.ApplyDocumentChanges(addedRefs, modifiedRefs, deletedIds, internalIds);
         _activeStepDocumentChangesSink?.Invoke(addedIds, modifiedIds, deletedIds);
     }
+
+    private static bool IsInternalElement(Element element) =>
+        InternalElementRules.IsInternal(element.Category is not null, element.GetType().Name);
 
     T IWriteContextHost.RunTransaction<T>(string name, Action<Transaction> stepConfigure, Func<T> body)
     {
@@ -745,4 +807,57 @@ public sealed class WriteContext<TRequest> : IWriteContextHost
 
     void IWriteContextHost.SetActiveStepDocumentChangesSink(Action<IReadOnlyList<long>, IReadOnlyList<long>, IReadOnlyList<long>>? sink) =>
         _activeStepDocumentChangesSink = sink;
+}
+
+/// <summary>Reads the worksharing status of elements (Revit side of <see cref="ElementOwnership"/>).</summary>
+internal static class WorksharingCheck
+{
+    private static long _statusReads;
+
+#if DEBUG
+    /// <summary>Set only by the Debug dev method (never by product code)</summary>
+    internal static volatile bool Disabled;
+
+    /// <summary>Gets a value indicating whether the pre-check is switched off (Debug builds only).</summary>
+    internal static bool IsDisabled => Disabled;
+#else
+    /// <summary>Gets a value indicating whether the pre-check is switched off: never in a Release build.</summary>
+    internal static bool IsDisabled => false;
+#endif
+
+    /// <summary>Revit failure definitions meaning "borrowed by another user".</summary>
+    internal static readonly IReadOnlyCollection<Guid> OwnedByOtherFailureIds = [BuiltInFailures.EditingFailures.OwnedByOther.Guid];
+
+    /// <summary>Revit failure definitions meaning "reload latest first".</summary>
+    internal static readonly IReadOnlyCollection<Guid> OutOfDateFailureIds =
+    [
+        BuiltInFailures.EditingFailures.OwnElementsOutOfDate.Guid,
+        BuiltInFailures.EditingFailures.OutOfDateElements.Guid,
+    ];
+
+    /// <summary>Gets how many element statuses were read since the add-in started.</summary>
+    internal static long StatusReads => Interlocked.Read(ref _statusReads);
+
+    internal static ElementEditStatus Read(Document doc, ElementId id)
+    {
+        _ = Interlocked.Increment(ref _statusReads);
+
+        // Both read a locally cached value (see their remarks), so they cost no round trip to central.
+        CheckoutStatus checkout = WorksharingUtils.GetCheckoutStatus(doc, id, out string owner);
+        ModelUpdatesStatus updates = WorksharingUtils.GetModelUpdatesStatus(doc, id);
+
+        OwnershipKind kind = checkout switch
+        {
+            CheckoutStatus.OwnedByOtherUser => OwnershipKind.OwnedByOtherUser,
+            CheckoutStatus.OwnedByCurrentUser => OwnershipKind.OwnedByCurrentUser,
+            _ => OwnershipKind.NotOwned,
+        };
+        CentralUpdateKind update = updates switch
+        {
+            ModelUpdatesStatus.UpdatedInCentral => CentralUpdateKind.UpdatedInCentral,
+            ModelUpdatesStatus.DeletedInCentral => CentralUpdateKind.DeletedInCentral,
+            _ => CentralUpdateKind.Current,
+        };
+        return new ElementEditStatus(RevitElements.ToInt64(id), kind, string.IsNullOrWhiteSpace(owner) ? null : owner, update);
+    }
 }

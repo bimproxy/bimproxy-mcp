@@ -1,0 +1,119 @@
+{
+  "id": "60-plateau-m1-partition-on-grid",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "prompt": "Sur le niveau PM L2, dessine une cloison de type « PM Partition B » le long de la file C, entre les files 2 et 3, du niveau PM L2 jusqu'au niveau PM L3.",
+  "checks": [
+    {
+      "description": "One more PM Partition B wall on level PM L2",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "max": [
+            45,
+            30,
+            7.1
+          ],
+          "mode": "inside",
+          "min": [
+            -5,
+            -5,
+            3.4
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "Exactly one PM Partition B wall on grid C between grids 2 and 3, length within 1 cm of the fact",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "parameterFilters": [
+          {
+            "value": 5.99,
+            "op": "ge",
+            "parameter": "CURVE_ELEM_LENGTH"
+          },
+          {
+            "value": 6.01,
+            "op": "le",
+            "parameter": "CURVE_ELEM_LENGTH"
+          }
+        ],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "max": [
+            14.0,
+            11.6,
+            7.1
+          ],
+          "mode": "inside",
+          "min": [
+            13.6,
+            5.2,
+            3.4
+          ]
+        },
+        "fields": [],
+        "typeName": "PM Partition B"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:m1.wallsAfter"
+      }
+    },
+    {
+      "description": "That wall is 3.5 m high (level PM L2 to level PM L3)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "parameterFilters": [
+          {
+            "value": 3.49,
+            "op": "ge",
+            "parameter": "WALL_USER_HEIGHT_PARAM"
+          },
+          {
+            "value": 3.51,
+            "op": "le",
+            "parameter": "WALL_USER_HEIGHT_PARAM"
+          }
+        ],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "max": [
+            14.0,
+            11.6,
+            7.1
+          ],
+          "mode": "inside",
+          "min": [
+            13.6,
+            5.2,
+            3.4
+          ]
+        },
+        "fields": [],
+        "typeName": "PM Partition B"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:m1.wallsAfter"
+      }
+    }
+  ]
+}

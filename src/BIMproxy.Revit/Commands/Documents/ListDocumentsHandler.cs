@@ -26,8 +26,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Documents;
 
 /// <summary>
-/// <c>list_documents</c>. Does not derive from <see cref="RevitToolHandler{TRequest, TData}"/>: it must work when no
-/// document is open and when the active document is a family, and it targets no single document.
+/// <c>list_documents</c>. Does not derive from <see cref="RevitToolHandler{TRequest, TData}"/>: it must work when no document
+/// is open and when the active document is a family, and it targets no single document.
 /// </summary>
 public sealed class ListDocumentsHandler : IRevitToolHandler
 {
@@ -36,9 +36,6 @@ public sealed class ListDocumentsHandler : IRevitToolHandler
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListDocumentsHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
     {
         _services = services;
@@ -84,7 +81,7 @@ public sealed class ListDocumentsHandler : IRevitToolHandler
             document.IsModified,
             document.IsLinked));
 
-        // The envelope document is the active one (absent when nothing is open): it lets the server notice a change of active document.
+        // The envelope document is the active one (absent when nothing is open)
         ResolvedDocument? resolved = active is null ? null : _services.Documents.Resolve(app, null);
         DocumentRef? activeReference = resolved?.Reference;
         if (resolved is not null)
@@ -117,11 +114,7 @@ public sealed class ListDocumentsHandler : IRevitToolHandler
         }
         catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "Arguments do not match the tool input schema (unknown property, wrong type or invalid value).",
-                "Check the input schema of '" + Descriptor.Name + "' and retry with valid arguments.",
-                ErrorDetails.Technical(("path", ex.Path ?? "$")));
+            throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.ListDocumentsRequest, Descriptor.Name);
         }
     }
 

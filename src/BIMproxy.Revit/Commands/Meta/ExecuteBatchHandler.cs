@@ -17,18 +17,15 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Meta;
 
 /// <summary>
-/// <c>execute_batch</c> (core, Write): executes 1 to 100 Write or Destructive operations atomically inside one
-/// assimilated <c>TransactionGroup</c> (<c>BIMproxy: execute_batch #&lt;callId&gt;</c>), supporting
-/// <c>$&lt;step&gt;.&lt;path&gt;</c> references, batch-wide policy thresholds, dry run, one audit entry,
-/// one idempotency key, and one undo record.
+/// <c>execute_batch</c> (core, Write): executes 1 to 100 Write or Destructive operations atomically inside one assimilated
+/// <c>TransactionGroup</c> (<c>BIMproxy: execute_batch #&lt;callId&gt;</c>), supporting <c>$&lt;step&gt;.&lt;path&gt;</c>
+/// references, batch-wide policy thresholds, dry run, one audit entry, one idempotency key, and one undo record.
 /// </summary>
 public sealed class ExecuteBatchHandler : RevitWriteHandler<ExecuteBatchRequest, ExecuteBatchResult>
 {
     private readonly BatchRunner _runner;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="runner">Batch runner orchestrating Plan and Apply across write handlers.</param>
     public ExecuteBatchHandler(ToolHandlerServices services, BatchRunner runner)
         : base(services)
     {
@@ -92,7 +89,7 @@ public sealed class ExecuteBatchHandler : RevitWriteHandler<ExecuteBatchRequest,
     /// <inheritdoc />
     protected override PolicyDecision PolicyHook(WriteContext<ExecuteBatchRequest> context, WritePlan plan)
     {
-        // The batch takes the highest effective risk of its steps (each step's own policy hook, so a file overwrite counts).
+        // The batch takes the highest effective risk of its steps.
         RiskLevel planRisk = StateOf(context).PlanRisk;
         RiskLevel effectiveDeclaredRisk = planRisk > Descriptor.Risk ? planRisk : Descriptor.Risk;
         return EvaluatePolicy(context, plan, effectiveDeclaredRisk);
@@ -111,8 +108,7 @@ public sealed class ExecuteBatchHandler : RevitWriteHandler<ExecuteBatchRequest,
     {
         BatchState state = StateOf(context);
 
-        // One step that cannot be undone makes the whole batch impossible to undo automatically: undoing the other steps alone
-        // would leave the model in a state nobody asked for.
+        // One step that cannot be undone makes the whole batch impossible to undo automatically.
         if (!context.IsDryRun && state.UndoBlockedReason is { } blocked)
         {
             context.Warn(
@@ -152,8 +148,7 @@ public sealed class ExecuteBatchHandler : RevitWriteHandler<ExecuteBatchRequest,
             }
         }
 
-        // If an element was created, modified, and then deleted within the same batch, drop stale inverse ops
-        // targeting elements that no longer exist in the document so undo_action remains consistent.
+        // If an element was created, modified, and then deleted within the same batch.
         Document document = context.Document.Document;
         context.PruneUndoOperations(op =>
             (!string.IsNullOrEmpty(op.UniqueId) && document.GetElement(op.UniqueId) is not null)
@@ -173,7 +168,7 @@ public sealed class ExecuteBatchHandler : RevitWriteHandler<ExecuteBatchRequest,
             return;
         }
 
-        // Every step gets its post-commit step even when another one fails: the failure is a warning, the change is committed.
+        // Every step gets its post-commit step even when another one fails: the failure is a warning.
         foreach (IBatchPreparedStep step in steps)
         {
 #pragma warning disable CA1031 // The batch is already committed: a failure of a post-commit step is reported as a warning.

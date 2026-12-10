@@ -21,10 +21,7 @@ using BIMproxy.Revit.Vision;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>
-/// Handler for <c>create_view</c> (core, Write): creates a floor plan, ceiling plan, elevation, or 3D view,
-/// sets it to the latest project phase, and optionally applies a view template and scale.
-/// </summary>
+/// <summary>Handler for <c>create_view</c> (core, Write): creates a floor plan, ceiling plan, elevation.</summary>
 public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, CreateViewResult>
 {
     private const int DefaultElevationScale = 100;
@@ -33,8 +30,6 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public CreateViewHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -117,10 +112,8 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
             ElevationMarker? marker = null;
             View view = viewFamily switch
             {
-                // ViewPlan.Create: since Revit 2013.
                 ViewFamily.FloorPlan or ViewFamily.CeilingPlan => ViewPlan.Create(document, viewFamilyType.Id, level!.Id),
 
-                // View3D.CreateIsometric: since Revit 2013.
                 ViewFamily.ThreeDimensional => View3D.CreateIsometric(document, viewFamilyType.Id),
 
                 ViewFamily.Elevation => CreateElevation(document, viewFamilyType.Id, hostPlan!, request.Scale ?? DefaultElevationScale, out marker),
@@ -136,8 +129,8 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
 
             if (request.Scale is { } requestedScale)
             {
-                // A template applied automatically by the view type (not requested) must not silently override an
-                // explicit scale: it is removed and reported.
+                // A template applied automatically by the view type (not requested) must not silently override an explicit
+                // scale: it is removed and reported.
                 if (!TrySetScale(view, requestedScale)
                     && template is null
                     && view.ViewTemplateId != ElementId.InvalidElementId)
@@ -155,7 +148,6 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
 
             if (template is not null)
             {
-                // View.IsValidViewTemplate / View.ViewTemplateId: since Revit 2013.
                 if (!view.IsValidViewTemplate(template.Id))
                 {
                     throw new BimproxyException(
@@ -224,7 +216,6 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
     {
         XYZ origin = ElevationOriginFor(document, hostPlan);
 
-        // ElevationMarker.CreateElevationMarker / MaximumViewCount / CreateElevation: since Revit 2013.
         marker = ElevationMarker.CreateElevationMarker(document, viewFamilyTypeId, origin, initialScale);
         if (marker.MaximumViewCount <= 0)
         {
@@ -252,14 +243,10 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
     }
 
     /// <summary>Sets the scale of a view; returns false when Revit refuses it (scale controlled by a template).</summary>
-    /// <param name="view">The view.</param>
-    /// <param name="scale">Scale denominator.</param>
-    /// <returns>True when the view now has this scale.</returns>
     private static bool TrySetScale(View view, int scale)
     {
         try
         {
-            // View.Scale setter: since Revit 2013; throws when a view template controls the scale.
             view.Scale = scale;
         }
         catch (Autodesk.Revit.Exceptions.InvalidOperationException)

@@ -22,8 +22,8 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Documents;
 
 /// <summary>
-/// Handler for <c>list_recent_documents</c> (read): Revit's own recent files list is not available to add-ins, so this lists the
-/// documents BIMproxy worked on, from its audit journal. Titles only, never paths.
+/// Handler for <c>list_recent_documents</c> (read): Revit's own recent files list is not available to add-ins, so this lists
+/// the documents BIMproxy worked on, from its audit journal. Titles only, never paths.
 /// </summary>
 public sealed class ListRecentDocumentsHandler : SessionToolHandler<ListRecentDocumentsRequest, Page<RecentDocumentInfo>>
 {
@@ -35,11 +35,6 @@ public sealed class ListRecentDocumentsHandler : SessionToolHandler<ListRecentDo
     private readonly IAliasTableProvider _aliases;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="journal">Audit journal.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="aliases">Per-project alias tables: the journal stores the alias of a title, never the title.</param>
     public ListRecentDocumentsHandler(ToolHandlerServices services, IAuditJournal journal, Paginator paginator, ModelTextFactory text, IAliasTableProvider aliases)
         : base(services)
     {
@@ -82,7 +77,7 @@ public sealed class ListRecentDocumentsHandler : SessionToolHandler<ListRecentDo
                 continue;
             }
 
-            // The journal holds the alias of the title (FILE_n); entries written by older versions hold the title itself.
+            // The journal holds the alias of the title (FILE_n)
             string title = entry.DocumentTitle!;
             if (Aliases.AliasPattern.IsMatch(title) && Aliases.AliasPattern.Match(title).Length == title.Length)
             {

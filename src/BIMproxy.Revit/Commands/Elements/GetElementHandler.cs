@@ -15,23 +15,19 @@ using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.LiveView;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Elements;
 
-/// <summary>
-/// <c>get_element</c>: reads basic identity and metadata for 1 to 200 Revit elements by id or uniqueId,
-/// preserving request order and listing unknown ids in <c>notFound</c>.
-/// </summary>
+/// <summary><c>get_element</c>: reads basic identity and metadata for 1 to 200 Revit elements by id or uniqueId.</summary>
 public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetElementResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public GetElementHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -158,7 +154,8 @@ public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetE
         return new ElementInfo(
             RevitElements.ToRef(element),
             category,
-            _text.Create(element.Name, DataClass.Technical),
+            // A room, area or space name is user free text (ADR 0016); every other name stays technical.
+            _text.Create(element.Name, ElementNameClass.For(category?.BuiltIn)),
             typeKey,
             levelKey,
             element is ElementType);

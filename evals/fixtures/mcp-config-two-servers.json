@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "alpha-1": { "command": "C:\\fixtures\\secret-tool.exe", "args": ["--token", "SECRETTOKEN"] },
+    "beta_2": { "command": "node", "args": ["server.js"] }
+  }
+}

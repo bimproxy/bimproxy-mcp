@@ -24,22 +24,15 @@ public enum AiViewSegmentKind
 }
 
 /// <summary>A piece of a text value as the AI received it.</summary>
-/// <param name="Kind">Kind of piece.</param>
-/// <param name="Sent">What the AI received.</param>
-/// <param name="RealValue">The real value behind an alias, when the project's alias table knows it; else null.</param>
+/// <param name="Kind">Kind of piece</param>
+/// <param name="Sent">What the AI received</param>
+/// <param name="RealValue">The real value behind an alias, when the project's alias table knows it</param>
 public sealed record AiViewSegment(AiViewSegmentKind Kind, string Sent, string? RealValue);
 
 /// <summary>One text value of a response that contains an alias or a mask.</summary>
-/// <param name="Path">JSON path of the value in the response, e.g. <c>data.items[0].name.value</c>.</param>
-/// <param name="Sent">The full text the AI received.</param>
-/// <param name="Segments">The text split into plain, alias and masked pieces.</param>
 public sealed record AiViewItem(string Path, string Sent, IReadOnlyList<AiViewSegment> Segments);
 
 /// <summary>"What the AI sees" for one journaled call (docs/ui-design.md, History detail).</summary>
-/// <param name="Items">Text values that were replaced or masked, in response order.</param>
-/// <param name="UnchangedValues">Number of other text values, sent as is.</param>
-/// <param name="Truncated">True when there were more replaced values than <see cref="AiViewPreviewBuilder.MaxItems"/>.</param>
-/// <param name="Images">Images the AI received (vision tools), in response order.</param>
 public sealed record AiViewPreview(IReadOnlyList<AiViewItem> Items, int UnchangedValues, bool Truncated, IReadOnlyList<AiViewImage> Images)
 {
     /// <summary>Gets an empty preview.</summary>
@@ -47,14 +40,9 @@ public sealed record AiViewPreview(IReadOnlyList<AiViewItem> Items, int Unchange
 }
 
 /// <summary>An image the AI received.</summary>
-/// <param name="MimeType">MIME type.</param>
-/// <param name="Base64Data">Base64 bytes, exactly as sent.</param>
 public sealed record AiViewImage(string MimeType, string Base64Data);
 
-/// <summary>
-/// Builds "What the AI sees" from a journaled response. Pure and local: the real values come from the project's alias
-/// table on this computer and are only displayed, never sent.
-/// </summary>
+/// <summary>Builds "What the AI sees" from a journaled response.</summary>
 public static class AiViewPreviewBuilder
 {
     /// <summary>Maximum number of items in a preview.</summary>
@@ -116,9 +104,9 @@ public static class AiViewPreviewBuilder
     }
 
     /// <summary>Splits one text into plain, alias and masked pieces.</summary>
-    /// <param name="sent">Text the AI received.</param>
-    /// <param name="resolveAlias">Gives the real value of an alias, or null.</param>
-    /// <returns>The pieces; a single plain piece when nothing was replaced.</returns>
+    /// <param name="sent">Text the AI received</param>
+    /// <param name="resolveAlias">Gives the real value of an alias, or null</param>
+    /// <returns>The pieces; a single plain piece when nothing was replaced</returns>
     public static IReadOnlyList<AiViewSegment> Split(string sent, Func<string, string?>? resolveAlias)
     {
         if (sent is null)

@@ -13,9 +13,9 @@ using BIMproxy.Revit.UI.Themes;
 namespace BIMproxy.Revit.UI.Overlay;
 
 /// <summary>
-/// A small borderless window owned by the Revit main window and pinned to the top-right anchor. The pill window never takes
-/// the focus (<c>WS_EX_NOACTIVATE</c>, <c>ShowActivated = false</c>, mouse clicks do not activate it); the menu window takes it
-/// while it is open.
+/// A small borderless window owned by the Revit main window and pinned to the top-right anchor. The pill window
+/// never takes the focus (<c>WS_EX_NOACTIVATE</c>, <c>ShowActivated = false</c>, mouse clicks do not activate
+/// it); the menu window takes it while it is open.
 /// </summary>
 public sealed class OverlayWindow : Window
 {
@@ -27,9 +27,9 @@ public sealed class OverlayWindow : Window
     private HwndSource? _hooked;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="content">The hosted view (stack or menu).</param>
-    /// <param name="themeManager">Theme manager registering this window for live theme updates.</param>
-    /// <param name="noActivate">True for the pill window that must never take the focus.</param>
+    /// <param name="noActivate">True for the pill window that must never take the focus</param>
+    /// <param name="content">The hosted view (stack or menu)</param>
+    /// <param name="themeManager">Theme manager registering this window for live theme updates</param>
     public OverlayWindow(FrameworkElement content, ThemeManager themeManager, bool noActivate)
     {
         if (content is null)
@@ -74,7 +74,6 @@ public sealed class OverlayWindow : Window
     }
 
     /// <summary>Binds this window's native owner to Revit's main window.</summary>
-    /// <param name="ownerHandle">Revit main window handle.</param>
     public void SetRevitOwner(IntPtr ownerHandle)
     {
         if (ownerHandle != IntPtr.Zero)
@@ -84,8 +83,6 @@ public sealed class OverlayWindow : Window
     }
 
     /// <summary>Moves the window to a position given in physical screen pixels.</summary>
-    /// <param name="pixelX">Left edge in pixels.</param>
-    /// <param name="pixelY">Top edge in pixels.</param>
     public void MoveToPixels(double pixelX, double pixelY)
     {
         double scale = Scale;
@@ -122,12 +119,7 @@ public sealed class OverlayWindow : Window
         _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, FadeDuration));
     }
 
-    /// <summary>
-    /// Takes the keyboard focus for a moment so a card that needs the user (a script to read, then Allow or Refuse) can be reached
-    /// without the mouse. The pill window never does it on its own: this is called only when such a card appears, and
-    /// the no-activate style comes back as soon as the window loses the focus.
-    /// </summary>
-    /// <param name="focus">Puts the keyboard focus on the first card (runs once the window is active).</param>
+    /// <summary>Takes the keyboard focus for a moment so a card that needs the user (a script to read, then Allow or Refuse) can be reached without the mouse.</summary>
     public void ActivateForKeyboard(Action focus)
     {
         if (focus is null)

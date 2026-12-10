@@ -31,13 +31,12 @@ public sealed class UndoApplier
     private readonly IUndoStore _undoStore;
     private readonly ModelVersionTracker _versions;
     private readonly ElementParameterResolver _parameterResolver;
+    private readonly PendingChanges _pending;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="undoStore">Undo record store.</param>
-    /// <param name="versions">Document change tracker.</param>
-    /// <param name="parameterResolver">Parameter resolver for restoring parameter values.</param>
-    public UndoApplier(IUndoStore undoStore, ModelVersionTracker versions, ElementParameterResolver parameterResolver)
+    public UndoApplier(IUndoStore undoStore, ModelVersionTracker versions, ElementParameterResolver parameterResolver, PendingChanges pending)
     {
+        _pending = pending ?? throw new ArgumentNullException(nameof(pending));
         _undoStore = undoStore ?? throw new ArgumentNullException(nameof(undoStore));
         _versions = versions ?? throw new ArgumentNullException(nameof(versions));
         _parameterResolver = parameterResolver ?? throw new ArgumentNullException(nameof(parameterResolver));
@@ -45,48 +44,123 @@ public sealed class UndoApplier
 
     /// <summary>
     /// Returns true for a change entry made only by BIMproxy undo groups (<c>BIMproxy: undo #&lt;id&gt;</c>) or by BIMproxy
-    /// actions that were undone since (<c>BIMproxy: &lt;tool&gt; #&lt;id&gt;</c> with an undone record): their changes cancel out.
+    /// actions that were undone since (<c>BIMproxy: &lt;tool&gt; #&lt;id&gt;</c> with an undone record): their changes cancel
+    /// out.
     /// </summary>
-    /// <param name="transactionNames">Transaction names of one change entry.</param>
-    /// <returns>True when the entry is ignored by the conflict check.</returns>
-    private bool IsCancelledBimproxyEntry(IReadOnlyList<string> transactionNames)
-    {
-        if (transactionNames.Count == 0)
-        {
-            return false;
-        }
+    private bool IsCancelledBimproxyEntry(IReadOnlyList<string> transactionNames) =>
+        UndoEntryRules.IsIgnorableEntry(transactionNames, EmptyCallIds, IsUndoneCall);
 
-        foreach (string name in transactionNames)
-        {
-            int hash = name.LastIndexOf(" #", StringComparison.Ordinal);
-            if (!name.StartsWith("BIMproxy: ", StringComparison.Ordinal) || hash < 0)
-            {
-                return false;
-            }
+    private static readonly HashSet<string> EmptyCallIds = new(StringComparer.Ordinal);
 
-            if (name.StartsWith("BIMproxy: undo #", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            string callId = name.Substring(hash + 2);
-            if (_undoStore.TryGet(callId) is not { IsUndone: true })
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private bool IsUndoneCall(string callId) => _undoStore.TryGet(callId) is { IsUndone: true };
 
     /// <summary>
     /// Validates that <paramref name="targetCallId"/> can be undone without conflicts on <paramref name="document"/>,
     /// returning the validated <see cref="UndoRecord"/> or throwing <see cref="ErrorCodes.UndoConflict"/>.
     /// </summary>
-    /// <param name="document">Target Revit document.</param>
-    /// <param name="targetCallId">Original write call id.</param>
-    /// <returns>The validated undo record.</returns>
-    public UndoRecord ValidateOrThrow(ResolvedDocument document, string targetCallId)
+    public UndoRecord ValidateOrThrow(ResolvedDocument document, string targetCallId) =>
+        ValidateOrThrow(document, targetCallId, EmptyCallIds);
+
+    /// <summary>Validates every action of the pending set of <paramref name="document"/>.</summary>
+    public IReadOnlyList<UndoRecord> ValidatePendingOrThrow(ResolvedDocument document)
+    {
+        if (document is null)
+        {
+            throw new ArgumentNullException(nameof(document));
+        }
+
+        IReadOnlyList<PendingEntry> entries = _pending.GetEntries(document.Id);
+        if (entries.Count == 0)
+        {
+            throw PendingRefusal("nothing_pending", "No change of the AI is pending in this document: nothing to undo together.", null);
+        }
+
+        foreach (PendingEntry entry in entries)
+        {
+            if (entry.HasDeletions)
+            {
+                throw PendingRefusal(
+                    "contains_deletions",
+                    "Action #" + entry.CallId + " deleted elements, which cannot be restored by inverse operations; the pending changes cannot be undone together.",
+                    entry.CallId);
+            }
+
+            if (!entry.HasUndoRecord)
+            {
+                throw PendingRefusal(
+                    "not_undoable",
+                    "Action #" + entry.CallId + " has no undo record; the pending changes cannot be undone together.",
+                    entry.CallId);
+            }
+        }
+
+        var records = new List<UndoRecord>(entries.Count);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            // What the later actions of the set changed is not a conflict for this one.
+            var later = new HashSet<string>(StringComparer.Ordinal);
+            for (int j = i + 1; j < entries.Count; j++)
+            {
+                _ = later.Add(entries[j].CallId);
+            }
+
+            records.Add(ValidateOrThrow(document, entries[i].CallId, later));
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    /// Applies the inverse operations of <paramref name="records"/> from the newest to the oldest, inside the transaction
+    /// group of <paramref name="context"/>. An exception leaves the method and the pipeline rolls the group back.
+    /// </summary>
+    public (int DeletedCreatedCount, int RestoredValueCount) ApplyInversePending<TRequest>(
+        WriteContext<TRequest> context,
+        IReadOnlyList<UndoRecord> records)
+        where TRequest : Contracts.Requests.WriteRequest
+    {
+        int deleted = 0;
+        int restored = 0;
+        for (int i = records.Count - 1; i >= 0; i--)
+        {
+            (int d, int r) = ApplyInverse(context, records[i]);
+            deleted += d;
+            restored += r;
+        }
+
+        return (deleted, restored);
+    }
+
+    /// <summary>Empties the pending set of <paramref name="documentId"/> and marks each of its actions as undone.</summary>
+    public bool MarkPendingUndone(string documentId, string undoCallId)
+    {
+        IReadOnlyList<PendingEntry> entries = _pending.GetEntries(documentId);
+        _pending.Drop(documentId);
+        bool all = true;
+        foreach (PendingEntry entry in entries)
+        {
+            all &= MarkUndone(entry.CallId, undoCallId);
+        }
+
+        return all;
+    }
+
+    private static BimproxyException PendingRefusal(string reason, string message, string? callId)
+    {
+        var details = new List<(string Key, string Value)> { ("reason", reason) };
+        if (callId is not null)
+        {
+            details.Add(("callId", callId));
+        }
+
+        return new BimproxyException(
+            ErrorCodes.UndoConflict,
+            message,
+            UndoConflictEvaluator.CtrlZHint,
+            ErrorDetails.Technical(details.ToArray()));
+    }
+
+    private UndoRecord ValidateOrThrow(ResolvedDocument document, string targetCallId, ISet<string> ignoredCallIds)
     {
         if (document is null)
         {
@@ -110,7 +184,12 @@ public sealed class UndoApplier
             && ModelVersionToken.TryParse(record.PostModelVersion, out ModelVersionToken postToken))
         {
             // Later BIMproxy actions that were undone, and their undo groups, cancel out: they are not conflicts.
-            changesAvailable = _versions.TryGetChangesSince(document, postToken, IsCancelledBimproxyEntry, out MergedChanges merged, out _);
+            changesAvailable = _versions.TryGetChangesSince(
+                document,
+                postToken,
+                names => UndoEntryRules.IsIgnorableEntry(names, ignoredCallIds, IsUndoneCall),
+                out MergedChanges merged,
+                out _);
             if (changesAvailable)
             {
                 changesSinceCommit = merged;
@@ -151,10 +230,6 @@ public sealed class UndoApplier
     /// <summary>
     /// Applies the inverse operations of <paramref name="record"/> inside <paramref name="context"/>'s transaction.
     /// </summary>
-    /// <typeparam name="TRequest">Write request type.</typeparam>
-    /// <param name="context">Active write context.</param>
-    /// <param name="record">Validated undo record.</param>
-    /// <returns>Counts of deleted created elements and restored values.</returns>
     public (int DeletedCreatedCount, int RestoredValueCount) ApplyInverse<TRequest>(
         WriteContext<TRequest> context,
         UndoRecord record)
@@ -176,11 +251,10 @@ public sealed class UndoApplier
         {
             int restoredCount = 0;
 
-            // 0. Names and sheet numbers must stay unique: when several are restored (a swap, a renumbering), move them
-            //    to temporary values first so that no intermediate state repeats a value.
+            // Names and sheet numbers must stay unique: when several are restored (a swap, a renumbering)
             MoveUniqueValuesAside(document, record);
 
-            // 1. Restore modified values in reverse order so multi-step edits return to the initial state.
+            // Restore modified values in reverse order so multi-step edits return to the initial state.
             for (int i = record.Operations.Count - 1; i >= 0; i--)
             {
                 UndoOperation op = record.Operations[i];
@@ -205,7 +279,7 @@ public sealed class UndoApplier
                 restoredCount++;
             }
 
-            // 2. Delete elements created by the original action, once Revit has shown that nothing else goes with them.
+            // Delete elements created by the original action, once Revit has shown that nothing else goes with them.
             int deletedCount = 0;
             if (record.CreatedElements.Count > 0)
             {
@@ -223,9 +297,8 @@ public sealed class UndoApplier
 
                     resolvedCreated.Add(element.Id);
 
-                    // Creating a level or a view also adds internal dependents (crop region, view extents...)
-                    // that Revit refuses to delete on their own: they go away with their owner.
-                    // DocumentValidation.CanDeleteElement: since Revit 2014.
+                    // Creating a level or a view also adds internal dependents (crop region, view extents...) that Revit
+                    // refuses to delete on their own: they go away with their owner.
                     if (DocumentValidation.CanDeleteElement(document, element.Id))
                     {
                         idsToDelete.Add(element.Id);
@@ -235,7 +308,7 @@ public sealed class UndoApplier
                 int skipped = missing + resolvedCreated.Count;
                 if (idsToDelete.Count > 0)
                 {
-                    // A dissolved group or assembly is only gone once Revit has regenerated: the preview must see the dissolved state.
+                    // A dissolved group or assembly is only gone once Revit has regenerated.
                     if (record.Operations.Any(static op => op.Kind == UndoOperationKind.DissolveContainer))
                     {
                         document.Regenerate();
@@ -269,20 +342,10 @@ public sealed class UndoApplier
     }
 
     /// <summary>Marks <paramref name="targetCallId"/> as undone in the store.</summary>
-    /// <param name="targetCallId">Original write call id.</param>
-    /// <param name="undoCallId">Call id of the undo call.</param>
-    /// <returns>True when the record changed to undone; false when it was not found or already undone.</returns>
     public bool MarkUndone(string targetCallId, string undoCallId) =>
         _undoStore.TryMarkUndone(targetCallId, undoCallId, DateTimeOffset.UtcNow);
 
-    /// <summary>
-    /// Counts what deleting the elements created by <paramref name="record"/> would delete, without changing the model
-    /// (<c>Element.GetDependentElements</c>: since Revit 2018.1). The plan of <c>undo_action</c> uses it so that the thresholds see
-    /// the real total, and so that an undo that would take other elements with it is refused before anything is applied.
-    /// </summary>
-    /// <param name="document">Document.</param>
-    /// <param name="record">Undo record.</param>
-    /// <returns>Total number of elements that would go, how many of them the action did not create, and how many created elements are not themselves dependents of another created element.</returns>
+    /// <summary>Counts what deleting the elements created by <paramref name="record"/> would delete.</summary>
     public static (int Total, int OutsideRecord, int Independent) CountCascade(Document document, UndoRecord record)
     {
         if (document is null)
@@ -314,7 +377,7 @@ public sealed class UndoApplier
             }
         }
 
-        // Group.GetMemberIds, AssemblyInstance.GetMemberIds: old API (no <since> in the 2027 reference).
+        // Revit 2027+
         var staying = new HashSet<ElementId>();
         foreach (ElementId id in created)
         {
@@ -373,11 +436,9 @@ public sealed class UndoApplier
         return (all.Count, outside, Math.Max(created.Count > 0 ? 1 : 0, created.Count - createdDependents.Count));
     }
 
-    /// <summary>Refuses the undo when deleting the created elements would also delete elements that the action did not create.</summary>
-    /// <param name="record">Undo record.</param>
-    /// <param name="outsideRecord">Number of elements outside the record that would be deleted.</param>
-    /// <param name="total">Total number of elements that would be deleted.</param>
-    /// <param name="sample">Optional technical sample of the elements outside the record (built-in category and id).</param>
+    /// <summary>
+    /// Refuses the undo when deleting the created elements would also delete elements that the action did not create.
+    /// </summary>
     public static void ThrowIfOutsideRecord(UndoRecord record, int outsideRecord, int total, string? sample = null)
     {
         if (outsideRecord <= 0)
@@ -430,7 +491,7 @@ public sealed class UndoApplier
         }
     }
 
-    /// <summary>Ids of the elements added by any change after the action was committed; null when the history is not available.</summary>
+    /// <summary>Ids of the elements added by any change after the action was committed.</summary>
     private HashSet<long>? GetAddedSinceCommit(ResolvedDocument document, UndoRecord record)
     {
         if (!ModelVersionToken.TryParse(record.PostModelVersion, out ModelVersionToken postToken)
@@ -456,10 +517,7 @@ public sealed class UndoApplier
         }
 
         // What the action itself added without recording it (the internals of a loaded family, for example) goes with the
-        // created elements and is not a loss. What is refused: elements that existed before the action (smaller id than any
-        // element it created, and that have a category: the internals of an element, such as those of an area or a family,
-        // have none) and elements added after it (placed on or attached to what it created). Without the history,
-        // everything outside the record is refused.
+        // created elements and is not a loss.
         long firstCreated = record.CreatedElements.Count > 0 ? record.CreatedElements.Min(static c => c.ElementId) : long.MaxValue;
         List<ElementId> outsideIds = cascade
             .Where(id =>
@@ -632,7 +690,6 @@ public sealed class UndoApplier
                 break;
 
             case UndoOperationKind.SetPinned:
-                // Element.Pinned: since Revit 2015.
                 if (op.IntValue is { } pinned)
                 {
                     element.Pinned = pinned != 0;
@@ -747,11 +804,7 @@ public sealed class UndoApplier
         }
     }
 
-    /// <summary>
-    /// Brings a parameter that had no value back to that state: <c>Parameter.ClearValue</c> (since Revit 2020) works for shared
-    /// parameters that hide when they have no value. A text parameter is set to the empty text (a user cannot tell the difference).
-    /// Any other parameter keeps its value: the restore is skipped and a warning says so.
-    /// </summary>
+    /// <summary>Brings a parameter that had no value back to that state.</summary>
     private static void RestoreUnsetParameter(Parameter parameter, UndoOperation op, Action<string, string> warn)
     {
         if (parameter.IsShared)
@@ -781,8 +834,8 @@ public sealed class UndoApplier
 }
 
 /// <summary>
-/// Dispatches user-initiated History "Undo" button clicks through <see cref="ToolDispatcher"/> so the undo runs
-/// on Revit's main thread, obeys the full write pipeline, and is recorded in the audit journal.
+/// Dispatches user-initiated History "Undo" button clicks through <see cref="ToolDispatcher"/> so the undo runs on Revit's
+/// main thread, obeys the full write pipeline, and is recorded in the audit journal.
 /// </summary>
 public sealed class UndoActionRunner : IUndoActionRunner
 {
@@ -791,9 +844,6 @@ public sealed class UndoActionRunner : IUndoActionRunner
     private readonly ApprovalStateMachine? _approvals;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="dispatcher">Tool dispatcher.</param>
-    /// <param name="undoStore">Undo record store.</param>
-    /// <param name="approvals">Approval state: the click on Undo is the user's approval, so it never waits for another one.</param>
     public UndoActionRunner(ToolDispatcher dispatcher, IUndoStore undoStore, ApprovalStateMachine? approvals = null)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -811,8 +861,7 @@ public sealed class UndoActionRunner : IUndoActionRunner
 
         UndoRecord? record = _undoStore.TryGet(callId);
 
-        // The user clicked Undo in the BIMproxy window: that click is the confirmation (and the approval when "Approve in Revit"
-        // mode is on), so the call never fails with confirmation_required.
+        // The user clicked Undo in the BIMproxy window.
         var argsObj = new Dictionary<string, object?>
         {
             ["callId"] = callId,
@@ -823,6 +872,29 @@ public sealed class UndoActionRunner : IUndoActionRunner
             argsObj["documentId"] = record.DocumentId;
         }
 
+        return await DispatchAsync(argsObj, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<UndoUiOutcome> UndoPendingAsync(string documentId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(documentId))
+        {
+            return new UndoUiOutcome(false, ErrorCodes.InvalidArguments, "Missing document id.");
+        }
+
+        // Same path as the undo of one action: the click on Undo all is the confirmation and the approval.
+        var argsObj = new Dictionary<string, object?>
+        {
+            ["scope"] = UndoScopes.Pending,
+            ["confirm"] = true,
+            ["documentId"] = documentId,
+        };
+        return await DispatchAsync(argsObj, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<UndoUiOutcome> DispatchAsync(Dictionary<string, object?> argsObj, CancellationToken cancellationToken)
+    {
         JsonElement argsJson;
         using (JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(argsObj)))
         {

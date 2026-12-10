@@ -14,12 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Revit.Updates;
 
-/// <summary>
-/// The only network code of BIMproxy (ADR 0029; a repository rule test keeps it so). When, and only when, the user turned the
-/// update notice on, it asks the public GitHub API for the number of the latest release: once a day, on a background thread,
-/// one GET to one fixed address, no cookie, no redirect followed, nothing about the user, the computer or the model sent.
-/// It never downloads or runs anything: the user opens the release page in the browser if they want to.
-/// </summary>
+/// <summary>The only network code of BIMproxy (ADR 0029; a repository rule test keeps it so).</summary>
 public sealed partial class UpdateCheckService : IUpdateChecker, IDisposable
 {
     /// <summary>Wait after Revit starts before the first check, so that it never competes with loading Revit.</summary>
@@ -37,8 +32,6 @@ public sealed partial class UpdateCheckService : IUpdateChecker, IDisposable
     private int _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="store">The update notice state.</param>
-    /// <param name="logger">The add-in log (status codes and exception types only).</param>
     public UpdateCheckService(UpdateNoticeStore store, ILogger<UpdateCheckService> logger)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -63,7 +56,7 @@ public sealed partial class UpdateCheckService : IUpdateChecker, IDisposable
         };
     }
 
-    /// <summary>Starts the background loop (first look one minute after Revit starts, then every hour). Idempotent.</summary>
+    /// <summary>Starts the background loop (first look one minute after Revit starts, then every hour).</summary>
     public void Start()
     {
         if (Interlocked.Exchange(ref _started, 1) == 1)

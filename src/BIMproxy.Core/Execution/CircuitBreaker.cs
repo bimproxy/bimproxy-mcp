@@ -15,12 +15,14 @@ using BIMproxy.Core.Privacy;
 
 namespace BIMproxy.Core.Execution;
 
-/// <summary>
-/// Configurable thresholds for the anti-loop circuit breaker.
-/// </summary>
-/// <param name="MaxIdenticalCallsInWindow">Number of identical calls (same tool + arguments hash) within 60 s that trips the breaker (default 5, minimum 2).</param>
-/// <param name="MaxConsecutiveFailures">Number of consecutive failures on the same tool that trips the breaker (default 10, minimum 1).</param>
-/// <param name="MaxCallsPerMinute">Maximum total non-exempt calls allowed within 60 s before tripping on the next call (default 120, minimum 1).</param>
+/// <summary>Configurable thresholds for the anti-loop circuit breaker.</summary>
+/// <param name="MaxIdenticalCallsInWindow">
+/// Number of identical calls (same tool + arguments hash) within 60 s that trips the breaker.
+/// </param>
+/// <param name="MaxConsecutiveFailures">
+/// Number of consecutive failures on the same tool that trips the breaker (default 10, minimum 1).
+/// </param>
+/// <param name="MaxCallsPerMinute">Maximum total non-exempt calls allowed within 60 s before tripping on the next call.</param>
 /// <param name="CooldownSeconds">Duration in seconds during which calls are refused after tripping (default 120, minimum 1).</param>
 public sealed record CircuitBreakerSettings(
     int MaxIdenticalCallsInWindow = CircuitBreakerSettings.DefaultMaxIdenticalCallsInWindow,
@@ -56,11 +58,11 @@ public sealed record CircuitBreakerSettings(
     public TimeSpan Cooldown => TimeSpan.FromSeconds(CooldownSeconds);
 
     /// <summary>Validates and creates a <see cref="CircuitBreakerSettings"/> instance using the default cooldown.</summary>
-    /// <param name="maxIdenticalCallsInWindow">Identical calls threshold (&gt;= 2).</param>
-    /// <param name="maxConsecutiveFailures">Consecutive failures threshold (&gt;= 1).</param>
-    /// <param name="maxCallsPerMinute">Maximum calls per minute (&gt;= 1).</param>
-    /// <param name="settings">Validated settings when valid.</param>
-    /// <returns>True when all values are valid.</returns>
+    /// <param name="maxIdenticalCallsInWindow">Identical calls threshold (&gt;= 2)</param>
+    /// <param name="maxConsecutiveFailures">Consecutive failures threshold (&gt;= 1)</param>
+    /// <param name="maxCallsPerMinute">Maximum calls per minute (&gt;= 1)</param>
+    /// <param name="settings">Validated settings when valid</param>
+    /// <returns>True when all values are valid</returns>
     public static bool TryCreate(
         int maxIdenticalCallsInWindow,
         int maxConsecutiveFailures,
@@ -69,12 +71,6 @@ public sealed record CircuitBreakerSettings(
         TryCreate(maxIdenticalCallsInWindow, maxConsecutiveFailures, maxCallsPerMinute, DefaultCooldownSeconds, out settings);
 
     /// <summary>Validates and creates a <see cref="CircuitBreakerSettings"/> instance.</summary>
-    /// <param name="maxIdenticalCallsInWindow">Identical calls threshold (&gt;= 2).</param>
-    /// <param name="maxConsecutiveFailures">Consecutive failures threshold (&gt;= 1).</param>
-    /// <param name="maxCallsPerMinute">Maximum calls per minute (&gt;= 1).</param>
-    /// <param name="cooldownSeconds">Cooldown duration in seconds (&gt;= 1).</param>
-    /// <param name="settings">Validated settings when valid.</param>
-    /// <returns>True when all values are valid.</returns>
     public static bool TryCreate(
         int maxIdenticalCallsInWindow,
         int maxConsecutiveFailures,
@@ -114,13 +110,6 @@ public enum CircuitBreakerTripReason
 }
 
 /// <summary>Immutable description of a circuit breaker trip event (technical data only; never model text).</summary>
-/// <param name="TripId">Unique identifier of the trip event.</param>
-/// <param name="Reason">Rule that tripped the breaker.</param>
-/// <param name="Tool">Tool name that triggered the trip.</param>
-/// <param name="ObservedCount">Observed count that crossed the threshold.</param>
-/// <param name="Threshold">Configured threshold that was tripped.</param>
-/// <param name="OpenedAtUtc">UTC timestamp when the circuit opened.</param>
-/// <param name="OpenUntilUtc">UTC timestamp when the cooldown ends automatically.</param>
 public sealed record CircuitBreakerTrip(
     string TripId,
     CircuitBreakerTripReason Reason,
@@ -143,8 +132,6 @@ public sealed record CircuitBreakerTrip(
     public string ReasonCode => ToWireCode(Reason);
 
     /// <summary>Maps a <see cref="CircuitBreakerTripReason"/> to its wire code.</summary>
-    /// <param name="reason">The reason.</param>
-    /// <returns>The wire code.</returns>
     public static string ToWireCode(CircuitBreakerTripReason reason) => reason switch
     {
         CircuitBreakerTripReason.RepeatedIdenticalCalls => RepeatedIdenticalCallsCode,
@@ -154,9 +141,6 @@ public sealed record CircuitBreakerTrip(
     };
 
     /// <summary>Parses a wire code back to <see cref="CircuitBreakerTripReason"/>.</summary>
-    /// <param name="code">Wire code.</param>
-    /// <param name="reason">Parsed reason when valid.</param>
-    /// <returns>True when recognized.</returns>
     public static bool TryParseWireCode(string? code, out CircuitBreakerTripReason reason)
     {
         switch (code)
@@ -177,7 +161,6 @@ public sealed record CircuitBreakerTrip(
     }
 
     /// <summary>Formats the clear message directed at the AI explaining why calls are refused.</summary>
-    /// <returns>The AI-facing message (technical data only).</returns>
     public string FormatAiMessage() => Reason switch
     {
         CircuitBreakerTripReason.RepeatedIdenticalCalls => string.Format(
@@ -199,8 +182,6 @@ public sealed record CircuitBreakerTrip(
     };
 
     /// <summary>Formats the actionable hint directed at the AI when calls are refused.</summary>
-    /// <param name="remaining">Remaining cooldown duration.</param>
-    /// <returns>The AI-facing hint.</returns>
     public static string FormatAiHint(TimeSpan remaining)
     {
         int seconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
@@ -212,7 +193,6 @@ public sealed record CircuitBreakerTrip(
     }
 
     /// <summary>Converts this trip into an IPC notification payload.</summary>
-    /// <returns>The notification payload.</returns>
     public CircuitBreakerStateNotification ToOpenNotification() =>
         new(
             IsOpen: true,
@@ -225,8 +205,8 @@ public sealed record CircuitBreakerTrip(
             OpenUntilUtc: OpenUntilUtc);
 
     /// <summary>Reconstructs a <see cref="CircuitBreakerTrip"/> from an open IPC notification.</summary>
-    /// <param name="notification">Incoming notification.</param>
-    /// <returns>The trip, or null if the notification does not describe an open trip.</returns>
+    /// <param name="notification">Incoming notification</param>
+    /// <returns>The trip, or null if the notification does not describe an open trip</returns>
     public static CircuitBreakerTrip? FromNotification(CircuitBreakerStateNotification notification)
     {
         if (notification is null
@@ -252,10 +232,10 @@ public sealed record CircuitBreakerTrip(
 }
 
 /// <summary>Result of checking the circuit breaker before executing a tool call.</summary>
-/// <param name="IsAllowed">True when the call may proceed.</param>
-/// <param name="Trip">Active trip details when refused; null when allowed.</param>
-/// <param name="RemainingCooldown">Remaining refusal duration when refused.</param>
-/// <param name="JustTripped">True when this call caused the circuit to transition from closed to open.</param>
+/// <param name="IsAllowed">True when the call may proceed</param>
+/// <param name="Trip">Active trip details when refused; null when allowed</param>
+/// <param name="RemainingCooldown">Remaining refusal duration when refused</param>
+/// <param name="JustTripped">True when this call caused the circuit to transition from closed to open</param>
 public sealed record CircuitBreakerDecision(
     bool IsAllowed,
     CircuitBreakerTrip? Trip,
@@ -266,10 +246,6 @@ public sealed record CircuitBreakerDecision(
     public static CircuitBreakerDecision Allowed { get; } = new(true, null, TimeSpan.Zero, false);
 
     /// <summary>Creates a refusal decision for an open circuit.</summary>
-    /// <param name="trip">The active trip event.</param>
-    /// <param name="remainingCooldown">Remaining refusal duration.</param>
-    /// <param name="justTripped">True if this evaluation just opened the circuit.</param>
-    /// <returns>The refusal decision.</returns>
     public static CircuitBreakerDecision Refused(CircuitBreakerTrip trip, TimeSpan remainingCooldown, bool justTripped)
     {
         if (trip is null)
@@ -281,13 +257,7 @@ public sealed record CircuitBreakerDecision(
     }
 }
 
-/// <summary>
-/// Pure, thread-safe, clock-injected anti-loop circuit breaker (ADR 0020 §2).
-/// Runs in the MCP server before calls reach Revit: trips on repeated identical calls within 60 s,
-/// consecutive failures on a single tool, or abnormal calls-per-minute volume.
-/// Refuses calls for the configured cooldown (default 2 minutes) with <see cref="ErrorCodes.CircuitOpen"/>
-/// while keeping <see cref="DescribeCapabilitiesTool.Name"/> allowed; supports immediate one-click re-arm.
-/// </summary>
+/// <summary>Pure, thread-safe, clock-injected anti-loop circuit breaker (ADR 0020 §2).</summary>
 public sealed class CircuitBreaker
 {
     private readonly object _gate = new();
@@ -297,31 +267,31 @@ public sealed class CircuitBreaker
     private readonly Dictionary<string, Queue<DateTimeOffset>> _identicalCallTimestamps = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _consecutiveFailures = new(StringComparer.Ordinal);
 
-    // Successful writes by signature, kept apart from the identical-call history: a write that changed the model clears the
-    // history of the other calls, which would hide an A, B, A, B cycle of writes that undo each other.
+    // Successful writes by signature, apart from the identical-call history: a write that changed the model clears
+    // the other history, which would hide an A,B,A,B cycle.
     private readonly Dictionary<string, Queue<DateTimeOffset>> _writeTimestamps = new(StringComparer.Ordinal);
 
     private CircuitBreakerTrip? _currentTrip;
     private DateTimeOffset? _openUntilUtc;
 
     /// <summary>Initializes a new instance with fixed settings.</summary>
-    /// <param name="settings">Thresholds and cooldown; defaults to <see cref="CircuitBreakerSettings.Default"/>.</param>
-    /// <param name="utcNow">Optional UTC clock for deterministic tests; defaults to <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="settings">Thresholds and cooldown; defaults to <see cref="CircuitBreakerSettings.Default"/></param>
+    /// <param name="utcNow">Optional UTC clock for deterministic tests</param>
     public CircuitBreaker(CircuitBreakerSettings? settings = null, Func<DateTimeOffset>? utcNow = null)
         : this(() => settings ?? CircuitBreakerSettings.Default, utcNow)
     {
     }
 
     /// <summary>Initializes a new instance with a live settings provider.</summary>
-    /// <param name="settingsProvider">Returns the active <see cref="CircuitBreakerSettings"/>.</param>
-    /// <param name="utcNow">Optional UTC clock for deterministic tests; defaults to <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="settingsProvider">Returns the active <see cref="CircuitBreakerSettings"/></param>
+    /// <param name="utcNow">Optional UTC clock for deterministic tests</param>
     public CircuitBreaker(Func<CircuitBreakerSettings> settingsProvider, Func<DateTimeOffset>? utcNow = null)
     {
         _settingsProvider = settingsProvider ?? throw new ArgumentNullException(nameof(settingsProvider));
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
     }
 
-    /// <summary>Gets a value indicating whether the circuit is currently open.</summary>
+    /// <summary>Whether the circuit is currently open.</summary>
     public bool IsOpen
     {
         get
@@ -346,28 +316,19 @@ public sealed class CircuitBreaker
     }
 
     /// <summary>
-    /// Returns whether a tool is exempt from the circuit breaker: <c>describe_capabilities</c> and <c>describe_tool</c> (cheap,
-    /// server-side lookups the AI needs to recover) always stay allowed and are never counted.
+    /// Returns whether a tool is exempt from the circuit breaker: <c>describe_capabilities</c> and
+    /// <c>describe_tool</c> (cheap, server-side lookups the AI needs to recover) always stay allowed and are never
+    /// counted.
     /// </summary>
-    /// <param name="tool">Tool name.</param>
-    /// <returns>True when exempt.</returns>
     public static bool IsExempt(string tool) =>
         string.Equals(tool, DescribeCapabilitiesTool.Name, StringComparison.Ordinal)
         || string.Equals(tool, GatewayTools.DescribeToolName, StringComparison.Ordinal);
 
     /// <summary>Computes a stable, key-order-independent SHA-256 hash of a tool call's JSON arguments.</summary>
-    /// <param name="arguments">Arguments JSON element.</param>
-    /// <returns>Lowercase hex SHA-256 digest.</returns>
     public static string ComputeArgumentsHash(JsonElement arguments) =>
         CanonicalJson.Sha256Hex(CanonicalJson.Canonicalize(arguments));
 
-    /// <summary>
-    /// Evaluates whether a tool call may proceed. Checks cooldown, rate limit (&gt; max calls/min),
-    /// and repeated identical call limit (same tool + arguments hash in 60 s).
-    /// </summary>
-    /// <param name="tool">MCP tool name.</param>
-    /// <param name="argumentsHash">Canonical hash of the tool arguments (see <see cref="ComputeArgumentsHash"/>).</param>
-    /// <returns>The decision: allowed, or refused with trip metadata.</returns>
+    /// <summary>Evaluates whether a tool call may proceed.</summary>
     public CircuitBreakerDecision EvaluateBeforeCall(string tool, string argumentsHash)
     {
         if (string.IsNullOrEmpty(tool))
@@ -449,12 +410,24 @@ public sealed class CircuitBreaker
     }
 
     /// <summary>
-    /// Records the outcome of an executed tool call. A success resets the consecutive failure counter for
-    /// <paramref name="tool"/>; reaching the configured failure limit opens the circuit and returns the trip event.
+    /// Refuses while the circuit is open, without counting anything: for the inner calls of <c>read_chain</c>, where
+    /// the <c>read_chain</c> call itself was counted once by <see cref="EvaluateBeforeCall"/>.
     /// </summary>
-    /// <param name="tool">MCP tool name.</param>
-    /// <param name="isError">True when the call failed.</param>
-    /// <returns>The new <see cref="CircuitBreakerTrip"/> if this outcome just opened the circuit; otherwise null.</returns>
+    public CircuitBreakerDecision CheckOpen()
+    {
+        DateTimeOffset now = _utcNow();
+        lock (_gate)
+        {
+            return IsOpenUnlocked(now) && _openUntilUtc is { } openUntil && _currentTrip is not null
+                ? CircuitBreakerDecision.Refused(_currentTrip, openUntil - now, justTripped: false)
+                : CircuitBreakerDecision.Allowed;
+        }
+    }
+
+    /// <summary>Records the outcome of an executed tool call.</summary>
+    /// <param name="tool">MCP tool name</param>
+    /// <param name="isError">True when the call failed</param>
+    /// <returns>The new <see cref="CircuitBreakerTrip"/> if this outcome just opened the circuit; otherwise null</returns>
     public CircuitBreakerTrip? RecordOutcome(string tool, bool isError)
     {
         if (string.IsNullOrEmpty(tool) || IsExempt(tool))
@@ -496,7 +469,6 @@ public sealed class CircuitBreaker
     }
 
     /// <summary>Closes the circuit immediately and resets all sliding windows and failure counters.</summary>
-    /// <returns>True when the circuit was open prior to re-arming.</returns>
     public bool Rearm()
     {
         DateTimeOffset now = _utcNow();
@@ -509,9 +481,6 @@ public sealed class CircuitBreaker
     }
 
     /// <summary>Builds the structured <see cref="ErrorCodes.CircuitOpen"/> error for a refused call.</summary>
-    /// <param name="decision">A refused decision from <see cref="EvaluateBeforeCall"/>.</param>
-    /// <param name="callId">Correlation identifier of the refused call.</param>
-    /// <returns>The structured tool error (technical fields only; ready for <c>EgressFilter.Error</c>).</returns>
     public static ToolError CreateOpenError(CircuitBreakerDecision decision, string callId)
     {
         if (decision is null)
@@ -582,11 +551,8 @@ public sealed class CircuitBreaker
 
     /// <summary>
     /// Called after a write succeeded: the model changed, so repeating an earlier read (for example
-    /// <c>list_levels</c> after each step) is progress, not a loop. Clears the identical-call history of every
-    /// other call; the write's own history is kept so the same write repeated in a loop still trips.
+    /// <c>list_levels</c> after each step) is progress, not a loop.
     /// </summary>
-    /// <param name="tool">Tool name of the successful write.</param>
-    /// <param name="argumentsHash">Arguments hash of the successful write.</param>
     public void NotifyModelChanged(string tool, string argumentsHash)
     {
         string keep = tool + "\n" + argumentsHash;
@@ -669,10 +635,7 @@ public sealed class CircuitBreaker
     }
 }
 
-/// <summary>
-/// Thread-safe observable state of the server's circuit breaker as mirrored in the Revit window.
-/// Automatically expires when <see cref="CircuitBreakerTrip.OpenUntilUtc"/> passes.
-/// </summary>
+/// <summary>Thread-safe observable state of the server's circuit breaker as mirrored in the Revit window.</summary>
 public sealed class CircuitBreakerMonitor
 {
     private readonly object _gate = new();
@@ -680,7 +643,7 @@ public sealed class CircuitBreakerMonitor
     private CircuitBreakerTrip? _activeTrip;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="utcNow">Optional UTC clock for deterministic tests; defaults to <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="utcNow">Optional UTC clock for deterministic tests</param>
     public CircuitBreakerMonitor(Func<DateTimeOffset>? utcNow = null)
     {
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
@@ -713,7 +676,7 @@ public sealed class CircuitBreakerMonitor
         }
     }
 
-    /// <summary>Gets a value indicating whether the circuit is currently open.</summary>
+    /// <summary>Whether the circuit is currently open.</summary>
     public bool IsOpen => ActiveTrip is not null;
 
     /// <summary>Gets the remaining cooldown duration, or <see cref="TimeSpan.Zero"/> when closed.</summary>
@@ -733,7 +696,6 @@ public sealed class CircuitBreakerMonitor
     }
 
     /// <summary>Records an open trip reported by the MCP server.</summary>
-    /// <param name="trip">The trip event.</param>
     public void ReportTrip(CircuitBreakerTrip trip)
     {
         if (trip is null)
@@ -770,12 +732,15 @@ public sealed class CircuitBreakerMonitor
 public interface ICircuitBreakerRearmer
 {
     /// <summary>Sends a re-arm signal to connected MCP servers and clears the local state.</summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when at least one server was notified or local state was cleared.</returns>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>True when at least one server was notified or local state was cleared</returns>
     Task<bool> RearmAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Internal IPC method names used to synchronize circuit breaker state between <c>BIMproxy.Server</c> and <c>BIMproxy.Revit</c>.</summary>
+/// <summary>
+/// Internal IPC method names used to synchronize circuit breaker state between <c>BIMproxy.Server</c> and
+/// <c>BIMproxy.Revit</c>.
+/// </summary>
 public static class CircuitBreakerProtocol
 {
     /// <summary>Server-to-Revit request notifying the window that the circuit breaker opened or closed.</summary>
@@ -786,14 +751,6 @@ public static class CircuitBreakerProtocol
 }
 
 /// <summary>IPC payload sent from the server to Revit when the circuit breaker opens or closes.</summary>
-/// <param name="IsOpen">True when the circuit opened; false when it closed.</param>
-/// <param name="TripId">Unique trip identifier when open.</param>
-/// <param name="Reason">Wire reason code when open.</param>
-/// <param name="Tool">Tool name that tripped the breaker when open.</param>
-/// <param name="ObservedCount">Observed count when open.</param>
-/// <param name="Threshold">Configured threshold when open.</param>
-/// <param name="OpenedAtUtc">UTC timestamp when opened.</param>
-/// <param name="OpenUntilUtc">UTC timestamp when cooldown ends.</param>
 public sealed record CircuitBreakerStateNotification(
     bool IsOpen,
     string? TripId,
@@ -809,11 +766,9 @@ public sealed record CircuitBreakerStateNotification(
 }
 
 /// <summary>Acknowledgement returned by Revit for <see cref="CircuitBreakerProtocol.StateMethod"/>.</summary>
-/// <param name="Received">Always true.</param>
 public sealed record CircuitBreakerAck(bool Received);
 
 /// <summary>Result returned by the server for <see cref="CircuitBreakerProtocol.RearmMethod"/>.</summary>
-/// <param name="Rearmed">True if the circuit was open and has now been closed.</param>
 public sealed record CircuitBreakerRearmResult(bool Rearmed);
 
 /// <summary>Source-generated JSON context for circuit breaker IPC payloads.</summary>

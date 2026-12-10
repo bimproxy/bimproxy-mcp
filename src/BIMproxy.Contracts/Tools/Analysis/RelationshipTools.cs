@@ -57,30 +57,30 @@ public sealed record GetRelationshipsRequest : PagedDocumentRequest
 }
 
 /// <summary>An element related to another one: its id and its category.</summary>
-/// <param name="Id">64-bit ElementId.</param>
-/// <param name="Category">Built-in category name such as 'OST_Doors', or null when the element has none (a technical identifier, not model text).</param>
+/// <param name="Category">Built-in category name such as 'OST_Doors', or null when the element has none</param>
+/// <param name="Id">64-bit ElementId</param>
 [Description("A related element: id and built-in category name.")]
 public sealed record RelatedElement(long Id, string? Category);
 
 /// <summary>The relations of one element.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Category">Category (untrusted), or null.</param>
-/// <param name="TypeId">Id of the element type, or null.</param>
-/// <param name="LevelId">Id of the level, or null.</param>
-/// <param name="Host">The host (a door's wall), or null.</param>
-/// <param name="Hosted">The elements hosted by this one (inserts such as doors and windows, face-hosted instances).</param>
-/// <param name="Joined">The elements joined to this one (geometry joins).</param>
-/// <param name="Group">The group the element belongs to, or null.</param>
-/// <param name="Assembly">The assembly the element belongs to, or null.</param>
-/// <param name="SuperComponent">The family instance this one is nested in, or null.</param>
-/// <param name="SubComponents">The family instances nested in this one.</param>
-/// <param name="Room">The room that contains the instance (last phase), or null.</param>
-/// <param name="Space">The space that contains the instance (last phase), or null.</param>
-/// <param name="FromRoom">Door or window: the room on the "from" side, or null.</param>
-/// <param name="ToRoom">Door or window: the room on the "to" side, or null.</param>
-/// <param name="Dependents">The elements Revit deletes with this one (hosted elements, tags, dimensions, openings...).</param>
-/// <param name="DependentCount">Exact number of dependents.</param>
-/// <param name="Truncated">True when a list was capped (200 entries); the counts and the other relations stay exact.</param>
+/// <param name="Category">Category (untrusted), or null</param>
+/// <param name="TypeId">Id of the element type, or null</param>
+/// <param name="LevelId">Id of the level, or null</param>
+/// <param name="Host">The host (a door's wall), or null</param>
+/// <param name="Group">The group the element belongs to, or null</param>
+/// <param name="Assembly">The assembly the element belongs to, or null</param>
+/// <param name="SuperComponent">The family instance this one is nested in, or null</param>
+/// <param name="Room">The room that contains the instance (last phase), or null</param>
+/// <param name="Space">The space that contains the instance (last phase), or null</param>
+/// <param name="FromRoom">Door or window: the room on the "from" side, or null</param>
+/// <param name="ToRoom">Door or window: the room on the "to" side, or null</param>
+/// <param name="Truncated">True when a list was capped (200 entries); the counts and the other relations stay exact</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Hosted">The elements hosted by this one</param>
+/// <param name="Joined">The elements joined to this one (geometry joins)</param>
+/// <param name="SubComponents">The family instances nested in this one</param>
+/// <param name="Dependents">The elements Revit deletes with this one</param>
+/// <param name="DependentCount">Exact number of dependents</param>
 [Description("The relations of one element: host, hosted, joined, group, assembly, rooms, level, type and dependents.")]
 public sealed record ElementRelationships(
     ElementRef Element,
@@ -125,33 +125,30 @@ public sealed record PreviewChangeImpactRequest : DocumentRequest
 }
 
 /// <summary>An element Revit would delete or alter.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Category">Category (untrusted), or null.</param>
-/// <param name="Requested">True when the element is one of the requested ids; false when Revit would also touch it (dependent, joined, hosted).</param>
+/// <param name="Category">Category (untrusted), or null</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Requested">True when the element is one of the requested ids; false when Revit would also touch it</param>
 [Description("An element that the change would delete or alter.")]
 public sealed record ImpactedElement(ElementRef Element, ModelText? Category, bool Requested);
 
 /// <summary>A warning or an error Revit raised while trying the change.</summary>
-/// <param name="Severity">'Warning' (the change goes on), 'Resolved' (an error that Revit resolves by unjoining elements, as the real change would) or 'Error' (Revit refuses the change).</param>
-/// <param name="Description">Text of the failure as Revit shows it (untrusted).</param>
-/// <param name="ElementIds">Ids of the elements concerned.</param>
 [Description("A warning or error that Revit raised while trying the change.")]
 public sealed record ImpactFailure(string Severity, ModelText Description, IReadOnlyList<long> ElementIds);
 
 /// <summary>Result of <c>preview_change_impact</c>.</summary>
-/// <param name="Operation">Operation that was tried.</param>
-/// <param name="Applicable">False when Revit would refuse the change (see 'failures' and 'refusal').</param>
-/// <param name="Refusal">Why Revit refused the change (untrusted), or null.</param>
-/// <param name="RequestedCount">Number of elements requested.</param>
-/// <param name="DeletedCount">Exact number of elements Revit would delete (requested and dependent).</param>
-/// <param name="Deleted">The elements Revit would delete, sorted by id (capped at 500).</param>
-/// <param name="DeletedByCategory">Deleted elements counted per category, largest first.</param>
-/// <param name="ModifiedCount">Exact number of elements Revit would alter.</param>
-/// <param name="Modified">The elements Revit would alter, sorted by id (capped at 500).</param>
-/// <param name="AddedCount">Number of elements Revit would create as a side effect.</param>
-/// <param name="Failures">Warnings and errors Revit raised, without dialogs.</param>
-/// <param name="Truncated">True when a list was capped; the counts stay exact.</param>
-/// <param name="RolledBack">Always true: the change was tried inside a transaction group that was rolled back, the model is unchanged.</param>
+/// <param name="Refusal">Why Revit refused the change (untrusted), or null</param>
+/// <param name="DeletedByCategory">Deleted elements counted per category, largest first</param>
+/// <param name="Operation">Operation that was tried</param>
+/// <param name="Applicable">False when Revit would refuse the change</param>
+/// <param name="RequestedCount">Number of elements requested</param>
+/// <param name="DeletedCount">Exact number of elements Revit would delete (requested and dependent)</param>
+/// <param name="Deleted">The elements Revit would delete, sorted by id (capped at 500)</param>
+/// <param name="ModifiedCount">Exact number of elements Revit would alter</param>
+/// <param name="Modified">The elements Revit would alter, sorted by id (capped at 500)</param>
+/// <param name="AddedCount">Number of elements Revit would create as a side effect</param>
+/// <param name="Failures">Warnings and errors Revit raised, without dialogs</param>
+/// <param name="Truncated">True when a list was capped; the counts stay exact</param>
+/// <param name="RolledBack">Always true: the change was tried inside a transaction group that was rolled back</param>
 [Description("What Revit would delete or alter; nothing was applied.")]
 public sealed record PreviewChangeImpactResult(
     string Operation,
@@ -185,11 +182,11 @@ public sealed record FindDuplicatesRequest : PagedDocumentRequest
 }
 
 /// <summary>A group of elements of the same category and type at the same place.</summary>
-/// <param name="Category">Category (untrusted), or null.</param>
-/// <param name="TypeId">Id of the shared type, or null.</param>
-/// <param name="Elements">The duplicated elements, sorted by id (at least 2).</param>
-/// <param name="Point">Location of the first element [x, y, z] in metres, project coordinates (midpoint for line-based elements).</param>
-/// <param name="LevelId">Id of the level of the first element, or null.</param>
+/// <param name="Category">Category (untrusted), or null</param>
+/// <param name="TypeId">Id of the shared type, or null</param>
+/// <param name="Point">Location of the first element [x, y, z] in metres, project coordinates</param>
+/// <param name="LevelId">Id of the level of the first element, or null</param>
+/// <param name="Elements">The duplicated elements, sorted by id (at least 2)</param>
 [Description("Elements of the same category and type at the same location.")]
 public sealed record DuplicateGroup(
     ModelText? Category,
@@ -199,11 +196,11 @@ public sealed record DuplicateGroup(
     long? LevelId);
 
 /// <summary>Result of <c>find_duplicates</c>.</summary>
-/// <param name="Items">Groups of the page, sorted by their first element id.</param>
-/// <param name="TotalCount">Total number of groups.</param>
-/// <param name="NextCursor">Cursor of the next page, or null.</param>
-/// <param name="ScannedCount">Number of elements compared.</param>
-/// <param name="Truncated">True when more than 50000 elements matched and only the first were compared: narrow with 'categories' or 'levelId'.</param>
+/// <param name="NextCursor">Cursor of the next page, or null</param>
+/// <param name="Truncated">True when more than 50000 elements matched and only the first were compared</param>
+/// <param name="Items">Groups of the page, sorted by their first element id</param>
+/// <param name="TotalCount">Total number of groups</param>
+/// <param name="ScannedCount">Number of elements compared</param>
 [Description("Groups of duplicated elements, paginated.")]
 public sealed record FindDuplicatesResult(
     IReadOnlyList<DuplicateGroup> Items,

@@ -27,7 +27,6 @@ public sealed class SetParametersInRevitTests
 {
     private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
-    private const string SetProjectInfoMethod = IpcProtocol.DevMethodPrefix + "setProjectInfo";
     private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
 
     [Fact]
@@ -37,10 +36,7 @@ public sealed class SetParametersInRevitTests
         using ClientSession devSession = await ConnectDevAsync();
 
         // Populate a known project name so it is present in the alias table for the round-trip check.
-        _ = await devSession.Connection.SendRequestAsync(
-            SetProjectInfoMethod,
-            ParseJson("{\"projectName\":\"Canary Tower\"}"),
-            TestContext.Current.CancellationToken);
+        await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(devSession, "{\"projectName\":\"Canary Tower\"}");
 
         // Harvest aliases via a read call.
         _ = await CallOkAsync(client, "list_levels", new Dictionary<string, object?>());

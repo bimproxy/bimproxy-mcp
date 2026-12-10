@@ -15,8 +15,6 @@ namespace BIMproxy.Revit.Documents;
 internal static class WorksetReader
 {
     /// <summary>Collects all user worksets of a workshared document sorted by name (ordinal), then workset id.</summary>
-    /// <param name="document">The workshared document.</param>
-    /// <returns>Sorted user worksets.</returns>
     public static List<Workset> ReadSortedUserWorksets(Document document)
     {
         if (document is null)
@@ -31,8 +29,6 @@ internal static class WorksetReader
     }
 
     /// <summary>Returns the compact worksharing summary for <c>get_model_overview</c>.</summary>
-    /// <param name="document">The project document.</param>
-    /// <returns><c>notWorkshared</c>, or <c>workshared</c> with open and closed user workset counts.</returns>
     public static OverviewWorksharing ReadSummary(Document document)
     {
         if (document is null)

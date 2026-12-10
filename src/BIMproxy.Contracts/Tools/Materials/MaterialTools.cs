@@ -75,17 +75,17 @@ public sealed record ListMaterialsRequest : PagedDocumentRequest
 }
 
 /// <summary>Values of the thermal asset of a material, in SI units.</summary>
-/// <param name="Name">Name of the thermal asset (untrusted).</param>
-/// <param name="MaterialType">'solid', 'liquid' or 'gas'.</param>
-/// <param name="Behavior">'isotropic' or 'orthotropic'.</param>
-/// <param name="ConductivityWPerMK">Thermal conductivity in W/(m.K).</param>
-/// <param name="SpecificHeatJPerKgK">Specific heat in J/(kg.K).</param>
-/// <param name="DensityKgPerM3">Density in kg/m3.</param>
-/// <param name="Emissivity">Emissivity, 0 to 1.</param>
-/// <param name="Reflectivity">Reflectivity, 0 to 1.</param>
-/// <param name="Porosity">Porosity, 0 to 1.</param>
-/// <param name="TransmitsLight">True when the material transmits light.</param>
-/// <param name="SharedByMaterials">Number of materials that use this asset (1 means only this material).</param>
+/// <param name="Emissivity">Emissivity, 0 to 1</param>
+/// <param name="Reflectivity">Reflectivity, 0 to 1</param>
+/// <param name="Porosity">Porosity, 0 to 1</param>
+/// <param name="SharedByMaterials">Number of materials that use this asset (1 means only this material)</param>
+/// <param name="Name">Name of the thermal asset (untrusted)</param>
+/// <param name="MaterialType">'solid', 'liquid' or 'gas'</param>
+/// <param name="Behavior">'isotropic' or 'orthotropic'</param>
+/// <param name="ConductivityWPerMK">Thermal conductivity in W/(m.K)</param>
+/// <param name="SpecificHeatJPerKgK">Specific heat in J/(kg.K)</param>
+/// <param name="DensityKgPerM3">Density in kg/m3</param>
+/// <param name="TransmitsLight">True when the material transmits light</param>
 [Description("Thermal asset values of a material (SI).")]
 public sealed record MaterialThermalAsset(
     ModelText Name,
@@ -101,18 +101,18 @@ public sealed record MaterialThermalAsset(
     int SharedByMaterials);
 
 /// <summary>Values of the structural (physical) asset of a material, in SI units.</summary>
-/// <param name="Name">Name of the structural asset (untrusted).</param>
-/// <param name="AssetClass">Class such as 'concrete', 'metal', 'wood', 'generic'.</param>
-/// <param name="Behavior">'isotropic' or 'orthotropic'.</param>
-/// <param name="DensityKgPerM3">Density in kg/m3.</param>
-/// <param name="YoungModulusMPa">Young's modulus [x, y, z] in MPa, or null when the asset has none.</param>
-/// <param name="PoissonRatio">Poisson's ratio [x, y, z], or null.</param>
-/// <param name="ShearModulusMPa">Shear modulus [x, y, z] in MPa, or null.</param>
-/// <param name="ThermalExpansionPerK">Thermal expansion coefficient [x, y, z] in 1/K, or null.</param>
-/// <param name="MinimumYieldStressMPa">Minimum yield stress in MPa (metal and generic assets), or null.</param>
-/// <param name="MinimumTensileStrengthMPa">Minimum tensile strength in MPa (metal and generic assets), or null.</param>
-/// <param name="ConcreteCompressionMPa">Concrete compressive strength in MPa (concrete assets), or null.</param>
-/// <param name="SharedByMaterials">Number of materials that use this asset (1 means only this material).</param>
+/// <param name="YoungModulusMPa">Young's modulus [x, y, z] in MPa, or null when the asset has none</param>
+/// <param name="PoissonRatio">Poisson's ratio [x, y, z], or null</param>
+/// <param name="ShearModulusMPa">Shear modulus [x, y, z] in MPa, or null</param>
+/// <param name="ThermalExpansionPerK">Thermal expansion coefficient [x, y, z] in 1/K, or null</param>
+/// <param name="MinimumYieldStressMPa">Minimum yield stress in MPa (metal and generic assets), or null</param>
+/// <param name="MinimumTensileStrengthMPa">Minimum tensile strength in MPa (metal and generic assets), or null</param>
+/// <param name="ConcreteCompressionMPa">Concrete compressive strength in MPa (concrete assets), or null</param>
+/// <param name="SharedByMaterials">Number of materials that use this asset (1 means only this material)</param>
+/// <param name="Name">Name of the structural asset (untrusted)</param>
+/// <param name="AssetClass">Class such as 'concrete', 'metal', 'wood', 'generic'</param>
+/// <param name="Behavior">'isotropic' or 'orthotropic'</param>
+/// <param name="DensityKgPerM3">Density in kg/m3</param>
 [Description("Structural asset values of a material (SI).")]
 public sealed record MaterialStructuralAsset(
     ModelText Name,
@@ -129,16 +129,16 @@ public sealed record MaterialStructuralAsset(
     int SharedByMaterials);
 
 /// <summary>Common values of the appearance (render) asset of a material.</summary>
-/// <param name="AssetId">Element id of the appearance asset.</param>
-/// <param name="Name">Name of the appearance asset (untrusted).</param>
-/// <param name="Color">Colour '#RRGGBB' (the tint when a texture is connected), or null when the asset has none.</param>
-/// <param name="TransparencyPercent">Transparency 0 (opaque) to 100, or null when the asset has none.</param>
-/// <param name="GlossinessPercent">Glossiness 0 to 100, or null when the asset has none.</param>
-/// <param name="ReflectivityPercent">Reflectivity at 0 degrees, 0 to 100, or null.</param>
-/// <param name="Texture">Alias of the colour texture file, or null when no texture is connected (untrusted).</param>
-/// <param name="BumpTexture">Alias of the bump texture file, or null (untrusted).</param>
-/// <param name="BumpAmount">Bump amount, or null.</param>
-/// <param name="SharedByMaterials">Number of materials that use this asset (1 means only this material).</param>
+/// <param name="Color">Colour '#RRGGBB' (the tint when a texture is connected), or null when the asset has none</param>
+/// <param name="TransparencyPercent">Transparency 0 (opaque) to 100, or null when the asset has none</param>
+/// <param name="GlossinessPercent">Glossiness 0 to 100, or null when the asset has none</param>
+/// <param name="ReflectivityPercent">Reflectivity at 0 degrees, 0 to 100, or null</param>
+/// <param name="Texture">Alias of the colour texture file, or null when no texture is connected (untrusted)</param>
+/// <param name="BumpTexture">Alias of the bump texture file, or null (untrusted)</param>
+/// <param name="BumpAmount">Bump amount, or null</param>
+/// <param name="SharedByMaterials">Number of materials that use this asset (1 means only this material)</param>
+/// <param name="AssetId">Element id of the appearance asset</param>
+/// <param name="Name">Name of the appearance asset (untrusted)</param>
 [Description("Common appearance values of a material.")]
 public sealed record MaterialAppearanceAsset(
     long AssetId,
@@ -153,30 +153,30 @@ public sealed record MaterialAppearanceAsset(
     int SharedByMaterials);
 
 /// <summary>Asset values of a material, returned on request.</summary>
-/// <param name="Thermal">Thermal asset values, or null when none.</param>
-/// <param name="Structural">Structural asset values, or null when none.</param>
-/// <param name="Appearance">Appearance values, or null when none.</param>
+/// <param name="Thermal">Thermal asset values, or null when none</param>
+/// <param name="Structural">Structural asset values, or null when none</param>
+/// <param name="Appearance">Appearance values, or null when none</param>
 [Description("Thermal, structural and appearance asset values of a material.")]
 public sealed record MaterialAssets(MaterialThermalAsset? Thermal, MaterialStructuralAsset? Structural, MaterialAppearanceAsset? Appearance);
 
 /// <summary>One material of the document.</summary>
-/// <param name="Element">Element reference of the material.</param>
-/// <param name="Name">Material name, read from the file (untrusted).</param>
-/// <param name="Class">Material class such as Concrete or Wood, or null when empty (untrusted).</param>
-/// <param name="Category">Material category, or null when empty (untrusted).</param>
-/// <param name="Color">Shading colour as '#RRGGBB'.</param>
-/// <param name="Transparency">Shading transparency, 0 (opaque) to 100.</param>
-/// <param name="Shininess">Shininess, 0 to 128.</param>
-/// <param name="Smoothness">Smoothness, 0 to 100.</param>
-/// <param name="SurfacePatternId">Element id of the surface foreground pattern, or null when none.</param>
-/// <param name="SurfacePattern">Name of the surface foreground pattern, or null when none (untrusted).</param>
-/// <param name="CutPatternId">Element id of the cut foreground pattern, or null when none.</param>
-/// <param name="CutPattern">Name of the cut foreground pattern, or null when none (untrusted).</param>
-/// <param name="UseRenderAppearanceForShading">True when the shaded views use the render appearance instead of the colour.</param>
-/// <param name="HasAppearanceAsset">True when an appearance asset is set.</param>
-/// <param name="HasThermalAsset">True when a thermal asset is set.</param>
-/// <param name="HasStructuralAsset">True when a structural (physical) asset is set.</param>
-/// <param name="Assets">Asset values, only with 'includeAssets' (list_materials) or after set_appearance.</param>
+/// <param name="Class">Material class such as Concrete or Wood, or null when empty (untrusted)</param>
+/// <param name="Category">Material category, or null when empty (untrusted)</param>
+/// <param name="Transparency">Shading transparency, 0 (opaque) to 100</param>
+/// <param name="Shininess">Shininess, 0 to 128</param>
+/// <param name="Smoothness">Smoothness, 0 to 100</param>
+/// <param name="SurfacePatternId">Element id of the surface foreground pattern, or null when none</param>
+/// <param name="SurfacePattern">Name of the surface foreground pattern, or null when none (untrusted)</param>
+/// <param name="CutPatternId">Element id of the cut foreground pattern, or null when none</param>
+/// <param name="CutPattern">Name of the cut foreground pattern, or null when none (untrusted)</param>
+/// <param name="Element">Element reference of the material</param>
+/// <param name="Name">Material name, read from the file (untrusted)</param>
+/// <param name="Color">Shading colour as '#RRGGBB'</param>
+/// <param name="UseRenderAppearanceForShading">True when the shaded views use the render appearance instead of the colour</param>
+/// <param name="HasAppearanceAsset">True when an appearance asset is set</param>
+/// <param name="HasThermalAsset">True when a thermal asset is set</param>
+/// <param name="HasStructuralAsset">True when a structural (physical) asset is set</param>
+/// <param name="Assets">Asset values, only with 'includeAssets'</param>
 [Description("A material of the Revit document.")]
 public sealed record MaterialInfo(
     ElementRef Element,
@@ -345,10 +345,6 @@ public sealed record ManageMaterialsRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>manage_materials</c>.</summary>
-/// <param name="Operation">Operation done.</param>
-/// <param name="Materials">The materials created, changed (new state) or deleted (state before).</param>
-/// <param name="ChangedCount">Number of values or assets changed (set_identity, set_assets, modify), else 0.</param>
-/// <param name="DeletedCount">Number of materials deleted (delete), else 0.</param>
 [Description("Result of manage_materials.")]
 public sealed record ManageMaterialsResult(string Operation, IReadOnlyList<MaterialInfo> Materials, int ChangedCount, int DeletedCount);
 
@@ -378,10 +374,6 @@ public sealed record AssignMaterialRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload of <c>assign_material</c>.</summary>
-/// <param name="Mode">'parameter', 'layer' or 'paint'.</param>
-/// <param name="Changed">Elements or types whose material changed.</param>
-/// <param name="AffectedInstances">Instances that follow a changed type (layer mode), else 0.</param>
-/// <param name="Unchanged">Number of targets that already had this material.</param>
 [Description("Result of assign_material.")]
 public sealed record AssignMaterialResult(string Mode, IReadOnlyList<ElementRef> Changed, int AffectedInstances, int Unchanged);
 
@@ -407,33 +399,33 @@ public sealed record MaterialTakeoffRequest : PagedDocumentRequest
 }
 
 /// <summary>Quantities of one material.</summary>
-/// <param name="Material">Element reference of the material.</param>
-/// <param name="Name">Material name (untrusted).</param>
-/// <param name="AreaM2">Area in square metres from the geometry and layers.</param>
-/// <param name="VolumeM3">Volume in cubic metres.</param>
-/// <param name="PaintedAreaM2">Area in square metres of faces painted with this material.</param>
-/// <param name="ElementCount">Number of measured elements that hold the material.</param>
+/// <param name="AreaM2">Area in square metres from the geometry and layers</param>
+/// <param name="VolumeM3">Volume in cubic metres</param>
+/// <param name="PaintedAreaM2">Area in square metres of faces painted with this material</param>
+/// <param name="Material">Element reference of the material</param>
+/// <param name="Name">Material name (untrusted)</param>
+/// <param name="ElementCount">Number of measured elements that hold the material</param>
 [Description("Quantities of one material.")]
 public sealed record MaterialQuantity(ElementRef Material, ModelText Name, double AreaM2, double VolumeM3, double PaintedAreaM2, int ElementCount);
 
 /// <summary>Totals of one category.</summary>
-/// <param name="Category">The category.</param>
-/// <param name="ElementCount">Number of measured elements of the category.</param>
-/// <param name="AreaM2">Area in square metres.</param>
-/// <param name="VolumeM3">Volume in cubic metres.</param>
-/// <param name="PaintedAreaM2">Painted area in square metres.</param>
+/// <param name="AreaM2">Area in square metres</param>
+/// <param name="VolumeM3">Volume in cubic metres</param>
+/// <param name="PaintedAreaM2">Painted area in square metres</param>
+/// <param name="Category">The category</param>
+/// <param name="ElementCount">Number of measured elements of the category</param>
 [Description("Material quantities of one category.")]
 public sealed record MaterialCategoryTotal(CategoryRef Category, int ElementCount, double AreaM2, double VolumeM3, double PaintedAreaM2);
 
 /// <summary>Result of <c>material_takeoff</c>: one page of materials, plus totals of the whole take-off.</summary>
-/// <param name="Items">One page of materials, sorted by name.</param>
-/// <param name="TotalCount">Number of materials in the whole take-off.</param>
-/// <param name="NextCursor">Cursor of the next page, or null on the last.</param>
-/// <param name="ElementCount">Number of measured elements.</param>
-/// <param name="TotalAreaM2">Total area in square metres (all materials).</param>
-/// <param name="TotalVolumeM3">Total volume in cubic metres (all materials).</param>
-/// <param name="TotalPaintedAreaM2">Total painted area in square metres.</param>
-/// <param name="ByCategory">Totals per category, for the whole take-off.</param>
+/// <param name="NextCursor">Cursor of the next page, or null on the last</param>
+/// <param name="TotalAreaM2">Total area in square metres (all materials)</param>
+/// <param name="TotalVolumeM3">Total volume in cubic metres (all materials)</param>
+/// <param name="TotalPaintedAreaM2">Total painted area in square metres</param>
+/// <param name="ByCategory">Totals per category, for the whole take-off</param>
+/// <param name="Items">One page of materials, sorted by name</param>
+/// <param name="TotalCount">Number of materials in the whole take-off</param>
+/// <param name="ElementCount">Number of measured elements</param>
 [Description("Material take-off: quantities per material and per category.")]
 public sealed record MaterialTakeoffResult(
     IReadOnlyList<MaterialQuantity> Items,

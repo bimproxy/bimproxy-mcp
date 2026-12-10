@@ -1,0 +1,138 @@
+// Copyright 2026 The BIMproxy Authors
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Globalization;
+using System.Windows.Input;
+using BIMproxy.Core.Presentation;
+using BIMproxy.Core.Settings;
+using BIMproxy.Core.Writes;
+using BIMproxy.Revit.UI.Resources;
+using BIMproxy.Revit.UI.ViewModels;
+
+namespace BIMproxy.Revit.UI;
+
+/// <summary>
+/// Settings page layout part of the view model: the two sub-pages (safety limits, expert mode), the values
+/// shown on the rows that open them, and the texts of the grouped rows.
+/// </summary>
+public sealed partial class PanelViewModel
+{
+    private readonly SettingsNavigation _settingsNavigation = new();
+    private ICommand? _openSafetyLimitsCommand;
+    private ICommand? _openExpertCommand;
+    private ICommand? _settingsBackCommand;
+
+    /// <summary>Gets what the Settings page shows: its main list or a sub-page.</summary>
+    public SettingsSubPage SettingsSubPage => _settingsNavigation.Current;
+
+    /// <summary>Gets a value indicating whether the main list of settings is shown.</summary>
+    public bool IsSettingsMain => _settingsNavigation.Current == SettingsSubPage.Main;
+
+    /// <summary>Gets a value indicating whether the safety limits sub-page is shown.</summary>
+    public bool IsSettingsSafetyLimits => _settingsNavigation.Current == SettingsSubPage.SafetyLimits;
+
+    /// <summary>Gets a value indicating whether the expert mode sub-page is shown.</summary>
+    public bool IsSettingsExpert => _settingsNavigation.Current == SettingsSubPage.Expert;
+
+    /// <summary>Gets the command that opens the safety limits sub-page.</summary>
+    public ICommand OpenSafetyLimitsCommand =>
+        _openSafetyLimitsCommand ??= new RelayCommand(() => ShowSettingsSubPage(SettingsSubPage.SafetyLimits));
+
+    /// <summary>Gets the command that opens the expert mode sub-page.</summary>
+    public ICommand OpenExpertCommand =>
+        _openExpertCommand ??= new RelayCommand(() => ShowSettingsSubPage(SettingsSubPage.Expert));
+
+    /// <summary>Gets the command that goes back from a sub-page to the main list of settings.</summary>
+    public ICommand SettingsBackCommand =>
+        _settingsBackCommand ??= new RelayCommand(() => ShowSettingsSubPage(SettingsSubPage.Main));
+
+    /// <summary>Gets a value indicating whether a confirmation card is open on the Settings page.</summary>
+    public bool IsSettingsConfirmationOpen => ExpertWarningVisible || ExpertPermissionWarningVisible || PrivacyOpenConfirmationVisible;
+
+    /// <summary>Gets the line under the privacy group: the level in use now.</summary>
+    public string SettingsPrivacyFooter => SettingsPrivacyInUse;
+
+    /// <summary>Gets the title of the group that holds the display switches.</summary>
+    public string SettingsDisplaySection => UiStrings.Get("Settings_DisplaySection");
+
+    /// <summary>Gets the label of the row and the title of the sub-page of the safety limits.</summary>
+    public string SettingsSafetyLimitsTitle => UiStrings.Get("Settings_SafetyLimitsTitle");
+
+    /// <summary>Gets the two thresholds in force, shown on the row that opens the safety limits.</summary>
+    public string SettingsSafetyLimitsSummary
+    {
+        get
+        {
+            WriteThresholds thresholds = (_settingsStore?.Current ?? BimproxySettings.Default).EffectiveThresholds;
+            return UiStrings.Format(
+                "Settings_SafetyLimitsSummary",
+                thresholds.MaxDeleteWithoutConfirm.ToString(CultureInfo.CurrentCulture),
+                thresholds.MaxModifyWithoutConfirm.ToString(CultureInfo.CurrentCulture));
+        }
+    }
+
+    /// <summary>Gets the explanation under the two thresholds.</summary>
+    public string SettingsThresholdsFooter => UiStrings.Get("Settings_ThresholdsFooter");
+
+    /// <summary>Gets the explanation under the limits of the safety stop.</summary>
+    public string SettingsCircuitBreakerFooter => UiStrings.Get("Settings_CircuitBreakerFooter");
+
+    /// <summary>Gets the screen reader name of the back row of a sub-page.</summary>
+    public string SettingsBackAutomation => UiStrings.Get("Settings_BackAutomation");
+
+    /// <summary>Gets the short visible label of the write switch of a folder.</summary>
+    public string SettingsFolderWriteShort => UiStrings.Get("Settings_FolderWriteShort");
+
+    /// <summary>Gets the script mode in force, shown on the row that opens the expert mode.</summary>
+    public string SettingsExpertRowValue =>
+        IsExpertTrust ? SettingsExpertModeTrust : IsExpertAsk ? SettingsExpertModeAsk : SettingsExpertModeOff;
+
+    /// <summary>Gets the tone of the value of the expert mode row: a warning as soon as scripts are on.</summary>
+    public UiTone SettingsExpertRowTone => IsExpertOn ? UiTone.Warn : UiTone.Neutral;
+
+    /// <summary>
+    /// Gets a value indicating whether the update notice is managed by the organization and cannot be changed here.
+    /// </summary>
+    public bool IsUpdateNoticeLocked => _updates?.ManagedOff == true;
+
+    /// <summary>
+    /// Gets the second line of the update notice row: the reason when the setting is locked, nothing otherwise.
+    /// </summary>
+    public string SettingsUpdatesLockedLine => IsUpdateNoticeLocked ? UiStrings.Get("Settings_UpdatesManaged") : string.Empty;
+
+    /// <summary>Gets the explanation under the update group: what is sent, to whom, and that nothing is installed.</summary>
+    public string SettingsUpdatesFooter => UiStrings.Get("Settings_UpdatesDescription");
+
+    private void ShowSettingsSubPage(SettingsSubPage page)
+    {
+        if (_settingsNavigation.Open(page))
+        {
+            NotifySettingsNavigation();
+        }
+    }
+
+    private void LeaveSettingsPage()
+    {
+        if (_settingsNavigation.LeavePage())
+        {
+            NotifySettingsNavigation();
+        }
+    }
+
+    private void NotifySettingsNavigation()
+    {
+        OnPropertyChanged(nameof(SettingsSubPage));
+        OnPropertyChanged(nameof(IsSettingsMain));
+        OnPropertyChanged(nameof(IsSettingsSafetyLimits));
+        OnPropertyChanged(nameof(IsSettingsExpert));
+    }
+
+    private void NotifySettingsSummaries()
+    {
+        OnPropertyChanged(nameof(SettingsSafetyLimitsSummary));
+        OnPropertyChanged(nameof(SettingsExpertRowValue));
+        OnPropertyChanged(nameof(SettingsExpertRowTone));
+        OnPropertyChanged(nameof(IsSettingsConfirmationOpen));
+        NotifyProtection();
+    }
+}

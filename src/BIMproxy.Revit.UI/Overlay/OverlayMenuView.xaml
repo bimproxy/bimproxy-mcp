@@ -13,7 +13,7 @@
           CornerRadius="{StaticResource Bn.Radius.Overlay}"
           Padding="0">
     <StackPanel>
-      <!-- Header: status dot, client, one-line state, gear -->
+      <!-- Header: status dot, client, one-line state; at the right, the privacy level in use (opens the settings) -->
       <Grid Margin="16,14,10,10">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
@@ -39,20 +39,58 @@
         </StackPanel>
 
         <Button Grid.Column="2"
-                Style="{StaticResource Bn.Button.Icon}"
+                Style="{StaticResource Bn.Button.Chip}"
                 Command="{Binding OpenSettingsCommand}"
                 Click="OnActionClick"
-                ToolTip="{Binding MenuSettingsLabel}"
-                AutomationProperties.Name="{Binding MenuSettingsLabel}"
+                ToolTip="{Binding MenuPrivacyAutomation}"
+                AutomationProperties.Name="{Binding MenuPrivacyAutomation}"
                 VerticalAlignment="Center">
-          <controls:VectorIcon Width="{StaticResource Bn.Size.Icon20}"
-                               Height="{StaticResource Bn.Size.Icon20}"
-                               IconKey="Icon.Settings"
-                               UsePrimaryTextBrush="True" />
+          <StackPanel Orientation="Horizontal">
+            <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
+                                 Height="{StaticResource Bn.Size.Icon16}"
+                                 Margin="{StaticResource Bn.Margin.Right4}"
+                                 IconKey="{Binding StatusPrivacyIconKey}"
+                                 Tone="{Binding StatusPrivacyTone}"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="{Binding StatusPrivacyValue}"
+                       Style="{StaticResource Bn.Text.Secondary}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
         </Button>
       </Grid>
 
       <Border Height="1" Background="{DynamicResource Bn.Border}" />
+
+      <!-- Safety stop: the AI is paused; one button resumes -->
+      <StackPanel Visibility="{Binding IsCircuitOpen, Converter={StaticResource BoolToVis}}">
+        <Grid Margin="16,10,10,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <controls:VectorIcon Grid.Column="0"
+                               Width="{StaticResource Bn.Size.Icon16}"
+                               Height="{StaticResource Bn.Size.Icon16}"
+                               Margin="{StaticResource Bn.Margin.Right12}"
+                               IconKey="Icon.WarningTriangle"
+                               Tone="Warn"
+                               VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding CircuitOpenTitle}"
+                     Style="{StaticResource Bn.Text.Body}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center"
+                     Margin="{StaticResource Bn.Margin.Right8}" />
+          <Button Grid.Column="2"
+                  Style="{StaticResource Bn.Button.Secondary}"
+                  VerticalAlignment="Center"
+                  Content="{Binding CircuitRearmLabel}"
+                  Command="{Binding RearmCircuitCommand}"
+                  AutomationProperties.Name="{Binding CircuitRearmLabel}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource Bn.Border}" />
+      </StackPanel>
 
       <!-- New version notice (ADR 0029): only when the user asked to be told, until "Later" -->
       <StackPanel Visibility="{Binding HasUpdateNotice, Converter={StaticResource BoolToVis}}">
@@ -71,7 +109,7 @@
                                VerticalAlignment="Top" />
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right8}">
             <TextBlock Text="{Binding MenuUpdateTitle}"
-                       Style="{StaticResource Bn.Text.BodyStrong}"
+                       Style="{StaticResource Bn.Text.Body}"
                        TextWrapping="Wrap" />
             <Button Style="{StaticResource Bn.Button.Link}"
                     HorizontalAlignment="Left"
@@ -111,12 +149,29 @@
 
       <Border Height="1" Background="{DynamicResource Bn.Border}" />
 
-      <!-- Rows -->
+      <!-- Rows: the three pages of the window -->
       <Button Style="{StaticResource Bn.Button.Row}"
               MinHeight="{StaticResource Bn.Height.CompactRow}"
-              Command="{Binding OpenActivityCommand}"
+              Command="{Binding OpenStatusCommand}"
               Click="OnActionClick"
-              AutomationProperties.Name="{Binding MenuActivityLabel}">
+              AutomationProperties.Name="{Binding NavStatus}">
+        <Grid Margin="16,8,12,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <controls:VectorIcon Grid.Column="0" Width="{StaticResource Bn.Size.Icon16}" Height="{StaticResource Bn.Size.Icon16}"
+                               Margin="{StaticResource Bn.Margin.Right12}" IconKey="Icon.Status" UsePrimaryTextBrush="True" />
+          <TextBlock Grid.Column="1" Text="{Binding NavStatus}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
+          <controls:VectorIcon Grid.Column="2" Width="{StaticResource Bn.Size.Icon16}" Height="{StaticResource Bn.Size.Icon16}" IconKey="Icon.ChevronRight" />
+        </Grid>
+      </Button>
+      <Button Style="{StaticResource Bn.Button.Row}"
+              MinHeight="{StaticResource Bn.Height.CompactRow}"
+              Command="{Binding OpenHistoryCommand}"
+              Click="OnActionClick"
+              AutomationProperties.Name="{Binding NavHistory}">
         <Grid Margin="16,8,12,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -125,7 +180,7 @@
           </Grid.ColumnDefinitions>
           <controls:VectorIcon Grid.Column="0" Width="{StaticResource Bn.Size.Icon16}" Height="{StaticResource Bn.Size.Icon16}"
                                Margin="{StaticResource Bn.Margin.Right12}" IconKey="Icon.History" UsePrimaryTextBrush="True" />
-          <TextBlock Grid.Column="1" Text="{Binding MenuActivityLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{Binding NavHistory}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
           <controls:VectorIcon Grid.Column="2" Width="{StaticResource Bn.Size.Icon16}" Height="{StaticResource Bn.Size.Icon16}" IconKey="Icon.ChevronRight" />
         </Grid>
       </Button>
@@ -133,7 +188,7 @@
               MinHeight="{StaticResource Bn.Height.CompactRow}"
               Command="{Binding OpenSettingsCommand}"
               Click="OnActionClick"
-              AutomationProperties.Name="{Binding MenuSettingsLabel}">
+              AutomationProperties.Name="{Binding NavSettings}">
         <Grid Margin="16,8,12,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -142,23 +197,23 @@
           </Grid.ColumnDefinitions>
           <controls:VectorIcon Grid.Column="0" Width="{StaticResource Bn.Size.Icon16}" Height="{StaticResource Bn.Size.Icon16}"
                                Margin="{StaticResource Bn.Margin.Right12}" IconKey="Icon.Settings" UsePrimaryTextBrush="True" />
-          <TextBlock Grid.Column="1" Text="{Binding MenuSettingsLabel}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{Binding NavSettings}" Style="{StaticResource Bn.Text.Body}" VerticalAlignment="Center" />
           <controls:VectorIcon Grid.Column="2" Width="{StaticResource Bn.Size.Icon16}" Height="{StaticResource Bn.Size.Icon16}" IconKey="Icon.ChevronRight" />
         </Grid>
       </Button>
 
       <Border Height="1" Background="{DynamicResource Bn.Border}" />
 
-      <!-- Footer: About -->
-      <Grid Margin="16,8,10,10">
+      <!-- Footer: the version, and the only link to the web site -->
+      <Grid Margin="16,6,10,8">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-          <TextBlock Text="{Binding MenuAboutTitle}" Style="{StaticResource Bn.Text.SectionHeader}" />
-          <TextBlock Text="{Binding MenuAboutLine}" Style="{StaticResource Bn.Text.Caption}" Margin="{StaticResource Bn.Margin.Top4}" />
-        </StackPanel>
+        <TextBlock Grid.Column="0"
+                   Text="{Binding MenuAboutLine}"
+                   Style="{StaticResource Bn.Text.Caption}"
+                   VerticalAlignment="Center" />
         <Button Grid.Column="1"
                 Content="bimproxy.com"
                 Style="{StaticResource Bn.Button.Link}"

@@ -12,15 +12,12 @@ using System.Text.Json;
 namespace BIMproxy.Core.Json;
 
 /// <summary>
-/// The one canonical JSON form and SHA-256 hex digest used to compare and hash tool arguments
-/// (circuit breaker, idempotency, plan hashes): object properties sorted by ordinal name, no whitespace.
+/// The one canonical JSON form and SHA-256 hex digest used to compare and hash tool arguments (circuit breaker,
+/// idempotency, plan hashes): object properties sorted by ordinal name, no whitespace.
 /// </summary>
 public static class CanonicalJson
 {
     /// <summary>Writes a JSON element in canonical form.</summary>
-    /// <param name="element">The element.</param>
-    /// <param name="rootExclusions">Property names left out of the root object (not of nested objects).</param>
-    /// <returns>Canonical JSON text.</returns>
     public static string Canonicalize(JsonElement element, params string[] rootExclusions)
     {
         using var buffer = new MemoryStream();
@@ -33,8 +30,6 @@ public static class CanonicalJson
     }
 
     /// <summary>Computes the lowercase hex SHA-256 digest of a text (UTF-8).</summary>
-    /// <param name="text">The text.</param>
-    /// <returns>64 hexadecimal characters.</returns>
     public static string Sha256Hex(string text)
     {
         if (text is null)
@@ -47,9 +42,6 @@ public static class CanonicalJson
     }
 
     /// <summary>Formats the first bytes of a digest as lowercase hex.</summary>
-    /// <param name="hash">The digest.</param>
-    /// <param name="byteCount">Number of leading bytes to format.</param>
-    /// <returns>Lowercase hexadecimal text.</returns>
     public static string ToHex(byte[] hash, int byteCount)
     {
         if (hash is null)

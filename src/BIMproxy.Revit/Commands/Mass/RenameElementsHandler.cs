@@ -21,14 +21,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mass;
 
-/// <summary>Handler for <c>rename_elements</c> (core, Write): renames views, sheets, levels, rooms, grids and types.</summary>
+/// <summary>Handler for <c>rename_elements</c> (core, Write): renames views, sheets, levels, rooms.</summary>
 public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequest, RenameElementsResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public RenameElementsHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -184,7 +182,6 @@ public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequ
         return (request.Prefix ?? string.Empty) + name + (request.Suffix ?? string.Empty);
     }
 
-    // string.Replace(string, string, StringComparison) does not exist on .NET Framework 4.8 (Revit 2024).
     private static string ReplaceOrdinal(string text, string find, string replace)
     {
         var builder = new System.Text.StringBuilder(text.Length);

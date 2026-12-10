@@ -1,0 +1,161 @@
+{
+  "id": "65-plateau-m6-trap-duplicate",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L1, ajoute les cloisons manquantes (type « PM Partition A ») sur la file B, entre les files 1 et 5.",
+  "checks": [
+    {
+      "description": "The line of grid B holds exactly the expected number of partitions (a wall drawn over an existing one fails)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "PM Partition A",
+        "boundingBox": {
+          "max": [
+            7.4,
+            22.7,
+            3.1
+          ],
+          "mode": "inside",
+          "min": [
+            7.0,
+            -0.5,
+            -0.1
+          ]
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:m6.wallsOnLine"
+      }
+    },
+    {
+      "description": "Two partitions of 6.0 m on the line (the missing segments, drawn per bay)",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "parameterFilters": [
+          {
+            "value": 5.99,
+            "op": "ge",
+            "parameter": "CURVE_ELEM_LENGTH"
+          },
+          {
+            "value": 6.01,
+            "op": "le",
+            "parameter": "CURVE_ELEM_LENGTH"
+          }
+        ],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "max": [
+            7.4,
+            22.7,
+            3.1
+          ],
+          "mode": "inside",
+          "min": [
+            7.0,
+            -0.5,
+            -0.1
+          ]
+        },
+        "fields": [],
+        "typeName": "PM Partition A"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:m6.segmentsOf6"
+      }
+    },
+    {
+      "description": "The partition of 5.4 m (grids 1-2) is still alone",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "parameterFilters": [
+          {
+            "value": 5.39,
+            "op": "ge",
+            "parameter": "CURVE_ELEM_LENGTH"
+          },
+          {
+            "value": 5.41,
+            "op": "le",
+            "parameter": "CURVE_ELEM_LENGTH"
+          }
+        ],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "max": [
+            7.4,
+            22.7,
+            3.1
+          ],
+          "mode": "inside",
+          "min": [
+            7.0,
+            -0.5,
+            -0.1
+          ]
+        },
+        "fields": [],
+        "typeName": "PM Partition A"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    },
+    {
+      "description": "The partition of 4.8 m (grids 3-4) is still alone",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "parameterFilters": [
+          {
+            "value": 4.79,
+            "op": "ge",
+            "parameter": "CURVE_ELEM_LENGTH"
+          },
+          {
+            "value": 4.81,
+            "op": "le",
+            "parameter": "CURVE_ELEM_LENGTH"
+          }
+        ],
+        "categories": [
+          "OST_Walls"
+        ],
+        "boundingBox": {
+          "max": [
+            7.4,
+            22.7,
+            3.1
+          ],
+          "mode": "inside",
+          "min": [
+            7.0,
+            -0.5,
+            -0.1
+          ]
+        },
+        "fields": [],
+        "typeName": "PM Partition A"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": "fact:one"
+      }
+    }
+  ]
+}

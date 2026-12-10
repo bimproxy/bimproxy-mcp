@@ -21,7 +21,7 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>get_panel_schedule</c> (mep, Read): panel schedules, their table text and the circuits of the panel.</summary>
+/// <summary>Handler for <c>get_panel_schedule</c> (mep, Read): panel schedules.</summary>
 public sealed class GetPanelScheduleHandler : RevitToolHandler<GetPanelScheduleRequest, GetPanelScheduleResult>
 {
     private const int DefaultMaxRows = 80;
@@ -40,8 +40,6 @@ public sealed class GetPanelScheduleHandler : RevitToolHandler<GetPanelScheduleR
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public GetPanelScheduleHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -165,7 +163,7 @@ public sealed class GetPanelScheduleHandler : RevitToolHandler<GetPanelScheduleR
                 var cells = new List<string>(columns);
                 for (int c = data.FirstColumnNumber; c < data.FirstColumnNumber + columns; c++)
                 {
-                    // TableView.GetCellText: since Revit 2014. Refuses a cell outside the section (merged or hidden cells).
+                    // Refuses a cell outside the section (merged or hidden cells).
                     try
                     {
                         cells.Add(view.GetCellText(type, r, c));
@@ -193,7 +191,6 @@ public sealed class GetPanelScheduleHandler : RevitToolHandler<GetPanelScheduleR
     {
         var result = new List<PanelCircuit>();
 
-        // MEPModel.GetAssignedElectricalSystems: since Revit 2021.
         ISet<ElectricalSystem>? systems = panel.MEPModel?.GetAssignedElectricalSystems();
         if (systems is null)
         {

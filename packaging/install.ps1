@@ -14,7 +14,7 @@
      docs/adr/0029-update-notice.md). Without it the previous choice is kept; never chosen means off.
   Exit codes: 0 done, 2 Revit is running, 3 nothing to install (no supported Revit), 4 refused inside a packaged app,
   5 installed but no AI client (Claude Desktop, Claude Code) could be configured (the add-in works; install a client
-  and run this again), 1 other error. When the window would close at once (right-click > Run with PowerShell) the script
+  and run this again), 6 Windows Smart App Control is on and blocks this unsigned version (nothing was changed), 1 other error. When the window would close at once (right-click > Run with PowerShell) the script
   waits for Enter before closing; -NoPause turns that off.
   The root folders can be overridden (used by the tests, never needed in normal use). -DataRoot must be a folder
   named BIMproxy and -AddinsRoot a folder named Addins.
@@ -25,6 +25,8 @@
   Folder whose Packages\Claude_* subfolders are searched for private copies of BIMproxy (tests override it).
 .PARAMETER SimulatePackaged
   TEST ONLY: behaves as if the script ran inside a package container.
+.PARAMETER SmartAppControlState
+  TEST ONLY: replaces the Smart App Control registry read with 'on', 'evaluation', 'off' or 'absent'.
 .PARAMETER SkipProcessCheck
   TEST ONLY: skips the Revit running check. Never use it on a real install.
 #>
@@ -41,6 +43,7 @@ param(
     [ValidateSet('', 'on', 'off')][string]$UpdateNotice = '',
     [string]$LocalAppData = $env:LOCALAPPDATA,
     [switch]$SimulatePackaged,
+    [ValidateSet('', 'on', 'evaluation', 'off', 'absent')][string]$SmartAppControlState = '',
     [switch]$NoPause
 )
 
@@ -112,6 +115,19 @@ try {
     if ($SimulatePackaged -or (Test-InPackageContainer)) {
         Write-Log 'This script runs inside a packaged app (Claude Desktop): files would go to a private copy of your user folders, not a real install. Nothing was changed. Run the setup (.exe), or this script from a normal Windows PowerShell window. / Ce script s''execute dans une application empaquetee (Claude Desktop) : les fichiers iraient dans une copie privee de vos dossiers. Rien n''a ete modifie. Lancez l''installeur (.exe), ou ce script depuis une fenetre Windows PowerShell normale.'
         Exit-Install 4
+    }
+
+    # 0b. Smart App Control blocks every program that is not code-signed, and this version is not: the install would
+    # succeed and BIMproxy would never start. Say it before changing anything.
+    $sac = Get-SmartAppControlState -Override $SmartAppControlState
+    # A signed release (this script carries a valid signature) runs under Smart App Control: nothing to say.
+    if (Test-ScriptSigned -Path $PSCommandPath) { $sac = 'off' }
+    if ($sac -eq 'on') {
+        Write-Log 'Smart App Control is on in Windows. It blocks programs that are not code-signed, and this version of BIMproxy is not code-signed yet, so it cannot run on this PC. Nothing was changed. Options: wait for a signed version of BIMproxy, or turn Smart App Control off in Windows Security (App and browser control > Smart App Control settings). Turning it off lowers a Windows protection: it is your choice. / Smart App Control est active dans Windows. Il bloque les programmes non signes, et cette version de BIMproxy n''est pas encore signee : elle ne peut pas fonctionner sur ce PC. Rien n''a ete modifie. Options : attendre une version signee de BIMproxy, ou desactiver Smart App Control dans Securite Windows (Controle des applications et du navigateur > Parametres de Smart App Control). Le desactiver abaisse une protection de Windows : c''est votre choix.'
+        Exit-Install 6
+    }
+    if ($sac -eq 'evaluation') {
+        Write-Log 'Note: Smart App Control is in evaluation mode; if Windows turns it on, BIMproxy will be blocked until a signed version exists. / Note : Smart App Control est en mode evaluation ; si Windows l''active, BIMproxy sera bloque jusqu''a une version signee.'
     }
 
     # 1. Running programs.

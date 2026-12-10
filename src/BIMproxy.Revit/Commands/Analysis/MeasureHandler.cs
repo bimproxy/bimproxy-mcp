@@ -22,7 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>measure</c> (analysis, Read): distance, centroid, area and volume, ray and point projection.</summary>
+/// <summary>Handler for <c>measure</c> (analysis, Read): distance, centroid, area and volume.</summary>
 public sealed class MeasureHandler : RevitToolHandler<MeasureRequest, MeasureResult>
 {
     private const int MaxSamplePoints = 1500;
@@ -34,9 +34,6 @@ public sealed class MeasureHandler : RevitToolHandler<MeasureRequest, MeasureRes
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public MeasureHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -138,7 +135,7 @@ public sealed class MeasureHandler : RevitToolHandler<MeasureRequest, MeasureRes
             return new MeasureResult(MeasureKinds.Distance, 0, at, at, true, "solid_intersection", null, null, null);
         }
 
-        // Closest vertex-to-face pairs in both directions: exact for planar and box-like geometry, close for curved geometry.
+        // Closest vertex-to-face pairs in both directions: exact for planar and box-like geometry.
         (XYZ From, XYZ To, double Distance)? best = null;
         foreach (XYZ sample in Samples(a))
         {
@@ -297,7 +294,6 @@ public sealed class MeasureHandler : RevitToolHandler<MeasureRequest, MeasureRes
         XYZ start = AnalysisSupport.ToInternal(projectToInternal, origin);
         XYZ vector = projectToInternal.OfVector(new XYZ(direction.X, direction.Y, direction.Z)).Normalize();
 
-        // ReferenceIntersector: since Revit 2013. Find returns the references nearest first.
         var intersector = new ReferenceIntersector(filter, FindReferenceTarget.Element, view);
         var hits = new List<RayHit>();
         var seen = new HashSet<long>();
@@ -480,7 +476,6 @@ public sealed class MeasureHandler : RevitToolHandler<MeasureRequest, MeasureRes
         {
             foreach (Face face in solid.Faces)
             {
-                // Face.Project: since Revit 2011; returns null when the nearest point is outside the face.
                 IntersectionResult? result = face.Project(point);
                 if (result is null || (best is not null && result.Distance >= best.Value.Distance))
                 {

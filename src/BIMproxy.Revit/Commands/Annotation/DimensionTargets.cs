@@ -12,18 +12,14 @@ using BIMproxy.Core.Privacy;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>The references of one element to dimension, the direction in which they are measured and a point on them.</summary>
-/// <param name="References">References, in the order they are measured.</param>
-/// <param name="Measure">Horizontal unit direction in which the references are measured (normal to their planes).</param>
-/// <param name="Anchor">A point on the element, in internal coordinates.</param>
-/// <param name="Margin">Extra length (feet) the dimension line must extend beyond the anchor so that the witness lines reach it.</param>
+/// <summary>The references of one element to dimension.</summary>
 internal sealed record DimensionTarget(IReadOnlyList<Reference> References, XYZ Measure, XYZ Anchor, double Margin)
 {
     /// <summary>Gets the id of the element, set by the handler.</summary>
     public long Id { get; init; }
 }
 
-/// <summary>Resolves the Revit references used by <c>create_dimension</c>; refuses cleanly when one cannot be obtained.</summary>
+/// <summary>Resolves the Revit references used by <c>create_dimension</c>.</summary>
 internal static class DimensionTargets
 {
     private const double PlanParallelTolerance = 1e-3;
@@ -32,10 +28,6 @@ internal static class DimensionTargets
     private const double FamilyMargin = 3.0;
 
     /// <summary>Resolves the references of a wall, grid, family instance (door, window...) or wall opening.</summary>
-    /// <param name="view">The view where the dimension is drawn.</param>
-    /// <param name="element">The element, or null when the id is unknown.</param>
-    /// <param name="id">The requested id, for the error details.</param>
-    /// <param name="edges">True for the left and right edges of doors, windows and openings; false for their centre.</param>
     public static DimensionTarget Resolve(View view, Element? element, long id, bool edges)
     {
         switch (element)
@@ -67,9 +59,6 @@ internal static class DimensionTargets
     }
 
     /// <summary>Finds the reference of the arc of an element (curved wall, curved grid, model or detail arc).</summary>
-    /// <param name="view">The view where the dimension is drawn.</param>
-    /// <param name="element">The element, or null when the id is unknown.</param>
-    /// <param name="id">The requested id, for the error details.</param>
     public static Reference ArcReference(View view, Element? element, long id)
     {
         Reference? reference = element switch
@@ -87,15 +76,11 @@ internal static class DimensionTargets
     }
 
     /// <summary>Returns true when two horizontal directions are parallel (same or opposite sense).</summary>
-    /// <param name="a">First direction.</param>
-    /// <param name="b">Second direction.</param>
-    /// <param name="projected">True in a section or elevation, where directions are projected and a looser tolerance applies.</param>
     public static bool AreParallel(XYZ a, XYZ b, bool projected) =>
         a.CrossProduct(b).GetLength() <= (projected ? ProjectedParallelTolerance : PlanParallelTolerance);
 
     private static DimensionTarget FromInstance(FamilyInstance instance, long id, bool edges)
     {
-        // FamilyInstance.GetReferences(FamilyInstanceReferenceType): since Revit 2018.
         var references = new List<Reference>();
         if (edges)
         {
@@ -238,7 +223,7 @@ internal static class DimensionTargets
 
             foreach (Edge edge in solid.Edges)
             {
-                // Only arcs parallel to the view plane can be dimensioned in it; the largest one is the outer face of the wall.
+                // Only arcs parallel to the view plane can be dimensioned in it.
                 if (edge.AsCurve() is Arc arc && arc.Radius > bestRadius && edge.Reference is { } edgeReference
                     && Math.Abs(arc.Normal.DotProduct(view.ViewDirection)) > 0.99)
                 {
@@ -253,7 +238,6 @@ internal static class DimensionTargets
 
     private static Reference? ExteriorFace(Wall wall)
     {
-        // HostObjectUtils.GetSideFaces: since Revit 2011.
         IList<Reference> faces = HostObjectUtils.GetSideFaces(wall, ShellLayerType.Exterior);
         return faces.Count > 0 ? faces[0] : null;
     }

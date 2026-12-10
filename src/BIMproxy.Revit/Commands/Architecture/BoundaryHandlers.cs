@@ -23,14 +23,12 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Architecture;
 
-/// <summary>Handler for <c>get_room_boundaries</c> (architecture, Read): boundary loops, bounding elements and openings.</summary>
+/// <summary>Handler for <c>get_room_boundaries</c> (architecture, Read): boundary loops.</summary>
 public sealed class GetRoomBoundariesHandler : RevitToolHandler<GetRoomBoundariesRequest, GetRoomBoundariesResult>
 {
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public GetRoomBoundariesHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -119,7 +117,7 @@ public sealed class GetRoomBoundariesHandler : RevitToolHandler<GetRoomBoundarie
     }
 }
 
-/// <summary>Handler for <c>compute_room_finishes</c> (architecture, Read): estimated wall, floor and ceiling finish areas.</summary>
+/// <summary>Handler for <c>compute_room_finishes</c> (architecture, Read): estimated wall.</summary>
 public sealed class ComputeRoomFinishesHandler : RevitToolHandler<ComputeRoomFinishesRequest, ComputeRoomFinishesResult>
 {
     private const int MaxIds = 500;
@@ -128,9 +126,6 @@ public sealed class ComputeRoomFinishesHandler : RevitToolHandler<ComputeRoomFin
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ComputeRoomFinishesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -243,7 +238,6 @@ public sealed class ComputeRoomFinishesHandler : RevitToolHandler<ComputeRoomFin
         var wallLengths = new Dictionary<long, (Wall Wall, double Feet)>();
         double otherFeet = 0;
 
-        // SpatialElement.GetBoundarySegments: since Revit 2012. BoundarySegment.ElementId: since Revit 2016.
         IList<IList<BoundarySegment>>? loops = room.Area > 0 ? room.GetBoundarySegments(options) : null;
         if (loops is not null)
         {

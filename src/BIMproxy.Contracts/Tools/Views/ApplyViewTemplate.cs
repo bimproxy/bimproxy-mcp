@@ -22,9 +22,9 @@ public sealed record ApplyViewTemplateRequest : WriteRequest
 }
 
 /// <summary>Tool-specific payload returned by <c>apply_view_template</c>.</summary>
-/// <param name="View">Reference and updated metadata of the view (pass <c>view.element.id</c> to <c>capture_view</c>).</param>
-/// <param name="PreviousTemplate">Reference to the view template previously assigned to the view, or null when none.</param>
-/// <param name="Template">Reference to the view template now assigned to the view, or null when removed.</param>
+/// <param name="PreviousTemplate">Reference to the view template previously assigned to the view, or null when none</param>
+/// <param name="Template">Reference to the view template now assigned to the view, or null when removed</param>
+/// <param name="View">Reference and updated metadata of the view</param>
 [Description("Details of a view template assignment performed by apply_view_template.")]
 public sealed record ApplyViewTemplateResult(
     ViewInfo View,

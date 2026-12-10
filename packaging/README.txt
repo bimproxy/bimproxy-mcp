@@ -1,12 +1,12 @@
-﻿BIMproxy 0.1 - free, NOT code-signed yet
+﻿BIMproxy 0.3.0 - free, NOT code-signed yet
 =========================================
 
 BIMproxy lets an AI assistant (Claude Desktop, Claude Code) work with the Autodesk Revit model you have open.
 
 TESTED ON: Revit 2027. Built for Revit 2024, 2025 and 2026 as well, but NOT tested in Revit on those versions.
 
-EASIEST: run bimproxy-0.2.0-setup.exe (same files, same result). The steps below are the manual way.
-Download: https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.2.0-setup.exe, bimproxy-0.2.0-win-x64.zip, SHA256SUMS.txt).
+EASIEST: run bimproxy-0.3.0-setup.exe (same files, same result). The steps below are the manual way.
+Download: https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.3.0-setup.exe, bimproxy-0.3.0-win-x64.zip, SHA256SUMS.txt).
 Check the SHA-256 first: Get-FileHash <file> -Algorithm SHA256, and compare it with SHA256SUMS.txt.
 Windows SmartScreen may warn about an unknown publisher (the setup is not code-signed yet): More info > Run anyway.
 
@@ -37,6 +37,7 @@ UNINSTALL
 
 Exit codes: 0 done, 2 Revit or an AI client is running, 3 no supported Revit found, 4 refused inside a packaged app,
 5 installed in Revit but no AI client (Claude Desktop, Claude Code) was found to connect (install one, then run it again),
+6 Windows Smart App Control is on and blocks this unsigned version (nothing was changed),
 1 other error.
 
 LICENCE: Apache License 2.0 (files LICENSE and NOTICE in this folder). Copyright 2026 The BIMproxy Authors.
@@ -45,15 +46,15 @@ Autodesk and Revit are trademarks of Autodesk, Inc. BIMproxy is an independent p
 
 ---------------------------------------------------------------------------------------------------
 
-BIMproxy 0.1 - gratuit, PAS ENCORE signé
+BIMproxy 0.3.0 - gratuit, PAS ENCORE signé
 =========================================
 
 BIMproxy permet à un assistant IA (Claude Desktop, Claude Code) de travailler avec la maquette Revit ouverte.
 
 TESTÉ SUR : Revit 2027. Construit aussi pour Revit 2024, 2025 et 2026, mais NON testé dans Revit sur ces versions.
 
-LE PLUS SIMPLE : lancez bimproxy-0.2.0-setup.exe (mêmes fichiers, même résultat). Les étapes ci-dessous sont la méthode manuelle.
-Téléchargement : https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.2.0-setup.exe, bimproxy-0.2.0-win-x64.zip, SHA256SUMS.txt).
+LE PLUS SIMPLE : lancez bimproxy-0.3.0-setup.exe (mêmes fichiers, même résultat). Les étapes ci-dessous sont la méthode manuelle.
+Téléchargement : https://github.com/bimproxy/bimproxy-mcp/releases/latest (bimproxy-0.3.0-setup.exe, bimproxy-0.3.0-win-x64.zip, SHA256SUMS.txt).
 Vérifiez d'abord le SHA-256 : Get-FileHash <fichier> -Algorithm SHA256, et comparez-le avec SHA256SUMS.txt.
 Windows SmartScreen peut avertir d'un éditeur inconnu (l'installeur n'est pas encore signé) : Informations complémentaires > Exécuter quand même.
 
@@ -84,6 +85,7 @@ DÉSINSTALLATION
 
 Codes de sortie : 0 terminé, 2 Revit ou un client IA est ouvert, 3 aucun Revit pris en charge, 4 refusé dans une application empaquetée,
 5 installé dans Revit mais aucun client IA (Claude Desktop, Claude Code) trouvé pour le relier (installez-en un, puis relancez),
+6 Smart App Control de Windows est activé et bloque cette version non signée (rien n'a été modifié),
 1 autre erreur.
 
 LICENCE : Apache License 2.0 (fichiers LICENSE et NOTICE dans ce dossier). Copyright 2026 The BIMproxy Authors.

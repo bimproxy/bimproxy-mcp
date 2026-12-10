@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Input;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using BIMproxy.Core.Activity;
@@ -18,20 +20,23 @@ using BIMproxy.Revit.UI.ViewModels;
 namespace BIMproxy.Revit.UI.Overlay;
 
 /// <summary>What the overlay shows right now (read by the Debug integration tests).</summary>
-/// <param name="MenuOpen">Whether the menu flyout is open.</param>
-/// <param name="PillVisible">Whether the pill window is on screen.</param>
-/// <param name="PillKind">Kind of the pill model (working, done, failed) or empty.</param>
-/// <param name="PillLabel">Label of the pill model or empty.</param>
-/// <param name="ApprovalCards">Number of approval cards on screen.</param>
+/// <param name="PillKind">Kind of the pill model (working, pending, attention) or empty</param>
+/// <param name="PillLabel">Label of the pill model or empty</param>
+/// <param name="MenuOpen">Whether the menu flyout is open</param>
+/// <param name="PillVisible">Whether the pill window is on screen</param>
+/// <param name="ApprovalCards">Number of approval cards on screen</param>
 public sealed record OverlayState(bool MenuOpen, bool PillVisible, string PillKind, string PillLabel, int ApprovalCards);
 
 /// <summary>
-/// One anchor at the top-right of the active Revit view: the menu flyout of the ribbon button, or the floating pill with
-/// the approval cards under it. Never from a background thread: everything runs on the Revit main thread (UI dispatcher).
+/// One anchor at the top-right of the active Revit view: the menu flyout of the ribbon button, or the floating
+/// pill with the approval cards under it. Never from a background thread: everything runs on the Revit main
+/// thread (UI dispatcher).
 /// </summary>
 public sealed class OverlayController : IDisposable
 {
-    /// <summary>Key under which the add-in publishes the "toggle the menu" action for the ribbon command (same in the loader).</summary>
+    /// <summary>
+    /// Key under which the add-in publishes the "toggle the menu" action for the ribbon command (same in the loader).
+    /// </summary>
     public const string ToggleMenuKey = "BIMproxy.Overlay.ToggleMenu";
 
     private const double OverlayWidthDip = 320;
@@ -47,6 +52,8 @@ public sealed class OverlayController : IDisposable
     private readonly OverlayAnchorReader _anchor;
     private readonly IntPtr _mainWindow;
     private readonly OverlayScheduler _queue = new(() => DateTimeOffset.UtcNow);
+    private IPendingPillSource? _pendingSource;
+    private PendingPillCoordinator? _pending;
     private readonly OverlayViewModel _stackModel = new();
     private readonly DispatcherTimer _timer;
 
@@ -67,12 +74,6 @@ public sealed class OverlayController : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="viewModel">Shared BIMproxy view model.</param>
-    /// <param name="feed">Activity feed.</param>
-    /// <param name="themeManager">Theme manager.</param>
-    /// <param name="dispatcher">UI dispatcher (Revit main thread).</param>
-    /// <param name="anchor">Reader of the anchor area.</param>
-    /// <param name="mainWindow">Handle of the Revit main window (owner of the overlay windows).</param>
     public OverlayController(
         PanelViewModel viewModel,
         IActivityFeed feed,
@@ -111,6 +112,26 @@ public sealed class OverlayController : IDisposable
         _anchor.Request();
     }
 
+    /// <summary>Hands the pending-changes engine to the pill (next to <c>AttachUndo</c>)</summary>
+    public void AttachPending(IPendingPillSource source)
+    {
+        if (_disposed || _pendingSource is not null)
+        {
+            return;
+        }
+
+        _pendingSource = source ?? throw new ArgumentNullException(nameof(source));
+        _pending = new PendingPillCoordinator(source, _queue);
+        _pending.SetActiveDocument(_anchor.ActiveDocumentId);
+        source.Changed += OnPendingChanged;
+        if (_started)
+        {
+            _anchor.Request();
+        }
+
+        Kick();
+    }
+
     /// <summary>Asks Revit for a new anchor reading (a view was activated, for example).</summary>
     public void RefreshAnchor()
     {
@@ -139,7 +160,6 @@ public sealed class OverlayController : IDisposable
     }
 
     /// <summary>Gets what the overlay shows now.</summary>
-    /// <returns>The state.</returns>
     public OverlayState GetState() => _dispatcher.CheckAccess() ? ReadState() : _dispatcher.Invoke(ReadState);
 
     /// <inheritdoc />
@@ -158,6 +178,11 @@ public sealed class OverlayController : IDisposable
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _anchor.Updated -= OnAnchorUpdated;
             _themeManager.ReducedMotionChanged -= OnReducedMotionChanged;
+        }
+
+        if (_pendingSource is not null)
+        {
+            _pendingSource.Changed -= OnPendingChanged;
         }
 
         if (_stackView is not null)
@@ -206,7 +231,24 @@ public sealed class OverlayController : IDisposable
         }
     }
 
-    private void OnAnchorUpdated(object? sender, EventArgs e) => Reposition();
+    private void OnPendingChanged(object? sender, string documentId) =>
+        _dispatcher.BeginInvokeSafe(() =>
+        {
+            if (!_disposed && _pending is not null && _pending.OnChanged(documentId))
+            {
+                Kick();
+            }
+        });
+
+    private void OnAnchorUpdated(object? sender, EventArgs e)
+    {
+        if (_pending is not null && _pending.SetActiveDocument(_anchor.ActiveDocumentId))
+        {
+            Kick();
+        }
+
+        Reposition();
+    }
 
     private void OnReducedMotionChanged(object? sender, bool reduced) => _stackModel.IsReducedMotion = reduced;
 
@@ -255,7 +297,6 @@ public sealed class OverlayController : IDisposable
             CloseMenu(byFocusLoss: false, kick: false);
         }
 
-        // The stack keeps updating while the menu is open (cards sit right below the menu).
         UpdateStack(approvals);
 
         Reposition();
@@ -267,13 +308,12 @@ public sealed class OverlayController : IDisposable
 
     private void UpdateStack(IReadOnlyList<PendingApproval> approvals)
     {
-        OverlayPill? pill = _viewModel.ShowPill ? _queue.Current : null;
-        string pillKey = pill is null ? string.Empty : DescribeKey(pill);
+        OverlayPill? pill = _queue.Current;
+        string pillKey = pill is null ? string.Empty : DescribeKey(pill) + (_viewModel.IsLiveViewOn ? "|live" : string.Empty);
         if (!string.Equals(pillKey, _pillKey, StringComparison.Ordinal))
         {
             _pillKey = pillKey;
 
-            // A new pill starts with running timers, even if the pointer was over the previous one.
             _queue.SetHovered(false);
             ApplyPill(pill);
         }
@@ -307,57 +347,65 @@ public sealed class OverlayController : IDisposable
     }
 
     private static string DescribeKey(OverlayPill pill) =>
-        string.Join("|", pill.Kind, pill.CallId, pill.ProgressCurrent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
+        string.Join(
+            "|",
+            pill.Kind,
+            pill.CallId,
+            pill.Reason,
+            pill.IsUndoingAll,
+            pill.ElementCount.ToString(CultureInfo.InvariantCulture),
+            pill.ProgressCurrent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
 
     private void ApplyPill(OverlayPill? pill)
     {
-        if (pill is null)
-        {
-            _stackModel.HasPill = false;
-            _stackModel.PillActionLabel = string.Empty;
-            _stackModel.PillActionCommand = null;
-            _stackModel.NotifyContentChanged();
-            return;
-        }
-
-        PillPlan plan = FeedbackRules.PlanPill(pill.Kind, pill.ErrorCode);
-
-        _stackModel.PillKind = pill.Kind;
-        if (plan.IconKey is not null)
-        {
-            _stackModel.PillIconKey = plan.IconKey;
-        }
-
-        _stackModel.PillTone = plan.Tone;
-        _stackModel.PillProgress = pill.Kind == OverlayPillKind.Working
-            ? FeedbackRules.ProgressFraction(pill.ProgressCurrent, pill.ProgressTotal)
-            : -1.0;
-        _stackModel.PillLabel = UiStrings.Get(plan.LabelKey);
-        _stackModel.PillActionLabel = UiStrings.Get(FeedbackRules.SeeDetailsKey);
-
-        string callId = pill.CallId;
-        if (plan.Action == PillAction.Activity)
-        {
-            _stackModel.PillActionCommand = new RelayCommand(() => _viewModel.OpenExpandedPage(ExpandedPage.Activity));
-        }
-        else
-        {
-            _stackModel.PillActionCommand = new RelayCommand(() =>
+        string callId = pill?.CallId ?? string.Empty;
+        ICommand? showElements = _pending is not null && _viewModel.IsLiveViewOn
+            ? new RelayCommand(() => _ = ShowPendingElementsAsync())
+            : null;
+        var actions = new PillActions(
+            Keep: new RelayCommand(KeepPending),
+            UndoAll: new RelayCommand(() => _ = UndoAllPendingAsync()),
+            Details: new RelayCommand(() =>
             {
                 _queue.Dismiss();
                 _viewModel.OpenCallDetails(callId);
                 Kick();
-            });
+            }),
+            ShowElements: showElements,
+            Workshared: _anchor.ActiveDocumentIsWorkshared);
+        PillPresenter.Apply(_stackModel, pill, actions);
+    }
+
+    private void KeepPending()
+    {
+        _pending?.Keep();
+        Kick();
+    }
+
+    private async Task UndoAllPendingAsync()
+    {
+        if (_pending is null)
+        {
+            return;
         }
 
-        _stackModel.HasPill = true;
-        _stackModel.NotifyContentChanged();
+        Task running = _pending.UndoAllAsync(CancellationToken.None);
+        Kick();
+        await running.ConfigureAwait(true);
+        Kick();
+    }
+
+    private async Task ShowPendingElementsAsync()
+    {
+        if (_pending?.Current is { } set)
+        {
+            _ = await _viewModel.HighlightPendingAsync(set.DocumentId, set.UniqueIds).ConfigureAwait(true);
+        }
     }
 
     private OverlayApprovalItem BuildApprovalCard(PendingApproval pending)
     {
         string counts = UiStrings.ImpactSentence(pending.CreateCount, pending.ModifyCount, pending.DeleteCount);
-        // A natural sentence of what will happen; the technical summary of the tool only when there is no count.
         string summary = pending.Code is not null && !string.IsNullOrWhiteSpace(pending.Purpose)
             ? UiStrings.ScriptApprovalSummary(pending.Purpose!, pending.Reason, pending.Code)
             : counts.Length > 0 ? counts : pending.Summary;
@@ -392,8 +440,7 @@ public sealed class OverlayController : IDisposable
             return;
         }
 
-        // Clicking the ribbon button while the menu is open first takes the focus away (closing the menu), then runs the
-        // command: that click was meant to close it, so it does not reopen it.
+        // Clicking the ribbon button while the menu is open first takes the focus away.
         if (DateTimeOffset.UtcNow - _menuClosedByFocusLoss < ReopenGuard)
         {
             return;
@@ -421,7 +468,6 @@ public sealed class OverlayController : IDisposable
         _viewModel.NotifyMenuState();
         _anchor.Request();
 
-        // Reposition shows the menu once a fresh anchor is known (or after the 2 s timeout, with the fallback place).
         Reposition();
         Kick();
     }
@@ -437,8 +483,7 @@ public sealed class OverlayController : IDisposable
             return;
         }
 
-        // Revit may take the focus back right after the ribbon command returns: that is not the user clicking away. Take it
-        // back once, and only while the foreground window is still the Revit main window.
+        // Revit may take the focus back right after the ribbon command returns: that is not the user clicking away.
         if (DateTimeOffset.UtcNow - _menuOpenedAt < OpeningGrace
             && !_graceReactivated
             && NativeMethods.GetForegroundWindow() == _mainWindow)
@@ -499,7 +544,6 @@ public sealed class OverlayController : IDisposable
         AnchorSnapshot? resolved = ResolveAnchor();
         if (resolved is null)
         {
-            // The first reading is on its way: nothing is shown or moved until it arrives (no jump from the fallback place).
             return;
         }
 
@@ -507,7 +551,6 @@ public sealed class OverlayController : IDisposable
         bool anchored = anchor.HasArea && !anchor.IsMinimized;
         if (_menuOpen && !anchored)
         {
-            // Hidden for lack of an anchor: the menu is no longer open.
             _menuOpen = false;
             _menuWindow?.HideOverlay();
         }
@@ -520,11 +563,9 @@ public sealed class OverlayController : IDisposable
             Place(_menuWindow, anchor, 0);
             if (firstShow)
             {
-                // The menu takes the focus when it appears, which can be after the first fresh reading arrived.
                 _ = _menuWindow.Activate();
             }
 
-            // Pending approvals stay visible, right below the menu.
             if (_stackModel.Approvals.Count > 0)
             {
                 EnsurePillWindow();
@@ -569,9 +610,6 @@ public sealed class OverlayController : IDisposable
         window.ActivateForKeyboard(() => _stackView?.FocusFirstCard());
     }
 
-    // The API reading when it is recent; otherwise the main window rectangle through Win32 on the handle cached at start-up
-    // (no Revit API call), so approval cards are visible even while Revit is busy or a modal dialog is open.
-    // Null while a requested reading has not arrived yet (at most the documented 2 s): the caller waits.
     private AnchorSnapshot? ResolveAnchor()
     {
         AnchorDecision decision = OverlayPlacement.Decide(_anchor.LatestReadAt, _anchor.PendingSince, DateTimeOffset.UtcNow);

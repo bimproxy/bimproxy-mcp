@@ -46,7 +46,7 @@ public static class DocumentWorksharingRoles
 /// <param name="HasPath">Whether the document was saved to a file before.</param>
 /// <param name="IsWorkshared">Whether worksharing is enabled.</param>
 /// <param name="IsDetached">Whether the workshared document is detached from its central model.</param>
-/// <param name="PathIsCentralModel">Whether the path of a detached document is the path of its central model (saving would write over the central file).</param>
+/// <param name="PathIsCentralModel">Whether the path of a detached document is the path of its central model.</param>
 public sealed record DocumentSaveFacts(bool IsCloud, bool IsReadOnly, bool HasPath, bool IsWorkshared, bool IsDetached, bool PathIsCentralModel = false)
 {
     /// <summary>Gets whether the document synchronizes with a central model (saving it is a team action).</summary>
@@ -71,14 +71,9 @@ public sealed record OpenFileFacts(
     bool? DetachRequested);
 
 /// <summary>How a file will be opened.</summary>
-/// <param name="Detach">True when the workshared file is detached from its central model (never attached).</param>
-/// <param name="UpgradeInMemory">True when the file comes from an older Revit and is upgraded in memory.</param>
 public sealed record OpenPlan(bool Detach, bool UpgradeInMemory);
 
-/// <summary>
-/// Pure safety rules of the document file tools (save, checkpoint, open): what is refused, how files are named.
-/// Nothing here touches Revit or the disk. Messages never contain model text or paths.
-/// </summary>
+/// <summary>Pure safety rules of the document file tools (save, checkpoint, open): what is refused, how files are named.</summary>
 public static class DocumentSessionRules
 {
     /// <summary>Extension of Revit project files.</summary>
@@ -95,9 +90,6 @@ public static class DocumentSessionRules
     ];
 
     /// <summary>Gives the place class of a document file.</summary>
-    /// <param name="pathName">Path of the document; empty when never saved.</param>
-    /// <param name="isCloud">Whether the model is stored in the cloud.</param>
-    /// <returns>One of <see cref="DocumentPathClasses"/>.</returns>
     public static string ClassifyPath(string? pathName, bool isCloud)
     {
         if (isCloud)
@@ -114,10 +106,10 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Gives the worksharing role of a document.</summary>
-    /// <param name="isWorkshared">Whether worksharing is enabled.</param>
-    /// <param name="isDetached">Whether the document is detached.</param>
-    /// <param name="isCentralFile">Whether the document is the central model itself.</param>
-    /// <returns>One of <see cref="DocumentWorksharingRoles"/>, or null when not workshared.</returns>
+    /// <param name="isWorkshared">Whether worksharing is enabled</param>
+    /// <param name="isDetached">Whether the document is detached</param>
+    /// <param name="isCentralFile">Whether the document is the central model itself</param>
+    /// <returns>One of <see cref="DocumentWorksharingRoles"/>, or null when not workshared</returns>
     public static string? GetWorksharingRole(bool isWorkshared, bool isDetached, bool isCentralFile)
     {
         if (!isWorkshared)
@@ -134,7 +126,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Checks that a document may be saved to its own file, or throws the refusal.</summary>
-    /// <param name="facts">Facts about the document.</param>
     public static void EnsureCanSave(DocumentSaveFacts facts)
     {
         if (facts is null)
@@ -169,7 +160,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Checks that a document may be saved under a new name, or throws the refusal.</summary>
-    /// <param name="facts">Facts about the document.</param>
     public static void EnsureCanSaveAs(DocumentSaveFacts facts)
     {
         if (facts is null)
@@ -181,7 +171,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Checks that a document may be copied as a checkpoint, or throws the refusal.</summary>
-    /// <param name="facts">Facts about the document.</param>
     public static void EnsureCanCheckpoint(DocumentSaveFacts facts)
     {
         if (facts is null)
@@ -215,7 +204,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Checks that a file extension is the one of a Revit project, or throws the refusal.</summary>
-    /// <param name="extension">Extension of the file, with the dot.</param>
     public static void EnsureProjectFileExtension(string? extension)
     {
         if (!string.Equals(extension, ProjectExtension, StringComparison.OrdinalIgnoreCase))
@@ -228,8 +216,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Gets whether <see cref="EnsureCanSave"/> would accept a document.</summary>
-    /// <param name="facts">Facts about the document.</param>
-    /// <returns>True when the document can be saved to its own file.</returns>
     public static bool CanSave(DocumentSaveFacts facts)
     {
         if (facts is null)
@@ -241,8 +227,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Decides how a file is opened, or throws the refusal.</summary>
-    /// <param name="facts">Facts about the file.</param>
-    /// <returns>The plan.</returns>
     public static OpenPlan PlanOpen(OpenFileFacts facts)
     {
         if (facts is null)
@@ -293,8 +277,6 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Validates a model file name and gives it with the <c>.rvt</c> extension.</summary>
-    /// <param name="fileName">Name given by the caller, with or without extension.</param>
-    /// <returns>The file name with extension.</returns>
     public static string NormalizeModelFileName(string? fileName)
     {
         string name = (fileName ?? string.Empty).Trim();
@@ -341,9 +323,9 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Builds the file name of a checkpoint: the sanitized name, the UTC time and <c>.rvt</c>.</summary>
-    /// <param name="name">Name given by the caller; null or empty gives <c>checkpoint</c>.</param>
-    /// <param name="utcNow">Current UTC time.</param>
-    /// <returns>The file name with extension.</returns>
+    /// <param name="name">Name given by the caller; null or empty gives <c>checkpoint</c></param>
+    /// <param name="utcNow">Current UTC time</param>
+    /// <returns>The file name with extension</returns>
     public static string CheckpointFileName(string? name, DateTimeOffset utcNow)
     {
         var builder = new StringBuilder();

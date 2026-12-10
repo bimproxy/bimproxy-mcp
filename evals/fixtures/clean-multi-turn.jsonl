@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","model":"fixture-model","tools":["ToolSearch"]}
+{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"t1","name":"mcp__bimproxy__list_levels","input":{}}],"usage":{"input_tokens":3,"cache_creation_input_tokens":18000,"cache_read_input_tokens":0,"output_tokens":60}}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"levels: L00, L01"}]}}
+{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"t2","name":"mcp__bimproxy__query_elements","input":{}},{"type":"tool_use","id":"t3","name":"mcp__bimproxy__query_elements","input":{}}],"usage":{"input_tokens":4,"cache_creation_input_tokens":0,"cache_read_input_tokens":18063,"output_tokens":80}}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"walls: 40"}]},{"type":"tool_result","tool_use_id":"t3","content":[{"type":"text","text":"doors: 8"}]}]}}
+{"type":"assistant","message":{"id":"m3","content":[{"type":"text","text":"40 walls, 8 doors"}],"usage":{"input_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":18200,"output_tokens":20}}}
+{"type":"result","subtype":"success","is_error":false,"num_turns":3,"result":"40 walls, 8 doors","total_cost_usd":0.2,"usage":{"input_tokens":12,"cache_creation_input_tokens":18000,"cache_read_input_tokens":36263,"output_tokens":160}}

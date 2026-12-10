@@ -23,13 +23,12 @@ namespace BIMproxy.Revit.Commands.Mep;
 public sealed class ConnectMepHandler : RevitWriteHandler<ConnectMepRequest, ConnectMepResult>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public ConnectMepHandler(ToolHandlerServices services)
         : base(services)
     {
     }
 
-    // Set by Apply of the current call (calls run one at a time on the Revit thread): undo cannot restore the geometry exactly.
+    // Set by Apply of the current call (calls run one at a time on the Revit thread)
     private bool _notExactlyUndoable;
 
     /// <inheritdoc />
@@ -75,7 +74,6 @@ public sealed class ConnectMepHandler : RevitWriteHandler<ConnectMepRequest, Con
             {
                 try
                 {
-                    // Connector.ConnectTo: no since tag (old).
                     v.Pairs[0].First.ConnectTo(v.Pairs[0].Second);
                 }
                 catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -90,7 +88,7 @@ public sealed class ConnectMepHandler : RevitWriteHandler<ConnectMepRequest, Con
                 null);
         }
 
-        // A fitting trims or extends the curves it joins: record the line of each one before, so that undo restores them exactly.
+        // A fitting trims or extends the curves it joins: record the line of each one before.
         var expected = new HashSet<long>();
         foreach (Element? affected in new[] { v.First, v.Second, v.Branch })
         {
@@ -123,8 +121,8 @@ public sealed class ConnectMepHandler : RevitWriteHandler<ConnectMepRequest, Con
             UndoOperationKind.RestoreMepConnectivity,
             ParameterKey: MepSupport.KeyDeleteFitting));
 
-        // An element the fitting is connected to that was not named in the call (a curve split to place the fitting) was changed
-        // before it could be recorded.
+        // An element the fitting is connected to that was not named in the call (a curve split to place the fitting) was
+        // changed before it could be recorded.
         foreach (Connector connector in MepSupport.ConnectorsOf(fitting).Where(MepSupport.IsPhysical))
         {
             foreach (Connector peer in MepSupport.Peers(connector))
@@ -164,7 +162,6 @@ public sealed class ConnectMepHandler : RevitWriteHandler<ConnectMepRequest, Con
         {
             return v.Fitting switch
             {
-                // Creation.Document.NewElbowFitting, NewTransitionFitting, NewUnionFitting and NewTeeFitting: no since tag (old).
                 MepFittingKinds.Elbow => document.Create.NewElbowFitting(first, second),
                 MepFittingKinds.Transition => document.Create.NewTransitionFitting(first, second),
                 MepFittingKinds.Union => document.Create.NewUnionFitting(first, second),

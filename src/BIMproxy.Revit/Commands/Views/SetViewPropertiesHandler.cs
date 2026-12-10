@@ -22,7 +22,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>Handler for <c>set_view_properties</c> (views, Write): scale, detail level, style, phase, categories and 3D setup of several views.</summary>
+/// <summary>Handler for <c>set_view_properties</c> (views, Write): scale, detail level, style, phase.</summary>
 public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewPropertiesRequest, SetViewPropertiesResult>
 {
     private const int MaxViews = 100;
@@ -32,9 +32,6 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public SetViewPropertiesHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -157,7 +154,6 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
 
         foreach ((Category category, bool visible) in prepared.Categories)
         {
-            // View.GetCategoryHidden and SetCategoryHidden: since Revit 2017 (CanCategoryBeHidden since 2014).
             if (view.GetCategoryHidden(category.Id) == !visible)
             {
                 continue;
@@ -179,14 +175,12 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
 
             if (changeOrientation)
             {
-                // View3D.SetOrientation: since Revit 2013.
                 Guard(() => view3D.SetOrientation(prepared.Orientation!), "orientation");
                 changed.Add("orientation");
             }
 
             if (changeBox)
             {
-                // View3D.IsSectionBoxActive: since Revit 2013.
                 view3D.IsSectionBoxActive = request.SectionBox!.Value;
                 changed.Add("sectionBox");
             }
@@ -363,7 +357,6 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
                 : BuiltInParameter.VIS_GRAPHICS_MODEL;
             ViewGraphicsSupport.EnsureNotControlledByTemplate(document, view, controlled, "category visibility");
 
-            // View.CanCategoryBeHidden: since Revit 2014.
             if (!view.CanCategoryBeHidden(category.Id))
             {
                 throw new BimproxyException(
@@ -384,7 +377,6 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
                     "Pass the id of a 3D view, or leave these settings out.");
             }
 
-            // View3D.IsLocked: since Revit 2013.
             if (orientation && view3D.IsLocked)
             {
                 throw new BimproxyException(

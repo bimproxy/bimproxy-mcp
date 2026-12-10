@@ -21,7 +21,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>tag_elements</c> (annotation, Write): default or chosen tags, room and area tags, several categories at once.</summary>
+/// <summary>Handler for <c>tag_elements</c> (annotation, Write): default or chosen tags, room and area tags.</summary>
 public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, TagElementsResult>
 {
     private const int MaxTargets = 500;
@@ -30,8 +30,6 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="categories">Category resolver.</param>
     public TagElementsHandler(ToolHandlerServices services, CategoryCatalog categories)
         : base(services)
     {
@@ -122,18 +120,14 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
         switch (element)
         {
             case Room room:
-                // Creation.Document.NewRoomTag: since Revit 2013 (LinkElementId overload).
                 return ChangeType(document, document.Create.NewRoomTag(new LinkElementId(room.Id), new UV(point.X, point.Y), view.Id), tagTypeId);
             case Area area when view is ViewPlan areaPlan:
-                // Creation.Document.NewAreaTag: since Revit 2011.
                 return ChangeType(document, document.Create.NewAreaTag(areaPlan, area, new UV(point.X, point.Y)), tagTypeId);
             case Area:
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "Areas are tagged in area plans only.", "Pass the id of an area plan from list_views.");
             default:
                 return tagTypeId is { } symbolId
-                    // IndependentTag.Create (tag type overload): since Revit 2019.
                     ? IndependentTag.Create(document, symbolId, view.Id, new Reference(element), leader, TagOrientation.Horizontal, point)
-                    // IndependentTag.Create (TagMode overload): since Revit 2018.
                     : IndependentTag.Create(document, view.Id, new Reference(element), leader, TagMode.TM_ADDBY_CATEGORY, TagOrientation.Horizontal, point);
         }
     }
@@ -145,7 +139,6 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
             return tag;
         }
 
-        // Element.ChangeTypeId: since Revit 2015.
         ElementId changed = tag.ChangeTypeId(tagTypeId);
         return document.GetElement(changed) ?? tag;
     }

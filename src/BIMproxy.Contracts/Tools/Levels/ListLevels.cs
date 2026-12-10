@@ -12,10 +12,10 @@ namespace BIMproxy.Contracts.Tools.Levels;
 public sealed record ListLevelsRequest : PagedDocumentRequest;
 
 /// <summary>One level of the document.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Name">Level name, read from the file (untrusted).</param>
-/// <param name="Elevation">Elevation in metres, relative to the project base point.</param>
-/// <param name="IsBuildingStory">Whether the level is a building story.</param>
+/// <param name="Elevation">Elevation in metres, relative to the project base point</param>
+/// <param name="Element">Element reference</param>
+/// <param name="Name">Level name, read from the file (untrusted)</param>
+/// <param name="IsBuildingStory">Whether the level is a building story</param>
 [Description("A level of the Revit document.")]
 public sealed record LevelInfo(ElementRef Element, ModelText Name, double Elevation, bool IsBuildingStory);
 

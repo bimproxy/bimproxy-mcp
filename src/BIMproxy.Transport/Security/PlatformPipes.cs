@@ -8,20 +8,14 @@ namespace BIMproxy.Transport.Security;
 /// <summary>Creates pipe streams with the APIs of the current runtime (.NET Framework or .NET).</summary>
 internal static class PlatformPipes
 {
-    /// <summary>
-    /// Explicit kernel buffer size (in and out) for server named pipes.
-    /// Zero-sized buffers force synchronous kernel rendezvous on Windows NPFS, where a write IRP cannot complete
-    /// until the peer reads every byte; 64 KiB absorbs pipelined frames and typical responses while keeping
-    /// worst-case kernel pool usage small (4 connections x 2 directions x 64 KiB = 512 KiB).
-    /// </summary>
+    /// <summary>Explicit kernel buffer size (in and out) for server named pipes.</summary>
     internal const int PipeBufferSize = 64 * 1024;
 
     /// <summary>Creates one server instance of the pipe.</summary>
-    /// <param name="pipeName">Pipe name.</param>
-    /// <param name="maxInstances">Maximum number of instances.</param>
-    /// <param name="security">Pipe security.</param>
-    /// <param name="firstInstance">True for the first instance: creation then fails if another process already owns the name.</param>
-    /// <returns>The server stream.</returns>
+    /// <param name="maxInstances">Maximum number of instances</param>
+    /// <param name="pipeName">Pipe name</param>
+    /// <param name="security">Pipe security</param>
+    /// <param name="firstInstance">True for the first instance</param>
     public static NamedPipeServerStream CreateServer(string pipeName, int maxInstances, PipeSecurity security, bool firstInstance = false)
     {
 #if NETFRAMEWORK
@@ -35,12 +29,7 @@ internal static class PlatformPipes
 #endif
     }
 
-    /// <summary>
-    /// Checks that the connected server end is owned by the current user. On .NET the client already does it
-    /// (<c>CurrentUserOnly</c>); .NET Framework has no such option, so it is checked explicitly.
-    /// </summary>
-    /// <param name="pipe">A connected client stream.</param>
-    /// <exception cref="TransportException">When the owner is not the current user.</exception>
+    /// <summary>Checks that the connected server end is owned by the current user.</summary>
     public static void VerifyServerOwner(NamedPipeClientStream pipe)
     {
 #if NETFRAMEWORK
@@ -59,7 +48,6 @@ internal static class PlatformPipes
 #if NETFRAMEWORK
         return new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
 #else
-        // CurrentUserOnly makes the client verify that the pipe is owned by the current user (anti-squatting).
         return new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 #endif
     }

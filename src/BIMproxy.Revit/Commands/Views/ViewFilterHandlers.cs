@@ -32,9 +32,6 @@ public sealed class ListViewFiltersHandler : RevitToolHandler<ListViewFiltersReq
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListViewFiltersHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -62,7 +59,6 @@ public sealed class ListViewFiltersHandler : RevitToolHandler<ListViewFiltersReq
         List<FilterElement> filters;
         if (view is not null)
         {
-            // View.GetOrderedFilters: since Revit 2021.
             filters = view.GetOrderedFilters().Select(id => document.GetElement(id)).OfType<FilterElement>().ToList();
         }
         else
@@ -89,7 +85,6 @@ public sealed class ListViewFiltersHandler : RevitToolHandler<ListViewFiltersReq
             return [];
         }
 
-        // ParameterFilterElement.GetCategories: since Revit 2014.
         return ViewGraphicsSupport.ToRefs(
             parameterFilter.GetCategories().Select(id => Category.GetCategory(document, id)).Where(c => c is not null),
             _text);
@@ -108,10 +103,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
     private readonly ParameterCatalog _parameters;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
-    /// <param name="parameters">Built-in parameter catalog.</param>
     public CreateViewFilterHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories, ParameterCatalog parameters)
         : base(services)
     {
@@ -155,7 +146,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
 
         ParameterFilterElement filter = context.Transaction("BIMproxy: create view filter", () =>
         {
-            // ParameterFilterElement.Create: since Revit 2019 (with an ElementFilter).
             if (prepared.Rules.Count == 0)
             {
                 return ParameterFilterElement.Create(document, prepared.Name, categoryIds);
@@ -191,13 +181,11 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'name' must have 1 to 100 characters.", "Pass a short filter name, for example 'Fire walls'.");
         }
 
-        // NamingUtils.IsValidName: since Revit 2015.
         if (!NamingUtils.IsValidName(name))
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'name' contains characters prohibited by Revit.", "Remove \\ : { } [ ] | ; < > ? ` ~ and retry.");
         }
 
-        // FilterElement.IsNameUnique: since Revit 2014.
         if (!FilterElement.IsNameUnique(document, name))
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "A filter already has this name.", "Choose another name, or call list_view_filters and reuse the existing filter.");
@@ -224,7 +212,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
             "The rule on '" + rule.Parameter + "' needs a 'value'.",
             "Pass a string or a number in 'value'.");
 
-        // ParameterFilterRuleFactory: string overloads without case sensitivity since Revit 2022, others since 2013.
         switch (storage)
         {
             case StorageType.String:
@@ -313,7 +300,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
             return value;
         }
 
-        // UnitUtils.ConvertToInternalUnits(double, ForgeTypeId): since Revit 2021.
         if (spec == SpecTypeId.Length)
         {
             return UnitUtils.ConvertToInternalUnits(value, UnitTypeId.Meters);
@@ -358,14 +344,12 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
                 : element.Parameters.Cast<Parameter>().FirstOrDefault(p => p.Id == parameterId);
             if (parameter?.Definition is { } definition)
             {
-                // Definition.GetDataType: since Revit 2022.
                 return (parameter.StorageType, definition.GetDataType());
             }
         }
 
         if (RevitElements.ToInt64(parameterId) < 0)
         {
-            // ParameterUtils.GetParameterTypeId and Document.GetTypeOfStorage(ForgeTypeId): since Revit 2022.
             var builtIn = (BuiltInParameter)RevitElements.ToInt64(parameterId);
             return (document.GetTypeOfStorage(ParameterUtils.GetParameterTypeId(builtIn)), null);
         }
@@ -374,7 +358,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
         {
             ForgeTypeId spec = parameterElement.GetDefinition().GetDataType();
 
-            // UnitUtils.IsMeasurableSpec: since Revit 2021.
             if (UnitUtils.IsMeasurableSpec(spec))
             {
                 return (StorageType.Double, spec);
@@ -396,7 +379,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
 
         List<Category> categories = ViewGraphicsSupport.ResolveCategories(document, _categories, request.Categories, "categories");
 
-        // ParameterFilterUtilities.GetAllFilterableCategories: since Revit 2014.
         ICollection<ElementId> filterable = ParameterFilterUtilities.GetAllFilterableCategories();
         Category? notFilterable = categories.FirstOrDefault(c => !filterable.Contains(c.Id));
         if (notFilterable is not null)
@@ -419,7 +401,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
         {
             List<ElementId> categoryIds = categories.Select(c => c.Id).ToList();
 
-            // ParameterFilterUtilities.GetFilterableParametersInCommon: since Revit 2014.
             List<ElementId> available = ParameterFilterUtilities.GetFilterableParametersInCommon(document, categoryIds).ToList();
             foreach (ViewFilterRule rule in rules)
             {
@@ -489,7 +470,6 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
 public sealed class ApplyViewFilterHandler : RevitWriteHandler<ApplyViewFilterRequest, ApplyViewFilterResult>
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public ApplyViewFilterHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -533,7 +513,6 @@ public sealed class ApplyViewFilterHandler : RevitWriteHandler<ApplyViewFilterRe
                 ViewGraphicsSupport.RecordFilter(context, view, filter.Id);
                 try
                 {
-                    // View.AddFilter, RemoveFilter, SetFilterVisibility, SetFilterOverrides: since Revit 2014.
                     if (request.Remove == true)
                     {
                         view.RemoveFilter(filter.Id);
@@ -600,7 +579,6 @@ public sealed class ApplyViewFilterHandler : RevitWriteHandler<ApplyViewFilterRe
                 "Call list_view_filters, or create one with create_view_filter.");
         }
 
-        // View.AreGraphicsOverridesAllowed: since Revit 2014.
         if (!view.AreGraphicsOverridesAllowed())
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "This view does not accept filters.", "Use a plan, section, elevation or 3D view.");

@@ -38,13 +38,9 @@ internal static class FamilyFileSupport
     private static readonly Regex BackupFile = new(@"\.\d{4}\.rfa$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Gets the allowed folders of the current settings.</summary>
-    /// <param name="services">Handler services.</param>
-    /// <returns>The resolver.</returns>
     public static AllowedFolders Folders(ToolHandlerServices services) => new(services.Settings.Current.EffectiveFiles);
 
     /// <summary>Gets the names of the families loaded in a document (case-insensitive set).</summary>
-    /// <param name="document">Document.</param>
-    /// <returns>The names.</returns>
     public static HashSet<string> LoadedFamilyNames(Document document)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -58,9 +54,6 @@ internal static class FamilyFileSupport
     }
 
     /// <summary>Lists the family files below a folder, skipping backups and link folders.</summary>
-    /// <param name="root">Full path of the folder.</param>
-    /// <param name="truncated">True when the limit of files was reached.</param>
-    /// <returns>Full paths of the .rfa files.</returns>
     public static List<string> EnumerateFamilyFiles(string root, out bool truncated)
     {
         truncated = false;
@@ -121,9 +114,6 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
     private readonly ModelTextFactory _text;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="paginator">Paginator.</param>
-    /// <param name="text">Model text factory.</param>
     public ListFamilyFilesHandler(ToolHandlerServices services, Paginator paginator, ModelTextFactory text)
         : base(services)
     {
@@ -145,7 +135,7 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
     {
         PageWindow window = _paginator.GetWindow(toolCall.Request);
         AllowedFolders folders = FamilyFileSupport.Folders(Services);
-        string root = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: false);
+        string root = folders.Resolve(toolCall.Request.Folder, toolCall.Request.Subfolder, requireWrite: false, toolCall.Egress);
         if (!Directory.Exists(root))
         {
             throw new BimproxyException(
@@ -181,7 +171,7 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
 
         entries.Sort((a, b) => string.CompareOrdinal(a.Path.RelativePath, b.Path.RelativePath));
         return Paginator.Paginate(entries, window, e => new FamilyFileInfo(
-            e.Path.Alias,
+            _text.Create(e.Path.Alias, DataClass.Technical),
             _text.Create(e.Path.RelativePath, DataClass.Technical),
             _text.Create(e.Name, DataClass.Technical),
             e.Size,
@@ -189,18 +179,13 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
     }
 }
 
-/// <summary>
-/// Handler for <c>load_family</c> (families, Write): loads a .rfa from an allowed folder. A new family is undone by
-/// deleting it; replacing an existing family has no automatic undo (Ctrl+Z in Revit).
-/// </summary>
+/// <summary>Handler for <c>load_family</c> (families, Write): loads a .rfa from an allowed folder.</summary>
 public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, LoadFamilyResult>
 {
     private readonly ModelTextFactory _text;
     private bool _overwritten;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public LoadFamilyHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -248,11 +233,8 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
                 []);
         }
 
-        // The family file is opened as a family document and loaded into the project with
-        // Document.LoadFamily(Document, IFamilyLoadOptions) (since Revit 2011; Application.OpenDocumentFile since 2008).
-        // The path overload Document.LoadFamily(string, ...) returns false without a reason inside the call's
-        // TransactionGroup, whereas this one works and reports Revit's exception text. No transaction is open here: the
-        // load makes its own, kept by the group.
+        // The path overload Document.LoadFamily(string, ...) returns false without a reason inside the call's TransactionGroup,
+        // whereas this one works and reports Revit's exception text.
         Family? family = null;
         string? revitReason = null;
         Exception? revitException = null;
@@ -273,7 +255,7 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
         }
         catch (Autodesk.Revit.Exceptions.ApplicationException ex)
         {
-            // Revit's own message can hold the full path of the file: it stays in the inner exception, never in the response.
+            // Revit's own message can hold the full path of the file: it stays in the inner exception.
             family = null;
             revitReason = "Revit reported an error while opening or loading it.";
             revitException = ex;
@@ -335,7 +317,7 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
     private Prepared Prepare(WriteContext<LoadFamilyRequest> context)
     {
         LoadFamilyRequest request = context.Request;
-        string full = FamilyFileSupport.Folders(Services).Resolve(request.Folder, request.Path, requireWrite: false);
+        string full = FamilyFileSupport.Folders(Services).ResolveFile(request.Folder, request.Path, context.Egress);
         if (!full.EndsWith(FamilyFileSupport.Extension, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
         {
             throw new BimproxyException(

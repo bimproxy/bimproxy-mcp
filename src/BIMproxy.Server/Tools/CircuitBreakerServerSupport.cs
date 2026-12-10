@@ -9,8 +9,8 @@ using BIMproxy.Core.Settings;
 namespace BIMproxy.Server.Tools;
 
 /// <summary>
-/// Reads <see cref="CircuitBreakerSettings"/> from <c>settings.json</c> (or <c>BIMPROXY_SETTINGS_PATH</c>)
-/// and reloads automatically whenever the file's last-write timestamp changes.
+/// Reads <see cref="CircuitBreakerSettings"/> from <c>settings.json</c> (or <c>BIMPROXY_SETTINGS_PATH</c>) and
+/// reloads automatically whenever the file's last-write timestamp changes.
 /// </summary>
 internal sealed class LiveCircuitBreakerSettings
 {

@@ -15,11 +15,7 @@ using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>
-/// Validates the operations of <c>manage_line_styles</c> against the model without changing it. It plays the whole request on a
-/// virtual copy of the line styles and line patterns, so an operation may use what an earlier operation of the same request
-/// creates, renames or deletes. The first failing operation raises an error that names its index.
-/// </summary>
+/// <summary>Validates the operations of <c>manage_line_styles</c> against the model without changing it.</summary>
 internal sealed class LineStylePlanner
 {
     private const double MaxSegmentLengthMetres = 10;
@@ -55,9 +51,6 @@ internal sealed class LineStylePlanner
     }
 
     /// <summary>Validates a request.</summary>
-    /// <param name="document">Document.</param>
-    /// <param name="request">The request.</param>
-    /// <returns>One planned operation per request operation.</returns>
     public static IReadOnlyList<PlannedOperation> Plan(Document document, ManageLineStylesRequest request)
     {
         if (request.Operations is not { Count: > 0 } operations || operations.Count > LineStyleTools.MaxOperations)
@@ -333,7 +326,6 @@ internal sealed class LineStylePlanner
             return new PlannedOperation(index, op, existing.Name, Updated) { Color = color, Weight = weight, Pattern = pattern };
         }
 
-        // Category.CanAddSubcategory: no <since> tag in the reference (old API).
         if (!LineStyleSupport.GetLinesCategory(_document).CanAddSubcategory)
         {
             throw Fail(index, op, "not_allowed", "Revit does not allow new line styles in this document.", "Create the style in Revit (Manage > Object Styles).");
@@ -488,10 +480,6 @@ internal sealed class LineStylePlanner
     public const string Deleted = "deleted";
 
     /// <summary>One validated operation, with the values ready to apply.</summary>
-    /// <param name="Index">Zero-based index in the request.</param>
-    /// <param name="Op">The operation.</param>
-    /// <param name="Name">Name of the pattern or style (trimmed).</param>
-    /// <param name="Outcome">'created', 'updated' or 'deleted'.</param>
     public sealed record PlannedOperation(int Index, string Op, string Name, string Outcome)
     {
         /// <summary>Gets the segment kinds (create_pattern).</summary>

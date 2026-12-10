@@ -12,10 +12,10 @@ using BIMproxy.Core.Audit;
 namespace BIMproxy.Core.LiveView;
 
 /// <summary>
-/// Pure element selection rules for live view highlighting in Revit (docs/adr/0021-live-view.md):
-/// writes highlight <c>created</c> and <c>modified</c> (never on dry runs); reads highlight only
-/// <c>get_element</c>, <c>get_element_geometry</c>, and <c>set_selection</c>; history clicks resolve
-/// unique ids recorded in the audit journal. Always deduplicated and capped at 200 elements.
+/// Pure element selection rules for live view highlighting in Revit (docs/adr/0021-live-view.md): writes highlight
+/// <c>created</c> and <c>modified</c> (never on dry runs); reads highlight only <c>get_element</c>,
+/// <c>get_element_geometry</c>, and <c>set_selection</c>; history clicks resolve unique ids recorded in the audit
+/// journal.
 /// </summary>
 public static class LiveViewSelector
 {
@@ -26,22 +26,15 @@ public static class LiveViewSelector
     public static readonly TimeSpan HighlightDuration = TimeSpan.FromSeconds(4);
 
     /// <summary>Returns true when <paramref name="toolName"/> is a read/view tool whose returned elements are highlighted.</summary>
-    /// <param name="toolName">MCP tool name.</param>
-    /// <returns>True only for <c>get_element</c>, <c>get_element_geometry</c>, and <c>set_selection</c>.</returns>
     public static bool IsEligibleReadTool(string? toolName) =>
         string.Equals(toolName, GetElementTool.Name, StringComparison.Ordinal)
         || string.Equals(toolName, GetElementGeometryTool.Name, StringComparison.Ordinal)
         || string.Equals(toolName, SetSelectionTool.Name, StringComparison.Ordinal);
 
     /// <summary>
-    /// Selects elements to highlight after a write tool execution: <paramref name="created"/> followed by
-    /// <paramref name="modified"/>, deduplicated and capped at <see cref="MaxHighlightedElements"/>.
-    /// Returns an empty list for dry runs.
+    /// Selects elements to highlight after a write tool execution: <paramref name="created"/> followed by <paramref
+    /// name="modified"/>, deduplicated and capped at <see cref="MaxHighlightedElements"/>.
     /// </summary>
-    /// <param name="created">Created elements.</param>
-    /// <param name="modified">Modified elements.</param>
-    /// <param name="isDryRun">True when the write was rolled back as a dry run.</param>
-    /// <returns>Ordered, deduplicated element references (at most 200).</returns>
     public static IReadOnlyList<ElementRef> SelectForWrite(
         IReadOnlyList<ElementRef>? created,
         IReadOnlyList<ElementRef>? modified,
@@ -67,14 +60,10 @@ public static class LiveViewSelector
         return result;
     }
 
-    /// <summary>
-    /// Selects elements to highlight after a read/view tool execution.
-    /// Only <c>get_element</c>, <c>get_element_geometry</c>, and <c>set_selection</c> are eligible;
-    /// all other read tools return an empty list to keep the view quiet.
-    /// </summary>
-    /// <param name="toolName">MCP tool name.</param>
-    /// <param name="elements">Elements returned or selected by the tool.</param>
-    /// <returns>Ordered, deduplicated element references (at most 200).</returns>
+    /// <summary>Selects elements to highlight after a read/view tool execution.</summary>
+    /// <param name="toolName">MCP tool name</param>
+    /// <param name="elements">Elements returned or selected by the tool</param>
+    /// <returns>Ordered, deduplicated element references (at most 200)</returns>
     public static IReadOnlyList<ElementRef> SelectForRead(string? toolName, IReadOnlyList<ElementRef>? elements)
     {
         if (!IsEligibleReadTool(toolName) || elements is null || elements.Count == 0)
@@ -91,11 +80,11 @@ public static class LiveViewSelector
     }
 
     /// <summary>
-    /// Deduplicates and caps a list of Revit unique ids to <see cref="MaxHighlightedElements"/>,
-    /// preserving order and ignoring null/whitespace entries.
+    /// Deduplicates and caps a list of Revit unique ids to <see cref="MaxHighlightedElements"/>, preserving order and
+    /// ignoring null/whitespace entries.
     /// </summary>
-    /// <param name="uniqueIds">Candidate unique ids.</param>
-    /// <returns>Ordered, deduplicated unique ids (at most 200).</returns>
+    /// <param name="uniqueIds">Candidate unique ids</param>
+    /// <returns>Ordered, deduplicated unique ids (at most 200)</returns>
     public static IReadOnlyList<string> SelectUniqueIds(IReadOnlyList<string>? uniqueIds)
     {
         if (uniqueIds is null || uniqueIds.Count == 0)
@@ -118,13 +107,11 @@ public static class LiveViewSelector
     }
 
     /// <summary>
-    /// Extracts up to <see cref="MaxHighlightedElements"/> Revit unique ids from an <see cref="AuditEntry"/>
-    /// so clicking a History entry can highlight its elements again (ADR 0021).
-    /// Prefers <see cref="AuditEntry.AffectedElements"/> and falls back to parsing the stored response JSON
-    /// for older entries created by earlier versions.
+    /// Extracts up to <see cref="MaxHighlightedElements"/> Revit unique ids from an <see cref="AuditEntry"/> so
+    /// clicking a History entry can highlight its elements again.
     /// </summary>
-    /// <param name="entry">Audit journal entry.</param>
-    /// <returns>Ordered, deduplicated unique ids (at most 200); empty for failed or non-highlightable entries.</returns>
+    /// <param name="entry">Audit journal entry</param>
+    /// <returns>Ordered, deduplicated unique ids (at most 200)</returns>
     public static IReadOnlyList<string> SelectForHistory(AuditEntry? entry)
     {
         if (entry is null || entry.IsError)
@@ -246,7 +233,7 @@ public static class LiveViewSelector
                 return result;
             }
 
-            // Eligible read tools: get_element / get_element_geometry carry data.elements[].element.uniqueId.
+            // Eligible read tools carry data.elements[].element.uniqueId.
             if (IsEligibleReadTool(toolName)
                 && data.TryGetProperty("elements", out JsonElement elementsArr)
                 && elementsArr.ValueKind == JsonValueKind.Array)
@@ -277,7 +264,7 @@ public static class LiveViewSelector
         }
         catch (JsonException)
         {
-            // Legacy or malformed journal JSON: fail quietly without throwing in UI history clicks.
+            // Legacy or malformed journal JSON: fail quietly in UI history clicks.
             return Array.Empty<string>();
         }
     }

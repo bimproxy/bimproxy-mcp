@@ -40,8 +40,6 @@ internal static class MepSupport
     public const double TouchMetres = 0.005;
 
     /// <summary>Gets the connector manager of an element, or null when it has none.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>The manager, or null.</returns>
     public static ConnectorManager? ManagerOf(Element element) => element switch
     {
         MEPCurve curve => curve.ConnectorManager,
@@ -50,8 +48,6 @@ internal static class MepSupport
     };
 
     /// <summary>Gets the connectors of an element (empty for elements without MEP connectors).</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>The connectors.</returns>
     public static List<Connector> ConnectorsOf(Element element)
     {
         var list = new List<Connector>();
@@ -66,23 +62,15 @@ internal static class MepSupport
         return list;
     }
 
-    /// <summary>Tells whether a connector is a physical one (the ends and taps of curves and fittings), not a logical system connector.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>True for physical connectors.</returns>
+    /// <summary>Tells whether a connector is a physical one (the ends and taps of curves and fittings)</summary>
     public static bool IsPhysical(Connector connector) =>
         connector.ConnectorType is ConnectorType.End or ConnectorType.Curve or ConnectorType.Physical;
 
     /// <summary>Gets the free physical connectors of an element.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>Connectors that are not connected.</returns>
     public static List<Connector> FreeConnectors(Element element) =>
         ConnectorsOf(element).Where(c => IsPhysical(c) && !c.IsConnected).ToList();
 
     /// <summary>Resolves an element that has MEP connectors, or refuses.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="id">The element id.</param>
-    /// <param name="parameterName">JSON name of the argument.</param>
-    /// <returns>The element.</returns>
     public static Element RequireMep(Document document, long id, string parameterName)
     {
         Element? element = id > 0 ? document.GetElement(new ElementId(id)) : null;
@@ -99,16 +87,10 @@ internal static class MepSupport
     }
 
     /// <summary>Finds the free physical connector of an element nearest to a point.</summary>
-    /// <param name="element">The element.</param>
-    /// <param name="point">Point in internal feet.</param>
-    /// <returns>The connector, or null when there is none.</returns>
     public static Connector? NearestFree(Element element, XYZ point) =>
         FreeConnectors(element).OrderBy(c => c.Origin.DistanceTo(point)).FirstOrDefault();
 
     /// <summary>Finds the pair of free connectors of two elements with the smallest distance, in the same domain.</summary>
-    /// <param name="first">First element.</param>
-    /// <param name="second">Second element.</param>
-    /// <returns>The pair, or null when there is none.</returns>
     public static (Connector First, Connector Second)? NearestPair(Element first, Element second)
     {
         (Connector First, Connector Second)? best = null;
@@ -135,8 +117,6 @@ internal static class MepSupport
     }
 
     /// <summary>Gets the role of an MEP element for the network tools.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>'curve', 'fitting', 'equipment' or 'other'.</returns>
     public static string RoleOf(Element element) => element switch
     {
         MEPCurve => "curve",
@@ -146,20 +126,14 @@ internal static class MepSupport
     };
 
     /// <summary>Gets the built-in category name of an element, or an empty string.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>For example <c>OST_DuctCurves</c>.</returns>
     public static string CategoryOf(Element element) =>
         element.Category is { } category && category.BuiltInCategory != BuiltInCategory.INVALID ? category.BuiltInCategory.ToString() : string.Empty;
 
     /// <summary>Gets the length of a curve element in metres, or null.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>Length in metres.</returns>
     public static double? LengthMetres(Element element) =>
         element is MEPCurve { Location: LocationCurve { Curve: { } curve } } ? AnalysisSupport.Metres(curve.Length) : null;
 
     /// <summary>Builds the size text of a curve ('d0.2' or '0.4x0.2', metres), or null.</summary>
-    /// <param name="element">The element.</param>
-    /// <returns>The size text.</returns>
     public static string? SizeOf(Element element)
     {
         if (element is not MEPCurve curve)
@@ -193,8 +167,6 @@ internal static class MepSupport
     }
 
     /// <summary>Builds the size text of a connector ('d0.2' or '0.4x0.2', metres), or null.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>The size text.</returns>
     public static string? SizeOf(Connector connector)
     {
         (string? shape, double? diameter, double? width, double? height) = Dimensions(connector);
@@ -207,8 +179,6 @@ internal static class MepSupport
     }
 
     /// <summary>Reads the shape and size of a connector in metres.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>Shape ('round', 'rectangular', 'oval') and the sizes that apply.</returns>
     public static (string? Shape, double? Diameter, double? Width, double? Height) Dimensions(Connector connector)
     {
         try
@@ -233,15 +203,10 @@ internal static class MepSupport
     }
 
     /// <summary>Gets the position of a connector in project metres.</summary>
-    /// <param name="toProject">Transform from <see cref="AnalysisSupport.InternalToProject"/>.</param>
-    /// <param name="connector">The connector.</param>
-    /// <returns>[x, y, z].</returns>
     public static IReadOnlyList<double> PositionOf(Transform toProject, Connector connector) =>
         AnalysisSupport.ToProject(toProject, connector.Origin);
 
     /// <summary>Gets the elements a connector is connected to, skipping logical (system) references.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>The connectors it is connected to.</returns>
     public static List<Connector> Peers(Connector connector)
     {
         var peers = new List<Connector>();
@@ -261,12 +226,7 @@ internal static class MepSupport
         return peers;
     }
 
-    /// <summary>
-    /// Gets every element of a system: the network of ducts, pipes and fittings (<c>DuctNetwork</c>, <c>PipingNetwork</c>), the terminals
-    /// (<c>MEPSystem.Elements</c>, which holds terminals only) and the base equipment. Sorted by id, without duplicates.
-    /// </summary>
-    /// <param name="system">The system.</param>
-    /// <returns>The members.</returns>
+    /// <summary>Gets every element of a system: the network of ducts.</summary>
     public static List<Element> MembersOf(MEPSystem system)
     {
         var byId = new Dictionary<long, Element>();
@@ -278,7 +238,6 @@ internal static class MepSupport
             }
         }
 
-        // MechanicalSystem.DuctNetwork and PipingSystem.PipingNetwork: no since tag (old); both leave out terminals and equipment.
         System.Collections.IEnumerable? network = system switch
         {
             MechanicalSystem mechanical => mechanical.DuctNetwork,
@@ -306,13 +265,9 @@ internal static class MepSupport
     }
 
     /// <summary>Gets the system of a connector, or null.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>The system.</returns>
     public static MEPSystem? SystemOf(Connector connector) => connector.MEPSystem;
 
     /// <summary>Gets the system classification text of a connector by its domain, or null.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>For example <c>SupplyAir</c> or <c>DomesticColdWater</c>.</returns>
     public static string? SystemTypeOf(Connector connector)
     {
         try
@@ -333,8 +288,6 @@ internal static class MepSupport
     }
 
     /// <summary>Gets the flow direction text of a connector, or null.</summary>
-    /// <param name="connector">The connector.</param>
-    /// <returns>'in', 'out', 'bidirectional', 'undefined' or null.</returns>
     public static string? DirectionOf(Connector connector)
     {
         if (connector.Domain is not (Domain.DomainHvac or Domain.DomainPiping))
@@ -360,15 +313,9 @@ internal static class MepSupport
     }
 
     /// <summary>Formats a length in metres for size texts.</summary>
-    /// <param name="metres">Length in metres.</param>
-    /// <returns>Invariant text.</returns>
     public static string Format(double metres) => metres.ToString("0.###", CultureInfo.InvariantCulture);
 
     /// <summary>Records the undo of a direct connection of two connectors, plus a marker on the second element.</summary>
-    /// <typeparam name="TRequest">Request type.</typeparam>
-    /// <param name="context">Write context.</param>
-    /// <param name="first">First connector.</param>
-    /// <param name="second">Second connector.</param>
     public static void RecordConnection<TRequest>(WriteContext<TRequest> context, Connector first, Connector second)
         where TRequest : BIMproxy.Contracts.Requests.WriteRequest
     {
@@ -389,10 +336,7 @@ internal static class MepSupport
         context.RecordModified(b);
     }
 
-    /// <summary>Restores connectivity recorded by <see cref="RecordConnection{TRequest}"/> and the system operations. Runs inside the undo transaction.</summary>
-    /// <param name="document">The document.</param>
-    /// <param name="element">The element of the operation.</param>
-    /// <param name="operation">The undo operation.</param>
+    /// <summary>Restores connectivity recorded by <see cref="RecordConnection{TRequest}"/> and the system operations.</summary>
     public static void Undo(Document document, Element element, UndoOperation operation)
     {
         switch (operation.ParameterKey)
@@ -430,7 +374,6 @@ internal static class MepSupport
             return;
         }
 
-        // ConnectorManager.Lookup: since Revit 2016.
         Connector? a = ManagerOf(element)?.Lookup(firstId);
         Connector? b = ManagerOf(other)?.Lookup(secondId);
         if (a is not null && b is not null && a.IsConnectedTo(b))
@@ -459,11 +402,9 @@ internal static class MepSupport
         switch (element)
         {
             case Duct duct:
-                // Duct.SetSystemType: since Revit 2017.
                 duct.SetSystemType(id);
                 break;
             case Pipe pipe:
-                // Pipe.SetSystemType: since Revit 2015.
                 pipe.SetSystemType(id);
                 break;
         }
@@ -487,7 +428,6 @@ internal static class MepSupport
 
         if (ids.Count > 0)
         {
-            // MEPSystem.Remove(ICollection<ElementId>): no since tag (old).
             system.Remove(ids);
         }
     }
@@ -515,7 +455,6 @@ internal static class MepSupport
 
         if (!set.IsEmpty)
         {
-            // MEPSystem.Add(ConnectorSet): no since tag (old).
             system.Add(set);
         }
     }

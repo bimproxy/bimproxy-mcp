@@ -24,16 +24,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>Handler for <c>override_graphics</c> (views, Write): per element or per category overrides and visibility in a view.</summary>
+/// <summary>Handler for <c>override_graphics</c> (views, Write)</summary>
 public sealed class OverrideGraphicsHandler : RevitWriteHandler<OverrideGraphicsRequest, OverrideGraphicsResult>
 {
     private readonly ModelTextFactory _text;
     private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
-    /// <param name="categories">Category catalog.</param>
     public OverrideGraphicsHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
@@ -87,7 +84,6 @@ public sealed class OverrideGraphicsHandler : RevitWriteHandler<OverrideGraphics
                 {
                     OverrideGraphicSettings current = request.Reset == true ? new OverrideGraphicSettings() : view.GetElementOverrides(element.Id);
 
-                    // View.SetElementOverrides: since Revit 2014.
                     view.SetElementOverrides(element.Id, ViewGraphicsSupport.Merge(document, current, request.Overrides));
                 }
 
@@ -101,7 +97,6 @@ public sealed class OverrideGraphicsHandler : RevitWriteHandler<OverrideGraphics
                 }
             }
 
-            // View.HideElements and UnhideElements: since Revit 2013.
             if (toHide.Count > 0)
             {
                 view.HideElements(toHide);
@@ -119,13 +114,11 @@ public sealed class OverrideGraphicsHandler : RevitWriteHandler<OverrideGraphics
                 {
                     OverrideGraphicSettings current = request.Reset == true ? new OverrideGraphicSettings() : view.GetCategoryOverrides(category.Id);
 
-                    // View.SetCategoryOverrides: since Revit 2014.
                     view.SetCategoryOverrides(category.Id, ViewGraphicsSupport.Merge(document, current, request.Overrides));
                 }
 
                 if (request.Visible is { } visible)
                 {
-                    // View.SetCategoryHidden: since Revit 2018.
                     view.SetCategoryHidden(category.Id, !visible);
                 }
             }
@@ -168,7 +161,6 @@ public sealed class OverrideGraphicsHandler : RevitWriteHandler<OverrideGraphics
                 : BuiltInParameter.VIS_GRAPHICS_MODEL;
             ViewGraphicsSupport.EnsureNotControlledByTemplate(document, view, controlled, "category visibility and graphics");
 
-            // View.IsCategoryOverridable: since Revit 2014; CanCategoryBeHidden: since 2018.
             if ((request.Overrides is not null || request.Reset == true) && !view.IsCategoryOverridable(category.Id))
             {
                 throw new BimproxyException(
@@ -190,7 +182,6 @@ public sealed class OverrideGraphicsHandler : RevitWriteHandler<OverrideGraphics
 
         if (request.Visible == false)
         {
-            // Element.CanBeHidden: since Revit 2014.
             Element? locked = elements.FirstOrDefault(e => !e.CanBeHidden(view));
             if (locked is not null)
             {
@@ -214,7 +205,6 @@ public sealed class SetViewRangeHandler : RevitWriteHandler<SetViewRangeRequest,
     private const double MaxOffsetMetres = 1000;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public SetViewRangeHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -250,7 +240,6 @@ public sealed class SetViewRangeHandler : RevitWriteHandler<SetViewRangeRequest,
             ViewGraphicsSupport.RecordViewRange(context, plan);
             try
             {
-                // ViewPlan.SetViewRange: since Revit 2014.
                 plan.SetViewRange(range);
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException ex)
@@ -311,7 +300,6 @@ public sealed class SetViewRangeHandler : RevitWriteHandler<SetViewRangeRequest,
 
         if (!plan.IsTemplate)
         {
-            // ViewPlan.CheckPlanViewRangeValidity: since Revit 2023.
             IList<PlanViewRangeError> errors = plan.CheckPlanViewRangeValidity(range);
             if (errors.Count > 0)
             {
@@ -333,7 +321,6 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
     private const double MaxMarginMetres = 50;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public SetCropRegionHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -370,7 +357,6 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
             ViewGraphicsSupport.RecordCrop(context, view);
             try
             {
-                // View.CropBox, CropBoxActive and CropBoxVisible: since Revit 2013.
                 if (rectangle is { } rect)
                 {
                     BoundingBoxXYZ box = view.CropBox;
@@ -482,7 +468,6 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
             double m = WallSupport.MetresToFeet(margin);
             foreach (Element element in ViewGraphicsSupport.ResolveElements(document, request.ElementIds, "elementIds"))
             {
-                // Element.get_BoundingBox(null): model extents, since Revit 2013.
                 if (element.get_BoundingBox(null) is not { } bounds)
                 {
                     continue;

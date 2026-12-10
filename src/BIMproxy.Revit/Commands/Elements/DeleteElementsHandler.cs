@@ -19,17 +19,13 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Elements;
 
-/// <summary>
-/// <c>delete_elements</c> (core, Destructive): deletes 1 to 500 elements and their cascading dependents,
-/// counting exact dependent impact and sensitive kinds in <c>Plan</c> before policy evaluation.
-/// </summary>
+/// <summary><c>delete_elements</c> (core, Destructive): deletes 1 to 500 elements and their cascading dependents.</summary>
 public sealed class DeleteElementsHandler : RevitWriteHandler<DeleteElementsRequest, DeleteElementsResult>
 {
     /// <summary>Human-readable reason reported in <see cref="UndoAvailability.Reason"/> for deletions.</summary>
     public const string DeletionsUndoReason = "deletions are restored with Ctrl+Z in Revit";
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
     public DeleteElementsHandler(ToolHandlerServices services)
         : base(services)
     {
@@ -81,7 +77,6 @@ public sealed class DeleteElementsHandler : RevitWriteHandler<DeleteElementsRequ
 
         foreach (Element element in requestedElements)
         {
-            // Element.GetDependentElements(null): since Revit 2018.1 — lists elements that Revit deletes with this host/parent.
             IList<ElementId> dependents = element.GetDependentElements(null);
             foreach (ElementId depId in dependents)
             {

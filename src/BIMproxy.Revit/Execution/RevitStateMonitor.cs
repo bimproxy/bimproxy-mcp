@@ -13,9 +13,8 @@ using BIMproxy.Revit.Documents;
 namespace BIMproxy.Revit.Execution;
 
 /// <summary>
-/// Observes Revit UI and document lifecycle events to track blocking states (modal dialogs, options dialog,
-/// worksharing synchronization). Never dismisses or answers any dialog and never polls on Revit's main thread.
-/// Must be created in a Revit API context (<c>OnStartup</c>) and disposed in <c>OnShutdown</c>.
+/// Observes Revit UI and document lifecycle events to track blocking states (modal dialogs, options dialog, worksharing
+/// synchronization). Never dismisses or answers any dialog and never polls on Revit's main thread.
 /// </summary>
 public sealed class RevitStateMonitor : IDisposable
 {
@@ -27,7 +26,6 @@ public sealed class RevitStateMonitor : IDisposable
     private readonly RevitStateTracker _tracker = new();
 
     /// <summary>Initializes a new instance and subscribes to Revit events. Revit API context only.</summary>
-    /// <param name="uiApplication">Revit UI controlled application.</param>
     public RevitStateMonitor(UIControlledApplication uiApplication)
     {
         _uiApplication = uiApplication ?? throw new ArgumentNullException(nameof(uiApplication));
@@ -45,15 +43,12 @@ public sealed class RevitStateMonitor : IDisposable
     }
 
     /// <summary>Returns an immutable, thread-safe snapshot of the observed Revit state.</summary>
-    /// <returns>The snapshot.</returns>
     public RevitStateSnapshot Snapshot() => _tracker.Snapshot();
 
     /// <summary>Returns whether the given document is currently synchronizing with central.</summary>
-    /// <param name="documentId">Opaque document id.</param>
-    /// <returns>True when synchronizing.</returns>
     public bool IsDocumentSynchronizing(string documentId) => _tracker.IsDocumentSynchronizing(documentId);
 
-    /// <summary>Called by the execution queue when Revit invokes <c>ExternalEvent.Execute</c>, proving no modal dialog is blocking.</summary>
+    /// <summary>Called by the execution queue when Revit invokes <c>ExternalEvent.Execute</c>.</summary>
     internal void OnRevitAvailable()
     {
         if (_tracker.HasActiveDialog)
@@ -78,8 +73,8 @@ public sealed class RevitStateMonitor : IDisposable
 
     private void OnDialogBoxShowing(object? sender, DialogBoxShowingEventArgs e)
     {
-        // Never call e.OverrideResult: BIMproxy never closes or answers a user dialog automatically.
-        // Never read e.Message (could contain model text): record only technical identifiers.
+        // Never call e.OverrideResult: BIMproxy never closes or answers a user dialog automatically. Never read e.Message
+        // (could contain model text): record only technical identifiers.
         string fallback = e switch
         {
             MessageBoxShowingEventArgs => "MessageBox",

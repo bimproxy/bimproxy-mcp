@@ -8,18 +8,15 @@ using BIMproxy.Contracts.Model;
 namespace BIMproxy.Core.Geometry;
 
 /// <summary>
-/// Pure curve simplification helpers: caps tessellated polylines to a bounded number of points while
-/// preserving exact start and end endpoints and consistent length rounding.
+/// Pure curve simplification helpers: caps tessellated polylines to a bounded number of points while preserving exact
+/// start and end endpoints and consistent length rounding.
 /// </summary>
 public static class CurveSimplifier
 {
     /// <summary>
-    /// Downsamples <paramref name="points"/> to at most <paramref name="maxPoints"/> points (preserving the first
-    /// and last points) and rounds every coordinate with <see cref="CoordinateFrameTransform.RoundPoint"/>.
+    /// Downsamples <paramref name="points"/> to at most <paramref name="maxPoints"/> points (preserving the first and
+    /// last points) and rounds every coordinate with <see cref="CoordinateFrameTransform.RoundPoint"/>.
     /// </summary>
-    /// <param name="points">Ordered points in metres.</param>
-    /// <param name="maxPoints">Maximum number of points in the output (at least 2).</param>
-    /// <returns>Downsampled, rounded points.</returns>
     public static IReadOnlyList<Point3D> DownsamplePolyline(IReadOnlyList<Point3D> points, int maxPoints)
     {
         if (points is null)

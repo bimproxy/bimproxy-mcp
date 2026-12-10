@@ -13,12 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Server.Diagnostics;
 
-/// <summary>
-/// Local structured file logger for the MCP server (<c>%LOCALAPPDATA%\BIMproxy\logs\server-YYYYMMDD.log</c>).
-/// Writes strictly one line per entry (UTC timestamp, level, category, event id, message), rolls daily and by size,
-/// enforces file retention, never writes to stdout, never logs exception messages, and tolerates I/O failures without
-/// crashing the server.
-/// </summary>
+/// <summary>Local structured file logger for the MCP server (<c>%LOCALAPPDATA%\BIMproxy\logs\server-YYYYMMDD.log</c>).</summary>
 internal sealed class ServerFileLoggerProvider : ILoggerProvider
 {
     /// <summary>Environment variable overriding the log directory (tests and diagnostics).</summary>
@@ -52,7 +47,6 @@ internal sealed class ServerFileLoggerProvider : ILoggerProvider
     private int _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="options">Logger options.</param>
     public ServerFileLoggerProvider(ServerFileLoggerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -79,18 +73,20 @@ internal sealed class ServerFileLoggerProvider : ILoggerProvider
     public static string DefaultDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "logs");
 
-    /// <summary>Resolves the log directory from an explicit override, <see cref="LogDirectoryVariable"/>, or the default path.</summary>
-    /// <param name="overrideDirectory">Optional explicit override.</param>
-    /// <returns>The resolved directory path.</returns>
+    /// <summary>
+    /// Resolves the log directory from an explicit override, <see cref="LogDirectoryVariable"/>, or the default
+    /// path.
+    /// </summary>
     public static string ResolveDirectory(string? overrideDirectory = null)
     {
         string? candidate = overrideDirectory ?? Environment.GetEnvironmentVariable(LogDirectoryVariable);
         return string.IsNullOrWhiteSpace(candidate) ? DefaultDirectory : candidate.Trim();
     }
 
-    /// <summary>Parses a <see cref="LogLevel"/> string, falling back to <see cref="LogLevel.Information"/> on missing or invalid input.</summary>
-    /// <param name="value">Raw level value.</param>
-    /// <returns>The parsed log level.</returns>
+    /// <summary>
+    /// Parses a <see cref="LogLevel"/> string, falling back to <see cref="LogLevel.Information"/> on missing or
+    /// invalid input.
+    /// </summary>
     public static LogLevel ParseLogLevel(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -109,9 +105,7 @@ internal sealed class ServerFileLoggerProvider : ILoggerProvider
             : LogLevel.Information;
     }
 
-    /// <summary>Resolves the server log level from <see cref="LogLevelVariable"/> (default <see cref="LogLevel.Information"/>).</summary>
-    /// <param name="overrideLevel">Optional explicit override.</param>
-    /// <returns>The resolved log level.</returns>
+    /// <summary>Resolves the server log level from <see cref="LogLevelVariable"/>.</summary>
     public static LogLevel ResolveLogLevel(string? overrideLevel = null) =>
         ParseLogLevel(overrideLevel ?? Environment.GetEnvironmentVariable(LogLevelVariable));
 

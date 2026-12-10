@@ -12,6 +12,7 @@
   <SolidColorBrush x:Key="Bn.Surface2" Color="{DynamicResource {x:Static SystemColors.ControlColorKey}}" />
   <SolidColorBrush x:Key="Bn.Selected" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
   <SolidColorBrush x:Key="Bn.Border" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+  <SolidColorBrush x:Key="Bn.ControlBorder" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
   <SolidColorBrush x:Key="Bn.Track" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}" />
   <SolidColorBrush x:Key="Bn.SwitchOff" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}" />
   <SolidColorBrush x:Key="Bn.SwitchThumb" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />

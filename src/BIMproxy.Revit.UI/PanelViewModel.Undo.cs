@@ -68,8 +68,6 @@ public sealed partial class PanelViewModel
     public bool HasSelectedHistoryUndoStatus => !string.IsNullOrEmpty(SelectedHistoryUndoStatusText);
 
     /// <summary>Attaches the undo record store and UI undo runner to enable the History "Undo" button.</summary>
-    /// <param name="undoStore">Persistent or in-memory undo record store.</param>
-    /// <param name="undoRunner">Runner that dispatches undo calls to Revit.</param>
     public void AttachUndo(IUndoStore undoStore, IUndoActionRunner undoRunner)
     {
         if (_undoStore is not null)
@@ -117,7 +115,6 @@ public sealed partial class PanelViewModel
             NotifyHistoryUndoState();
         });
 
-    // Runs the undo and logs a failure (technical text stays in the log, never on screen).
     private async Task<UndoUiOutcome> RunUndoAsync(string callId)
     {
         UndoUiOutcome outcome;

@@ -24,9 +24,9 @@ using BIMproxy.Revit.UI.ViewModels;
 namespace BIMproxy.Revit.UI;
 
 /// <summary>
-/// Shared MVVM ViewModel for both the compact dockable panel and the expanded BIMproxy window.
-/// Batches activity feed updates to at most one UI pass per 100 ms, loads audit history off the UI thread,
-/// persists UI preferences in <c>%LOCALAPPDATA%\BIMproxy\ui.json</c>, and keeps selection synchronized across modes.
+/// Shared MVVM ViewModel for both the compact dockable panel and the expanded BIMproxy window. Batches activity
+/// feed updates to at most one UI pass per 100 ms, loads audit history off the UI thread, persists UI
+/// preferences in <c>%LOCALAPPDATA%\BIMproxy\ui.json</c>, and keeps selection synchronized across modes.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "WPF data binding requires instance properties on the view model.")]
 public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
@@ -66,13 +66,13 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="activity">Live activity feed.</param>
-    /// <param name="accessGate">Session AI access gate (default on, not persisted).</param>
-    /// <param name="journal">Audit journal queried off the UI thread for History.</param>
-    /// <param name="hostInfo">Host metadata (Revit/BIMproxy version, privacy level, audit mode, main HWND).</param>
-    /// <param name="dispatcher">UI dispatcher (Revit main thread).</param>
-    /// <param name="themeManager">Optional theme manager (provides reduced-motion notifications).</param>
-    /// <param name="preferencesPath">Optional path to <c>ui.json</c>; defaults to <see cref="UiPreferences.DefaultPath"/>.</param>
+    /// <param name="accessGate">Session AI access gate (default on, not persisted)</param>
+    /// <param name="preferencesPath">Optional path to <c>ui.json</c>; defaults to <see cref="UiPreferences.DefaultPath"/></param>
+    /// <param name="activity">Live activity feed</param>
+    /// <param name="journal">Audit journal queried off the UI thread for History</param>
+    /// <param name="hostInfo">Host metadata (Revit/BIMproxy version, privacy level, audit mode, main HWND)</param>
+    /// <param name="dispatcher">UI dispatcher (Revit main thread)</param>
+    /// <param name="themeManager">Optional theme manager (provides reduced-motion notifications)</param>
     public PanelViewModel(
         IActivityFeed activity,
         IAiAccessGate accessGate,
@@ -175,13 +175,8 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Gets the last 5 completed calls for the compact panel.</summary>
     public ObservableCollection<ViewModels.CompactActionItem> RecentItems { get; } = [];
 
-    /// <summary>Gets the live activity feed items for the expanded Activity page.</summary>
-    public ObservableCollection<ViewModels.ActivityFeedItem> ActivityItems { get; } = [];
-
     /// <summary>Gets the flattened, day-grouped virtualized history items for the History page.</summary>
     public ObservableCollection<ViewModels.HistoryListItem> HistoryItems { get; } = [];
-
-    // --- Localized static labels (from Strings.resx) ---
 
     /// <summary>Gets the application name.</summary>
     public string AppName => UiStrings.Get("App_Name");
@@ -222,26 +217,14 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Gets the Approve button label.</summary>
     public string ApprovalApproveLabel => UiStrings.Get("Approval_Approve");
 
-    /// <summary>Gets the Activity nav label.</summary>
-    public string NavActivity => UiStrings.Get("Nav_Activity");
-
     /// <summary>Gets the History nav label.</summary>
     public string NavHistory => UiStrings.Get("Nav_History");
-
-    /// <summary>Gets the Approvals nav label.</summary>
-    public string NavApprovals => UiStrings.Get("Nav_Approvals");
 
     /// <summary>Gets the Settings nav label.</summary>
     public string NavSettings => UiStrings.Get("Nav_Settings");
 
     /// <summary>Gets the Status nav label.</summary>
     public string NavStatus => UiStrings.Get("Nav_Status");
-
-    /// <summary>Gets the Activity page title.</summary>
-    public string ActivityTitle => UiStrings.Get("Activity_Title");
-
-    /// <summary>Gets the Activity page subtitle.</summary>
-    public string ActivitySubtitle => UiStrings.Get("Activity_Subtitle");
 
     /// <summary>Gets the Activity empty-state text.</summary>
     public string ActivityEmptyText => UiStrings.Get("Activity_Empty");
@@ -286,18 +269,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Gets the History detail Decision metadata label.</summary>
     public string HistoryMetaApproval => UiStrings.Get("History_MetaApproval");
 
-    /// <summary>Gets the Approvals page title.</summary>
-    public string ApprovalsTitle => UiStrings.Get("Approvals_Title");
-
-    /// <summary>Gets the Approvals page subtitle.</summary>
-    public string ApprovalsSubtitle => UiStrings.Get("Approvals_Subtitle");
-
-    /// <summary>Gets the Approvals empty state title.</summary>
-    public string ApprovalsEmptyTitle => UiStrings.Get("Approvals_EmptyTitle");
-
-    /// <summary>Gets the Approvals empty state body.</summary>
-    public string ApprovalsEmptyBody => UiStrings.Get("Approvals_EmptyBody");
-
     /// <summary>Gets the Settings page title.</summary>
     public string SettingsTitle => UiStrings.Get("Settings_Title");
 
@@ -307,15 +278,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Gets the Settings Privacy row label.</summary>
     public string SettingsPrivacyLabel => UiStrings.Get("Settings_PrivacyLabel");
 
-
-    /// <summary>Gets the Settings Window section header.</summary>
-    public string SettingsWindowSection => UiStrings.Get("Settings_WindowSection");
-
-    /// <summary>Gets the Settings Notifications label.</summary>
-    public string SettingsNotificationsLabel => UiStrings.Get("Settings_NotificationsLabel");
-
-    /// <summary>Gets the Settings Notifications description.</summary>
-    public string SettingsNotificationsDescription => UiStrings.Get("Settings_NotificationsDescription");
 
 
 
@@ -343,8 +305,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>Gets the Status Audit mode label.</summary>
     public string StatusAuditModeLabel => UiStrings.Get("Status_AuditModeLabel");
-
-    // --- Live state properties ---
 
     /// <summary>Gets or sets whether AI access is currently enabled (bound to the one-click switch).</summary>
     public bool IsAccessEnabled
@@ -388,8 +348,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            // The dot tells whether the AI can work now: grey when off or disconnected, green when ready, blue while
-            // working, amber when the user is needed. A past error stays in the Recent list, not on the dot.
+            // A past error stays in the Recent list, not on the dot.
             if (!_accessGate.IsEnabled || _connectionState != ConnectionState.Ready)
             {
                 return UiTone.Neutral;
@@ -491,9 +450,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Gets a value indicating whether the compact Recent list has any items.</summary>
     public bool HasRecentItems => RecentItems.Count > 0;
 
-    /// <summary>Gets a value indicating whether the expanded Activity feed has any items.</summary>
-    public bool HasActivityItems => ActivityItems.Count > 0;
-
     /// <summary>Gets a value indicating whether the History list has any matching items.</summary>
     public bool HasHistoryItems => HistoryItems.Count > 0;
 
@@ -591,24 +547,16 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
             {
                 _preferences = _preferences with { SelectedPage = value };
                 _preferences.TrySave(_preferencesPath);
+                if (value != ExpandedPage.Settings)
+                {
+                    LeaveSettingsPage();
+                }
+
                 NotifyPageProperties();
                 if (value == ExpandedPage.History)
                 {
                     _ = RefreshHistoryAsync();
                 }
-            }
-        }
-    }
-
-    /// <summary>Gets or sets whether the Activity page is selected.</summary>
-    public bool IsActivityPage
-    {
-        get => SelectedPage == ExpandedPage.Activity;
-        set
-        {
-            if (value)
-            {
-                SelectedPage = ExpandedPage.Activity;
             }
         }
     }
@@ -622,19 +570,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
             if (value)
             {
                 SelectedPage = ExpandedPage.History;
-            }
-        }
-    }
-
-    /// <summary>Gets or sets whether the Approvals page is selected.</summary>
-    public bool IsApprovalsPage
-    {
-        get => SelectedPage == ExpandedPage.Approvals;
-        set
-        {
-            if (value)
-            {
-                SelectedPage = ExpandedPage.Approvals;
             }
         }
     }
@@ -664,27 +599,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
-
-    /// <summary>Gets or sets whether brief toast notifications are enabled (persisted in <c>ui.json</c>).</summary>
-    public bool NotificationsEnabled
-    {
-        get => _preferences.NotificationsEnabled;
-        set
-        {
-            if (_preferences.NotificationsEnabled != value)
-            {
-                _preferences = _preferences with { NotificationsEnabled = value };
-                _preferences.TrySave(_preferencesPath);
-                OnPropertyChanged();
-                if (!value)
-                {
-                    HideToast();
-                }
-            }
-        }
-    }
-
-    // --- Status & Ribbon properties ---
 
     /// <summary>Gets the main headline UI state.</summary>
     public UiState HeadlineState => StatePresentationMapper.ResolveHeadlineState(
@@ -757,11 +671,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Persists expanded window bounds and mode to <c>ui.json</c>.</summary>
-    /// <param name="left">Window left coordinate.</param>
-    /// <param name="top">Window top coordinate.</param>
-    /// <param name="width">Window width.</param>
-    /// <param name="height">Window height.</param>
-    /// <param name="isExpanded">Whether the expanded window is open.</param>
     public void SaveWindowGeometry(double? left, double? top, double width, double height, bool isExpanded)
     {
         _preferences = _preferences with
@@ -776,7 +685,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Loads recent records from <see cref="IAuditJournal"/> off the UI thread and updates History.</summary>
-    /// <returns>A task that completes once the UI list has been updated.</returns>
     public async Task RefreshHistoryAsync()
     {
         if (_disposed)
@@ -806,13 +714,12 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Attaches the live-view highlighter so clicking a History entry highlights its elements in Revit.</summary>
-    /// <param name="highlighter">Live-view highlighter implementation.</param>
     public void AttachLiveView(ILiveViewHighlighter highlighter) =>
         _liveViewHighlighter = highlighter ?? throw new ArgumentNullException(nameof(highlighter));
 
-    /// <summary>Highlights the elements of a clicked History item in Revit's active view (no-op if disabled or none recorded).</summary>
-    /// <param name="item">The clicked history item.</param>
-    /// <returns>The number of elements highlighted in Revit.</returns>
+    /// <summary>
+    /// Highlights the elements of a clicked History item in Revit's active view (no-op if disabled or none recorded).
+    /// </summary>
     public Task<int> HighlightHistoryItemAsync(ViewModels.HistoryListItem? item)
     {
         if (_disposed || _liveViewHighlighter is null || item is null || item.IsDayHeader || item.Record is null)
@@ -831,8 +738,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Selects a History call by id and highlights its recorded elements in Revit's active view.</summary>
-    /// <param name="callId">Audit call id.</param>
-    /// <returns>The number of elements highlighted in Revit.</returns>
     public Task<int> HighlightHistoryCallAsync(string callId)
     {
         if (_disposed || _liveViewHighlighter is null || string.IsNullOrWhiteSpace(callId))
@@ -951,8 +856,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
-            // A client that reconnects within a few seconds (server restart, test runner) is not a disconnection for
-            // the user: the panel changes only after DisconnectGrace without a connection, and says nothing otherwise.
+            // A client that reconnects within a few seconds (server restart, test runner) is not a disconnection for the user.
             _disconnectTimer ??= CreateTimer(DisconnectGrace, () => ApplyConnection(ConnectionState.Disconnected));
             if (state == ConnectionState.Disconnected)
             {
@@ -985,7 +889,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         NotifyHeadlineAndRibbon();
         NotifyMenuState();
 
-        // No toast: the connection lives in the ribbon dot and the menu header only.
         if (state == ConnectionState.Ready)
         {
             _ = RefreshHistoryAsync();
@@ -1069,7 +972,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
             ActivityItem item = compact[i];
             StatePresentation presentation = DescribeItem(item);
             string primary = UiStrings.ToolPastLabel(item.Tool);
-            // One clean line per action: the label and the time. A second line only for an error, in plain words.
             string secondary = !string.IsNullOrEmpty(item.ErrorCode)
                 ? ErrorText(item.ErrorCode!)
                 : item.IsActive ? UiStrings.StateLabel(item.UiState) : string.Empty;
@@ -1087,33 +989,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         }
 
         OnPropertyChanged(nameof(HasRecentItems));
-
-        ActivityItems.Clear();
-        for (int i = 0; i < _recent.Items.Count; i++)
-        {
-            ActivityItem item = _recent.Items[i];
-            StatePresentation presentation = DescribeItem(item);
-            string plain = item.IsActive ? UiStrings.ToolActiveLabel(item.Tool) : UiStrings.ToolPastLabel(item.Tool);
-            string duration = item.Duration is { } d
-                ? HistoryPresenter.FormatDuration(d, CultureInfo.CurrentCulture)
-                : string.Empty;
-            string stateLabel = item.UiState == UiState.Completed && !string.IsNullOrEmpty(duration)
-                ? UiStrings.StateLabel(item.UiState) + " · " + duration
-                : item.ErrorKind is ErrorKind.AiAdjusted ? UiStrings.Get("State_AiAdjusted") : UiStrings.StateLabel(item.UiState);
-            string time = item.StartedAt.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
-            ActivityItems.Add(new ViewModels.ActivityFeedItem(
-                item.CallId,
-                item.Tool,
-                plain,
-                stateLabel,
-                presentation.IconKey,
-                presentation.Tone,
-                time,
-                duration,
-                item.ErrorCode));
-        }
-
-        OnPropertyChanged(nameof(HasActivityItems));
     }
 
     private void ApplyHistoryRecords(IReadOnlyList<AuditRecord> records)
@@ -1123,7 +998,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        // Calls of test clients and internal checks stay in the journal but are never listed.
         var listed = new List<AuditRecord>(records.Count);
         for (int i = 0; i < records.Count; i++)
         {
@@ -1230,7 +1104,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
 
     private void ShowToast(string message)
     {
-        if (!_preferences.NotificationsEnabled || string.IsNullOrWhiteSpace(message))
+        if (string.IsNullOrWhiteSpace(message))
         {
             return;
         }
@@ -1267,6 +1141,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(NeedsYouHasDecisionButtons));
         OnPropertyChanged(nameof(ApprovalsCount));
         OnPropertyChanged(nameof(HasApprovalsBadge));
+        OnPropertyChanged(nameof(NavStatusAutomation));
         UpdateWorkingIndicator();
     }
 
@@ -1285,9 +1160,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     private void NotifyPageProperties()
     {
         OnPropertyChanged(nameof(SelectedPage));
-        OnPropertyChanged(nameof(IsActivityPage));
         OnPropertyChanged(nameof(IsHistoryPage));
-        OnPropertyChanged(nameof(IsApprovalsPage));
         OnPropertyChanged(nameof(IsSettingsPage));
         OnPropertyChanged(nameof(IsStatusPage));
     }

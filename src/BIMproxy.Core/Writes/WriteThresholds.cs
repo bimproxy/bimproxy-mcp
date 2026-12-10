@@ -3,15 +3,15 @@
 
 namespace BIMproxy.Core.Writes;
 
-/// <summary>
-/// Configurable safety thresholds governing automatic confirmation prompts for write operations
-/// (docs/adr/0020-write-pipeline.md §3).
-/// </summary>
+/// <summary>Configurable safety thresholds governing automatic confirmation prompts for write operations.</summary>
 /// <param name="MaxDeleteWithoutConfirm">Maximum number of elements deleted without asking for confirmation (default 50).</param>
-/// <param name="MaxModifyWithoutConfirm">Maximum number of elements modified without upgrading to Destructive and asking for confirmation (default 500).</param>
+/// <param name="MaxModifyWithoutConfirm">
+/// Maximum number of elements modified without upgrading to Destructive and asking for confirmation.
+/// </param>
 /// <param name="CumulativeWindowMinutes">
-/// Length of the rolling per-document window (default 10 minutes) whose deletions and modifications are added to the plan of a
-/// call before the thresholds are applied, so splitting a big change into many calls still asks for confirmation (ADR 0020 §3).
+/// Length of the rolling per-document window (default 10 minutes) whose deletions and modifications are added to the
+/// plan of a call before the thresholds are applied, so splitting a big change into many calls still asks for
+/// confirmation.
 /// </param>
 public sealed record WriteThresholds(
     int MaxDeleteWithoutConfirm = WriteThresholds.DefaultMaxDeleteWithoutConfirm,
@@ -34,11 +34,11 @@ public sealed record WriteThresholds(
     public System.TimeSpan CumulativeWindow => System.TimeSpan.FromMinutes(CumulativeWindowMinutes);
 
     /// <summary>Validates and creates a <see cref="WriteThresholds"/> instance (all values must be positive integers).</summary>
-    /// <param name="maxDeleteWithoutConfirm">Delete threshold (&gt;= 1).</param>
-    /// <param name="maxModifyWithoutConfirm">Modify threshold (&gt;= 1).</param>
-    /// <param name="thresholds">The validated thresholds when valid.</param>
-    /// <param name="cumulativeWindowMinutes">Cumulative window in minutes (&gt;= 1).</param>
-    /// <returns>True when all values are positive integers.</returns>
+    /// <param name="maxDeleteWithoutConfirm">Delete threshold (&gt;= 1)</param>
+    /// <param name="maxModifyWithoutConfirm">Modify threshold (&gt;= 1)</param>
+    /// <param name="thresholds">The validated thresholds when valid</param>
+    /// <param name="cumulativeWindowMinutes">Cumulative window in minutes (&gt;= 1)</param>
+    /// <returns>True when all values are positive integers</returns>
     public static bool TryCreate(
         int maxDeleteWithoutConfirm,
         int maxModifyWithoutConfirm,

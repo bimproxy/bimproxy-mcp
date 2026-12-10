@@ -12,19 +12,17 @@ using BIMproxy.Core.Units;
 namespace BIMproxy.Core.Geometry;
 
 /// <summary>Result of projecting a 2D placement point onto a straight host wall segment in project metres.</summary>
-/// <param name="DistanceAlongWallMetres">Distance along the wall from its start point, in metres.</param>
-/// <param name="ProjectedX">Projected X coordinate on the wall centerline, in metres.</param>
-/// <param name="ProjectedY">Projected Y coordinate on the wall centerline, in metres.</param>
-/// <param name="PerpendicularDistanceMetres">Unsigned perpendicular distance from the input point to the wall curve, in metres.</param>
+/// <param name="DistanceAlongWallMetres">Distance along the wall from its start point, in metres</param>
+/// <param name="ProjectedX">Projected X coordinate on the wall centerline, in metres</param>
+/// <param name="ProjectedY">Projected Y coordinate on the wall centerline, in metres</param>
+/// <param name="PerpendicularDistanceMetres">Unsigned perpendicular distance from the input point to the wall curve</param>
 public sealed record HostedWallProjection(
     double DistanceAlongWallMetres,
     double ProjectedX,
     double ProjectedY,
     double PerpendicularDistanceMetres);
 
-/// <summary>
-/// Pure geometry and fit-validation helpers for <c>place_hosted_instance</c> (no Revit dependency).
-/// </summary>
+/// <summary>Pure geometry and fit-validation helpers for <c>place_hosted_instance</c> (no Revit dependency).</summary>
 public static class HostedPlacementCalculator
 {
     /// <summary>Geometric tolerance (0.1 mm) used when comparing opening fit against wall bounds.</summary>
@@ -36,9 +34,10 @@ public static class HostedPlacementCalculator
     /// <summary>Extra margin added to host wall width when validating a <c>point</c> projection onto a thick wall (metres).</summary>
     public const double WallWidthProjectionMarginMetres = 0.25;
 
-    /// <summary>Computes the maximum perpendicular distance allowed when projecting <c>point</c> onto a wall of width <paramref name="wallWidthMetres"/>.</summary>
-    /// <param name="wallWidthMetres">Host wall thickness in metres.</param>
-    /// <returns>Allowed perpendicular distance in metres.</returns>
+    /// <summary>
+    /// Computes the maximum perpendicular distance allowed when projecting <c>point</c> onto a wall of width
+    /// <paramref name="wallWidthMetres"/>.
+    /// </summary>
     public static double ComputeMaxPointProjectionDistance(double wallWidthMetres)
     {
         double safeWidth = CoordinateFrameTransform.IsFinite(wallWidthMetres) && wallWidthMetres > 0.0
@@ -48,8 +47,8 @@ public static class HostedPlacementCalculator
     }
 
     /// <summary>Validates a 2D project-frame point <c>[x, y]</c> in metres.</summary>
-    /// <param name="point">Raw input coordinates.</param>
-    /// <returns>The validated <c>(X, Y)</c> pair in metres.</returns>
+    /// <param name="point">Raw input coordinates</param>
+    /// <returns>The validated <c>(X, Y)</c> pair in metres</returns>
     public static (double X, double Y) ValidatePoint2D(IReadOnlyList<double>? point)
     {
         if (point is null || point.Count != 2)
@@ -84,11 +83,10 @@ public static class HostedPlacementCalculator
         return (x, y);
     }
 
-    /// <summary>Validates <paramref name="distanceMetres"/> along a host wall of length <paramref name="wallLengthMetres"/> and checks horizontal opening fit.</summary>
-    /// <param name="distanceMetres">Requested distance from wall start in metres.</param>
-    /// <param name="wallLengthMetres">Host wall length in metres.</param>
-    /// <param name="typeWidthMetres">Opening width from the family type in metres, or null when unavailable.</param>
-    /// <returns>The validated distance in metres.</returns>
+    /// <summary>
+    /// Validates <paramref name="distanceMetres"/> along a host wall of length <paramref name="wallLengthMetres"/>
+    /// and checks horizontal opening fit.
+    /// </summary>
     public static double ValidateDistanceAlongWall(double distanceMetres, double wallLengthMetres, double? typeWidthMetres)
     {
         if (!CoordinateFrameTransform.IsFinite(distanceMetres))
@@ -105,18 +103,9 @@ public static class HostedPlacementCalculator
     }
 
     /// <summary>
-    /// Projects a 2D point <c>(pointX, pointY)</c> onto a straight host wall segment <c>(start -> end)</c> in project metres,
-    /// verifies perpendicular proximity, and checks horizontal opening fit.
+    /// Projects a 2D point <c>(pointX, pointY)</c> onto a straight host wall segment <c>(start -> end)</c> in project
+    /// metres, verifies perpendicular proximity, and checks horizontal opening fit.
     /// </summary>
-    /// <param name="pointX">Input X coordinate in project metres.</param>
-    /// <param name="pointY">Input Y coordinate in project metres.</param>
-    /// <param name="startX">Wall start X coordinate in project metres.</param>
-    /// <param name="startY">Wall start Y coordinate in project metres.</param>
-    /// <param name="endX">Wall end X coordinate in project metres.</param>
-    /// <param name="endY">Wall end Y coordinate in project metres.</param>
-    /// <param name="maxPerpendicularDistanceMetres">Maximum allowed perpendicular distance from the wall curve in metres.</param>
-    /// <param name="typeWidthMetres">Opening width from the family type in metres, or null when unavailable.</param>
-    /// <returns>The validated projection along the wall.</returns>
     public static HostedWallProjection ProjectPointOntoLine2D(
         double pointX,
         double pointY,
@@ -167,13 +156,9 @@ public static class HostedPlacementCalculator
     }
 
     /// <summary>
-    /// Verifies that an opening centered at <paramref name="distanceAlongWallMetres"/> with optional width
-    /// <paramref name="typeWidthMetres"/> fits completely inside a host wall of length <paramref name="wallLengthMetres"/>.
-    /// Always includes both wall length and type width (when known) in the error message.
+    /// Verifies that an opening centered at <paramref name="distanceAlongWallMetres"/> with optional width <paramref
+    /// name="typeWidthMetres"/> fits completely inside a host wall of length <paramref name="wallLengthMetres"/>.
     /// </summary>
-    /// <param name="distanceAlongWallMetres">Center distance along the wall from its start point, in metres.</param>
-    /// <param name="wallLengthMetres">Host wall length in metres.</param>
-    /// <param name="typeWidthMetres">Opening width from the family type in metres, or null when unavailable.</param>
     public static void ValidateOpeningFit(double distanceAlongWallMetres, double wallLengthMetres, double? typeWidthMetres)
     {
         ValidateWallLength(wallLengthMetres);
@@ -245,14 +230,10 @@ public static class HostedPlacementCalculator
         }
     }
 
-    /// <summary>Validates an explicit <c>sillHeight</c> in metres against the host wall vertical span and optional opening height.</summary>
-    /// <param name="sillHeightMetres">Requested sill height above the host wall's base level, in metres.</param>
-    /// <param name="wallBaseOffsetMetres">Host wall base offset relative to its base level, in metres.</param>
-    /// <param name="wallHeightMetres">Host wall height in metres.</param>
-    /// <param name="typeHeightMetres">Opening height from the family type in metres, or null when unavailable.</param>
-    /// <param name="wallLengthMetres">Host wall length in metres (included in fit error details).</param>
-    /// <param name="typeWidthMetres">Opening width from the family type in metres, or null when unavailable.</param>
-    /// <returns>The validated sill height in metres.</returns>
+    /// <summary>
+    /// Validates an explicit <c>sillHeight</c> in metres against the host wall vertical span and optional opening
+    /// height.
+    /// </summary>
     public static double ValidateSillHeight(
         double sillHeightMetres,
         double wallBaseOffsetMetres,
@@ -330,10 +311,10 @@ public static class HostedPlacementCalculator
     }
 
     /// <summary>Verifies that an opening with default sill height is not taller than the host wall itself.</summary>
-    /// <param name="wallHeightMetres">Host wall height in metres.</param>
-    /// <param name="typeHeightMetres">Opening height from the family type in metres, or null when unavailable.</param>
-    /// <param name="wallLengthMetres">Host wall length in metres.</param>
-    /// <param name="typeWidthMetres">Opening width from the family type in metres, or null when unavailable.</param>
+    /// <param name="wallHeightMetres">Host wall height in metres</param>
+    /// <param name="typeHeightMetres">Opening height from the family type in metres, or null when unavailable</param>
+    /// <param name="wallLengthMetres">Host wall length in metres</param>
+    /// <param name="typeWidthMetres">Opening width from the family type in metres, or null when unavailable</param>
     public static void ValidateVerticalFitForDefaultSill(
         double wallHeightMetres,
         double? typeHeightMetres,

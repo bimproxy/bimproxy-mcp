@@ -12,21 +12,6 @@ using BIMproxy.Core.Errors;
 namespace BIMproxy.Core.Analysis;
 
 /// <summary>An element reduced to what <c>RelationshipRules.FindDuplicateGroups</c> compares, in any consistent length unit.</summary>
-/// <param name="Id">Element id.</param>
-/// <param name="CategoryId">Category id.</param>
-/// <param name="TypeId">Type id (0 when the element has none).</param>
-/// <param name="IsCurve">True for a line-based element (two end points), false for a point-based one.</param>
-/// <param name="X1">X of the point, or of the first end point.</param>
-/// <param name="Y1">Y of the point, or of the first end point.</param>
-/// <param name="Z1">Z of the point, or of the first end point.</param>
-/// <param name="X2">X of the second end point (curves only).</param>
-/// <param name="Y2">Y of the second end point (curves only).</param>
-/// <param name="Z2">Z of the second end point (curves only).</param>
-/// <param name="Rotation">Rotation of a point-based element in radians (0 for curves).</param>
-/// <param name="DesignOptionId">Id of the design option of the element (0 for the main model).</param>
-/// <param name="CreatedPhaseId">Id of the phase of creation (0 when none).</param>
-/// <param name="DemolishedPhaseId">Id of the phase of demolition (0 when none).</param>
-/// <param name="Mirrored">True for a mirrored family instance.</param>
 public readonly record struct DuplicateCandidate(
     long Id,
     long CategoryId,
@@ -56,9 +41,9 @@ public static class RelationshipRules
     public const int DefaultMaxComparisons = 20_000_000;
 
     /// <summary>Validates the ids of <c>get_relationships</c> and of <c>preview_change_impact</c>.</summary>
-    /// <param name="ids">Requested ids.</param>
-    /// <param name="max">Maximum number of ids.</param>
-    /// <returns>The distinct ids, in request order.</returns>
+    /// <param name="ids">Requested ids</param>
+    /// <param name="max">Maximum number of ids</param>
+    /// <returns>The distinct ids, in request order</returns>
     public static IReadOnlyList<long> ValidateIds(IReadOnlyList<long>? ids, int max)
     {
         if (ids is null || ids.Count == 0 || ids.Count > max)
@@ -78,9 +63,6 @@ public static class RelationshipRules
     }
 
     /// <summary>Validates the operation of <c>preview_change_impact</c> and its arguments.</summary>
-    /// <param name="operation">The operation.</param>
-    /// <param name="typeId">The type id, required by change_type.</param>
-    /// <param name="vector">The vector, required by move.</param>
     public static void ValidateImpactArguments(string? operation, long? typeId, IReadOnlyList<double>? vector)
     {
         switch (operation)
@@ -112,8 +94,8 @@ public static class RelationshipRules
     }
 
     /// <summary>Validates the tolerance of <c>find_duplicates</c>.</summary>
-    /// <param name="tolerance">Requested tolerance in metres, or null for the default.</param>
-    /// <returns>The tolerance in metres.</returns>
+    /// <param name="tolerance">Requested tolerance in metres, or null for the default</param>
+    /// <returns>The tolerance in metres</returns>
     public static double ValidateDuplicateTolerance(double? tolerance)
     {
         double value = tolerance ?? RelationshipLimits.DefaultDuplicateToleranceMetres;
@@ -126,9 +108,8 @@ public static class RelationshipRules
     }
 
     /// <summary>
-    /// Groups the candidates that are at the same place: same category, same type, same kind, points within
-    /// <paramref name="tolerance"/> and the same rotation, or the same two end points (in either order). Groups are transitive
-    /// (a chain of near points is one group).
+    /// Groups the candidates that are at the same place: same category, same type, same kind, points within <paramref
+    /// name="tolerance"/> and the same rotation, or the same two end points.
     /// </summary>
     /// <param name="candidates">The candidates.</param>
     /// <param name="tolerance">Location tolerance, in the unit of the coordinates.</param>
@@ -137,8 +118,9 @@ public static class RelationshipRules
         FindDuplicateGroups(candidates, tolerance, DefaultMaxComparisons, CancellationToken.None, out _);
 
     /// <summary>
-    /// Same as the other overload, with a work budget: at most <paramref name="maxComparisons"/> pairs are compared (pairs already in
-    /// the same group are skipped and not counted) and <paramref name="cancellationToken"/> is observed between elements.
+    /// Same as the other overload, with a work budget: at most <paramref name="maxComparisons"/> pairs are compared
+    /// (pairs already in the same group are skipped and not counted) and <paramref name="cancellationToken"/> is
+    /// observed between elements.
     /// </summary>
     /// <param name="candidates">The candidates.</param>
     /// <param name="tolerance">Location tolerance, in the unit of the coordinates.</param>

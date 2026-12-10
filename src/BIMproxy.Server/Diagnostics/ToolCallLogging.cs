@@ -25,18 +25,12 @@ internal sealed partial class ToolCallLogging
     private readonly ILogger<ToolCallLogging> _logger;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="logger">Logger.</param>
     public ToolCallLogging(ILogger<ToolCallLogging> logger)
     {
         _logger = logger;
     }
 
     /// <summary>Executes an MCP tool call and logs only technical metadata.</summary>
-    /// <param name="sessions">Session toolset registry.</param>
-    /// <param name="bridge">Tool call bridge.</param>
-    /// <param name="request">MCP call request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The MCP tool call result.</returns>
     public async ValueTask<CallToolResult> ExecuteAsync(
         SessionToolsetRegistry sessions,
         ToolCallBridge bridge,

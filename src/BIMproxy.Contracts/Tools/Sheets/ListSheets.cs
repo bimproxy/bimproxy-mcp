@@ -18,10 +18,10 @@ public sealed record ListSheetsRequest : PagedDocumentRequest
 }
 
 /// <summary>The title block of a sheet and the parameters printed in it.</summary>
-/// <param name="Element">The title block instance, or null when the sheet has none.</param>
-/// <param name="Type">Family and type name of the title block (untrusted), or null.</param>
-/// <param name="TitleBlockParameters">Instance parameters of the title block that have a value.</param>
-/// <param name="SheetParameters">Instance parameters of the sheet itself that have a value (fields of a title block are often sheet parameters such as 'Drawn By').</param>
+/// <param name="Element">The title block instance, or null when the sheet has none</param>
+/// <param name="Type">Family and type name of the title block (untrusted), or null</param>
+/// <param name="TitleBlockParameters">Instance parameters of the title block that have a value</param>
+/// <param name="SheetParameters">Instance parameters of the sheet itself that have a value</param>
 [Description("Title block of a sheet with its parameter values.")]
 public sealed record TitleBlockInfo(
     ElementRef? Element,
@@ -30,11 +30,6 @@ public sealed record TitleBlockInfo(
     IReadOnlyList<ParameterValue> SheetParameters);
 
 /// <summary>One drawing sheet of the document.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Number">Sheet number, read from the file (untrusted).</param>
-/// <param name="Name">Sheet name, read from the file (untrusted).</param>
-/// <param name="IsPlaceholder">Whether the sheet is a placeholder sheet.</param>
-/// <param name="PlacedViewCount">Number of views and schedules placed on the sheet.</param>
 [Description("A drawing sheet of the Revit document.")]
 public sealed record SheetInfo(
     ElementRef Element,
@@ -43,13 +38,9 @@ public sealed record SheetInfo(
     bool IsPlaceholder,
     int PlacedViewCount);
 
-/// <summary>One drawing sheet as returned by <c>list_sheets</c>: a <see cref="SheetInfo"/> and, on request, its title block.</summary>
-/// <param name="Element">Element reference.</param>
-/// <param name="Number">Sheet number, read from the file (untrusted).</param>
-/// <param name="Name">Sheet name, read from the file (untrusted).</param>
-/// <param name="IsPlaceholder">Whether the sheet is a placeholder sheet.</param>
-/// <param name="PlacedViewCount">Number of views and schedules placed on the sheet.</param>
-/// <param name="TitleBlock">Title block and its parameters; only when list_sheets was called with includeTitleBlock.</param>
+/// <summary>
+/// One drawing sheet as returned by <c>list_sheets</c>: a <see cref="SheetInfo"/> and, on request, its title block.
+/// </summary>
 [Description("A drawing sheet of the Revit document, with its title block when requested.")]
 public sealed record SheetListItem(
     ElementRef Element,
@@ -90,10 +81,10 @@ public static class ListSheetsTool
             new("data.items[].titleBlock.type", DataClass.Technical),
             new("data.items[].titleBlock.titleBlockParameters[].parameter.name", DataClass.Technical),
             new("data.items[].titleBlock.titleBlockParameters[].value", DataClass.FreeText),
-            new("data.items[].titleBlock.titleBlockParameters[].displayValue", DataClass.Technical),
+            new("data.items[].titleBlock.titleBlockParameters[].displayValue", DataClass.FreeText),
             new("data.items[].titleBlock.sheetParameters[].parameter.name", DataClass.Technical),
             new("data.items[].titleBlock.sheetParameters[].value", DataClass.FreeText),
-            new("data.items[].titleBlock.sheetParameters[].displayValue", DataClass.Technical),
+            new("data.items[].titleBlock.sheetParameters[].displayValue", DataClass.FreeText),
         ],
         typicalResponseSize: "about 150 bytes per sheet, about 6 KB per sheet with includeTitleBlock");
 }

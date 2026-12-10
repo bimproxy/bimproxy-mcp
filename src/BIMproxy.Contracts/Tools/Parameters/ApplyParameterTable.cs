@@ -49,23 +49,26 @@ public static class ParameterTableRowStatus
     /// <summary>The row has an error and was left unchanged (see the error list).</summary>
     public const string Error = "error";
 
-    /// <summary>Revit refused a value while writing: the whole row was rolled back and nothing of it stays (see the error list).</summary>
+    /// <summary>
+    /// Revit refused a value while writing: the whole row was rolled back and nothing of it stays (see the error
+    /// list).
+    /// </summary>
     public const string Failed = "failed";
 }
 
 /// <summary>Before and after value of one parameter of a row.</summary>
-/// <param name="Parameter">Canonical id of the parameter (built-in id, shared GUID or parameter id).</param>
-/// <param name="Before">Value before; null when unset.</param>
-/// <param name="After">Value after; null when cleared.</param>
+/// <param name="Before">Value before; null when unset</param>
+/// <param name="After">Value after; null when cleared</param>
+/// <param name="Parameter">Canonical id of the parameter</param>
 [Description("Before and after value of one parameter in a row.")]
 public sealed record ParameterTableCell(string Parameter, ParameterData? Before, ParameterData? After);
 
 /// <summary>Per-row result of <c>apply_parameter_table</c>.</summary>
-/// <param name="Row">Zero-based index of the row in the request.</param>
-/// <param name="UniqueId">UniqueId of the row.</param>
-/// <param name="ElementId">64-bit ElementId of the element, null when it was not found.</param>
-/// <param name="Status">One of <see cref="ParameterTableRowStatus"/>.</param>
-/// <param name="Cells">The values that change (or changed) in this row.</param>
+/// <param name="Row">Zero-based index of the row in the request</param>
+/// <param name="ElementId">64-bit ElementId of the element, null when it was not found</param>
+/// <param name="UniqueId">UniqueId of the row</param>
+/// <param name="Status">One of <see cref="ParameterTableRowStatus"/></param>
+/// <param name="Cells">The values that change (or changed) in this row</param>
 [Description("What happens (dry run) or happened to one row, with the value diff.")]
 public sealed record ParameterTableRowResult(
     int Row,
@@ -75,25 +78,25 @@ public sealed record ParameterTableRowResult(
     IReadOnlyList<ParameterTableCell> Cells);
 
 /// <summary>Error of one row of <c>apply_parameter_table</c>.</summary>
-/// <param name="Row">Zero-based index of the row in the request.</param>
-/// <param name="UniqueId">UniqueId of the row.</param>
-/// <param name="Parameter">Parameter name as given in the row, or null when the error concerns the whole row.</param>
-/// <param name="Code">BIMproxy error code of the problem (for example <c>invalid_arguments</c>, <c>ambiguous_name</c> or <c>unknown_alias</c>).</param>
-/// <param name="Message">What is wrong (technical text).</param>
+/// <param name="Row">Zero-based index of the row in the request</param>
+/// <param name="Parameter">Parameter name as given in the row, or null when the error concerns the whole row</param>
+/// <param name="UniqueId">UniqueId of the row</param>
+/// <param name="Code">BIMproxy error code of the problem</param>
+/// <param name="Message">What is wrong (technical text)</param>
 [Description("An error that concerns one row, with its index.")]
-public sealed record ParameterTableRowError(int Row, string UniqueId, string? Parameter, string Code, ModelText Message);
+public sealed record ParameterTableRowError(int Row, string UniqueId, ModelText? Parameter, string Code, ModelText Message);
 
 /// <summary>Tool-specific payload of <c>apply_parameter_table</c>.</summary>
-/// <param name="RowCount">Number of rows in the request.</param>
-/// <param name="ChangedRowCount">Rows with at least one value that changes (dry run) or changed.</param>
-/// <param name="UnchangedRowCount">Rows whose values already equal the model.</param>
-/// <param name="ErrorRowCount">Rows with an error.</param>
-/// <param name="ChangedValueCount">Number of values that change (dry run) or changed.</param>
-/// <param name="AffectedElementCount">Elements touched, counting every instance of a modified type.</param>
-/// <param name="Rows">Per-row result, capped at 500 rows (rows with errors and changes first).</param>
-/// <param name="RowsTruncated">True when more rows than listed exist.</param>
-/// <param name="Errors">Per-row errors, capped at 200.</param>
-/// <param name="ErrorsTruncated">True when more errors than listed exist.</param>
+/// <param name="Rows">Per-row result, capped at 500 rows (rows with errors and changes first)</param>
+/// <param name="RowCount">Number of rows in the request</param>
+/// <param name="ChangedRowCount">Rows with at least one value that changes (dry run) or changed</param>
+/// <param name="UnchangedRowCount">Rows whose values already equal the model</param>
+/// <param name="ErrorRowCount">Rows with an error</param>
+/// <param name="ChangedValueCount">Number of values that change (dry run) or changed</param>
+/// <param name="AffectedElementCount">Elements touched, counting every instance of a modified type</param>
+/// <param name="RowsTruncated">True when more rows than listed exist</param>
+/// <param name="Errors">Per-row errors, capped at 200</param>
+/// <param name="ErrorsTruncated">True when more errors than listed exist</param>
 [Description("Per-row diff and errors of a parameter table.")]
 public sealed record ApplyParameterTableResult(
     int RowCount,
@@ -143,6 +146,7 @@ public static class ApplyParameterTableTool
         modelFields: WriteModelFields.With(
             new ModelField("data.data.rows[].cells[].before", DataClass.FreeText),
             new ModelField("data.data.rows[].cells[].after", DataClass.FreeText),
+            new ModelField("data.data.errors[].parameter", DataClass.Technical),
             new ModelField("data.data.errors[].message", DataClass.FreeText)),
         typicalResponseSize: "about 150 bytes per listed row");
 }

@@ -25,8 +25,8 @@ namespace BIMproxy.Server.Tools;
 internal sealed record ServerToolExecutionResult(ToolCallResult Result);
 
 /// <summary>
-/// Executes tools marked <see cref="ToolDescriptor.ExecutesInServer"/> inside the MCP server without IPC.
-/// Every response goes through the server's <see cref="EgressFilter"/> with <c>document</c> set to null.
+/// Executes tools marked <see cref="ToolDescriptor.ExecutesInServer"/> inside the MCP server without IPC. Every
+/// response goes through the server's <see cref="EgressFilter"/> with <c>document</c> set to null.
 /// </summary>
 internal sealed class ServerToolExecutor
 {
@@ -131,7 +131,6 @@ internal sealed class ServerToolExecutor
             _egress.Success(response, ContractsJsonContext.Default.ToolResponseCapabilitiesResult));
     }
 
-    // What the AI may learn about expert mode: whether scripts can run (the user chose it; the AI cannot change it).
     private string ScriptPermission() => _expertSettings?.Invoke().Mode switch
     {
         BIMproxy.Core.Expert.ExpertMode.AskEachTime => ScriptPermissionAsk,
@@ -175,7 +174,7 @@ internal sealed class ServerToolExecutor
             var unknown = new List<string>();
             foreach (string name in names.Distinct(StringComparer.Ordinal))
             {
-                if (TryDescribe(name, out DescribeToolResult? one))
+                if (TryDescribe(name, request.OutputSchema, out DescribeToolResult? one))
                 {
                     described.Add(one);
                 }
@@ -195,7 +194,7 @@ internal sealed class ServerToolExecutor
                 ContractsJsonContext.Default.ToolResponseIReadOnlyListDescribeToolResult));
         }
 
-        if (!TryDescribe(request.Tool!, out DescribeToolResult? single))
+        if (!TryDescribe(request.Tool!, request.OutputSchema, out DescribeToolResult? single))
         {
             throw UnknownToolsException([request.Tool!]);
         }
@@ -215,7 +214,7 @@ internal sealed class ServerToolExecutor
             "Call describe_capabilities to see every tool and its toolset.",
             ErrorDetails.Technical(("tool", string.Join(", ", unknown))));
 
-    private bool TryDescribe(string? name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out DescribeToolResult? result)
+    private bool TryDescribe(string? name, bool withOutputSchema, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out DescribeToolResult? result)
     {
         result = null;
         if (string.IsNullOrWhiteSpace(name)
@@ -233,11 +232,12 @@ internal sealed class ServerToolExecutor
             target.Annotations,
             target.Description,
             protocolTool.InputSchema,
-            OptionalToolGateway.CallWith(target) ?? "unavailable");
+            OptionalToolGateway.CallWith(target) ?? "unavailable",
+            withOutputSchema ? _catalog.GetOutputSchema(target) : null);
         return true;
     }
 
-    /// <summary>First sentence of a description: cut at the first ". ", at most <see cref="MaxSummaryLength"/> characters.</summary>
+    /// <summary>First sentence of a description: cut at the first ".</summary>
     internal static string Summarize(string description)
     {
         int end = description.IndexOf(". ", StringComparison.Ordinal);

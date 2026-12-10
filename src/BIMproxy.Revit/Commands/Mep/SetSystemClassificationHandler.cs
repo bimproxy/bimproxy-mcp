@@ -23,7 +23,7 @@ using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
 
-/// <summary>Handler for <c>set_system_classification</c> (mep, Write): system type, creation, renaming and membership of duct and piping systems.</summary>
+/// <summary>Handler for <c>set_system_classification</c> (mep, Write): system type, creation.</summary>
 public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystemClassificationRequest, SetSystemClassificationResult>
 {
     private const int MaxNameLength = 100;
@@ -32,12 +32,10 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
 
     private readonly ModelTextFactory _text;
 
-    // Set by Apply of the current call (calls run one at a time on the Revit thread): undo cannot restore everything.
+    // Set by Apply of the current call (calls run one at a time on the Revit thread)
     private bool _notExactlyUndoable;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="services">Shared handler services.</param>
-    /// <param name="text">Model text factory.</param>
     public SetSystemClassificationHandler(ToolHandlerServices services, ModelTextFactory text)
         : base(services)
     {
@@ -161,7 +159,6 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
         {
             bool ok = element switch
             {
-                // Duct.IsHvacSystemTypeId and Pipe.IsPipingSystemTypeId: since Revit 2014.
                 Duct => Duct.IsHvacSystemTypeId(document, id),
                 Pipe => Pipe.IsPipingSystemTypeId(document, id),
                 _ => throw new BimproxyException(
@@ -223,7 +220,7 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
                         "An element has no free connector of the system's domain.",
                         "Use get_connectors to see the connectors of the elements.");
 
-                // Moving an element from one system to another cannot be undone exactly: refuse it, the caller removes it first.
+                // Moving an element from one system to another cannot be undone exactly: refuse it.
                 if (connector.MEPSystem is { } current)
                 {
                     throw new BimproxyException(
@@ -353,7 +350,6 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
 
                 try
                 {
-                    // Duct.SetSystemType: since Revit 2017. Pipe.SetSystemType: since Revit 2015.
                     if (element is Duct duct)
                     {
                         duct.SetSystemType(typeId);
@@ -433,7 +429,6 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
             MEPSystem created;
             try
             {
-                // MechanicalSystem.Create and PipingSystem.Create (Document, ElementId, string): since Revit 2011.
                 created = type is MechanicalSystemType
                     ? (name is null ? MechanicalSystem.Create(document, type.Id) : MechanicalSystem.Create(document, type.Id, name))
                     : (name is null ? PipingSystem.Create(document, type.Id) : PipingSystem.Create(document, type.Id, name));
@@ -443,7 +438,6 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
                     _ = set.Insert(connector);
                 }
 
-                // MEPSystem.Add(ConnectorSet): no since tag (old).
                 created.Add(set);
             }
             catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.InvalidOperationException)
@@ -513,7 +507,6 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
                         ParameterKey: MepSupport.KeySystemAdd,
                         StringValue: string.Join(",", elements.Select(e => RevitElements.ToInt64(e.Id).ToString(CultureInfo.InvariantCulture)))));
 
-                    // MEPSystem.Add(ConnectorSet): no since tag (old).
                     system.Add(set);
                 }
                 else
@@ -528,7 +521,6 @@ public sealed class SetSystemClassificationHandler : RevitWriteHandler<SetSystem
                         ParameterKey: MepSupport.KeySystemRemove,
                         StringValue: string.Join(",", pairs)));
 
-                    // MEPSystem.Remove(ICollection<ElementId>): no since tag (old).
                     system.Remove(elements.Select(e => e.Id).ToList());
                 }
             }
