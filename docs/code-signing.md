@@ -1,14 +1,11 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
 ## Status
 
-Signing has been requested from SignPath Foundation and is not granted yet. BIMproxy 0.1.0, 0.2.0 and 0.3.0 are not
-code-signed: Windows SmartScreen may warn about an unknown publisher, and Windows 11 Smart App Control, when on, blocks
-them (the setup says so and stops before changing anything). The rules below are the ones that apply to a release as
-soon as the request is accepted; this page will then say so, and the first signed release will be the next one.
+BIMproxy 0.1.0, 0.2.0 and 0.3.0 are not code-signed: Windows SmartScreen may warn about an unknown publisher, and
+Windows 11 Smart App Control, when on, blocks them (the setup says so and stops before changing anything). A first
+request to SignPath Foundation was declined in December 2026 because the project was too new; it will be made again
+later. The rules below apply to the first signed release.
 
 ## What is signed
 

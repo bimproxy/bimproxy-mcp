@@ -72,11 +72,8 @@ Pas à pas, ce qui est modifié sur votre PC, dépannage et désinstallation : [
 
 ### Politique de signature du code (Code signing policy)
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). Signature de code gratuite fournie par SignPath.io, certificat de la
-SignPath Foundation. La signature est demandée et en cours : aucune version n'est encore signée. Une fois accordée,
-les versions seront compilées sur GitHub Actions à partir de ce dépôt, et chaque demande de signature sera approuvée
-par un mainteneur. Ce qui est signé, les rôles et la confidentialité :
+Les versions ne sont pas encore signées : Windows peut afficher un avertissement avant l'installateur. Les sommes de
+contrôle sont publiées avec chaque version. Comment elles seront signées :
 [docs/code-signing.md](docs/code-signing.md) (en anglais).
 
 ## Démarrage rapide

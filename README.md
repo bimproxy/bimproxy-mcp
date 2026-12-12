@@ -71,10 +71,8 @@ Step by step, what is changed on your PC, troubleshooting and uninstall: [docs/i
 
 ### Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). Signing is requested and in progress: no release is signed yet. Once it is
-granted, releases are built on GitHub Actions from this repository and each signing request is approved by a maintainer.
-What is signed, team roles and privacy: [docs/code-signing.md](docs/code-signing.md).
+Releases are not code-signed yet, so Windows may warn before running the installer. Checksums are published with
+each release. How releases will be signed: [docs/code-signing.md](docs/code-signing.md).
 
 ## Quick start
 
