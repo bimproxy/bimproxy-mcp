@@ -15,10 +15,10 @@ namespace BIMproxy.Core.Writes;
 /// <summary>Decision taken by <see cref="FailureClassifier"/> for one Revit failure message.</summary>
 public enum FailureAction
 {
-    /// <summary>Harmless allow-listed warning: delete the warning and return it to the AI as <c>revit_warning</c>.</summary>
-    DeleteAndWarn,
+    /// <summary>Warning that stays in the model: the write goes on and the AI gets it as <c>revit_warning</c>.</summary>
+    KeepWarning,
 
-    /// <summary>Unknown warning or any error: roll back the transaction and fail with <c>revit_failure</c>.</summary>
+    /// <summary>Any error, or a warning the policy does not keep: roll back the transaction and fail with <c>revit_failure</c>.</summary>
     RollBackAndFail,
 }
 
@@ -30,45 +30,40 @@ public enum FailureAction
 /// AI).
 /// </param>
 /// <param name="ElementIds">64-bit ids of failing and additional elements, sorted ascending and deduplicated.</param>
+/// <param name="FailureName">Name of the failure (<c>Class.Member</c> of <c>BuiltInFailures</c>), or null when it has none.</param>
+/// <param name="Kept">True for a warning left in the model.</param>
 public sealed record RevitFailureRecord(
     Guid FailureId,
     string Severity,
     string Description,
-    IReadOnlyList<long> ElementIds);
+    IReadOnlyList<long> ElementIds,
+    string? FailureName = null,
+    bool Kept = false);
 
 /// <summary>Pure classification and formatting logic for Revit transaction failures.</summary>
-public sealed class FailureClassifier
+public static class FailureClassifier
 {
-    /// <summary>Warning code returned to the AI for allow-listed Revit warnings.</summary>
+    /// <summary>Warning code returned to the AI for Revit warnings.</summary>
     public const string RevitWarningCode = "revit_warning";
 
-    private readonly HashSet<Guid> _allowedWarningIds;
-
-    /// <summary>Initializes a new instance with the given allow-list of harmless warning GUIDs.</summary>
-    public FailureClassifier(IEnumerable<Guid> allowedWarningIds)
+    /// <summary>Classifies one Revit failure message: an error always rolls back, a warning follows the policy.</summary>
+    public static FailureAction Classify(bool isWarning, string? failureName, FailurePolicy policy)
     {
-        if (allowedWarningIds is null)
+        if (policy is null)
         {
-            throw new ArgumentNullException(nameof(allowedWarningIds));
+            throw new ArgumentNullException(nameof(policy));
         }
 
-        _allowedWarningIds = new HashSet<Guid>(allowedWarningIds);
-    }
-
-    /// <summary>Gets the count of allow-listed warning identifiers.</summary>
-    public int AllowedCount => _allowedWarningIds.Count;
-
-    /// <summary>Classifies one Revit failure message by its stable GUID and whether its severity is Warning.</summary>
-    public FailureAction Classify(Guid failureId, bool isWarning) =>
-        isWarning && _allowedWarningIds.Contains(failureId)
-            ? FailureAction.DeleteAndWarn
+        return isWarning && policy.KeepsWarning(failureName)
+            ? FailureAction.KeepWarning
             : FailureAction.RollBackAndFail;
+    }
 
     /// <summary>Formats an already-egress-filtered Revit warning message for <see cref="ToolWarning"/>.</summary>
     public static string FormatWarningMessage(string filteredDescription, IReadOnlyList<long> elementIds)
     {
         string description = string.IsNullOrWhiteSpace(filteredDescription)
-            ? "Revit reported an allow-listed warning."
+            ? "Revit reported a warning."
             : filteredDescription.Trim();
 
         if (elementIds is null || elementIds.Count == 0)
@@ -131,6 +126,11 @@ public sealed class FailureClassifier
             ["failureCount"] = new(blockingFailures.Count.ToString(CultureInfo.InvariantCulture), false, DataClass.Technical),
         };
 
+        if (primary.FailureName is not null)
+        {
+            details["failureName"] = new(primary.FailureName, false, DataClass.Technical);
+        }
+
         if (primary.ElementIds.Count > 0)
         {
             string ids = string.Join(", ", primary.ElementIds.Select(static id => id.ToString(CultureInfo.InvariantCulture)));
@@ -139,8 +139,10 @@ public sealed class FailureClassifier
 
         return new BimproxyException(
             ErrorCodes.RevitFailure,
-            "Revit rolled back the change due to a blocking failure or unhandled warning.",
-            "Inspect 'details.description' and 'details.elementIds', adjust the geometry, constraints or references, and retry.",
+            "Revit rolled back the change due to a blocking failure or a warning that was not accepted.",
+            string.Equals(primary.Severity, "Warning", StringComparison.OrdinalIgnoreCase)
+                ? "The call asked to roll back on a warning: keep it by dropping 'onWarning' or listing 'details.failureName' in 'acceptWarnings'."
+                : "Inspect 'details.description' and 'details.elementIds', adjust the geometry, constraints or references, and retry.",
             details);
     }
 }

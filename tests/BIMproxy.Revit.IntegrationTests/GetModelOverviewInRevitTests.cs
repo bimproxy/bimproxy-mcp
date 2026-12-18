@@ -4,17 +4,15 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -26,7 +24,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class GetModelOverviewInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     // 3 KB before the grids and types blocks, plus the 2 500 bytes the grids and types blocks may add.
     private const int MaxOverviewResponseBytes = (3 * 1024) + 2500;
     private const string FamilyDocumentMethod = IpcProtocol.DevMethodPrefix + "familyDocument";
@@ -226,7 +223,7 @@ public sealed class GetModelOverviewInRevitTests
         {
             JsonElement opened = await devSession.Connection.SendRequestAsync(
                 FamilyDocumentMethod,
-                ParseJson("{\"action\":\"open\"}"),
+                Json("{\"action\":\"open\"}"),
                 TestContext.Current.CancellationToken);
             familyPath = opened.GetProperty("familyPath").GetString()!;
             projectPath = opened.GetProperty("projectPath").GetString()!;
@@ -262,7 +259,7 @@ public sealed class GetModelOverviewInRevitTests
                 });
                 await devSession.Connection.SendRequestAsync(
                     FamilyDocumentMethod,
-                    ParseJson(closeJson),
+                    Json(closeJson),
                     TestContext.Current.CancellationToken);
             }
         }
@@ -295,37 +292,5 @@ public sealed class GetModelOverviewInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return (document.RootElement.Clone(), text);
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

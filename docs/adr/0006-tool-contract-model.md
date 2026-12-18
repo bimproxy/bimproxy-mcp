@@ -5,7 +5,7 @@ Status: accepted (2026-11-26)
 ## Decision
 - **Descriptor** per tool (`ToolDescriptor`): name, schema version, toolset, risk level, title, AI-facing description,
   request type, result type, untrusted fields, typical response size, MCP annotations. `ToolCatalog` lists them all;
-  the MCP tool list and `docs/tools.md` are generated from it.
+  the MCP tool list and `docs/reference/tools/` are generated from it.
 - **Risk levels** `Read`, `View`, `Write`, `Destructive`, `Script`, with default annotations
   (`ToolAnnotations.DefaultFor`). Read: readOnly + idempotent. View: not readOnly (temporary objects). Destructive and
   Script: destructive. `openWorld` is always false (no network). A descriptor may only be *more* cautious (tested).

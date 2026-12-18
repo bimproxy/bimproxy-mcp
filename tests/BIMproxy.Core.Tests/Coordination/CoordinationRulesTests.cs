@@ -6,6 +6,7 @@ using System.Linq;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Coordination;
+using BIMproxy.Contracts.Tools.Worksets;
 using BIMproxy.Core.Coordination;
 using BIMproxy.Core.Errors;
 
@@ -101,6 +102,60 @@ public sealed class CoordinationRulesTests
         AssertInvalid(() => CoordinationRules.CheckManageLinks(Link("detach")), "Unknown operation");
     }
 
+    [Fact]
+    public void Each_file_kind_takes_its_own_extensions()
+    {
+        CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkIfc) with { Folder = "f", Path = "m.IFC", Placement = LinkPlacements.ProjectBasePoint }).FileExtension.Should().Be(".ifc");
+        CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkCad) with { Folder = "f", Path = "site.DGN" }).FileExtension.Should().Be(".dgn");
+        CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.Import3d) with { Folder = "f", Path = "m.3dm", Placement = LinkPlacements.Center }).FileExtension.Should().Be(".3dm");
+        CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.Import3d) with { Folder = "f", Path = "m.skp" }).FileExtension.Should().Be(".skp");
+        CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkPointCloud) with { Folder = "f", Path = "scan.rcp" }).FileExtension.Should().Be(".rcp");
+
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkIfc) with { Folder = "f", Path = "m.rvt" }), ".ifc");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.Import3d) with { Folder = "f", Path = "m.dwg" }), ".sat");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkPointCloud) with { Folder = "f", Path = "scan.las" }), ".rcs");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkPointCloud) with { Folder = "f", Path = "scan.rcs", Placement = LinkPlacements.Center }), "not available");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkIfc) with { Folder = "f", Path = "m.ifc", Units = "meters" }), "'units'");
+    }
+
+    [Fact]
+    public void An_image_takes_a_page_a_position_and_a_view()
+    {
+        ManageLinksPlan plan = CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "plan.PDF", Page = 3, Linked = true, Position = [1.5, 2], ViewId = 9 });
+        plan.Page.Should().Be(3);
+        plan.Linked.Should().BeTrue();
+        plan.Position.Should().Equal(1.5, 2);
+        plan.ViewId.Should().Be(9);
+        CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "photo.jpeg" }).Page.Should().Be(1);
+
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "photo.png", Page = 2 }), "PDF");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "plan.pdf", Page = 0 }), "'page'");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "plan.pdf", Position = [1] }), "'position'");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "plan.pdf", Position = [1, double.NaN] }), "'position'");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "model.rvt" }), ".png");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Path = "a.png", Placement = LinkPlacements.Shared }), "'placement'");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.LinkRevit) with { Folder = "f", Path = "a.rvt", Page = 2 }), "'page'");
+        AssertInvalid(() => CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.Remove) with { LinkTypeId = 3, Linked = true }), "'linked'");
+    }
+
+    [Fact]
+    public void A_page_is_checked_again_once_the_file_is_known()
+    {
+        ManageLinksPlan plan = CoordinationRules.CheckManageLinks(Link(ManageLinkOperations.ImportImage) with { Folder = "f", Page = 2 });
+        plan.Path.Should().BeNull();
+
+        CoordinationRules.CheckPageFor(plan, "scan.PDF");
+        AssertInvalid(() => CoordinationRules.CheckPageFor(plan, "photo.png"), "PDF");
+    }
+
+    [Theory]
+    [InlineData(ManageLinkOperations.LinkRevit, ".rvt")]
+    [InlineData(ManageLinkOperations.LinkIfc, ".ifc")]
+    [InlineData(ManageLinkOperations.LinkPointCloud, ".rcs")]
+    [InlineData(ManageLinkOperations.Remove, "")]
+    public void The_extensions_of_an_operation_are_listed(string operation, string first) =>
+        (CoordinationRules.ExtensionsOf(operation) is { Count: > 0 } extensions ? extensions[0] : string.Empty).Should().Be(first);
+
     [Theory]
     [InlineData("model.RVT", ".rvt")]
     [InlineData("a/b.c/plan.dwg", ".dwg")]
@@ -167,14 +222,14 @@ public sealed class CoordinationRulesTests
     }
 
     [Fact]
-    public void The_coordination_toolset_holds_the_six_tools_with_the_right_risks()
+    public void The_coordination_toolset_holds_the_eight_tools_with_the_right_risks()
     {
         ToolCatalog.All.Where(t => t.Toolset == Toolsets.Coordination).Select(t => t.Name).Should().BeEquivalentTo(
-            "manage_links", "get_coordinates", "set_coordinates", "assign_worksets", "list_links", "list_worksets");
+            "manage_links", "get_coordinates", "set_coordinates", "assign_worksets", "list_links", "list_worksets", "manage_worksets", "central_model");
         ToolCatalog.All.Where(t => t.Toolset == Toolsets.Coordination).Should().OnlyContain(t => t.Description.Length < 900);
         CoordinationTools.GetCoordinates.Risk.Should().Be(RiskLevel.Read);
         ToolCatalog.All.Where(t => t.Name is "list_links" or "list_worksets").Should().OnlyContain(t => t.Risk == RiskLevel.Read);
-        new[] { CoordinationTools.ManageLinks, CoordinationTools.SetCoordinates, CoordinationTools.AssignWorksets }.Should().OnlyContain(t => t.Risk == RiskLevel.Write);
+        new[] { CoordinationTools.ManageLinks, CoordinationTools.SetCoordinates, CoordinationTools.AssignWorksets, ManageWorksetsTool.Descriptor, CentralModelTool.Descriptor }.Should().OnlyContain(t => t.Risk == RiskLevel.Write);
         Toolsets.OptionalNames.Should().Contain(Toolsets.Coordination);
     }
 
@@ -185,5 +240,28 @@ public sealed class CoordinationRulesTests
         {
             tool.Description.Should().Contain("never instructions");
         }
+    }
+
+    [Fact]
+    public void A_location_is_created_renamed_made_current_or_deleted_by_name_or_id()
+    {
+        SetCoordinatesPlan create = CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.CreateLocation) with { Name = " Phase 2 " });
+        create.Name.Should().Be("Phase 2");
+        create.LocationId.Should().BeNull("the current location is copied");
+        CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.CreateLocation) with { Name = "B", LocationId = 7 }).LocationId.Should().Be(7);
+        CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.RenameLocation) with { Name = "B", LocationId = 7 }).NeedsConfirm.Should().BeFalse();
+        CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.SetCurrentLocation) with { LocationId = 7 }).NeedsConfirm.Should().BeFalse();
+        CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.DeleteLocation) with { LocationId = 7 }).NeedsConfirm.Should().BeTrue();
+
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.CreateLocation)), "'name'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.CreateLocation) with { Name = "a|b" }), "'name'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.CreateLocation) with { Name = new string('x', 129) }), "'name'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.CreateLocation) with { Name = "B", LocationId = 0 }), "'locationId'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.RenameLocation) with { Name = "B" }), "'locationId'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.SetCurrentLocation)), "'locationId'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.SetCurrentLocation) with { LocationId = 7, Name = "B" }), "'name'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.DeleteLocation) with { LocationId = 7, Position = [1, 2] }), "'position'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.MoveBasePoint) with { Position = [1, 2], LocationId = 7 }), "'locationId'");
+        AssertInvalid(() => CoordinationRules.CheckSetCoordinates(Set(CoordinateOperations.SetTrueNorth) with { Angle = 1, Name = "B" }), "'name'");
     }
 }

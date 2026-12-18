@@ -57,7 +57,7 @@ internal sealed class FakeRevitHost : IAsyncDisposable
     private readonly Action<CircuitBreakerStateNotification>? _onCircuitState;
     private readonly Action<ApprovalRequestMessage>? _onApprovalRequest;
     private readonly Action<ApprovalCancelMessage>? _onApprovalCancel;
-    // Null: the host does not implement bimproxy/host/status (as before); otherwise the number of open documents it reports.
+    // Null: the host does not implement bimproxy/host/status (an older add-in); otherwise the number of open documents it reports.
     private readonly int? _openDocuments;
     private readonly int? _processId;
 

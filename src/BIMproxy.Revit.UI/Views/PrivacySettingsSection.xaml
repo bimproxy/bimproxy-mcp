@@ -12,8 +12,7 @@
 
   <!-- Privacy: Protected (default) | Strict | Open. Applies at the next Revit start; Open asks for a confirmation first (ADR 0016). -->
   <StackPanel>
-    <controls:SettingsGroup Header="{Binding SettingsPrivacySection}"
-                            Footer="{Binding SettingsPrivacyFooter}">
+    <controls:SettingsGroup Header="{Binding SettingsPrivacySection}">
       <StackPanel>
         <!-- One choice among three: Tab enters the group once, the arrow keys move between the choices -->
         <StackPanel KeyboardNavigation.TabNavigation="Once"

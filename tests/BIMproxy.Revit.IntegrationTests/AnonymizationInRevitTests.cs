@@ -10,11 +10,10 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Tools;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -24,9 +23,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class AnonymizationInRevitTests
 {
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-
     private static readonly string[] Canaries = ["Canary Client SA", "Canary Tower", "1 rue du Canari 75001 Paris", "Jean Canari"];
 
     [Fact]
@@ -135,7 +131,7 @@ public sealed class AnonymizationInRevitTests
         await using ProjectInfoScope projectInfo = await ProjectInfoScope.SetAsync(
             dev,
             "{\"clientName\":\"Canary Client SA\",\"projectName\":\"CanaryTower\",\"address\":\"1 rue du Canari 75001 Paris\",\"author\":\"Jean Canari\"}");
-        string folder = Path.Combine(Path.GetTempPath(), "bimproxy-p08-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(TestInstance.OutputFolder, "bimproxy-anonymization-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(folder);
         string previous = await AcceptanceSupport.SetFoldersAsync(
             dev,
@@ -185,43 +181,11 @@ public sealed class AnonymizationInRevitTests
     private static bool HasRequiredArguments(ToolDescriptor descriptor) =>
         descriptor.RequestType.GetProperties().Any(p => p.IsDefined(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: true));
 
-    private static JsonElement Json(string text)
-    {
-        using JsonDocument document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
     private static async Task<string> CallRawAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
         string text = result.Content.OfType<TextContentBlock>().Single().Text;
         result.IsError.Should().NotBe(true, text);
         return text;
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

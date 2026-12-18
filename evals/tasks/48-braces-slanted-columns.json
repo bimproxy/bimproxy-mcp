@@ -1,0 +1,20 @@
+{
+  "id": "48-braces-slanted-columns",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Ajoute un contreventement (diagonale) entre le niveau B L00 et le niveau B L01, de (100, 60) à (104, 60) m, avec le premier type de poutre structurelle.",
+  "checks": [
+    {
+      "description": "One structural framing member added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_StructuralFraming"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

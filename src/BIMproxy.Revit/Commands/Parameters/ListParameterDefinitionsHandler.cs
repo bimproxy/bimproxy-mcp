@@ -15,7 +15,6 @@ using BIMproxy.Contracts.Tools.Parameters;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Paging;
-using BIMproxy.Core.Parameters;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
@@ -63,6 +62,7 @@ public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParam
 
         // An alias written by the AI in the name filter stands for the real text of this project.
         ListParameterDefinitionsRequest request = AliasRehydrator.Rehydrate(toolCall.Request, RequestTypeInfo, toolCall.Egress);
+        // Names are matched as the AI sees them (aliases): a piece of a hidden value matches nothing.
         string? filter = string.IsNullOrWhiteSpace(request.NameContains) ? null : request.NameContains!.Trim();
         var rows = new List<Row>();
 
@@ -70,7 +70,7 @@ public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParam
         {
             foreach (ProjectBinding binding in ParameterDefinitionSupport.ReadBindings(document))
             {
-                if (filter is null || ParameterDefinitionRules.NameMatches(binding.Definition.Name, filter))
+                if (TextOracleGuard.VisibleContains(toolCall.Egress, binding.Definition.Name, filter))
                 {
                     rows.Add(new Row(Project, binding.Definition.Name, binding, null));
                 }
@@ -82,7 +82,7 @@ public sealed class ListParameterDefinitionsHandler : RevitToolHandler<ListParam
             foreach (ElementId id in GlobalParametersManager.GetAllGlobalParameters(document))
             {
                 if (document.GetElement(id) is GlobalParameter parameter
-                    && (filter is null || ParameterDefinitionRules.NameMatches(parameter.Name, filter)))
+                    && TextOracleGuard.VisibleContains(toolCall.Egress, parameter.Name, filter))
                 {
                     rows.Add(new Row(Global, parameter.Name, null, parameter));
                 }

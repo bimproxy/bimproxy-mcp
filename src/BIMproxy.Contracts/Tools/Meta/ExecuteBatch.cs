@@ -36,7 +36,7 @@ public sealed record ExecuteBatchRequest : WriteRequest
     [Description("1 to 100 Write or Destructive operations, run in order.")]
     public required IReadOnlyList<ExecuteBatchOperation> Operations { get; init; }
 
-    /// <summary>Gets the optional read prefix (ADR 0030 phase 2)</summary>
+    /// <summary>Gets the optional read prefix (ADR 0030).</summary>
     [Description("Read run first: steps and return as in read_chain; rows never reach you.")]
     public IReadOnlyDictionary<string, JsonElement>? Read { get; init; }
 }

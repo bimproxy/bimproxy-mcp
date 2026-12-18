@@ -25,9 +25,9 @@ function Invoke-Native {
 }
 
 function Get-DevToolPath {
-    $path = Join-Path $RepoRoot 'tools\BIMproxy.DevTool\bin\Debug.R27\net10.0-windows\BIMproxy.DevTool.exe'
+    $path = Join-Path $RepoRoot 'tests\BIMproxy.DevTool\bin\Debug.R27\net10.0-windows\BIMproxy.DevTool.exe'
     if (-not (Test-Path $path)) {
-        Invoke-Native dotnet @('build', (Join-Path $RepoRoot 'tools\BIMproxy.DevTool'), '-c', 'Debug.R27', '-v', 'q', '-nologo')
+        Invoke-Native dotnet @('build', (Join-Path $RepoRoot 'tests\BIMproxy.DevTool'), '-c', 'Debug.R27', '-v', 'q', '-nologo')
     }
     return $path
 }

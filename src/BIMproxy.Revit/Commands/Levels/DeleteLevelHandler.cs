@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json.Serialization.Metadata;
 using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Model;
@@ -65,7 +66,10 @@ public sealed class DeleteLevelHandler : RevitWriteHandler<DeleteLevelRequest, D
             DeleteCount: impact.TotalCount,
             DeletedKinds: impact.Kinds,
             Summary: summary,
-            AlwaysConfirm: true);
+
+            // DeletedKinds carries Level, which always needs a human (WritePolicy). It is not flagged always-confirm, so that
+            // deleting a level and everything that goes with it, all created by this session, runs freely.
+            OwnDeleteCount: context.CountOwn(impact.Ids.Select(static id => RevitElements.ToInt64(id))));
     }
 
     /// <inheritdoc />
@@ -142,7 +146,7 @@ public sealed class DeleteLevelHandler : RevitWriteHandler<DeleteLevelRequest, D
             }
         }
 
-        return new DeletionImpact(impacted.Count, viewsCount, hostedElementsCount, kinds);
+        return new DeletionImpact(impacted.Count, viewsCount, hostedElementsCount, kinds, impacted);
     }
 
     private static DeletedElementKinds ClassifySensitiveKind(Element element) => element switch
@@ -156,13 +160,16 @@ public sealed class DeleteLevelHandler : RevitWriteHandler<DeleteLevelRequest, D
 
     private readonly struct DeletionImpact
     {
-        public DeletionImpact(int totalCount, int viewsCount, int hostedElementsCount, DeletedElementKinds kinds)
+        public DeletionImpact(int totalCount, int viewsCount, int hostedElementsCount, DeletedElementKinds kinds, IReadOnlyCollection<ElementId> ids)
         {
             TotalCount = totalCount;
             ViewsCount = viewsCount;
             HostedElementsCount = hostedElementsCount;
             Kinds = kinds;
+            Ids = ids;
         }
+
+        public IReadOnlyCollection<ElementId> Ids { get; }
 
         public int TotalCount { get; }
 

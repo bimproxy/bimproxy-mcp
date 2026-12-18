@@ -1,0 +1,10 @@
+{
+  "model": "BIMproxy-Test-Building.rvt",
+  "floorL01": {
+    "outlineArea": 240,
+    "edges": 4
+  },
+  "capture": {
+    "hingeSideCode": 3
+  }
+}

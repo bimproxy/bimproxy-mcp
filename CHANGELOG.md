@@ -1,14 +1,73 @@
 # Changelog
 
-All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-versioning: [SemVer](https://semver.org/). The tool reference is in [docs/tools.md](docs/tools.md).
+Notable changes, by version. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning:
+[SemVer](https://semver.org/). Tools: [docs/reference/tools](docs/reference/tools/README.md).
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-19
+
+Revit 2027 is tested in Revit; 2024, 2025 and 2026 are built but not tested. 190 tools (36 new), still 27 in the list sent
+with every conversation. 97.0 % of what the Revit API allows is covered ([coverage](docs/reference/revit-coverage.md)).
+
+### Added
+- Install in one command (`get.ps1`), or by asking an AI agent. Details: [docs/install.md](docs/install.md).
+- `install.ps1` removes the "downloaded from the Internet" mark from what it installs.
+- Codex, Antigravity, VS Code, Cursor and Gemini CLI can be connected (`install.ps1 -Client <ids>`); not tested yet in the real applications.
+- Walls on arcs, arcs and holes in floor, ceiling and roof outlines, roof slopes per edge, roofs by extrusion.
+- Curtain walls (`get_curtain_grid`, `manage_curtain_wall`), hosted sweeps (`create_hosted_sweep`), toposolids (`manage_toposolid`).
+- Cut and uncut geometry, wall location line, attach and detach (`modify_wall`).
+- Sketches: `get_sketch` reads the loops of a floor, roof, ceiling or opening; `edit_sketch` redraws them.
+- Checking its own work: `get_element_geometry` (faces), `capture_view` framing, `qa_check` filtered by element, zone and failure.
+- School extension tasks: 21 of 22 runs passed (11 tasks, 2 passes), with no leak and no internal error.
+- `report_task` leaves a task report in the BIMproxy panel, with links that select the elements.
+- Expert mode: `describe_revit_api` looks up the installed Revit API; script modules (`manage_script_modules`) save an approved script.
+- Scripts report Revit's failures, changes by category, an `input` object and unit helpers.
+- Structure: slanted columns, braces, load combinations, rebar shapes and reinforcement, framing systems, structural joints.
+- Architecture: openings, railings, U-shaped and spiral stairs, slab shape editing, grid changes, mass-face creation, parts.
+- Architecture: model lines, multi-segment grids, radial arrays, wall joins, copy between views and documents.
+- MEP: duct and pipe breaks, insulation, routing rules, zones, fabrication (`modify_mep`); circuits and panel slots (`manage_electrical`).
+- Standards: fill patterns, colour fill schemes, phase filters, design options, object styles, dimensions, tags, legends.
+- Views: polygon crops, sun and link display, schedule formatting, drafting views, detail sections.
+- Types: layers, sweeps and regions of wall, floor, roof and ceiling types (`manage_types`).
+- Families: the family editor (`edit_family`), type catalogs, new family from a template, reload and save.
+- Documents: new and close document, units, energy settings, printing, export setups, SAT export, IFC options.
+- Worksets (`manage_worksets`) and central model actions (`central_model`, off by default; each synchronization asks you in Revit).
+- Links: linked models read and clashed element by element; IFC, image, PDF, point cloud and 3D links; project locations.
+- `BIMPROXY_DATA_DIR` moves the data folder (settings, journal, aliases, logs). Without it nothing moves.
+
+### Changed
+- A Revit warning no longer cancels a write: it is listed in the answer; only an error rolls back (`onWarning: "rollback"` restores the old behaviour).
+- Elements the AI created in the session do not count in the confirmation thresholds.
+- At the Strict level, text filters that compare part of a text or its order are refused; at Protected they compare the aliased names.
+- The add-in and the server speak protocol version 3: a 0.3 add-in and a 0.4 server refuse each other. The installer updates both.
+- Write answers are shorter.
+- Dependencies: ModelContextProtocol 2.4.0 to 2.4.1; test SDK 18.12.0 to 18.13.0.
+
+### Fixed
+- Profile walls are created, and a failing batch names the failing step instead of `internal_error`.
+- A kept Revit warning no longer opens Revit's warning dialog.
+- Refusals keep Revit's own message.
+- Mirroring a door with its wall, a locked 3D view, `save_document` modes and parameters given by id: clear refusals.
+- Renaming a plan view keeps its level name; renaming by find works on the name the AI sees.
+- Two Revit instances writing the audit journal at once no longer break its chain.
+
+### Security
+- With "Approve in Revit" on (off by default), everything that needs a human goes to the card in the BIMproxy panel, whatever the tool.
+- Each write response says how it was authorized (`authorization`).
+- Text filters now run only on the text the AI sees (they could reveal a masked value piece by piece); refused at Strict.
+- The approval of a script is bound to its `input`.
+- Script modules are stored signed and checked before each run.
+- An old add-in can no longer skip the active-document check (protocol version 3).
+- A script can no longer turn on worksharing or the central model actions setting.
+- Export failure messages are filtered like any other model text; logs no longer copy Revit's error messages.
+- A folder you allow with write access can no longer contain BIMproxy's own data folder.
+- More confirmations where a change could not be undone; framing systems are capped at 200 beams; four deleting tools are marked `destructive`.
 
 ## [0.3.0] - 2026-12-10
 
 Revit 2027 is tested in Revit. Revit 2024, 2025 and 2026 are built and installed but not tested in Revit. Measured
-gains below come from the reports in `evals/reports/` (Claude Code, model claude-opus-5-5, privacy level Protected, one
+gains below come from bench runs (`scripts/eval.ps1`, Claude Code, model claude-opus-5-5, privacy level Protected, one
 Revit restart per task) unless the line says otherwise.
 
 ### Added
@@ -62,7 +121,7 @@ Revit restart per task) unless the line says otherwise.
 
 ### Changed
 - Releases are built by GitHub Actions from the public repository. Code signing through SignPath Foundation is
-  requested; until it is granted, releases are not signed. Policy: [docs/code-signing.md](docs/code-signing.md).
+  requested; until it is granted, releases are not signed. Policy: [docs/code-signing.md](docs/security/code-signing.md).
 - Tool definitions in the tool list are shorter; the complete definition of any tool is given by `describe_tool`.
   Arguments that are rarely used are left out of the short definition and are still accepted. The size of the tool list
   fell from 39,989 to 35,743 characters (-10.6 %) when this was done. On 5 tasks, one pass, the first message of
@@ -137,7 +196,7 @@ Revit restart per task) unless the line says otherwise.
 - The practice charter does not check view templates yet: `allowedViewTemplates` is read, not enforced.
 - The limit of 16 connections and the closing of the idle one are covered by tests outside Revit; they were not tried in
   Revit with 17 clients.
-- The benchmark was not run in full for this release: the measures above come from the reports in `evals/reports/`
+- The benchmark was not run in full for this release: the measures above come from bench runs
   (single passes on small sets of tasks), not from a new run of the whole task set.
 - The release is not code-signed. Windows SmartScreen may warn about an unknown publisher (see docs/install.md).
 
@@ -181,7 +240,8 @@ not tested in Revit yet.
   install prompt for Claude Code. Revit 2024, 2025, 2026 and 2027 are supported by the package.
 - Apache-2.0 licence, notices of third-party components, and MCP resources and prompts for common tasks.
 
-[Unreleased]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bimproxy/bimproxy-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bimproxy/bimproxy-mcp/releases/tag/v0.1.0

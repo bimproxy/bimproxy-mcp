@@ -55,7 +55,7 @@ public sealed class ProjectRulesParserTests
     [Fact]
     public void Published_example_is_valid()
     {
-        string path = Path.Combine(RepositoryRoot(), "schemas", "bimproxy.rules.example.json");
+        string path = Path.Combine(RepositoryRoot(), "docs", "reference", "schemas", "bimproxy.rules.example.json");
 
         ProjectRulesParseResult result = ProjectRulesParser.Parse(File.ReadAllText(path));
 

@@ -67,7 +67,7 @@ public sealed class SpatialToolsContractTests
     public void Operations_are_declared_in_the_schema_values()
     {
         AllowedStringValuesAttribute areas = typeof(ManageAreasRequest).GetProperty(nameof(ManageAreasRequest.Operation))!.GetCustomAttribute<AllowedStringValuesAttribute>()!;
-        areas.Values.Should().Equal("create_area_plan", "create_area", "create_boundary", "tag");
+        areas.Values.Should().Equal("create_area_plan", "create_area", "create_boundary", "tag", "set_computation");
         AllowedStringValuesAttribute spaces = typeof(ManageSpacesRequest).GetProperty(nameof(ManageSpacesRequest.Operation))!.GetCustomAttribute<AllowedStringValuesAttribute>()!;
         spaces.Values.Should().Equal("create", "set", "tag");
     }

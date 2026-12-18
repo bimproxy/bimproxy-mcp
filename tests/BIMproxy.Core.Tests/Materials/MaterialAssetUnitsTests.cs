@@ -33,6 +33,15 @@ public sealed class MaterialAssetUnitsTests
     }
 
     [Theory]
+    [InlineData(30)]
+    [InlineData(210_000)]
+    public void Stress_round_trips_through_megapascals(double megapascals)
+    {
+        MaterialAssetUnits.StressToInternal(1).Should().BeApproximately(304_800, 1e-6);
+        MaterialAssetUnits.StressToMegapascals(MaterialAssetUnits.StressToInternal(megapascals)).Should().BeApproximately(megapascals, 1e-9);
+    }
+
+    [Theory]
     [InlineData(0.9)]
     [InlineData(2.5)]
     [InlineData(840)]

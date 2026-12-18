@@ -16,17 +16,17 @@ using ModelContextProtocol.Protocol;
 namespace BIMproxy.Server.Resources;
 
 /// <summary>One read-only MCP resource, served by a read tool of the add-in (ADR 0023).</summary>
-/// <param name="ExtraArguments">Fixed arguments added to the tool call (JSON object members), or null</param>
 /// <param name="Name">Resource name, the last segment of its URI</param>
 /// <param name="Title">Human title</param>
 /// <param name="Description">Description for the client</param>
 /// <param name="Tool">Read tool that produces the content</param>
 /// <param name="Paged">True when the tool is paginated</param>
+/// <param name="ExtraArguments">Fixed arguments added to the tool call (JSON object members), or null</param>
 internal sealed record ResourceDefinition(string Name, string Title, string Description, string Tool, bool Paged, string? ExtraArguments);
 
 /// <summary>Target of a resource URI after parsing.</summary>
-/// <param name="DocumentId">Document id of a <c>bimproxy://document/{id}/{name}</c> URI</param>
 /// <param name="Definition">The resource</param>
+/// <param name="DocumentId">Document id of a <c>bimproxy://document/{id}/{name}</c> URI</param>
 internal sealed record ResourceTarget(ResourceDefinition Definition, string? DocumentId);
 
 /// <summary>Catalog of BIMproxy MCP resources and URI parsing.</summary>

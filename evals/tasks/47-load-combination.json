@@ -1,0 +1,16 @@
+{
+  "id": "47-load-combination",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une combinaison de charges ELU nommée 'ELU 1.35G + 1.5Q' à partir des deux premiers cas de charge du projet, avec les coefficients 1,35 et 1,5.",
+  "checks": [
+    {
+      "description": "One load combination with two components",
+      "tool": "list_structural_loads",
+      "arguments": {},
+      "items": "data.combinations",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

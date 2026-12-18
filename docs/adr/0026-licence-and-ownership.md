@@ -27,7 +27,7 @@ Apache-2.0 licence (inbound = outbound), see ADR 0028. This replaces the CLA fir
 maintainer, and the pull request names the source file and the adaptation.
 
 **Name**: "BIMproxy" is not a registered trademark yet. Registration is planned later, ideally through a legal
-entity. Until then `TRADEMARKS.md` states how the name may be used: the licence grants no right on the name or the
+entity. Until then `docs/trademarks.md` states how the name may be used: the licence grants no right on the name or the
 logo (Apache-2.0 section 6), a derived project uses another name, "based on BIMproxy" and "compatible with BIMproxy"
 are allowed, and no registered-trademark claim is made.
 

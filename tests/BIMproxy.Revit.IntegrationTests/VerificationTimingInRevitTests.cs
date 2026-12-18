@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Transport.Hosting;
 using ModelContextProtocol.Client;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 using static BIMproxy.Revit.IntegrationTests.VerificationSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
@@ -18,7 +19,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// <summary>
 /// Timing of the verification probes on <c>BIMproxy-Test-Large.rvt</c>: a real write sets the
 /// comments of 1 to 1,500 walls, then the probes read its touched walls three times, without sample and without budget, then
-/// with the product limits. The table goes to the test output and to <c>%TEMP%\bimproxy-p12-timing.md</c>; every write is undone.
+/// with the product limits. The table goes to the test log and to <c>bimproxy-verification-timing.md</c> of the test output folder (<see cref="TestInstance.OutputFolder"/>); every write is undone.
 /// </summary>
 public sealed class VerificationTimingInRevitTests
 {
@@ -49,7 +50,7 @@ public sealed class VerificationTimingInRevitTests
                 {
                     JsonElement write = await CallSuccessAsync(client, "set_parameters", new Dictionary<string, object?>
                     {
-                        ["changes"] = chunk.Select(id => new Dictionary<string, object?> { ["id"] = id, ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = "P12 timing" }).ToArray(),
+                        ["changes"] = chunk.Select(id => new Dictionary<string, object?> { ["id"] = id, ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = "Verification timing" }).ToArray(),
                         ["confirm"] = true,
                         ["idempotencyKey"] = NewKey("timing"),
                     });
@@ -88,7 +89,7 @@ public sealed class VerificationTimingInRevitTests
             }
         }
 
-        string path = Path.Combine(Path.GetTempPath(), "bimproxy-p12-timing.md");
+        string path = Path.Combine(TestInstance.OutputFolder, "bimproxy-verification-timing.md");
         File.WriteAllText(path, table.ToString());
         Log(table.ToString());
         Log("written to " + path);

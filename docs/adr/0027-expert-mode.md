@@ -1,6 +1,16 @@
 # ADR 0027: expert mode (free C# scripts and answers to Revit dialogs)
 
-Status: accepted (2026-12-02). Security-sensitive. Updates `docs/threat-model.md` (E2, E4, E5).
+Status: accepted (2026-12-02). Security-sensitive. Updates `docs/security/threat-model.md` (E2, E4, E5).
+
+Amended 2026-12 by ADR 0037 section 3: nothing below is weakened and no symbol is added to or removed from the
+static checks. `execute_csharp` gains `input` (a JSON object of at most 256 KB, sealed with the code; its aliases are restored
+inside Revit only, like those of the literals); `ScriptContext` gains `Input`, `Metres`, `ToMetres`, `Degrees`, `ToDegrees`;
+the result gains `failures` (Revit failures: a warning is kept, an error rolls the transaction back, `onWarning` and
+`acceptWarnings` as for every write; their text leaves as free text) and `changes` by category. "Trust until Revit closes" is
+given per document: the first script on another document asks again. After a write script, the deletion of more elements the
+session did not create than the deletion threshold rolls the group back and answers `confirmation_required`, in both modes.
+`input` is data the approval card does not show: a script that only interprets its input is as powerful as its code allows,
+and the user judges the code.
 
 ## Context
 BIMproxy must be able to do anything in Revit when the user wants it. The tools cover the common work, but a real

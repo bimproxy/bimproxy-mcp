@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Generic;
+using System.Linq;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
 
@@ -69,10 +70,42 @@ public sealed class StairsLayoutTests
         error.Message.Should().Contain(square ? "do not fit" : "right angles");
     }
 
+    [Fact]
+    public void A_u_shaped_path_runs_up_the_first_leg_and_back_down_the_third_with_a_landing_across_both()
+    {
+        // 18 risers of 0.28 m, width 1 m: the first leg could hold 17 risers, but two are kept for the third leg.
+        IReadOnlyList<StairsRunLayout> runs = StairsLayout.Layout(Path([0, 0], [5, 0], [5, 2], [0, 2]), 18, 0.28, 1);
+
+        runs.Should().HaveCount(2);
+        runs.Sum(r => r.Risers).Should().Be(18);
+        runs[0].End.X.Should().BeApproximately(4.5, 1e-9);
+        runs[1].Start.Should().Be(new Point2D(4.5, 2));
+        runs[1].End.X.Should().BeLessThan(runs[1].Start.X);
+        runs[1].End.Y.Should().BeApproximately(2, 1e-9);
+
+        IReadOnlyList<Point2D> landing = StairsLayout.UShapedLanding(Path([0, 0], [5, 0], [5, 2], [0, 2]), 1)!;
+        landing.Should().HaveCount(4);
+        landing[0].Should().Be(new Point2D(4.5, -0.5));
+        landing[1].Should().Be(new Point2D(4.5, 2.5));
+        landing[2].Should().Be(new Point2D(5.5, 2.5));
+        StairsLayout.UShapedLanding(Path([0, 0], [4, 0]), 1).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_u_shape_with_legs_too_close_or_not_parallel_is_refused(bool close)
+    {
+        IReadOnlyList<IReadOnlyList<double>> path = close ? Path([0, 0], [5, 0], [5, 0.5], [0, 0.5]) : Path([0, 0], [5, 0], [5, 2], [1, 4]);
+
+        FluentActions.Invoking(() => StairsLayout.Layout(path, 18, 0.28, 1)).Should().Throw<BimproxyException>()
+            .Which.Message.Should().Contain(close ? "closer than the run width" : "second leg at right angles");
+    }
+
     [Theory]
     [InlineData(1)]
-    [InlineData(4)]
-    public void Paths_need_two_or_three_points(int count)
+    [InlineData(5)]
+    public void Paths_need_two_to_four_points(int count)
     {
         var path = new List<IReadOnlyList<double>>();
         for (int i = 0; i < count; i++)

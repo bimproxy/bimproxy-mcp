@@ -18,9 +18,10 @@ internal static class ServerInstructions
         "Coordinate frames: 'internal' is relative to the Revit internal origin; 'project' (the default) is relative to the project base point, in project north. " +
         "Tools marked read-only never change the model. " +
         "Calls target the active Revit document unless 'documentId' (see list_documents) is given; a warning 'active_document_changed' means the user switched the active document: check which document you work on. " +
-        "Only core tools are listed directly. All others (sheets, views, families, export, mep, schedules, annotation...) are in optional toolsets: " +
+        "Only core tools are listed directly. All others (sheets, views, families, export, mep, schedules, annotation, naming checks with check_naming...) are in optional toolsets: " +
         "find one with describe_capabilities, get the schemas of every tool you plan to use with one describe_tool call ('tools': [...]), then call it through run_tool (pure reads) or run_write_tool (writes, exports and other tools that write files or change the view); a direct call by name is refused. " +
         "Write tools whose schema lists them take 'dryRun', 'modelVersion', 'idempotencyKey' and 'confirm'; view and capture tools do not. undo_action reverts a write. " +
+        "A write response carries `authorization` (direct, approved_in_revit, confirmed_in_chat, own_elements): report it as it is. " +
         "Core tools list their common arguments; describe_tool gives every argument of any tool. " +
         "To join, compare or total many items, prefer one read_chain call: it runs the reads on the server and returns only the result. " +
         "For several related changes, prefer one execute_batch call (it accepts optional write tools too): one undo for the whole request. " +

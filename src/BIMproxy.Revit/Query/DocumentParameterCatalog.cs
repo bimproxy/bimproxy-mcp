@@ -187,10 +187,10 @@ internal sealed class DocumentParameterCatalog
             throw new BimproxyException(
                 ErrorCodes.AmbiguousName,
                 "Ambiguous parameter name: it matches more than one internal identifier.",
-                "Retry using one of the exact internal ids or shared GUIDs listed in 'details.candidates'.",
+                "Retry with the internal id (in parentheses) or shared GUID listed in 'details.candidates'.",
                 ErrorDetails.Technical(
                     ("input", rawInput),
-                    ("candidates", string.Join(", ", candidates.Select(FormatResolved)))));
+                    ("candidates", string.Join(", ", candidates.Select(FormatCandidate)))));
         }
 
         // Not found: gather closest suggestions from document parameters, built-in parameters.
@@ -423,6 +423,12 @@ internal sealed class DocumentParameterCatalog
         _filterableCategoryParamIds = new HashSet<long>(filterable.Select(RevitElements.ToInt64));
         return _filterableCategoryParamIds;
     }
+
+    // "label (INTERNAL_ID)": the id in parentheses is what the retry takes.
+    private static string FormatCandidate(ResolvedQueryParameter parameter) =>
+        string.Equals(parameter.DisplayName, parameter.CanonicalId, StringComparison.Ordinal)
+            ? parameter.CanonicalId
+            : $"{parameter.DisplayName} ({parameter.CanonicalId})";
 
     private static string FormatResolved(ResolvedQueryParameter parameter) =>
         string.Equals(parameter.DisplayName, parameter.CanonicalId, StringComparison.Ordinal)

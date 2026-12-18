@@ -142,18 +142,16 @@ public sealed class IdentityTokenTests
     }
 
     [Fact]
-    public void Derived_keys_depend_on_tool_arguments_and_window()
+    public void Derived_keys_depend_on_tool_arguments_scope_and_epoch()
     {
-        var now = new DateTimeOffset(2026, 11, 26, 10, 0, 1, TimeSpan.Zero);
-        TimeSpan window = TimeSpan.FromSeconds(30);
-
-        string key = IdempotencyKeys.Derive("set_parameters", "{\"a\":1}", now, window);
+        string key = IdempotencyKeys.DeriveStable("set_parameters", "{\"a\":1}", "doc", 0);
 
         key.Should().StartWith("auto:").And.HaveLength(37);
-        IdempotencyKeys.Derive("set_parameters", "{\"a\":1}", now.AddSeconds(5), window).Should().Be(key);
-        IdempotencyKeys.Derive("set_parameters", "{\"a\":2}", now, window).Should().NotBe(key);
-        IdempotencyKeys.Derive("create_wall", "{\"a\":1}", now, window).Should().NotBe(key);
-        IdempotencyKeys.Derive("set_parameters", "{\"a\":1}", now.AddMinutes(1), window).Should().NotBe(key);
+        IdempotencyKeys.DeriveStable("set_parameters", "{\"a\":1}", "doc", 0).Should().Be(key);
+        IdempotencyKeys.DeriveStable("set_parameters", "{\"a\":2}", "doc", 0).Should().NotBe(key);
+        IdempotencyKeys.DeriveStable("create_wall", "{\"a\":1}", "doc", 0).Should().NotBe(key);
+        IdempotencyKeys.DeriveStable("set_parameters", "{\"a\":1}", "other", 0).Should().NotBe(key);
+        IdempotencyKeys.DeriveStable("set_parameters", "{\"a\":1}", "doc", 1).Should().NotBe(key);
     }
 }
 

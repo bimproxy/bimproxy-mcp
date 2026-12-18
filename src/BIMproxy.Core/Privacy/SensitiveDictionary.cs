@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Privacy;
 
 namespace BIMproxy.Core.Privacy;
@@ -30,11 +31,7 @@ public static class SensitiveDictionary
     };
 
     /// <summary>Gets the default user dictionary path: <c>%LOCALAPPDATA%\BIMproxy\privacy\dictionary.txt</c>.</summary>
-    public static string DefaultUserPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "BIMproxy",
-        "privacy",
-        "dictionary.txt");
+    public static string DefaultUserPath => BimproxyPaths.Combine("privacy", "dictionary.txt");
 
     /// <summary>Loads the enterprise dictionary (when a path is given) then the user dictionary.</summary>
     public static SensitiveDictionaryResult Load(string userPath, string? enterprisePath = null)

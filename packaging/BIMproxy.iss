@@ -34,7 +34,7 @@
 #ifndef OutputDir
   #define OutputDir "."
 #endif
-; Scripts installed by the setup but not carried by the zip (restart-claude.ps1). scripts\package.ps1 copies them to
+; Scripts installed by the setup but not carried by the zip (restart-claude.ps1, restart-apps.ps1). scripts\package.ps1 copies them to
 ; artifacts\setup-files, where the release build signs them with the payload.
 #ifndef SetupFilesDir
   #define SetupFilesDir "."
@@ -109,6 +109,8 @@ WizardStyle=modern dynamic windows11
 #else
   #define StandardImages "light"
 #endif
+; Modern style default (120 percent) widened in height only, so the welcome screen holds every state with a margin.
+WizardSizePercent=120,128
 WizardImageFile=assets\wizard-{#StandardImages}-100.png,assets\wizard-{#StandardImages}-150.png,assets\wizard-{#StandardImages}-200.png
 WizardImageFileDynamicDark=assets\wizard-dark-100.png,assets\wizard-dark-150.png,assets\wizard-dark-200.png
 WizardSmallImageFile=assets\small-{#StandardImages}-100.png,assets\small-{#StandardImages}-150.png,assets\small-{#StandardImages}-200.png
@@ -144,18 +146,20 @@ english.NoRevit=No supported Revit (2024 to 2027) found
 french.NoRevit=Aucun Revit pris en charge (2024 à 2027) trouvé
 english.NoClient=No AI assistant detected yet
 french.NoClient=Aucun assistant IA détecté pour l'instant
-english.ClaudeDesktop=Claude Desktop
-french.ClaudeDesktop=Claude Desktop
-english.ClaudeCode=Claude Code
-french.ClaudeCode=Claude Code
+english.ClaudeDesktop=Claude Desktop
+french.ClaudeDesktop=Claude Desktop
+english.ClaudeCode=Claude Code
+french.ClaudeCode=Claude Code
+english.ClientNotFound=(not found)
+french.ClientNotFound=(non trouvé)
 english.UpdateNotice=Tell me when a new version is out
 french.UpdateNotice=Me prévenir quand une nouvelle version sort
 english.UpdateNoticeHint=Once a day, BIMproxy asks GitHub for the latest version number. Nothing else is sent.
 french.UpdateNoticeHint=Une fois par jour, BIMproxy demande à GitHub le numéro de la dernière version. Rien d'autre n'est envoyé.
 english.RunningRevit=Revit is open. Close it, then click Retry.
 french.RunningRevit=Revit est ouvert. Fermez-le, puis cliquez sur Réessayer.
-english.ClaudeWillRestart=Claude Desktop will need a restart at the end.
-french.ClaudeWillRestart=Claude Desktop devra être redémarré à la fin.
+english.ClaudeWillRestart=Claude Desktop will need a restart at the end.
+french.ClaudeWillRestart=Claude Desktop devra être redémarré à la fin.
 english.RetryButton=Retry
 french.RetryButton=Réessayer
 english.InstallButton=Install
@@ -170,16 +174,34 @@ english.DoneTitle=BIMproxy is ready
 french.DoneTitle=BIMproxy est prêt
 english.Step1Restart=Restart Claude.
 french.Step1Restart=Redémarrez Claude.
+english.Step1RestartOne=Restart %1.
+french.Step1RestartOne=Redémarrez %1.
+english.Step1RestartTwo=Restart %1 and %2.
+french.Step1RestartTwo=Redémarrez %1 et %2.
+english.Step1RestartMany=Restart your AI assistants (%1).
+french.Step1RestartMany=Redémarrez vos assistants IA (%1).
 english.Step1Open=Open your AI assistant.
 french.Step1Open=Ouvrez votre assistant IA.
+english.Step1OpenOne=Open %1.
+french.Step1OpenOne=Ouvrez %1.
+english.Step1OpenTwo=Open %1 and %2.
+french.Step1OpenTwo=Ouvrez %1 et %2.
 english.Step2=Open Revit and click "Always load".
 french.Step2=Ouvrez Revit et cliquez sur « Toujours charger ».
-english.Step1NoClient=Install Claude Desktop or Claude Code, then run this setup again to connect it.
-french.Step1NoClient=Installez Claude Desktop ou Claude Code, puis relancez cette installation pour le relier.
+english.Step1NoClient=Install Claude Desktop or Claude Code, then run this setup again to connect it.
+french.Step1NoClient=Installez Claude Desktop ou Claude Code, puis relancez cette installation pour le relier.
 english.NoClientNotice=BIMproxy is installed in Revit, but no AI assistant was found to connect it to. Nothing is wrong. Log: %1
 french.NoClientNotice=BIMproxy est installé dans Revit, mais aucun assistant IA n'a été trouvé pour le relier. Rien d'anormal. Journal : %1
 english.RestartButton=Restart Claude
 french.RestartButton=Redémarrer Claude
+english.RestartButtonApp=Restart %1
+french.RestartButtonApp=Redémarrer %1
+english.RestartButtonMany=Restart the assistants
+french.RestartButtonMany=Redémarrer les assistants
+english.Step1CliOne=Restart %1 in its terminal.
+french.Step1CliOne=Relancez %1 dans son terminal.
+english.Step1CliTwo=Restart %1 and %2 in their terminal.
+french.Step1CliTwo=Relancez %1 et %2 dans leur terminal.
 english.LaterButton=Later
 french.LaterButton=Plus tard
 english.FinishButton=Finish
@@ -188,6 +210,12 @@ english.Restarting=Restarting Claude...
 french.Restarting=Redémarrage de Claude...
 english.RestartFailed=Could not restart Claude. Quit Claude from its tray icon (right-click, Quit), then open it again.
 french.RestartFailed=Impossible de redémarrer Claude. Quittez Claude depuis son icône de la zone de notification (clic droit, Quitter), puis rouvrez-le.
+english.RestartingApps=Restarting...
+french.RestartingApps=Redémarrage...
+english.RestartAppsFailed=Could not restart your assistants. Save your work, close them, then open them again.
+french.RestartAppsFailed=Impossible de redémarrer vos assistants. Enregistrez votre travail, fermez-les puis rouvrez-les.
+english.AppStillOpen=%1 is still open: save your work, close it, then open it again.
+french.AppStillOpen=%1 est toujours ouvert : enregistrez votre travail, fermez-le puis rouvrez-le.
 english.ClaudeStillOpen=Claude is still open. Quit Claude from its tray icon (right-click, Quit), then open it again.
 french.ClaudeStillOpen=Claude est toujours ouvert. Quittez Claude depuis son icône de la zone de notification (clic droit, Quitter), puis rouvrez-le.
 english.ReadGuide=Read the guide
@@ -214,8 +242,8 @@ english.UninstallDoneKept=Your history and settings were kept in %1, for a later
 french.UninstallDoneKept=Votre historique et vos réglages ont été conservés dans %1, pour une réinstallation ultérieure.
 english.UninstallDoneDeleted=Your history and settings were deleted.
 french.UninstallDoneDeleted=Votre historique et vos réglages ont été supprimés.
-english.UninstallDoneClaude=Restart Claude Desktop to remove BIMproxy from its tools.
-french.UninstallDoneClaude=Redémarrez Claude Desktop pour retirer BIMproxy de ses outils.
+english.UninstallDoneClaude=Restart Claude Desktop to remove BIMproxy from its tools.
+french.UninstallDoneClaude=Redémarrez Claude Desktop pour retirer BIMproxy de ses outils.
 english.ErrRunning=Revit is still running.%n%nClose Revit, then run this setup again.
 french.ErrRunning=Revit est encore ouvert.%n%nFermez Revit, puis relancez cette installation.
 english.ErrNoRevit=No supported Autodesk Revit (2024 to 2027) was found on this PC, so there is nothing to install.
@@ -233,16 +261,23 @@ french.ErrNoTar=Cette installation nécessite Windows 10 version 1803 ou plus r�
 english.RolledBack=%n%nThe changes made by this installation were undone.
 french.RolledBack=%n%nLes modifications faites par cette installation ont été annulées.
 
+[InstallDelete]
+; Installs up to 0.3.0 have a separate third-party notices file: NOTICE.txt holds those notices.
+Type: files; Name: "{app}\THIRD-PARTY-NOTICES.txt"
+
 [Files]
 ; The whole payload goes to {tmp}; only what the uninstall and the Restart Claude button need stays under {app}
 ; (<data>\BIMproxy\setup).
 Source: "{#PayloadZip}"; DestName: "payload.zip"; DestDir: "{tmp}"; Flags: dontcopy nocompression
+; The two scripts the welcome screen runs to list the assistants (install.ps1 -ListClients), without the payload.
+Source: "{#PayloadDir}\install.ps1"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "{#PayloadDir}\install-lib.ps1"; DestName: "install-lib.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#PayloadDir}\uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\install-lib.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\LICENSE"; DestName: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\NOTICE"; DestName: "NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PayloadDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SetupFilesDir}\restart-claude.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SetupFilesDir}\restart-apps.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\BIMproxy.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Small brand images of the uninstaller window (it cannot read the compiled-in images).
 Source: "assets\small-light-100.png"; DestDir: "{app}\assets"; Flags: ignoreversion
@@ -262,14 +297,27 @@ var
   GuideLink, LicenceLink, DoneNotice, VersionText: TNewStaticText;
   RestartProgress: TNewProgressBar;
   InstallError: String;
-  ClaudeOffered, NoClientFound, LaterChosen, Finishing: Boolean;
+  NoClientFound, LaterChosen, Finishing: Boolean;
+  // The desktop assistants the restart button acts on (connected and running at the end of the install), as ",id,id,".
+  RestartIds: String;
+  RestartCount: Integer;
   NextLeft, NextWidth, CancelLeft, CancelWidth: Integer;
+  // The assistants listed on the welcome screen (one check box each), and where that block starts.
+  ClientBoxes: array[0..15] of TNewCheckBox;
+  ClientIds: array[0..15] of String;
+  ClientFound: array[0..15] of Boolean;
+  ClientNames: array[0..15] of String;
+  ClientCount, ClientsTop, WelcomeLeft, WelcomeWidth: Integer;
+  // The one "Claude" box covers both: whichever of the two is on this PC is connected.
+  ClaudeDesktopFound, ClaudeCodeFound: Boolean;
 
 // Test-only command line: /BIMPROXYTESTROOT=<dir> redirects every root of the scripts into <dir>
 // (<dir>\Addins, <dir>\BIMproxy, <dir>\claude_desktop_config.json, <dir>\pf), skips Claude Code and the process check
 // and never really restarts Claude (dry run); /BIMPROXYTESTHOLD=<ms> keeps the installing screen for that long;
 // /BIMPROXYTESTRUNNING shows the "Revit is open" notice; /BIMPROXYTESTCLAUDE shows the "Claude is running" line;
-// /BIMPROXYTESTNOCLAUDE pretends that Claude Desktop is not installed.
+// /BIMPROXYTESTNOCLAUDE pretends that Claude Desktop is not installed; /BIMPROXYTESTCLIENTS=<ids> stands for the
+// assistants install.ps1 -ListClients would find (comma-separated ids); /BIMPROXYTESTRUNNINGAPPS=<ids> stands for the
+// desktop assistants that are running at the end of the install (ids among claude, antigravity, vscode, cursor).
 // They only exist in the test build (/DTestBuild): the release setup ignores them and never forwards test arguments.
 function TestRoot: String;
 begin
@@ -534,6 +582,44 @@ begin
     Result := (Rc = 1);
 end;
 
+// The desktop assistants that are running now, as ",claude,antigravity,": read once with one hidden PowerShell call whose
+// exit code is a bit mask (1 Claude Desktop, 2 Antigravity, 4 VS Code, 8 Cursor). Only desktop apps: the CLI assistants are
+// never restarted. VS Code is the Code process under ...\Microsoft VS Code\. The test build takes
+// /BIMPROXYTESTRUNNINGAPPS=<ids> instead (and /BIMPROXYTESTCLAUDE still means Claude Desktop is running).
+function DetectRunningApps: String;
+var
+  Rc: Integer;
+  Test: String;
+begin
+  Result := ',';
+#ifdef TestBuild
+  Test := Lowercase(ExpandConstant('{param:BIMPROXYTESTRUNNINGAPPS|}'));
+  if Test <> '' then
+    Result := ',' + Test + ',';
+  if (ExpandConstant('{param:BIMPROXYTESTCLAUDE|}') <> '') and (Pos(',claude,', Result) = 0) then
+    Result := Result + 'claude,';
+#endif
+  if TestRoot <> '' then
+    Exit;
+  if Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -Command "$m = 0; foreach ($x in @(Get-Process -Name Claude,Antigravity,Code,Cursor -ErrorAction SilentlyContinue)) { $p = $null; try { $p = $x.Path } catch { $p = $null }; ' +
+      'if ($x.Name -eq ''Claude'' -and (-not $p -or $p -match ''WindowsApps|AnthropicClaude'')) { $m = $m -bor 1 } ' +
+      'elseif ($x.Name -eq ''Antigravity'') { $m = $m -bor 2 } ' +
+      'elseif ($x.Name -eq ''Code'' -and $p -match ''Microsoft VS Code'') { $m = $m -bor 4 } ' +
+      'elseif ($x.Name -eq ''Cursor'') { $m = $m -bor 8 } }; exit $m"',
+      '', SW_HIDE, ewWaitUntilTerminated, Rc) then
+  begin
+    if (Rc and 1) <> 0 then
+      Result := Result + 'claude,';
+    if (Rc and 2) <> 0 then
+      Result := Result + 'antigravity,';
+    if (Rc and 4) <> 0 then
+      Result := Result + 'vscode,';
+    if (Rc and 8) <> 0 then
+      Result := Result + 'cursor,';
+  end;
+end;
+
 // ---- Look ---------------------------------------------------------------------------------------------------------
 
 function AccentColor: TColor;
@@ -593,7 +679,7 @@ begin
   Result.OnClick := OnClick;
 end;
 
-// The small grey "Version 0.3.0" at the bottom left of a window, on the line of the buttons.
+// The small grey "Version 0.4.0" at the bottom left of a window, on the line of the buttons.
 function MakeVersionLabel(Form: TSetupForm; ButtonTop, ButtonHeight: Integer): TNewStaticText;
 begin
   Result := TNewStaticText.Create(Form);
@@ -650,7 +736,339 @@ begin
     Result := ' -UpdateNotice off';
 end;
 
+// ---- AI assistants ------------------------------------------------------------------------------------------------
+// Every supported assistant is listed, in a fixed order: the ones found on this PC are checked, the others are shown
+// greyed out with "(not found)". install.ps1 keeps two ids for Claude (claude-desktop, claude-code); the screen has one box.
+
+procedure AddClient(Id, Name: String; Found: Boolean);
+begin
+  if ClientCount > 15 then
+    Exit;
+  ClientIds[ClientCount] := Id;
+  ClientFound[ClientCount] := Found;
+  ClientNames[ClientCount] := Name;
+  ClientBoxes[ClientCount] := TNewCheckBox.Create(WizardForm);
+  ClientBoxes[ClientCount].Parent := WizardForm.WelcomePage;
+  ClientBoxes[ClientCount].Font.Name := 'Segoe UI';
+  ClientBoxes[ClientCount].Font.Size := 10;
+  if Found then
+    ClientBoxes[ClientCount].Caption := Name
+  else
+    ClientBoxes[ClientCount].Caption := Name + ' ' + CustomMessage('ClientNotFound');
+  ClientBoxes[ClientCount].Enabled := Found;
+  ClientBoxes[ClientCount].Checked := Found;
+  ClientCount := ClientCount + 1;
+end;
+
+// The ids install.ps1 -ListClients reports as found, as ",id,id,": the two scripts are extracted alone (not the payload)
+// into {tmp}, the output goes to a file. Empty when the script did not answer. The test build never runs it (it would
+// read the real client files): /BIMPROXYTESTCLIENTS=<ids> stands for its answer there.
+function DetectedIdsFromScript: String;
+var
+  Dir, OutFile, Line, Rest: String;
+  Lines: TArrayOfString;
+  I, P: Integer;
+begin
+  Result := '';
+  if TestRoot <> '' then
+  begin
+#ifdef TestBuild
+    if ExpandConstant('{param:BIMPROXYTESTCLIENTS|}') <> '' then
+      Result := ',' + Lowercase(ExpandConstant('{param:BIMPROXYTESTCLIENTS|}')) + ',';
+#endif
+    Exit;
+  end;
+  Dir := ExpandConstant('{tmp}');
+  OutFile := Dir + '\clients.txt';
+  ExtractTemporaryFile('install.ps1');
+  ExtractTemporaryFile('install-lib.ps1');
+  DeleteFile(OutFile);
+  RunHidden(ExpandConstant('{sys}\cmd.exe'),
+    '/C ""' + ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe') + '" -NoProfile -ExecutionPolicy Bypass -File "' +
+    Dir + '\install.ps1" -ListClients -NoPause > "' + OutFile + '" 2>&1"', Dir);
+  if not LoadStringsFromFile(OutFile, Lines) then
+    Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    // id TAB yes|no TAB name
+    Line := Trim(Lines[I]);
+    P := Pos(#9, Line);
+    if P < 2 then
+      Continue;
+    Rest := Copy(Line, P + 1, Length(Line));
+    if Result = '' then
+      Result := ',';
+    if Copy(Rest, 1, 4) = 'yes' + #9 then
+      Result := Result + Copy(Line, 1, P - 1) + ',';
+  end;
+end;
+
+// Fills the list. Without an answer from the script, Claude is looked for with the setup's own checks and the others
+// show as not found.
+procedure BuildClientList;
+var
+  Ids: String;
+begin
+  ClientCount := 0;
+  if WizardSilent then
+    Exit;
+  Ids := DetectedIdsFromScript;
+  if Ids <> '' then
+  begin
+    ClaudeDesktopFound := Pos(',claude-desktop,', Ids) > 0;
+    ClaudeCodeFound := Pos(',claude-code,', Ids) > 0;
+  end
+  else
+  begin
+    ClaudeDesktopFound := HasClaudeDesktop;
+    ClaudeCodeFound := HasClaudeCode;
+  end;
+  AddClient('claude', 'Claude', ClaudeDesktopFound or ClaudeCodeFound);
+  AddClient('codex', 'Codex', Pos(',codex,', Ids) > 0);
+  AddClient('antigravity', 'Antigravity', Pos(',antigravity,', Ids) > 0);
+  AddClient('vscode', 'VS Code', Pos(',vscode,', Ids) > 0);
+  AddClient('cursor', 'Cursor', Pos(',cursor,', Ids) > 0);
+  AddClient('gemini', 'Gemini CLI', Pos(',gemini,', Ids) > 0);
+end;
+
+// True when at least one assistant was found.
+function AnyClientFound: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to ClientCount - 1 do
+    if ClientFound[I] then
+      Result := True;
+end;
+
+// The -Client argument of install.ps1. Without the welcome screen (silent): /CLIENTS=<ids> (comma-separated ids, or all or
+// none), else nothing (today's default). With the screen: the checked boxes (Claude gives the ids of the Claude apps
+// found), or none when every box is unchecked; nothing when no assistant was found (the done screen then says so).
+// The test build never passes it (its client files are redirected with the other test arguments).
+function ClientArg: String;
+var
+  Param, Clean, Ids, Id: String;
+  I: Integer;
+begin
+  Result := '';
+  if TestRoot <> '' then
+    Exit;
+  if WizardSilent then
+  begin
+    Param := Lowercase(ExpandConstant('{param:CLIENTS|}'));
+    Clean := '';
+    for I := 1 to Length(Param) do
+      if ((Param[I] >= 'a') and (Param[I] <= 'z')) or ((Param[I] >= '0') and (Param[I] <= '9')) or (Param[I] = '-') or (Param[I] = ',') then
+        Clean := Clean + Param[I];
+    if Clean <> '' then
+      Result := ' -Client ' + Clean;
+    Exit;
+  end;
+  if not AnyClientFound then
+    Exit;
+  Ids := '';
+  for I := 0 to ClientCount - 1 do
+    if ClientFound[I] and ClientBoxes[I].Checked then
+    begin
+      Id := ClientIds[I];
+      if Id = 'claude' then
+      begin
+        Id := '';
+        if ClaudeDesktopFound then
+          Id := 'claude-desktop';
+        if ClaudeCodeFound then
+        begin
+          if Id <> '' then
+            Id := Id + ',';
+          Id := Id + 'claude-code';
+        end;
+      end;
+      if Id <> '' then
+      begin
+        if Ids <> '' then
+          Ids := Ids + ',';
+        Ids := Ids + Id;
+      end;
+    end;
+  if Ids = '' then
+    Ids := 'none';
+  Result := ' -Client ' + Ids;
+end;
+
+// A name of two words never breaks across lines (VS Code, Gemini CLI): non-breaking space.
+function NoBreak(Name: String): String;
+begin
+  Result := Name;
+  StringChangeEx(Result, ' ', #160, True);
+end;
+
+// Names are packed as "A|B|C".
+procedure AddName(var Packed: String; Name: String);
+begin
+  if Packed <> '' then
+    Packed := Packed + '|';
+  Packed := Packed + NoBreak(Name);
+end;
+
+// One sentence for the packed names: the One message for one name, the Two message for two, and for three or more the
+// Many message with the whole list, or (no Many message) the Two message with "A, B" and the last name.
+function NameSentence(Packed, OneId, TwoId, ManyId: String): String;
+var
+  Parts: array[0..15] of String;
+  Count, P, I: Integer;
+  Head: String;
+begin
+  Result := '';
+  Count := 0;
+  while (Packed <> '') and (Count < 16) do
+  begin
+    P := Pos('|', Packed);
+    if P = 0 then
+      P := Length(Packed) + 1;
+    Parts[Count] := Copy(Packed, 1, P - 1);
+    Count := Count + 1;
+    Delete(Packed, 1, P);
+  end;
+  if Count = 1 then
+    Result := FmtMessage(CustomMessage(OneId), [Parts[0]])
+  else if Count = 2 then
+    Result := FmtMessage(CustomMessage(TwoId), [Parts[0], Parts[1]])
+  else if Count > 2 then
+  begin
+    Head := Parts[0];
+    for I := 1 to Count - 1 do
+      if (ManyId <> '') or (I < Count - 1) then
+        Head := Head + ', ' + Parts[I];
+    if ManyId <> '' then
+      Result := FmtMessage(CustomMessage(ManyId), [Head])
+    else
+      Result := FmtMessage(CustomMessage(TwoId), [Head, Parts[Count - 1]]);
+  end;
+end;
+
+// ---- Restart of the desktop assistants -----------------------------------------------------------------------------
+// The restart button acts on the desktop assistants (Claude Desktop, Antigravity, VS Code, Cursor) that were connected
+// (found and checked; Claude Desktop only when it was found) and are running when the install ends. RestartIds holds
+// them as ",id,id,".
+
+function AppConnected(Id: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to ClientCount - 1 do
+    if ClientIds[I] = Id then
+      Result := ClientFound[I] and ClientBoxes[I].Checked and ((Id <> 'claude') or ClaudeDesktopFound);
+end;
+
+function AppDisplayName(Id: String): String;
+var
+  I: Integer;
+begin
+  Result := Id;
+  if Id = 'claude' then
+    Result := 'Claude'
+  else
+    for I := 0 to ClientCount - 1 do
+      if ClientIds[I] = Id then
+        Result := NoBreak(ClientNames[I]);
+end;
+
+procedure ConsiderApp(Id, Running: String);
+begin
+  if AppConnected(Id) and (Pos(',' + Id + ',', Running) > 0) then
+  begin
+    RestartIds := RestartIds + Id + ',';
+    RestartCount := RestartCount + 1;
+  end;
+end;
+
+// Reads the running apps once and fills RestartIds. Silent installs and installs without an assistant restart nothing.
+procedure ComputeRestartApps;
+var
+  Running: String;
+begin
+  RestartIds := ',';
+  RestartCount := 0;
+  if WizardSilent or NoClientFound then
+    Exit;
+  Running := DetectRunningApps;
+  ConsiderApp('claude', Running);
+  ConsiderApp('antigravity', Running);
+  ConsiderApp('vscode', Running);
+  ConsiderApp('cursor', Running);
+end;
+
+// Keeps only the ids of Ids that are in the list and recounts.
+procedure SetRestartIds(Ids: String);
+var
+  Rest: String;
+  P: Integer;
+begin
+  RestartIds := Ids;
+  RestartCount := 0;
+  Rest := Ids;
+  while Length(Rest) > 1 do
+  begin
+    Delete(Rest, 1, 1);
+    P := Pos(',', Rest);
+    if P = 0 then
+      Break;
+    if P > 1 then
+      RestartCount := RestartCount + 1;
+    Delete(Rest, 1, P - 1);
+  end;
+end;
+
+// "Restart Claude" (the usual text), "Restart Cursor"... for one app, "Restart the assistants" for several.
+function RestartLabel: String;
+begin
+  if RestartCount > 1 then
+    Result := CustomMessage('RestartButtonMany')
+  else if RestartIds = ',claude,' then
+    Result := CustomMessage('RestartButton')
+  else
+    Result := FmtMessage(CustomMessage('RestartButtonApp'), [AppDisplayName(Copy(RestartIds, 2, Length(RestartIds) - 2))]);
+end;
+
 // ---- Welcome screen -----------------------------------------------------------------------------------------------
+
+// Places the blocks under the list of assistants (the rows are compact; with two or fewer the block keeps its old size).
+procedure LayoutWelcome;
+var
+  Top, I, Area, Rows, Column: Integer;
+begin
+  Top := ClientsTop;
+  // Up to three assistants in one column; more in two, so the screen keeps its size.
+  Rows := ClientCount;
+  if ClientCount > 3 then
+    Rows := (ClientCount + 1) div 2;
+  Column := WelcomeWidth div 2;
+  for I := 0 to ClientCount - 1 do
+    if ClientCount > 3 then
+      ClientBoxes[I].SetBounds(WelcomeLeft + (I div Rows) * Column, Top + (I mod Rows) * ScaleY(22), Column, ScaleY(22))
+    else
+      ClientBoxes[I].SetBounds(WelcomeLeft, Top + I * ScaleY(22), WelcomeWidth, ScaleY(22));
+  Area := Rows * ScaleY(22) + ScaleY(6);
+  if ClientCount = 0 then
+    Area := ScaleY(52);
+  WelcomeClients.Top := ClientsTop;
+  WelcomeClients.Visible := ClientCount = 0;
+  // Each block starts under the previous one; the lines that are hidden take no room.
+  Top := Top + Area;
+  UpdateBox.Top := Top;
+  Top := Top + ScaleY(24);
+  UpdateHint.Top := Top;
+  Top := Top + UpdateHint.Height + ScaleY(8);
+  WelcomeInfo.Top := Top;
+  if WelcomeInfo.Visible then
+    Top := Top + ScaleY(24);
+  // "Revit is open" and its Retry button share one row: the button on the right, the text wraps beside it.
+  RetryButton.Left := WelcomeLeft + WelcomeWidth - RetryButton.Width;
+  RetryButton.Top := Top;
+  WelcomeNotice.SetBounds(WelcomeLeft, Top + ScaleY(4), WelcomeWidth - RetryButton.Width - ScaleX(12), ScaleY(34));
+end;
 
 // Refreshes the live part of the welcome screen: what is detected, the line telling that Claude Desktop will need a
 // restart (it never blocks the install), and the calm notice with Retry when Revit is open (the install button stays
@@ -658,29 +1076,14 @@ end;
 procedure RefreshWelcome;
 var
   Years: String;
-  RevitOpen, Any: Boolean;
+  RevitOpen: Boolean;
 begin
   Years := DetectedRevitYears;
   if Years = '' then
     WelcomeRevit.Caption := CustomMessage('NoRevit')
   else
     WelcomeRevit.Caption := Years;
-  Any := False;
-  WelcomeClients.Caption := '';
-  if HasClaudeDesktop then
-  begin
-    WelcomeClients.Caption := CustomMessage('ClaudeDesktop');
-    Any := True;
-  end;
-  if HasClaudeCode then
-  begin
-    if Any then
-      WelcomeClients.Caption := WelcomeClients.Caption + #13#10;
-    WelcomeClients.Caption := WelcomeClients.Caption + CustomMessage('ClaudeCode');
-    Any := True;
-  end;
-  if not Any then
-    WelcomeClients.Caption := CustomMessage('NoClient');
+  WelcomeClients.Caption := CustomMessage('NoClient');
 
   if IsClaudeDesktopRunning then
     WelcomeInfo.Caption := CustomMessage('ClaudeWillRestart')
@@ -696,6 +1099,7 @@ begin
   WelcomeNotice.Visible := RevitOpen;
   RetryButton.Visible := RevitOpen;
   WizardForm.NextButton.Enabled := not RevitOpen;
+  LayoutWelcome;
 end;
 
 procedure RetryClick(Sender: TObject);
@@ -730,6 +1134,9 @@ begin
   WelcomeRevit := MakeLabel(Page, Left, Top, Width, ScaleY(22), 11, False);
   Top := Top + ScaleY(28);
   WelcomeClients := MakeLabel(Page, Left, Top, Width, ScaleY(46), 11, False);
+  WelcomeLeft := Left;
+  WelcomeWidth := Width;
+  ClientsTop := Top;
   Top := Top + ScaleY(52);
 
   // The update notice (docs/adr/0029-update-notice.md): unchecked unless the user chose it before; an administrator
@@ -757,6 +1164,8 @@ begin
   RetryButton.Caption := CustomMessage('RetryButton');
   RetryButton.SetBounds(Left, Top + ScaleY(26), ScaleX(96), ScaleY(26));
   RetryButton.OnClick := @RetryClick;
+  BuildClientList;
+  LayoutWelcome;
 end;
 
 // ---- Done screen --------------------------------------------------------------------------------------------------
@@ -829,7 +1238,7 @@ begin
   LicenceLink := MakeLink(Page, Left + ScaleX(170), 0, ScaleX(200), CustomMessage('LicenceLink'), @OpenLicence);
   DoneNotice := MakeLabel(Page, Left, 0, Width, ScaleY(52), 9, False);
   DoneNotice.Visible := False;
-  // Shown only while restart-claude.ps1 runs (a few seconds): an indeterminate bar, the window stays responsive.
+  // Shown only while restart-apps.ps1 runs (a few seconds): an indeterminate bar, the window stays responsive.
   RestartProgress := TNewProgressBar.Create(WizardForm);
   RestartProgress.Parent := Page;
   RestartProgress.SetBounds(Left, 0, Width, ScaleY(8));
@@ -858,27 +1267,37 @@ begin
     LaterClick(Sender);
 end;
 
-// Restart Claude: restart-claude.ps1 closes Claude Desktop the polite way, then (the click is the user's consent)
-// force-closes what is left, and starts it again. Returns True when the setup can finish. On any failure the done page
-// stays open with one calm line saying what to do, and Cancel ("Later") and the X are given back: the window is never
-// left disabled.
-function RestartClaude: Boolean;
+// Restart button: restart-apps.ps1 restarts the desktop assistants named by the button (Claude Desktop through
+// restart-claude.ps1, which may force-close it; the editors only with a normal close, never killed). The click is the
+// user's consent. It prints one "RESULT <id> <state>" line per app, read here from a file. Returns True when the setup can
+// finish. On any failure the done page stays open with one calm line per problem, only the apps still to restart stay
+// on the button, and Cancel ("Later") and the X are given back: the window is never left disabled.
+function RestartApps: Boolean;
 var
-  Rc: Integer;
-  Args: String;
+  Rc, I, P: Integer;
+  Args, OutFile, Line, Id, State, Notice, Remaining: String;
+  Lines: TArrayOfString;
+  ClaudeFailed, AppsFailed: Boolean;
 begin
   Result := True;
-  Args := '';
+  Args := ' -Apps ' + Copy(RestartIds, 2, Length(RestartIds) - 2);
   if TestRoot <> '' then
-    Args := ' -DryRun';
-  DoneNotice.Caption := CustomMessage('Restarting');
+    Args := Args + ' -DryRun';
+  OutFile := ExpandConstant('{tmp}\restart-apps.txt');
+  DeleteFile(OutFile);
+  if RestartIds = ',claude,' then
+    DoneNotice.Caption := CustomMessage('Restarting')
+  else
+    DoneNotice.Caption := CustomMessage('RestartingApps');
   DoneNotice.Visible := True;
   WizardForm.NextButton.Enabled := False;
   WizardForm.CancelButton.Enabled := False;
   RestartProgress.Style := npbstMarquee;
   RestartProgress.Visible := True;
   try
-    Rc := RunScript(ExpandConstant('{app}\restart-claude.ps1'), ExpandConstant('{sys}'), Args);
+    Rc := RunHidden(ExpandConstant('{sys}\cmd.exe'),
+      '/C ""' + ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe') + '" -NoProfile -ExecutionPolicy Bypass -File "' +
+      ExpandConstant('{app}\restart-apps.ps1') + '"' + Args + ' > "' + OutFile + '" 2>&1"', ExpandConstant('{sys}'));
   finally
     RestartProgress.Visible := False;
     RestartProgress.Style := npbstNormal;
@@ -886,33 +1305,167 @@ begin
     WizardForm.CancelButton.Enabled := True;
   end;
   if Rc = 0 then
-    DoneNotice.Visible := False
-  else
   begin
-    // The wizard stays on the done page with the exact thing to do.
-    if Rc = 5 then
-      DoneNotice.Caption := CustomMessage('ClaudeStillOpen')
-    else
-      DoneNotice.Caption := CustomMessage('RestartFailed');
-    Result := False;
+    DoneNotice.Visible := False;
+    Exit;
   end;
+  // The wizard stays on the done page with the exact thing to do for each app.
+  Notice := '';
+  Remaining := ',';
+  ClaudeFailed := False;
+  AppsFailed := False;
+  if LoadStringsFromFile(OutFile, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+    begin
+      Line := Trim(Lines[I]);
+      if Copy(Line, 1, 7) <> 'RESULT ' then
+        Continue;
+      Delete(Line, 1, 7);
+      P := Pos(' ', Line);
+      if P < 2 then
+        Continue;
+      Id := Copy(Line, 1, P - 1);
+      State := Trim(Copy(Line, P + 1, Length(Line)));
+      if State = 'still-open' then
+      begin
+        Remaining := Remaining + Id + ',';
+        if Notice <> '' then
+          Notice := Notice + #13#10;
+        if Id = 'claude' then
+          Notice := Notice + CustomMessage('ClaudeStillOpen')
+        else
+          Notice := Notice + FmtMessage(CustomMessage('AppStillOpen'), [AppDisplayName(Id)]);
+      end
+      else if State = 'error' then
+      begin
+        Remaining := Remaining + Id + ',';
+        if Id = 'claude' then
+          ClaudeFailed := True
+        else
+          AppsFailed := True;
+      end;
+    end;
+  // No readable answer: a general failure line.
+  if (Notice = '') and not ClaudeFailed and not AppsFailed then
+  begin
+    if RestartIds = ',claude,' then
+      ClaudeFailed := True
+    else
+      AppsFailed := True;
+  end;
+  if ClaudeFailed then
+  begin
+    if Notice <> '' then
+      Notice := Notice + #13#10;
+    Notice := Notice + CustomMessage('RestartFailed');
+  end;
+  if AppsFailed then
+  begin
+    if Notice <> '' then
+      Notice := Notice + #13#10;
+    Notice := Notice + CustomMessage('RestartAppsFailed');
+  end;
+  DoneNotice.Caption := Notice;
+  // The apps that restarted are not offered again.
+  if Remaining <> ',' then
+  begin
+    SetRestartIds(Remaining);
+    WizardForm.NextButton.Caption := RestartLabel;
+  end;
+  Result := False;
 end;
 
-// On the done page: with Claude Desktop installed the buttons are Restart Claude (primary) and Later; without it only
-// Finish, and step 1 reads "Open your AI assistant".
-procedure PrepareDonePage;
+// The buttons of the done page with something to restart: the restart button (primary, its text names the app, or "the
+// assistants") and Later, both as wide as the longer text.
+procedure ShowRestartButtons;
 var
   W: Integer;
+begin
+  WizardForm.NextButton.Caption := RestartLabel;
+  WizardForm.CancelButton.Caption := CustomMessage('LaterButton');
+  WizardForm.CancelButton.OnClick := @LaterClick;
+  W := WizardForm.CalculateButtonWidth([RestartLabel, CustomMessage('LaterButton')]);
+  WizardForm.CancelButton.Width := W;
+  WizardForm.CancelButton.Left := CancelLeft + CancelWidth - W;
+  WizardForm.NextButton.Width := W;
+  WizardForm.NextButton.Left := WizardForm.CancelButton.Left - ScaleX(6) - W;
+  WizardForm.CancelButton.Visible := True;
+end;
+
+// Step 1 of the done screen, from the assistants that were connected (checked among the ones found): the desktop apps
+// that are running ("Restart Claude and Antigravity."), the desktop apps that are closed ("Open Cursor.": they read their
+// configuration when they next open) and the command-line ones ("Restart Claude Code in its terminal."). Each sentence
+// only when it has names. Codex may be the command line or the desktop app: it goes in the "Restart" sentence. Claude
+// Desktop is "Claude" unless Claude Code is named too. Empty when the welcome screen had no list (the caller then keeps
+// the general texts). Needs ComputeRestartApps first.
+procedure AddSentence(var Text: String; Sentence: String);
+begin
+  if Sentence = '' then
+    Exit;
+  if Text <> '' then
+    Text := Text + ' ';
+  Text := Text + Sentence;
+end;
+
+function RestartStepText: String;
+var
+  Running, Closed, Cli, Id, Name: String;
+  I: Integer;
+  BothClaude: Boolean;
+begin
+  Running := '';
+  Closed := '';
+  Cli := '';
+  BothClaude := AppConnected('claude') and ClaudeCodeFound;
+  for I := 0 to ClientCount - 1 do
+    if ClientFound[I] and ClientBoxes[I].Checked then
+    begin
+      Id := ClientIds[I];
+      if Id = 'claude' then
+      begin
+        if ClaudeDesktopFound then
+        begin
+          Name := 'Claude';
+          if BothClaude then
+            Name := CustomMessage('ClaudeDesktop');
+          if Pos(',claude,', RestartIds) > 0 then
+            AddName(Running, Name)
+          else
+            AddName(Closed, Name);
+        end;
+        if ClaudeCodeFound then
+          AddName(Cli, CustomMessage('ClaudeCode'));
+      end
+      else if Id = 'gemini' then
+        AddName(Cli, ClientNames[I])
+      else if Id = 'codex' then
+        AddName(Running, ClientNames[I])
+      else if Pos(',' + Id + ',', RestartIds) > 0 then
+        AddName(Running, ClientNames[I])
+      else
+        AddName(Closed, ClientNames[I]);
+    end;
+  Result := '';
+  AddSentence(Result, NameSentence(Running, 'Step1RestartOne', 'Step1RestartTwo', 'Step1RestartMany'));
+  AddSentence(Result, NameSentence(Closed, 'Step1OpenOne', 'Step1OpenTwo', ''));
+  AddSentence(Result, NameSentence(Cli, 'Step1CliOne', 'Step1CliTwo', ''));
+end;
+
+// On the done page: with a connected desktop assistant running the buttons are the restart button (primary) and Later;
+// otherwise only Finish, and step 1 reads "Open your AI assistant" (or names the assistants to restart).
+procedure PrepareDonePage;
 begin
   // The installing step disabled Cancel (and with it the X of the title bar): the done page always gets them back.
   WizardForm.Enabled := True;
   WizardForm.NextButton.Enabled := True;
   WizardForm.CancelButton.Enabled := True;
   WizardForm.OnCloseQuery := @DoneCloseQuery;
-  ClaudeOffered := HasClaudeDesktop;
+  ComputeRestartApps;
   if NoClientFound then
     StepTexts[1].Caption := CustomMessage('Step1NoClient')
-  else if ClaudeOffered then
+  else if RestartStepText <> '' then
+    StepTexts[1].Caption := RestartStepText
+  else if RestartCount > 0 then
     StepTexts[1].Caption := CustomMessage('Step1Restart')
   else
     StepTexts[1].Caption := CustomMessage('Step1Open');
@@ -923,18 +1476,8 @@ begin
     DoneNotice.Visible := True;
   end;
   LayoutSteps;
-  if ClaudeOffered then
-  begin
-    WizardForm.NextButton.Caption := CustomMessage('RestartButton');
-    WizardForm.CancelButton.Caption := CustomMessage('LaterButton');
-    WizardForm.CancelButton.OnClick := @LaterClick;
-    W := WizardForm.CalculateButtonWidth([CustomMessage('RestartButton'), CustomMessage('LaterButton')]);
-    WizardForm.CancelButton.Width := W;
-    WizardForm.CancelButton.Left := CancelLeft + CancelWidth - W;
-    WizardForm.NextButton.Width := W;
-    WizardForm.NextButton.Left := WizardForm.CancelButton.Left - ScaleX(6) - W;
-    WizardForm.CancelButton.Visible := True;
-  end
+  if RestartCount > 0 then
+    ShowRestartButtons
   else
   begin
     WizardForm.NextButton.Caption := CustomMessage('FinishButton');
@@ -977,10 +1520,10 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  // Silent installs (IT deployment, scripts, an AI client installing BIMproxy) never restart Claude: only the click on
+  // Silent installs (IT deployment, scripts, an AI client installing BIMproxy) never restart an assistant: only the click on
   // the done page is the user's consent. Inno Setup calls this function in silent mode too.
-  if (CurPageID = wpFinished) and ClaudeOffered and not LaterChosen and not WizardSilent then
-    Result := RestartClaude;
+  if (CurPageID = wpFinished) and (RestartCount > 0) and not LaterChosen and not WizardSilent then
+    Result := RestartApps;
   if (CurPageID = wpFinished) and Result then
     Finishing := True;
 end;
@@ -1011,7 +1554,7 @@ begin
     Result := FmtMessage(CustomMessage('ErrOther'), ['extract', DataRootDir + '\logs\install.log']);
     Exit;
   end;
-  Rc := RunScript(Payload + '\install.ps1', Payload, TestArgs(True) + UpdateNoticeArg);
+  Rc := RunScript(Payload + '\install.ps1', Payload, TestArgs(True) + UpdateNoticeArg + ClientArg);
   NoClientFound := (Rc = 5);
   if Rc = 2 then
     Result := CustomMessage('ErrRunning')

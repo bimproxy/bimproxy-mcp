@@ -13,7 +13,7 @@ namespace BIMproxy.Core.Tests.Presentation;
 /// <summary>
 /// Accessibility rules that the XAML can prove without a window: every control a user can act on has a name for
 /// screen readers, pages and groups are headings, a question defaults to its safe answer, and the expert mode page
-/// offers each choice once. See docs/ui-design.md §5.
+/// offers each choice once. See docs/contributing/ui-design.md §5.
 /// </summary>
 public sealed class AccessibilityRulesTests
 {

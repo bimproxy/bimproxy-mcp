@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Autodesk.Revit.DB;
@@ -11,7 +12,9 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Views;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
+using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Views;
 
@@ -138,6 +141,43 @@ internal static class ViewWriteHelpers
                     : "Another view of this type already uses that name.",
                 "Choose a unique view name (call list_views to inspect existing view names) and retry.");
         }
+    }
+
+    /// <summary>
+    /// Resolves the view family type of a new view: <paramref name="requestedId"/> when given (it must belong to one of
+    /// <paramref name="families"/>), otherwise the first type of the first family.
+    /// </summary>
+    public static ViewFamilyType ResolveViewFamilyType(Document document, long? requestedId, ModelTextFactory text, params ViewFamily[] families)
+    {
+        using var collector = new FilteredElementCollector(document);
+        List<ViewFamilyType> valid = collector
+            .OfClass(typeof(ViewFamilyType))
+            .Cast<ViewFamilyType>()
+            .Where(t => families.Contains(t.ViewFamily))
+            .OrderBy(t => Array.IndexOf(families, t.ViewFamily))
+            .ThenBy(t => RevitElements.ToInt64(t.Id))
+            .ToList();
+
+        if (requestedId is { } id)
+        {
+            ViewFamilyType? match = valid.FirstOrDefault(t => RevitElements.ToInt64(t.Id) == id);
+            if (match is not null)
+            {
+                return match;
+            }
+
+            string choices = TypeChoices.Format(valid.Select(t => (t.Name, RevitElements.ToInt64(t.Id))).ToList());
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'viewFamilyTypeId' is not a view family type of this kind.",
+                "Pass one of details.availableTypes, or omit 'viewFamilyTypeId'.",
+                new Dictionary<string, ModelText>(StringComparer.Ordinal) { ["availableTypes"] = text.Create(choices, DataClass.Technical) });
+        }
+
+        return valid.FirstOrDefault(t => t.ViewFamily == families[0]) ?? throw new BimproxyException(
+            ErrorCodes.InvalidArguments,
+            string.Format(CultureInfo.InvariantCulture, "The document has no ViewFamilyType for '{0}'.", families[0]),
+            "Load or configure the corresponding view family type in the Revit project before creating this kind of view.");
     }
 
     /// <summary>Assigns <c>Element.Name</c> on a view, translating Revit naming exceptions to structured errors.</summary>

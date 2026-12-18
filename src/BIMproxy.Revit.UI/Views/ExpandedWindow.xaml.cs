@@ -8,7 +8,7 @@ using BIMproxy.Core.Presentation;
 
 namespace BIMproxy.Revit.UI.Views;
 
-/// <summary>Modeless expanded BIMproxy window owned by Revit's main window (docs/ui-design.md §5, §8).</summary>
+/// <summary>Modeless expanded BIMproxy window owned by Revit's main window (docs/contributing/ui-design.md §5, §8).</summary>
 public partial class ExpandedWindow : Window
 {
     /// <summary>Initializes a new instance.</summary>

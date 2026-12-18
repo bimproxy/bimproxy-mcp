@@ -14,11 +14,10 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Contracts.Tools.Levels;
 using BIMproxy.Contracts.Tools.Meta;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -34,7 +33,6 @@ public sealed class ApprovalModeAndRevealInRevitTests
     private const string RevealMethod = IpcProtocol.DevMethodPrefix + "reveal";
     private const string CapturePanelMethod = IpcProtocol.DevMethodPrefix + "capturePanel";
     private const string ApprovalTimeoutMsVariable = "BIMPROXY_APPROVAL_TIMEOUT_MS";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
 
     [Fact]
     public async Task Approval_mode_approve_waits_without_blocking_reads_renders_card_and_journals()
@@ -42,14 +40,14 @@ public sealed class ApprovalModeAndRevealInRevitTests
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
 
-        string captureDir = Path.Combine(Path.GetTempPath(), "bimproxy-approval-capture-" + Guid.NewGuid().ToString("N"));
+        string captureDir = Path.Combine(TestInstance.OutputFolder, "bimproxy-approval-capture-" + Guid.NewGuid().ToString("N"));
         string? createdCallId = null;
         try
         {
             // Enable "Approve in Revit" for Write operations.
             JsonElement configured = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
+                Json("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
                 TestContext.Current.CancellationToken);
             configured.GetProperty("enabled").GetBoolean().Should().BeTrue();
 
@@ -83,14 +81,14 @@ public sealed class ApprovalModeAndRevealInRevitTests
             string escapedDir = JsonEncodedText.Encode(captureDir).ToString();
             JsonElement captured = await dev.Connection.SendRequestAsync(
                 CapturePanelMethod,
-                ParseJson("{\"theme\":\"light\",\"view\":\"all\",\"outputDirectory\":\"" + escapedDir + "\"}"),
+                Json("{\"theme\":\"light\",\"view\":\"all\",\"outputDirectory\":\"" + escapedDir + "\"}"),
                 TestContext.Current.CancellationToken);
             captured.GetProperty("images").GetArrayLength().Should().BeGreaterThan(0);
 
             // Approve through PanelViewModel (exact same path as clicking Approve).
             JsonElement approved = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"approve\"}"),
+                Json("{\"action\":\"approve\"}"),
                 TestContext.Current.CancellationToken);
             approved.GetProperty("acted").GetBoolean().Should().BeTrue();
             approved.GetProperty("pendingCount").GetInt32().Should().Be(0);
@@ -105,7 +103,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
             // Audit journal records approved-revit.
             JsonElement journal = await dev.Connection.SendRequestAsync(
                 RevealMethod,
-                ParseJson("{\"action\":\"recentJournal\"}"),
+                Json("{\"action\":\"recentJournal\"}"),
                 TestContext.Current.CancellationToken);
             journal.GetProperty("recentJournal").EnumerateArray()
                 .Any(e => e.GetProperty("tool").GetString() == CreateLevelTool.Name
@@ -116,7 +114,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":false}"),
+                Json("{\"action\":\"configure\",\"enabled\":false}"),
                 TestContext.Current.CancellationToken);
 
             if (!string.IsNullOrEmpty(createdCallId))
@@ -148,7 +146,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
+                Json("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
                 TestContext.Current.CancellationToken);
 
             string levelName = string.Concat("Approval_Refuse_", Guid.NewGuid().ToString("N").AsSpan(0, 6));
@@ -166,7 +164,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
 
             JsonElement refused = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"refuse\"}"),
+                Json("{\"action\":\"refuse\"}"),
                 TestContext.Current.CancellationToken);
             refused.GetProperty("acted").GetBoolean().Should().BeTrue();
 
@@ -186,7 +184,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
 
             JsonElement journal = await dev.Connection.SendRequestAsync(
                 RevealMethod,
-                ParseJson("{\"action\":\"recentJournal\"}"),
+                Json("{\"action\":\"recentJournal\"}"),
                 TestContext.Current.CancellationToken);
             journal.GetProperty("recentJournal").EnumerateArray()
                 .Any(e => e.GetProperty("tool").GetString() == CreateLevelTool.Name
@@ -197,7 +195,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":false}"),
+                Json("{\"action\":\"configure\",\"enabled\":false}"),
                 TestContext.Current.CancellationToken);
         }
     }
@@ -212,7 +210,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
+                Json("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
                 TestContext.Current.CancellationToken);
 
             CallToolResult result = await client.CallToolRoutedAsync(
@@ -235,7 +233,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
 
             JsonElement status = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"status\"}"),
+                Json("{\"action\":\"status\"}"),
                 TestContext.Current.CancellationToken);
             status.GetProperty("pendingCount").GetInt32().Should().Be(0);
         }
@@ -243,7 +241,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":false}"),
+                Json("{\"action\":\"configure\",\"enabled\":false}"),
                 TestContext.Current.CancellationToken);
         }
     }
@@ -259,7 +257,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
+                Json("{\"action\":\"configure\",\"enabled\":true,\"write\":true,\"destructive\":true,\"script\":true}"),
                 TestContext.Current.CancellationToken);
 
             string suffix = Guid.NewGuid().ToString("N")[..6];
@@ -291,7 +289,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
 
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"approve\"}"),
+                Json("{\"action\":\"approve\"}"),
                 TestContext.Current.CancellationToken);
 
             CallToolResult batchResult = await batchTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
@@ -305,7 +303,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"configure\",\"enabled\":false}"),
+                Json("{\"action\":\"configure\",\"enabled\":false}"),
                 TestContext.Current.CancellationToken);
 
             if (!string.IsNullOrEmpty(batchCallId))
@@ -325,7 +323,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
     [Fact]
     public async Task One_shot_reveal_sends_alias_in_clear_for_next_response_only_then_masks_again_and_journals()
     {
-        string logDir = Path.Combine(Path.GetTempPath(), "bimproxy-reveal-logs-" + Guid.NewGuid().ToString("N"));
+        string logDir = Path.Combine(TestInstance.OutputFolder, "bimproxy-reveal-logs-" + Guid.NewGuid().ToString("N"));
         await using McpClient client = await StartServerAsync(logDirectory: logDir);
         using ClientSession dev = await ConnectDevAsync();
 
@@ -358,7 +356,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
             // 2. Authorize one-shot reveal for this alias in the active MCP session.
             JsonElement revealed = await dev.Connection.SendRequestAsync(
                 RevealMethod,
-                ParseJson("{\"action\":\"authorize\",\"alias\":\"" + projectAlias + "\",\"projectKey\":\"" + projectKey + "\"}"),
+                Json("{\"action\":\"authorize\",\"alias\":\"" + projectAlias + "\",\"projectKey\":\"" + projectKey + "\"}"),
                 TestContext.Current.CancellationToken);
             revealed.GetProperty("authorized").GetBoolean().Should().BeTrue();
             revealed.GetProperty("isPending").GetBoolean().Should().BeTrue();
@@ -422,7 +420,7 @@ public sealed class ApprovalModeAndRevealInRevitTests
         {
             JsonElement status = await dev.Connection.SendRequestAsync(
                 ApprovalModeMethod,
-                ParseJson("{\"action\":\"status\"}"),
+                Json("{\"action\":\"status\"}"),
                 cancellationToken);
             if (status.GetProperty("pendingCount").GetInt32() > 0)
             {
@@ -437,26 +435,6 @@ public sealed class ApprovalModeAndRevealInRevitTests
 
     private static JsonDocument ParseResult(CallToolResult result) =>
         JsonDocument.Parse(result.Content.OfType<TextContentBlock>().Single().Text);
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
 
     private static Task<McpClient> StartServerAsync(int? approvalTimeoutMs = null, string? logDirectory = null)
     {

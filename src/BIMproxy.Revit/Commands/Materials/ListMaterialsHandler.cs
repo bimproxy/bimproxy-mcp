@@ -70,7 +70,8 @@ public sealed class ListMaterialsHandler : RevitToolHandler<ListMaterialsRequest
         }
 
         List<Material> ordered = materials
-            .Where(m => NameMatches(m.Name, request.NameContains))
+            // Matched on the name as the AI sees it (aliases): a piece of a hidden value matches nothing.
+            .Where(m => TextOracleGuard.VisibleContains(toolCall.Egress, m.Name, request.NameContains))
             .Where(m => string.IsNullOrEmpty(request.Class) || string.Equals(m.MaterialClass, request.Class, StringComparison.OrdinalIgnoreCase))
             .OrderBy(m => m.Name, StringComparer.Ordinal)
             .ThenBy(m => RevitElements.ToInt64(m.Id))
@@ -78,23 +79,9 @@ public sealed class ListMaterialsHandler : RevitToolHandler<ListMaterialsRequest
 
         // The asset values cost a full read of the assets: only on request, and the usage counts are computed once.
         MaterialAssetReader? assets = request.IncludeAssets == true
-            ? new MaterialAssetReader(document, _text, new AllowedFolders(Services.Settings.Current.EffectiveFiles))
+            ? new MaterialAssetReader(document, _text, new AllowedFolders(Services.Settings.Current.EffectiveFiles), request.IncludeAppearanceProperties == true)
             : null;
         return Paginator.Paginate(ordered, window, m => MaterialSupport.ToInfo(document, m, _text, assets));
     }
 
-    private static bool NameMatches(string name, string? filter)
-    {
-        if (string.IsNullOrEmpty(filter))
-        {
-            return true;
-        }
-
-        if (name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
-        {
-            return false;
-        }
-
-        return true;
-    }
 }

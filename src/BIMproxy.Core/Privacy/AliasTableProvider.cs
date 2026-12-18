@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
+using BIMproxy.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace BIMproxy.Core.Privacy;
@@ -59,10 +60,7 @@ public sealed partial class DpapiAliasTableProvider : IAliasTableProvider, IDisp
     }
 
     /// <summary>Gets the default storage folder: <c>%LOCALAPPDATA%\BIMproxy\privacy</c>.</summary>
-    public static string DefaultDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "BIMproxy",
-        "privacy");
+    public static string DefaultDirectory => BimproxyPaths.Combine("privacy");
 
     /// <inheritdoc />
     public AliasTable GetTable(string projectKey)

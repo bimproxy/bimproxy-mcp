@@ -15,8 +15,8 @@ namespace BIMproxy.Revit.UI;
 public sealed class FolderRow
 {
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="path">Full path (shown to the user only, never sent to the AI)</param>
     /// <param name="alias">Short user name of the folder</param>
+    /// <param name="path">Full path (shown to the user only, never sent to the AI)</param>
     /// <param name="write">Whether tools may write there</param>
     /// <param name="remove">Removes the folder</param>
     /// <param name="toggleWrite">Toggles writing</param>

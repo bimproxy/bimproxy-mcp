@@ -25,7 +25,11 @@ public enum DeletedElementKinds
     Family = 1 << 3,
 }
 
-/// <summary>Validated impact estimate computed before opening a Revit transaction.</summary>
+/// <summary>
+/// Validated impact estimate computed before opening a Revit transaction. <paramref name="OwnModifyCount"/> and
+/// <paramref name="OwnDeleteCount"/> are the parts of the modified and deleted elements that this session created; a
+/// handler that does not fill them is counted in full.
+/// </summary>
 public sealed record WritePlan(
     int CreateCount,
     int ModifyCount,
@@ -33,4 +37,6 @@ public sealed record WritePlan(
     DeletedElementKinds DeletedKinds,
     string Summary,
     bool AlwaysConfirm = false,
-    string? OffCharterTypeName = null);
+    string? OffCharterTypeName = null,
+    int OwnModifyCount = 0,
+    int OwnDeleteCount = 0);

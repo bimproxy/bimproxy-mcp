@@ -46,6 +46,28 @@ public sealed class UndoRecordTests
     }
 
     [Fact]
+    public void A_toposolid_points_operation_makes_the_record_undoable_and_names_its_element()
+    {
+        UndoRecord record = MakeRecord(operations: [new UndoOperation(77, "u77", UndoOperationKind.RestoreToposolidPoints, StringValue: "0,0,1;3.5,0,1.25")]);
+
+        record.CanUndo.Should().BeTrue();
+        record.GetAllAffectedElementIds().Should().Equal(77L);
+    }
+
+    [Fact]
+    public void A_cut_operation_makes_the_record_undoable_and_names_the_cut_element_and_its_cutter()
+    {
+        UndoRecord record = MakeRecord(operations:
+        [
+            new UndoOperation(77, "u77", UndoOperationKind.CutGeometry, ValueKind: UndoValueKind.WholeNumber, IntValue: 4, ElementIdValue: 88),
+            new UndoOperation(88, "u88", UndoOperationKind.CutGeometry),
+        ]);
+
+        record.CanUndo.Should().BeTrue();
+        record.GetAllAffectedElementIds().Should().Equal(77L, 88L);
+    }
+
+    [Fact]
     public void GetAllAffectedElementIds_returns_sorted_distinct_ids()
     {
         UndoRecord record = MakeRecord(

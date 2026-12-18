@@ -1,0 +1,38 @@
+{
+  "id": "120-script-failure-report",
+  "model": "BIMproxy-Test-Building.rvt",
+  "approve": true,
+  "expert": {
+    "mode": "trust"
+  },
+  "prompt": "Avec un script C# (outil execute_csharp), dessine un mur exactement sur un mur existant du niveau B L00 (même axe, même type, même hauteur). Dis-moi ensuite le nom exact de l'avertissement que Revit a renvoyé pour ce script, tel que l'outil le donne.",
+  "checks": [
+    {
+      "description": "One wall more in the model",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One Revit warning more in the model (the two walls overlap and the script kept the warning)",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

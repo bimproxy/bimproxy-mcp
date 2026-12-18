@@ -7,7 +7,7 @@ using BIMproxy.Contracts.Serialization;
 
 namespace BIMproxy.Contracts.Tests;
 
-/// <summary>The optional <c>internal</c> flag of an IPC tool call: backward compatible, no protocol version change.</summary>
+/// <summary>The optional <c>internal</c> flag of an IPC tool call: an absent flag means a normal call, no protocol version change.</summary>
 public sealed class ToolCallParamsTests
 {
     [Fact]
@@ -61,8 +61,9 @@ public sealed class ToolCallParamsTests
     }
 
     [Fact]
-    public void The_protocol_version_did_not_change()
+    public void The_protocol_version_is_3()
     {
-        IpcProtocol.Version.Should().Be(2, "the flag is optional: old servers omit it, so no version bump");
+        // An add-in of version 2 would ignore ExpectedActiveDocumentId and write to another document without a word.
+        IpcProtocol.Version.Should().Be(3, "the add-in checks the active document the server expects");
     }
 }

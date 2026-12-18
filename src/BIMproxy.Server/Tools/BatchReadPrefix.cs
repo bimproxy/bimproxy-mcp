@@ -26,7 +26,7 @@ namespace BIMproxy.Server.Tools;
 internal sealed record PreparedBatch(JsonElement Arguments, ExecuteBatchReadSummary Summary);
 
 /// <summary>
-/// The read prefix of <c>execute_batch</c> (ADR 0030 phase 2): runs the read steps with the machinery of
+/// The read prefix of <c>execute_batch</c> (ADR 0030): runs the read steps with the machinery of
 /// <c>read_chain</c>, expands the operations from the rows (<see cref="BatchReadExpander"/>) and builds an
 /// ordinary batch with the model version of the read
 /// </summary>
@@ -72,7 +72,7 @@ internal sealed class BatchReadPrefix
         }
         catch (JsonException)
         {
-            // Malformed: the add-in refuses it as today.
+            // Malformed: the add-in refuses it.
             return;
         }
 

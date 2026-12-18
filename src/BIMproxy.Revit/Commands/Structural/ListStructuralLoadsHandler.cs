@@ -29,7 +29,7 @@ public sealed class ListStructuralLoadsHandler : RevitToolHandler<ListStructural
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.ListStructuralLoads;
+    public override ToolDescriptor Descriptor => StructuralElementTools.ListStructuralLoads;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<ListStructuralLoadsRequest> RequestTypeInfo => ContractsJsonContext.Default.ListStructuralLoadsRequest;

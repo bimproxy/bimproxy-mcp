@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Transport.Hosting;
 using ModelContextProtocol.Client;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 using static BIMproxy.Revit.IntegrationTests.VerificationSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
@@ -182,7 +183,7 @@ public sealed class VerificationProbesInRevitTests
             string suffix = Guid.NewGuid().ToString("N")[..6];
             JsonElement g1 = await CallSuccessAsync(client, "create_grid", new Dictionary<string, object?>
             {
-                ["name"] = "P12V" + suffix,
+                ["name"] = "ProbeV" + suffix,
                 ["start"] = new[] { 150.0, 90.0 },
                 ["end"] = new[] { 150.0, 120.0 },
                 ["idempotencyKey"] = NewKey("grid1"),
@@ -190,7 +191,7 @@ public sealed class VerificationProbesInRevitTests
             double a = 30 * Math.PI / 180;
             JsonElement g2 = await CallSuccessAsync(client, "create_grid", new Dictionary<string, object?>
             {
-                ["name"] = "P12D" + suffix,
+                ["name"] = "ProbeD" + suffix,
                 ["start"] = new[] { 150.0, 90.0 },
                 ["end"] = new[] { 150.0 + (20 * Math.Cos(a)), 90.0 + (20 * Math.Sin(a)) },
                 ["idempotencyKey"] = NewKey("grid2"),
@@ -318,6 +319,33 @@ public sealed class VerificationProbesInRevitTests
     }
 
     [Fact]
+    public async Task Two_floors_sharing_an_edge_are_not_duplicates_through_their_sketch_lines()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        Dictionary<string, (long Id, double Elevation)> levels = await BuildingLevelsAsync(client);
+        JsonElement types = await CallSuccessAsync(client, "list_types", new Dictionary<string, object?> { ["category"] = "OST_Floors" });
+        long typeId = types.GetProperty("data").GetProperty("items")[0].GetProperty("element").GetProperty("id").GetInt64();
+        var cleanup = new List<long>();
+        try
+        {
+            // The edge x = 304 is in both sketches.
+            List<long> first = await CreateFloorAsync(client, typeId, levels[L00].Id, [[300, 100], [304, 100], [304, 104], [300, 104]]);
+            cleanup.AddRange(first);
+            List<long> second = await CreateFloorAsync(client, typeId, levels[L00].Id, [[304, 100], [308, 100], [308, 104], [304, 104]]);
+            cleanup.AddRange(second);
+
+            JsonElement facts = (await ProbeAsync(dev, second)).GetProperty("facts");
+            Log("facts: " + facts.GetRawText());
+            facts.GetProperty("duplicateGroups").GetArrayLength().Should().Be(0, "sketch lines of two sketches are not compared");
+        }
+        finally
+        {
+            await DeleteAsync(client, cleanup);
+        }
+    }
+
+    [Fact]
     public async Task Above_the_sample_size_the_first_elements_are_read_and_a_sample_fact_says_so()
     {
         await using McpClient client = await StartServerAsync();
@@ -399,4 +427,13 @@ public sealed class VerificationProbesInRevitTests
         Assert.SkipUnless(levels.ContainsKey(L00) && levels.ContainsKey(L01), "Requires BIMproxy-Test-Building.rvt (levels B L00 and B L01).");
         return levels;
     }
+
+    private static async Task<List<long>> CreateFloorAsync(McpClient client, long typeId, long levelId, double[][] outline) =>
+        Created(await CallSuccessAsync(client, "create_floor", new Dictionary<string, object?>
+        {
+            ["levelId"] = levelId,
+            ["typeId"] = typeId,
+            ["outline"] = outline,
+            ["idempotencyKey"] = NewKey("floor"),
+        }));
 }

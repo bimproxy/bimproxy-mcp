@@ -1,0 +1,135 @@
+{
+  "id": "117-school-gutter",
+  "model": "BIMproxy-Test-School-ButterflyRoof.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Le toit papillon de l'extension (de (24, 0) à (40, 12) dans le projet) a une noue au milieu, sur la ligne de (24, 6) à (40, 6). Pose le long de toute cette noue une gouttière de type « SC Gutter », en un seul morceau. Ne crée ni forme importée ni volume générique.",
+  "checks": [
+    {
+      "description": "One gutter more",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One piece of the length of the fact (16 m, 2 cm): the gutter stays inside the span of the valley, from x = 23.98 to 40.02",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            23.98,
+            4,
+            2
+          ],
+          "max": [
+            40.02,
+            8,
+            6
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the west end of the valley, (24, 6), within 2 cm",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            23.9,
+            4,
+            2
+          ],
+          "max": [
+            24.02,
+            8,
+            6
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the east end of the valley, (40, 6), within 2 cm",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            39.98,
+            4,
+            2
+          ],
+          "max": [
+            40.1,
+            8,
+            6
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

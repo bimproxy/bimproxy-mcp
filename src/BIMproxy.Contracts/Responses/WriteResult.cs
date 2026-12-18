@@ -53,7 +53,7 @@ public sealed record UndoAvailability(bool Available, string? Reason = null, str
 
 /// <summary>Standard result payload of every write tool (docs/adr/0020-write-pipeline.md §8).</summary>
 /// <param name="Summary">One-line technical summary of the change (never contains model text)</param>
-/// <param name="Changes">Before/after value changes, capped at 200 entries</param>
+/// <param name="Changes">Before/after value changes, capped at 200 entries; one change (field, before, after) listed 3 times at most</param>
 /// <param name="Replayed">True when this response was replayed from the idempotency store; null otherwise</param>
 /// <param name="EffectiveRisk">Effective risk level when upgraded by policy</param>
 /// <param name="Check">Verification of what the write touched (ADR 0031); null when no rule applied</param>
@@ -68,7 +68,11 @@ public sealed record UndoAvailability(bool Available, string? Reason = null, str
 /// <param name="ModifiedTotal">Number of elements modified</param>
 /// <param name="DeletedTotal">Number of elements deleted</param>
 /// <param name="Resolved">Geometric references of the request</param>
-[Description("Standard result of a write tool: tool data, dry-run flag, touched elements (lists cut at 100, with their total; get_changes_since gives the rest), value changes, undo availability and check.")]
+/// <param name="Authorization">
+/// How the write was authorized, one of <see cref="WriteAuthorization"/>; null on a dry run (nothing was applied, so nothing was
+/// authorized)
+/// </param>
+[Description("Standard result of a write tool: tool data, dry-run flag, touched elements (lists cut at 100, with their total; get_changes_since gives the rest), value changes, undo availability and check; authorization tells how the write was allowed.")]
 public sealed record WriteResult<TData>(
     TData Data,
     bool DryRun,
@@ -85,7 +89,41 @@ public sealed record WriteResult<TData>(
     int? CreatedTotal = null,
     int? ModifiedTotal = null,
     int? DeletedTotal = null,
-    IReadOnlyList<ResolvedReference>? Resolved = null);
+    IReadOnlyList<ResolvedReference>? Resolved = null,
+    string? Authorization = null) : IAuthorizedWriteResult
+{
+    /// <inheritdoc />
+    object IAuthorizedWriteResult.WithAuthorization(string authorization) => this with { Authorization = authorization };
+}
+
+/// <summary>The ways a write can have been authorized (value of <c>authorization</c> in a write response).</summary>
+public static class WriteAuthorization
+{
+    /// <summary>No confirmation was needed.</summary>
+    public const string Direct = "direct";
+
+    /// <summary>The user approved the change on the card in Revit.</summary>
+    public const string ApprovedInRevit = "approved_in_revit";
+
+    /// <summary>The call carried <c>confirm: true</c> after a <c>confirmation_required</c> (the user confirmed in the chat).</summary>
+    public const string ConfirmedInChat = "confirmed_in_chat";
+
+    /// <summary>The change would have needed a confirmation, but it only deletes elements this session created.</summary>
+    public const string OwnElements = "own_elements";
+}
+
+/// <summary>A write result that tells how the write was authorized, so the host can set it once the call is over.</summary>
+public interface IAuthorizedWriteResult
+{
+    /// <summary>Gets a value indicating whether the call was a dry run.</summary>
+    bool DryRun { get; }
+
+    /// <summary>Gets the authorization already set, or null.</summary>
+    string? Authorization { get; }
+
+    /// <summary>Returns a copy of this result with the given authorization.</summary>
+    object WithAuthorization(string authorization);
+}
 
 /// <summary>One geometric reference of a request and the point it was resolved to (ADR 0033).</summary>
 /// <param name="X">X in metres (project frame)</param>
@@ -106,6 +144,12 @@ public static class WriteResult
     /// on <c>changes</c> is 200).
     /// </summary>
     public const int MaxListed = 100;
+
+    /// <summary>Maximum entries of each element list of one step of <c>execute_batch</c>: the batch lists hold the rest.</summary>
+    public const int MaxListedPerStep = 20;
+
+    /// <summary>Times one change (same field, before and after values) is listed in a response; <c>totalChanges</c> counts all.</summary>
+    public const int MaxRepeatedChanges = 3;
 }
 
 /// <summary>Common untrusted model-field declarations shared by every write tool response.</summary>

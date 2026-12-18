@@ -31,6 +31,7 @@ public sealed class IpcRequestHandler : IJsonRpcContextualRequestHandler
     private readonly ApprovalStateMachine? _approvals;
     private readonly McpSessionTracker? _sessionTracker;
     private readonly IDevRequestHandler? _dev;
+    private readonly WriteSafetyState? _safety;
 
     /// <summary>Initializes a new instance.</summary>
     public IpcRequestHandler(
@@ -41,8 +42,10 @@ public sealed class IpcRequestHandler : IJsonRpcContextualRequestHandler
         IActivityFeed? activityFeed = null,
         ApprovalStateMachine? approvals = null,
         McpSessionTracker? sessionTracker = null,
-        IDevRequestHandler? dev = null)
+        IDevRequestHandler? dev = null,
+        WriteSafetyState? safety = null)
     {
+        _safety = safety;
         _dispatcher = dispatcher;
         _queue = queue;
         _identity = identity;
@@ -53,8 +56,14 @@ public sealed class IpcRequestHandler : IJsonRpcContextualRequestHandler
         _dev = dev;
     }
 
-    /// <summary>Cancels the approvals still waiting for a server connection that just closed.</summary>
-    public void OnConnectionClosed(string connectionId) => _ = _approvals?.CancelFromConnection(connectionId);
+    /// <summary>Cancels the approvals still waiting for a server connection that just closed, and forgets what its session created.</summary>
+    public void OnConnectionClosed(string connectionId)
+    {
+        _ = _approvals?.CancelFromConnection(connectionId);
+
+        // What the session created is no longer its own once it ended.
+        _safety?.Own.ForgetSession(connectionId);
+    }
 
     /// <inheritdoc />
     public Task<JsonElement> HandleAsync(string method, JsonElement? parameters, CancellationToken cancellationToken) =>

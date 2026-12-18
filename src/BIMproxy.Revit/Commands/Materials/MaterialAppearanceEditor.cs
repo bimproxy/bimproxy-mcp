@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Visual;
 using BIMproxy.Contracts.Model;
@@ -30,8 +32,10 @@ internal static class MaterialAppearanceEditor
     public const string KeyTransparency = "appearance.transparency";
     public const string KeyGlossiness = "appearance.glossiness";
     public const string KeyTexture = "appearance.texture";
+    public const string KeyReflectivity = "appearance.reflectivity";
 
     private const string ImageSchema = "UnifiedBitmap";
+    private const string BumpMapSchema = "BumpMap";
     private const double Epsilon = 1e-9;
 
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".tga"];
@@ -43,13 +47,16 @@ internal static class MaterialAppearanceEditor
         HexColor? color = request.AppearanceColor is null ? null : HexColor.Parse(request.AppearanceColor, "appearanceColor");
         double? transparency = Fraction(request.AppearanceTransparency, "appearanceTransparency");
         double? glossiness = Fraction(request.Glossiness, "glossiness");
-        string? texture = ResolveTexture(request, folders, egress);
-        if (color is null && transparency is null && glossiness is null && texture is null)
+        double? reflectivity = Fraction(request.Reflectivity, "reflectivity");
+        HexColor? tint = request.TintColor is null ? null : HexColor.Parse(request.TintColor, "tintColor");
+        (string? texture, string? bumpTexture) = ResolveTextures(request, folders, egress);
+        if (color is null && transparency is null && glossiness is null && texture is null && reflectivity is null
+            && bumpTexture is null && tint is null && request.AppearanceProperties is not { Count: > 0 })
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
                 "Nothing to set.",
-                "Pass at least one of appearanceColor, appearanceTransparency, glossiness, textureFolder with texturePath.");
+                "Pass at least one of appearanceColor, appearanceTransparency, glossiness, reflectivity, tintColor, textureFolder with texturePath or bumpTexturePath, appearanceProperties.");
         }
 
         if (document.GetElement(material.AppearanceAssetId) is not AppearanceAssetElement element)
@@ -64,6 +71,11 @@ internal static class MaterialAppearanceEditor
         Require(asset, color is not null || texture is not null, AppearanceProperties.Color, "colour");
         Require(asset, transparency is not null, AppearanceProperties.Transparency, "transparency");
         Require(asset, glossiness is not null, AppearanceProperties.Glossiness, "glossiness");
+        Require(asset, reflectivity is not null, AppearanceProperties.Reflectivity, "reflectivity");
+        Require(asset, bumpTexture is not null, AppearanceProperties.BumpMapProperty, "bump map");
+        Require(asset, tint is not null, AppearanceProperties.TintColor, "tint");
+        Require(asset, tint is not null, AppearanceProperties.TintToggle, "tint");
+        List<PropertyChange> properties = ReadProperties(asset, request.AppearanceProperties);
         if (texture is not null
             && AppearanceProperties.Find(asset, AppearanceProperties.Color) is { } colorProperty
             && AppearanceProperties.Connected(colorProperty) is { } connected
@@ -85,7 +97,7 @@ internal static class MaterialAppearanceEditor
                 "Omit 'duplicateIfShared' (default true) to edit a copy for this material only, or edit the other materials too in Revit.");
         }
 
-        return new AppearancePlan(material, element, shared, color, transparency, glossiness, texture);
+        return new AppearancePlan(material, element, shared, color, transparency, glossiness, texture, reflectivity, bumpTexture, tint, properties);
     }
 
     /// <summary>Applies a validated plan inside the open transaction of the write context.</summary>
@@ -132,9 +144,29 @@ internal static class MaterialAppearanceEditor
                 changed += EditNumber(context, text, target, editable, AppearanceProperties.Glossiness, KeyGlossiness, glossiness, fresh);
             }
 
+            if (plan.Reflectivity is { } reflectivity)
+            {
+                changed += EditNumber(context, text, target, editable, AppearanceProperties.Reflectivity, KeyReflectivity, reflectivity, fresh);
+            }
+
+            if (plan.Tint is { } tint)
+            {
+                changed += EditTint(context, text, target, editable, tint, fresh);
+            }
+
             if (plan.TexturePath is { } texture)
             {
                 changed += EditTexture(context, text, folders, target, editable, texture, fresh);
+            }
+
+            if (plan.BumpTexturePath is { } bumpTexture)
+            {
+                changed += EditBump(context, text, folders, target, editable, bumpTexture, fresh);
+            }
+
+            foreach (PropertyChange property in plan.Properties)
+            {
+                changed += EditProperty(context, text, target, editable, property, fresh);
             }
 
             scope.Commit(false);
@@ -175,8 +207,24 @@ internal static class MaterialAppearanceEditor
                 case KeyGlossiness:
                     RestoreNumber(editable, AppearanceProperties.Glossiness, op);
                     break;
+                case KeyReflectivity:
+                    RestoreNumber(editable, AppearanceProperties.Reflectivity, op);
+                    break;
                 case KeyTexture:
                     RestoreTexture(editable, op);
+                    break;
+                case AppearanceUndoShapes.KeyBump:
+                    RestoreBump(editable, op);
+                    break;
+                case AppearanceUndoShapes.KeyTint:
+                    RestoreTint(editable, op);
+                    break;
+                default:
+                    if (key.StartsWith(AppearanceUndoShapes.PropertyPrefix, StringComparison.Ordinal))
+                    {
+                        RestoreProperty(editable, key.Substring(AppearanceUndoShapes.PropertyPrefix.Length), op);
+                    }
+
                     break;
             }
 
@@ -308,6 +356,301 @@ internal static class MaterialAppearanceEditor
         return 1;
     }
 
+    private static int EditTint(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, AppearanceAssetElement target, Asset editable, HexColor tint, bool fresh)
+    {
+        if (AppearanceProperties.Find(editable, AppearanceProperties.TintColor) is not AssetPropertyDoubleArray4d colorProperty
+            || AppearanceProperties.Find(editable, AppearanceProperties.TintToggle) is not AssetPropertyBoolean toggle)
+        {
+            return 0;
+        }
+
+        Color current = colorProperty.GetValueAsColor();
+        if (toggle.Value && current.Red == tint.Red && current.Green == tint.Green && current.Blue == tint.Blue)
+        {
+            return 0;
+        }
+
+        double[] before = colorProperty.GetValueAsDoubles().ToArray();
+        Record(
+            context,
+            text,
+            target,
+            AppearanceUndoShapes.KeyTint,
+            toggle.Value ? MaterialSupport.ToHex(current) : "off",
+            tint.ToString(),
+            fresh ? null : AppearanceUndoShapes.Tint(RevitElements.ToInt64(target.Id), target.UniqueId, before, toggle.Value));
+
+        // The colour of a tint that is off is not editable.
+        toggle.Value = true;
+        colorProperty.SetValueAsColor(new Color(tint.Red, tint.Green, tint.Blue));
+        return 1;
+    }
+
+    private static void RestoreTint(Asset editable, UndoOperation op)
+    {
+        if (AppearanceProperties.Find(editable, AppearanceProperties.TintColor) is AssetPropertyDoubleArray4d colorProperty && op.PointA is { Length: 4 } rgba)
+        {
+            colorProperty.SetValueAsDoubles(rgba);
+        }
+
+        if (AppearanceProperties.Find(editable, AppearanceProperties.TintToggle) is AssetPropertyBoolean toggle)
+        {
+            toggle.Value = op.IntValue == 1;
+        }
+    }
+
+    private static int EditBump(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, AllowedFolders folders, AppearanceAssetElement target, Asset editable, string path, bool fresh)
+    {
+        if (AppearanceProperties.Find(editable, AppearanceProperties.BumpMapProperty) is not { } bumpProperty)
+        {
+            return 0;
+        }
+
+        string? beforePath = AppearanceProperties.BumpImage(editable) is { } image && AppearanceProperties.Find(image, AppearanceProperties.BitmapFile) is AssetPropertyString existing
+            ? existing.Value
+            : null;
+        if (string.Equals(beforePath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        RecordFile(
+            context,
+            text,
+            folders,
+            target,
+            beforePath,
+            path,
+            fresh ? null : AppearanceUndoShapes.Bump(RevitElements.ToInt64(target.Id), target.UniqueId, beforePath),
+            AppearanceUndoShapes.KeyBump);
+        if (AppearanceProperties.Connected(bumpProperty) is null)
+        {
+            ConnectBumpImage(bumpProperty);
+        }
+
+        if (AppearanceProperties.BumpImage(editable) is not { } connected
+            || AppearanceProperties.Find(connected, AppearanceProperties.BitmapFile) is not AssetPropertyString file)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Revit did not accept an image on the bump map of this appearance.",
+                "Choose a material whose appearance asset accepts a bump image.");
+        }
+
+        file.Value = path;
+        return 1;
+    }
+
+    // An image connects to the bump property directly; a bump map asset that holds the image is the second way.
+    private static void ConnectBumpImage(AssetProperty bumpProperty)
+    {
+        try
+        {
+            bumpProperty.AddConnectedAsset(ImageSchema);
+            if (AppearanceProperties.Connected(bumpProperty) is { } direct && AppearanceProperties.Find(direct, AppearanceProperties.BitmapFile) is not null)
+            {
+                return;
+            }
+        }
+        catch (Autodesk.Revit.Exceptions.ArgumentException)
+        {
+            // The property wants a bump map asset: tried below.
+        }
+
+        if (bumpProperty.NumberOfConnectedProperties > 0)
+        {
+            bumpProperty.RemoveConnectedAsset();
+        }
+
+        bumpProperty.AddConnectedAsset(BumpMapSchema);
+        if (AppearanceProperties.Connected(bumpProperty) is { } map
+            && AppearanceProperties.Find(map, Autodesk.Revit.DB.Visual.BumpMap.BumpmapBitmap) is { } bitmapProperty
+            && AppearanceProperties.Connected(bitmapProperty) is null)
+        {
+            bitmapProperty.AddConnectedAsset(ImageSchema);
+        }
+    }
+
+    private static void RestoreBump(Asset editable, UndoOperation op)
+    {
+        if (AppearanceProperties.Find(editable, AppearanceProperties.BumpMapProperty) is not { } bumpProperty)
+        {
+            return;
+        }
+
+        if (op.IntValue == 1 && op.StringValue is { } path)
+        {
+            if (AppearanceProperties.BumpImage(editable) is { } image
+                && AppearanceProperties.Find(image, AppearanceProperties.BitmapFile) is AssetPropertyString file)
+            {
+                file.Value = path;
+            }
+        }
+        else if (bumpProperty.NumberOfConnectedProperties > 0)
+        {
+            bumpProperty.RemoveConnectedAsset();
+        }
+    }
+
+    private static int EditProperty(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, AppearanceAssetElement target, Asset editable, PropertyChange change, bool fresh)
+    {
+        AssetProperty? property = AppearanceProperties.Find(editable, change.Name);
+        string key = AppearanceUndoShapes.PropertyPrefix + change.Name;
+        long id = RevitElements.ToInt64(target.Id);
+        switch (property)
+        {
+            case AssetPropertyDoubleArray4d color when change.Color is { } wanted:
+                {
+                    Color current = color.GetValueAsColor();
+                    if (current.Red == wanted.Red && current.Green == wanted.Green && current.Blue == wanted.Blue)
+                    {
+                        return 0;
+                    }
+
+                    double[] before = color.GetValueAsDoubles().ToArray();
+                    Record(context, text, target, key, MaterialSupport.ToHex(current), wanted.ToString(), fresh ? null : AppearanceUndoShapes.ColorProperty(id, target.UniqueId, change.Name, before));
+                    color.SetValueAsColor(new Color(wanted.Red, wanted.Green, wanted.Blue));
+                    return 1;
+                }
+
+            case AssetPropertyDouble number:
+                return SetNumber(context, text, target, key, change, number.Value, v => number.Value = v, fresh);
+            case AssetPropertyFloat single:
+                return SetNumber(context, text, target, key, change, single.Value, v => single.Value = (float)v, fresh);
+            case AssetPropertyInteger whole:
+                return SetNumber(context, text, target, key, change, whole.Value, v => whole.Value = (int)v, fresh);
+            case AssetPropertyEnum choice:
+                return SetNumber(context, text, target, key, change, choice.Value, v => choice.Value = (int)v, fresh);
+            case AssetPropertyBoolean flag:
+                return SetNumber(context, text, target, key, change, flag.Value ? 1 : 0, v => flag.Value = v != 0, fresh);
+            default:
+                return 0;
+        }
+    }
+
+    private static int SetNumber(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, AppearanceAssetElement target, string key, PropertyChange change, double before, Action<double> set, bool fresh)
+    {
+        if (Math.Abs(before - change.Number) < Epsilon)
+        {
+            return 0;
+        }
+
+        Record(
+            context,
+            text,
+            target,
+            key,
+            Plain(before),
+            Plain(change.Number),
+            fresh ? null : AppearanceUndoShapes.Number(RevitElements.ToInt64(target.Id), target.UniqueId, change.Name, before));
+        set(change.Number);
+        return 1;
+    }
+
+    private static void RestoreProperty(Asset editable, string name, UndoOperation op)
+    {
+        switch (AppearanceProperties.Find(editable, name))
+        {
+            case AssetPropertyDoubleArray4d color when op.PointA is { Length: 4 } rgba:
+                color.SetValueAsDoubles(rgba);
+                break;
+            case AssetPropertyDouble number when op.DoubleValue is { } value:
+                number.Value = value;
+                break;
+            case AssetPropertyFloat single when op.DoubleValue is { } value:
+                single.Value = (float)value;
+                break;
+            case AssetPropertyInteger whole when op.DoubleValue is { } value:
+                whole.Value = (int)value;
+                break;
+            case AssetPropertyEnum choice when op.DoubleValue is { } value:
+                choice.Value = (int)value;
+                break;
+            case AssetPropertyBoolean flag when op.DoubleValue is { } value:
+                flag.Value = value != 0;
+                break;
+        }
+    }
+
+    private static List<PropertyChange> ReadProperties(Asset asset, IReadOnlyList<AppearancePropertyEdit>? edits)
+    {
+        var changes = new List<PropertyChange>();
+        foreach (AppearancePropertyEdit edit in edits ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(edit.Name) || AppearanceProperties.Find(asset, edit.Name) is not { } property || !IsSettable(property))
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "The appearance asset has no scalar property '" + edit.Name + "'.",
+                    "Use a property name listed by list_materials with 'includeAssets' and 'includeAppearanceProperties'.",
+                    BIMproxy.Core.Privacy.ErrorDetails.Technical(("validValues", string.Join(", ", SettableNames(asset)))));
+            }
+
+            if (changes.Any(c => string.Equals(c.Name, edit.Name, StringComparison.Ordinal)))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "A property is given twice.", "Give each property once.");
+            }
+
+            changes.Add(ToChange(edit, property));
+        }
+
+        return changes;
+    }
+
+    private static PropertyChange ToChange(AppearancePropertyEdit edit, AssetProperty property)
+    {
+        JsonElement value = edit.Value;
+        switch (property)
+        {
+            case AssetPropertyDoubleArray4d:
+                if (value.ValueKind != JsonValueKind.String)
+                {
+                    throw WrongValue(edit.Name, "a colour '#RRGGBB'");
+                }
+
+                return new PropertyChange(edit.Name, 0, HexColor.Parse(value.GetString()!, edit.Name));
+            case AssetPropertyBoolean:
+                if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    throw WrongValue(edit.Name, "true or false");
+                }
+
+                return new PropertyChange(edit.Name, value.GetBoolean() ? 1 : 0, null);
+            case AssetPropertyInteger or AssetPropertyEnum:
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int whole))
+                {
+                    throw WrongValue(edit.Name, "a whole number");
+                }
+
+                return new PropertyChange(edit.Name, whole, null);
+            default:
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out double number) || double.IsNaN(number) || double.IsInfinity(number))
+                {
+                    throw WrongValue(edit.Name, "a number");
+                }
+
+                return new PropertyChange(edit.Name, number, null);
+        }
+    }
+
+    private static BimproxyException WrongValue(string name, string expected) =>
+        new(ErrorCodes.InvalidArguments, "The value of '" + name + "' must be " + expected + ".", "Pass a value of the type of the property.");
+
+    /// <summary>Gets whether set_appearance can write the property: a number, whole number, choice, switch or colour.</summary>
+    public static bool IsSettable(AssetProperty property) =>
+        property is AssetPropertyDouble or AssetPropertyFloat or AssetPropertyInteger or AssetPropertyEnum or AssetPropertyBoolean or AssetPropertyDoubleArray4d;
+
+    private static IEnumerable<string> SettableNames(Asset asset)
+    {
+        for (int i = 0; i < asset.Size; i++)
+        {
+            if (IsSettable(asset[i]))
+            {
+                yield return asset[i].Name;
+            }
+        }
+    }
+
     private static void Record(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, Element element, string key, string before, string after, UndoOperation? undo)
     {
         if (undo is not null)
@@ -323,7 +666,7 @@ internal static class MaterialAppearanceEditor
             ParameterData.FromText(text.Create(after, DataClass.Technical)));
     }
 
-    private static void RecordFile(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, AllowedFolders folders, Element element, string? before, string after, UndoOperation? undo)
+    private static void RecordFile(WriteContext<ManageMaterialsRequest> context, ModelTextFactory text, AllowedFolders folders, Element element, string? before, string after, UndoOperation? undo, string key = KeyTexture)
     {
         if (undo is not null)
         {
@@ -333,7 +676,7 @@ internal static class MaterialAppearanceEditor
         context.RecordModified(element);
         context.RecordChange(
             element.Id,
-            KeyTexture,
+            key,
             ParameterData.FromText(text.Create(before is null ? string.Empty : Shown(folders, before), DataClass.FilePath, Aliases.File)),
             ParameterData.FromText(text.Create(Shown(folders, after), DataClass.FilePath, Aliases.File)));
     }
@@ -345,6 +688,8 @@ internal static class MaterialAppearanceEditor
             ? Path.GetFileName(path)
             : relative.RelativePath.Length == 0 ? relative.Alias : relative.Alias + "/" + relative.RelativePath;
     }
+
+    private static string Plain(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
     private static string Percent(double fraction) =>
         (fraction * 100.0).ToString("0.####", CultureInfo.InvariantCulture);
@@ -367,26 +712,35 @@ internal static class MaterialAppearanceEditor
         return value / 100.0;
     }
 
-    private static string? ResolveTexture(ManageMaterialsRequest request, AllowedFolders folders, EgressFilter egress)
+    private static (string? Colour, string? Bump) ResolveTextures(ManageMaterialsRequest request, AllowedFolders folders, EgressFilter egress)
     {
-        if (string.IsNullOrWhiteSpace(request.TexturePath) && string.IsNullOrWhiteSpace(request.TextureFolder))
+        bool colour = !string.IsNullOrWhiteSpace(request.TexturePath);
+        bool bump = !string.IsNullOrWhiteSpace(request.BumpTexturePath);
+        if (!colour && !bump && string.IsNullOrWhiteSpace(request.TextureFolder))
         {
-            return null;
+            return (null, null);
         }
 
-        if (string.IsNullOrWhiteSpace(request.TexturePath) || string.IsNullOrWhiteSpace(request.TextureFolder))
+        if ((!colour && !bump) || string.IsNullOrWhiteSpace(request.TextureFolder))
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "'textureFolder' and 'texturePath' go together.",
+                "'textureFolder' goes with 'texturePath' or 'bumpTexturePath'.",
                 "Pass the alias of an allowed folder and the path of the image below it.");
         }
 
+        return (
+            colour ? ResolveImage(request.TextureFolder!, request.TexturePath!, folders, egress) : null,
+            bump ? ResolveImage(request.TextureFolder!, request.BumpTexturePath!, folders, egress) : null);
+    }
+
+    private static string ResolveImage(string folder, string path, AllowedFolders folders, EgressFilter egress)
+    {
         // Resolve first (folder alias, characters, '..', reparse points)
         string full;
         try
         {
-            full = folders.Resolve(request.TextureFolder, request.TexturePath, requireWrite: false, egress);
+            full = folders.Resolve(folder, path, requireWrite: false, egress);
             if (!ImageExtensions.Contains(Path.GetExtension(full).ToLowerInvariant()))
             {
                 throw new BimproxyException(
@@ -443,4 +797,11 @@ internal sealed record AppearancePlan(
     HexColor? Color,
     double? Transparency,
     double? Glossiness,
-    string? TexturePath);
+    string? TexturePath,
+    double? Reflectivity,
+    string? BumpTexturePath,
+    HexColor? Tint,
+    IReadOnlyList<PropertyChange> Properties);
+
+/// <summary>A property of an appearance asset to set by name: a number (whole numbers and switches too) or a colour.</summary>
+internal sealed record PropertyChange(string Name, double Number, HexColor? Color);

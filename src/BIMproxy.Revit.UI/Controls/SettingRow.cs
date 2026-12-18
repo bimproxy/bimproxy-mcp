@@ -22,6 +22,10 @@ public sealed class SettingRow : ContentControl
     public static readonly DependencyProperty DescriptionProperty = DependencyProperty.Register(
         nameof(Description), typeof(string), typeof(SettingRow), new PropertyMetadata(string.Empty));
 
+    /// <summary>Identifies the <see cref="Detail"/> dependency property.</summary>
+    public static readonly DependencyProperty DetailProperty = DependencyProperty.Register(
+        nameof(Detail), typeof(object), typeof(SettingRow), new PropertyMetadata(null));
+
     /// <summary>Identifies the <see cref="ShowSeparator"/> dependency property.</summary>
     public static readonly DependencyProperty ShowSeparatorProperty = DependencyProperty.Register(
         nameof(ShowSeparator), typeof(bool), typeof(SettingRow), new PropertyMetadata(true));
@@ -49,6 +53,13 @@ public sealed class SettingRow : ContentControl
     {
         get => (string)GetValue(DescriptionProperty);
         set => SetValue(DescriptionProperty, value);
+    }
+
+    /// <summary>Gets or sets a compact control shown under the label, before the second line (a choice that belongs to the row); null hides it.</summary>
+    public object? Detail
+    {
+        get => GetValue(DetailProperty);
+        set => SetValue(DetailProperty, value);
     }
 
     /// <summary>Gets or sets a value indicating whether a hairline is drawn above the row (false for the first row).</summary>

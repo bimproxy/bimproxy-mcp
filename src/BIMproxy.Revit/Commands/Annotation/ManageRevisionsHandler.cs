@@ -16,7 +16,9 @@ using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Revit.Commands.Documents;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
@@ -28,6 +30,8 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
     private const string Modify = "modify";
     private const string Assign = "assign";
     private const string Unassign = "unassign";
+    private const string SetNumbering = "set_numbering";
+    private const string CreateSequence = "create_sequence";
 
     private readonly ModelTextFactory _text;
 
@@ -52,8 +56,13 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
     protected override WritePlan Plan(WriteContext<ManageRevisionsRequest> context)
     {
         Validated validated = Validate(context.Document.Document, context.Request);
-        int create = validated.Operation == Create ? 1 : 0;
-        int modify = validated.Operation == Create ? 0 : validated.Operation == Modify ? 1 : validated.Sheets.Count;
+        int create = validated.Operation is Create or CreateSequence ? 1 : 0;
+        int modify = validated.Operation switch
+        {
+            Create or CreateSequence => 0,
+            Modify or SetNumbering => 1,
+            _ => validated.Sheets.Count,
+        };
         return new WritePlan(
             CreateCount: create,
             ModifyCount: modify,
@@ -63,6 +72,8 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
             {
                 Create => "Create a revision.",
                 Modify => "Modify a revision.",
+                SetNumbering => "Change the revision numbering settings.",
+                CreateSequence => "Create a revision numbering sequence.",
                 Assign => string.Format(CultureInfo.InvariantCulture, "Assign a revision to {0} sheet(s).", validated.Sheets.Count),
                 _ => string.Format(CultureInfo.InvariantCulture, "Remove a revision from {0} sheet(s).", validated.Sheets.Count),
             });
@@ -85,6 +96,16 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
             });
             context.RecordCreated(created);
             return new ManageRevisionsResult(Create, RevitElements.ToRef(created), []);
+        }
+
+        if (validated.Operation == SetNumbering)
+        {
+            return ApplyNumbering(context, document, request);
+        }
+
+        if (validated.Operation == CreateSequence)
+        {
+            return ApplyCreateSequence(context, document, request);
         }
 
         Revision target = validated.Revision!;
@@ -126,8 +147,132 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
         return new ManageRevisionsResult(validated.Operation, RevitElements.ToRef(target), changed.Select(RevitElements.ToRef).ToList());
     }
 
-    private static bool HasTextFields(ManageRevisionsRequest request) =>
-        request.Description is not null || request.Date is not null || request.IssuedBy is not null || request.IssuedTo is not null;
+    private static RevisionVisibility? ParseVisibility(string? text) => text switch
+    {
+        "hidden" => RevisionVisibility.Hidden,
+        "tag" => RevisionVisibility.TagVisible,
+        "cloudAndTag" => RevisionVisibility.CloudAndTagVisible,
+        _ => null,
+    };
+
+    private static void ValidateSequence(Document document, ManageRevisionsRequest request)
+    {
+        string name = request.SequenceName?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'create_sequence' needs 'sequenceName'.", "Give a name such as 'Issue letters'.");
+        }
+
+        if (RevisionNumberingSequence.GetAllRevisionNumberingSequences(document).Select(id => document.GetElement(id)).OfType<RevisionNumberingSequence>()
+            .Any(s => string.Equals(s.SequenceName, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A numbering sequence already has this name.", "Pick another name, or use that sequence through 'sequenceId'.");
+        }
+
+        if (request.Characters is { } characters)
+        {
+            if (request.StartNumber is not null || request.MinimumDigits is not null)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'startNumber' and 'minimumDigits' are for numeric sequences.", "Leave them out with 'characters'.");
+            }
+
+            if (characters.Any(c => string.IsNullOrEmpty(c) || c.Any(ch => ch == ',')))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'characters' must be non-empty strings without commas.", "For example A, B, C.");
+            }
+        }
+    }
+
+    private ManageRevisionsResult ApplyNumbering(WriteContext<ManageRevisionsRequest> context, Document document, ManageRevisionsRequest request)
+    {
+        if (request.Numbering is not null || request.CloudSpacingMm is not null)
+        {
+            ProjectInfo info = document.ProjectInformation
+                ?? throw new BimproxyException(ErrorCodes.WrongDocumentKind, "The document has no project information.", "Use a project document.");
+            context.EnsureEditable(info);
+            RevisionSettings settings = RevisionSettings.GetRevisionSettings(document);
+            string before = Describe(settings);
+            context.RecordUndoOperation(DocumentSettingsSupport.CaptureRevisionNumbering(document, info));
+            context.Transaction("BIMproxy: revision numbering", () =>
+            {
+                if (request.Numbering is { } numbering)
+                {
+                    settings.RevisionNumbering = numbering == "perSheet" ? RevisionNumbering.PerSheet : RevisionNumbering.PerProject;
+                }
+
+                if (request.CloudSpacingMm is { } spacing)
+                {
+                    settings.RevisionCloudSpacing = RevitUnits.ToFeet(spacing / 1000);
+                }
+            });
+            context.RecordChange(
+                info.Id,
+                "revisionNumbering",
+                ParameterData.FromText(_text.Create(before, DataClass.Technical)),
+                ParameterData.FromText(_text.Create(Describe(settings), DataClass.Technical)));
+            context.RecordModified(info);
+        }
+
+        return new ManageRevisionsResult(SetNumbering, null, [], ReadSettings(document, _text));
+    }
+
+    private static string Describe(RevisionSettings settings) =>
+        settings.RevisionNumbering + ", cloud spacing " + Math.Round(RevitUnits.ToMetres(settings.RevisionCloudSpacing) * 1000, 2).ToString(CultureInfo.InvariantCulture) + " mm";
+
+    private ManageRevisionsResult ApplyCreateSequence(WriteContext<ManageRevisionsRequest> context, Document document, ManageRevisionsRequest request)
+    {
+        string name = request.SequenceName!.Trim();
+        string prefix = request.Prefix ?? string.Empty;
+        string suffix = request.Suffix ?? string.Empty;
+        RevisionNumberingSequence created = context.Transaction("BIMproxy: create revision numbering sequence", () =>
+        {
+            try
+            {
+                if (request.Characters is { } characters)
+                {
+                    return RevisionNumberingSequence.CreateAlphanumericSequence(document, name, new AlphanumericRevisionSettings([.. characters], prefix, suffix));
+                }
+
+                var numeric = new NumericRevisionSettings(request.StartNumber ?? 1, prefix, suffix);
+                if (request.MinimumDigits is { } digits)
+                {
+                    numeric.MinimumDigits = digits;
+                }
+
+                return RevisionNumberingSequence.CreateNumericSequence(document, name, numeric);
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException ex)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Revit refused this numbering sequence. " + RevitMessage.Of(ex), "Check the name (no { } [ ] | ; < > ? ` ~) and the characters.", ex);
+            }
+        });
+        context.RecordCreated(created);
+        return new ManageRevisionsResult(CreateSequence, null, [], ReadSettings(document, _text), RevitElements.ToRef(created));
+    }
+
+    internal static RevisionNumberingInfo ReadSettings(Document document, ModelTextFactory text)
+    {
+        RevisionSettings settings = RevisionSettings.GetRevisionSettings(document);
+        List<RevisionSequenceInfo> sequences = [];
+        foreach (ElementId id in RevisionNumberingSequence.GetAllRevisionNumberingSequences(document))
+        {
+            if (document.GetElement(id) is RevisionNumberingSequence sequence)
+            {
+                sequences.Add(new RevisionSequenceInfo(
+                    RevitElements.ToRef(sequence),
+                    text.Create(sequence.SequenceName, DataClass.Technical),
+                    sequence.NumberType == RevisionNumberType.Alphanumeric ? "alphanumeric" : "numeric"));
+            }
+        }
+
+        return new RevisionNumberingInfo(
+            settings.RevisionNumbering == RevisionNumbering.PerSheet ? "perSheet" : "perProject",
+            Math.Round(RevitUnits.ToMetres(settings.RevisionCloudSpacing) * 1000, 2),
+            sequences);
+    }
+
+    private static bool HasLockedFields(ManageRevisionsRequest request) =>
+        request.Description is not null || request.Date is not null || request.IssuedBy is not null || request.IssuedTo is not null || request.SequenceId is not null;
 
     private static void WriteFields(Revision revision, ManageRevisionsRequest request)
     {
@@ -194,6 +339,18 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
                 ParameterData.FromText(_text.Create(value, dataClass)));
         }
 
+        if (request.SequenceId is { } sequenceId && RevitElements.ToInt64(revision.RevisionNumberingSequenceId) != sequenceId)
+        {
+            context.RecordUndoOperation(RevisionSupport.CaptureField(revision, RevisionSupport.SequenceKey));
+            revision.RevisionNumberingSequenceId = new ElementId(sequenceId);
+        }
+
+        if (ParseVisibility(request.Visibility) is { } visibility && revision.Visibility != visibility)
+        {
+            context.RecordUndoOperation(RevisionSupport.CaptureField(revision, RevisionSupport.VisibilityKey));
+            revision.Visibility = visibility;
+        }
+
         if (request.Issued is true && !revision.Issued)
         {
             context.RecordUndoOperation(RevisionSupport.CaptureField(revision, RevisionSupport.IssuedKey));
@@ -204,12 +361,12 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
     private static Validated Validate(Document document, ManageRevisionsRequest request)
     {
         string operation = request.Operation;
-        if (operation is not (Create or Modify or Assign or Unassign))
+        if (operation is not (Create or Modify or Assign or Unassign or SetNumbering or CreateSequence))
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
                 "'operation' is not supported.",
-                "Use create, modify, assign or unassign.");
+                "Use create, modify, assign, unassign, set_numbering or create_sequence.");
         }
 
         if (operation == Create)
@@ -225,23 +382,54 @@ public sealed class ManageRevisionsHandler : RevitWriteHandler<ManageRevisionsRe
             return new Validated(operation, null, []);
         }
 
+        if (operation == SetNumbering)
+        {
+            if (request.Numbering is not null && request.Numbering is not ("perProject" or "perSheet"))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown 'numbering'.", "Use perProject or perSheet.");
+            }
+
+            if (request.CloudSpacingMm is { } spacing && !RevisionSettings.GetRevisionSettings(document).IsAcceptableRevisionCloudSpacing(RevitUnits.ToFeet(spacing / 1000)))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Revit does not accept this 'cloudSpacingMm'.", "Pass a length in millimetres on paper such as 12.");
+            }
+
+            return new Validated(operation, null, []);
+        }
+
+        if (operation == CreateSequence)
+        {
+            ValidateSequence(document, request);
+            return new Validated(operation, null, []);
+        }
+
         Revision revision = ResolveRevision(document, request.RevisionId);
         if (operation == Modify)
         {
-            if (!HasTextFields(request) && request.Issued is null)
+            if (!HasLockedFields(request) && request.Issued is null && request.Visibility is null)
             {
                 throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
                     "'modify' needs at least one field to change.",
-                    "Pass description, date, issuedBy, issuedTo or issued.");
+                    "Pass description, date, issuedBy, issuedTo, issued, sequenceId or visibility.");
             }
 
-            if (revision.Issued && HasTextFields(request) && request.Issued is not false)
+            if (revision.Issued && HasLockedFields(request) && request.Issued is not false)
             {
                 throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
                     "This revision is issued and locked.",
                     "Pass issued: false in the same call to unlock it, then edit its fields.");
+            }
+
+            if (request.SequenceId is { } sequenceId && document.GetElement(new ElementId(sequenceId)) is not RevisionNumberingSequence)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'sequenceId' is not a revision numbering sequence.", "Use an id from a create_sequence result or list_revisions 'sequenceId'.");
+            }
+
+            if (request.Visibility is not null && ParseVisibility(request.Visibility) is null)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown 'visibility'.", "Use hidden, tag or cloudAndTag.");
             }
 
             return new Validated(operation, revision, []);

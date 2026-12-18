@@ -10,7 +10,7 @@ namespace BIMproxy.Contracts.Tools;
 
 /// <summary>
 /// Static description of a tool: identity, risk, annotations, input and output contracts. Descriptors are the
-/// single source of truth for the MCP tool list and for the generated docs/tools.md.
+/// single source of truth for the MCP tool list and for the generated docs/reference/tools/.
 /// </summary>
 public sealed class ToolDescriptor
 {

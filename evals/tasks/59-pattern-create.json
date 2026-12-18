@@ -1,0 +1,47 @@
+{
+  "id": "59-pattern-create",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un motif de hachure de dessin nommé « Hachure BIM 45 » : lignes à 45 degrés, espacées de 3 mm sur le papier.",
+  "checks": [
+    {
+      "description": "A drafting pattern named Hachure BIM 45 exists",
+      "tool": "list_fill_patterns",
+      "arguments": {
+        "target": "drafting",
+        "nameContains": "Hachure BIM 45"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It is one grid of parallel lines",
+      "tool": "list_fill_patterns",
+      "arguments": {
+        "target": "drafting",
+        "nameContains": "Hachure BIM 45"
+      },
+      "items": "data.items",
+      "where": {
+        "field": "kind",
+        "equals": "parallel"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No model pattern of that name was created",
+      "tool": "list_fill_patterns",
+      "arguments": {
+        "target": "model",
+        "nameContains": "Hachure BIM 45"
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    }
+  ]
+}

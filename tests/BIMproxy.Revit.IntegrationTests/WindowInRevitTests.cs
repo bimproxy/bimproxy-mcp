@@ -9,11 +9,10 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -25,7 +24,6 @@ public sealed class WindowInRevitTests
 {
     private const string SetAiAccessMethod = IpcProtocol.DevMethodPrefix + "setAiAccess";
     private const string CapturePanelMethod = IpcProtocol.DevMethodPrefix + "capturePanel";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
 
     [Fact]
     public async Task Ai_access_off_refuses_list_levels_and_turning_it_back_on_restores_access()
@@ -90,7 +88,7 @@ public sealed class WindowInRevitTests
         string? requestedOut = Environment.GetEnvironmentVariable("BIMPROXY_CAPTURE_DIR");
         bool cleanup = string.IsNullOrWhiteSpace(requestedOut);
         string outputDir = cleanup
-            ? Path.Combine(Path.GetTempPath(), "bimproxy-capture-test-" + Guid.NewGuid().ToString("N"))
+            ? Path.Combine(TestInstance.OutputFolder, "bimproxy-capture-test-" + Guid.NewGuid().ToString("N"))
             : requestedOut!;
 
         try
@@ -159,37 +157,5 @@ public sealed class WindowInRevitTests
                 Directory.Delete(outputDir, recursive: true);
             }
         }
-    }
-
-    private static JsonElement Json(string text)
-    {
-        using JsonDocument document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

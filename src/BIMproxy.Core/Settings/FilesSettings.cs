@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BIMproxy.Contracts;
 
 namespace BIMproxy.Core.Settings;
 
@@ -64,7 +65,7 @@ public sealed record FilesSettings
 
             if (folder.Write && IsProtectedLocation(folder.Path))
             {
-                error = "A folder with 'Write' cannot be a drive root, the Windows, Program Files or ProgramData folders, or BIMproxy's own data folder.";
+                error = "A folder with 'Write' cannot be a drive root, the Windows, Program Files or ProgramData folders, or BIMproxy's own data folder or a folder that contains it.";
                 return false;
             }
 
@@ -143,7 +144,7 @@ public sealed record FilesSettings
     /// <param name="path">Absolute path of the folder.</param>
     /// <returns>
     /// True for a drive root, the Windows, Program Files and ProgramData folders (and what is below them) and
-    /// BIMproxy's own LocalAppData folder.
+    /// BIMproxy's own LocalAppData folder (and the folders that contain it).
     /// </returns>
     public static bool IsProtectedLocation(string? path)
     {
@@ -174,7 +175,7 @@ public sealed record FilesSettings
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy"),
+            BimproxyPaths.DataRoot,
         ];
         foreach (string root in roots)
         {
@@ -191,7 +192,38 @@ public sealed record FilesSettings
             }
         }
 
-        return false;
+        // A folder that contains BIMproxy's data folder (the LocalAppData folder, the user profile) reaches its modules and reports.
+        return ContainsDataRoot(full);
+    }
+
+    /// <summary>Gets whether <paramref name="fullPath"/> is BIMproxy's data folder or below it.</summary>
+    internal static bool IsInDataRoot(string fullPath)
+    {
+        string dataRoot = BimproxyPaths.DataRoot;
+        if (string.IsNullOrEmpty(dataRoot))
+        {
+            return false;
+        }
+
+        string data = System.IO.Path.GetFullPath(dataRoot).TrimEnd(System.IO.Path.DirectorySeparatorChar);
+        string folder = fullPath.TrimEnd(System.IO.Path.DirectorySeparatorChar);
+        return string.Equals(folder, data, StringComparison.OrdinalIgnoreCase)
+            || folder.StartsWith(data + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Gets whether <paramref name="fullPath"/> is BIMproxy's data folder or a folder above it.</summary>
+    internal static bool ContainsDataRoot(string fullPath)
+    {
+        string dataRoot = BimproxyPaths.DataRoot;
+        if (string.IsNullOrEmpty(dataRoot))
+        {
+            return false;
+        }
+
+        string folder = fullPath.TrimEnd(System.IO.Path.DirectorySeparatorChar);
+        string data = System.IO.Path.GetFullPath(dataRoot).TrimEnd(System.IO.Path.DirectorySeparatorChar);
+        return string.Equals(folder, data, StringComparison.OrdinalIgnoreCase)
+            || data.StartsWith(folder + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Gets whether <paramref name="path"/> is an absolute local path with a drive letter, or a UNC path.</summary>

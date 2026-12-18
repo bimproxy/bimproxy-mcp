@@ -26,35 +26,10 @@ public enum DayGroupKind
     Date,
 }
 
-/// <summary>Relative time granularity for localizable time labels.</summary>
-public enum RelativeTimeUnit
-{
-    /// <summary>Under one minute ago.</summary>
-    JustNow,
-
-    /// <summary>Minutes ago (1–59).</summary>
-    Minutes,
-
-    /// <summary>Hours ago (1–23).</summary>
-    Hours,
-
-    /// <summary>Previous local calendar day.</summary>
-    Yesterday,
-
-    /// <summary>Two or more days ago (format <see cref="RelativeTimeValue.Timestamp"/> as a short date).</summary>
-    Date,
-}
-
-/// <summary>Structured relative time value ready for localized formatting.</summary>
-/// <param name="Unit">Granularity bucket</param>
-/// <param name="Count">Numeric value for <see cref="RelativeTimeUnit.Minutes"/> and <see cref="RelativeTimeUnit.Hours"/></param>
-/// <param name="Timestamp">Local timestamp for date fallback</param>
-public sealed record RelativeTimeValue(RelativeTimeUnit Unit, int Count, DateTimeOffset Timestamp);
-
 /// <summary>A group of audit records sharing the same local calendar day.</summary>
 public sealed record HistoryDayGroup(DayGroupKind Kind, DateTime Date, IReadOnlyList<AuditRecord> Records);
 
-/// <summary>Pure filtering, day grouping, duration, relative-time, and JSON formatting helpers for audit history.</summary>
+/// <summary>Pure filtering, day grouping, duration and JSON formatting helpers for audit history.</summary>
 public static class HistoryPresenter
 {
     /// <summary>
@@ -159,36 +134,6 @@ public static class HistoryPresenter
         return string.Equals(entry.ErrorCode, ErrorCodes.Cancelled, StringComparison.Ordinal)
             ? UiState.Cancelled
             : UiState.Error;
-    }
-
-    /// <summary>Computes a structured relative time relative to <paramref name="now"/>.</summary>
-    public static RelativeTimeValue ComputeRelativeTime(DateTimeOffset timestamp, DateTimeOffset now)
-    {
-        DateTimeOffset localTimestamp = timestamp.ToOffset(now.Offset);
-        TimeSpan elapsed = now - localTimestamp;
-        if (elapsed < TimeSpan.FromMinutes(1))
-        {
-            return new RelativeTimeValue(RelativeTimeUnit.JustNow, 0, localTimestamp);
-        }
-
-        if (elapsed < TimeSpan.FromHours(1))
-        {
-            int minutes = Math.Max(1, (int)elapsed.TotalMinutes);
-            return new RelativeTimeValue(RelativeTimeUnit.Minutes, minutes, localTimestamp);
-        }
-
-        if (localTimestamp.Date == now.Date)
-        {
-            int hours = Math.Max(1, (int)elapsed.TotalHours);
-            return new RelativeTimeValue(RelativeTimeUnit.Hours, hours, localTimestamp);
-        }
-
-        if (localTimestamp.Date == now.Date.AddDays(-1))
-        {
-            return new RelativeTimeValue(RelativeTimeUnit.Yesterday, 1, localTimestamp);
-        }
-
-        return new RelativeTimeValue(RelativeTimeUnit.Date, 0, localTimestamp);
     }
 
     /// <summary>Formats a duration in milliseconds as a concise string (e.g. <c>38 ms</c> or <c>1.4 s</c>).</summary>

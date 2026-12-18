@@ -20,10 +20,10 @@ using BIMproxy.Revit.UI.ViewModels;
 namespace BIMproxy.Revit.UI.Overlay;
 
 /// <summary>What the overlay shows right now (read by the Debug integration tests).</summary>
-/// <param name="PillKind">Kind of the pill model (working, pending, attention) or empty</param>
-/// <param name="PillLabel">Label of the pill model or empty</param>
 /// <param name="MenuOpen">Whether the menu flyout is open</param>
 /// <param name="PillVisible">Whether the pill window is on screen</param>
+/// <param name="PillKind">Kind of the pill model (working, pending, attention) or empty</param>
+/// <param name="PillLabel">Label of the pill model or empty</param>
 /// <param name="ApprovalCards">Number of approval cards on screen</param>
 public sealed record OverlayState(bool MenuOpen, bool PillVisible, string PillKind, string PillLabel, int ApprovalCards);
 
@@ -407,7 +407,7 @@ public sealed class OverlayController : IDisposable
     {
         string counts = UiStrings.ImpactSentence(pending.CreateCount, pending.ModifyCount, pending.DeleteCount);
         string summary = pending.Code is not null && !string.IsNullOrWhiteSpace(pending.Purpose)
-            ? UiStrings.ScriptApprovalSummary(pending.Purpose!, pending.Reason, pending.Code)
+            ? UiStrings.ScriptApprovalSummary(pending.Purpose!, pending.Reason, pending.Code, pending.Module, pending.ModuleApprovedAtUtc)
             : counts.Length > 0 ? counts : pending.Summary;
         string id = pending.ApprovalId;
         return new OverlayApprovalItem(

@@ -9,7 +9,9 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using BIMproxy.Contracts.Requests;
 using BIMproxy.Contracts.Serialization;
+using BIMproxy.Contracts.Tools.Elements;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Server.Tools;
@@ -63,6 +65,28 @@ public sealed class ToolListDietTests : IAsyncLifetime
         }
 
         withOmissions.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void The_warning_arguments_are_absent_from_the_listed_schema_of_every_write_tool_and_present_in_the_full_one()
+    {
+        var catalog = new McpToolCatalog();
+        foreach (ToolDescriptor descriptor in CoreDescriptors().Where(d => typeof(WriteRequest).IsAssignableFrom(d.RequestType)))
+        {
+            Properties(ToolSchemaBuilder.BuildInputSchema(descriptor)).Should().Contain(["onWarning", "acceptWarnings"], descriptor.Name);
+            Properties(catalog.GetListedTools().Single(t => t.Name == descriptor.Name).InputSchema)
+                .Should().NotContain(["onWarning", "acceptWarnings"], descriptor.Name);
+        }
+    }
+
+    [Fact]
+    public void A_request_of_version_0_3_0_without_the_warning_arguments_still_parses()
+    {
+        var request = (DeleteElementsRequest?)JsonSerializer.Deserialize("{\"ids\":[1],\"dryRun\":true}", typeof(DeleteElementsRequest), ContractsJsonContext.Default);
+
+        request.Should().NotBeNull();
+        request!.OnWarning.Should().BeNull();
+        request.AcceptWarnings.Should().BeNull();
     }
 
     [Fact]
@@ -123,7 +147,8 @@ public sealed class ToolListDietTests : IAsyncLifetime
         foreach (ToolDescriptor descriptor in CoreDescriptors())
         {
             Tool listed = catalog.GetListedTools().Single(t => t.Name == descriptor.Name);
-            if (DescribeOnlyNames(descriptor).Count > 0)
+            // onWarning and acceptWarnings are on every write tool: they alone add no sentence.
+            if (DescribeOnlyNames(descriptor).Except(["onWarning", "acceptWarnings"]).Any())
             {
                 listed.Description.Should().Be(descriptor.Description + " " + ToolSchemaBuilder.MoreArgumentsSentence);
             }
@@ -144,6 +169,7 @@ public sealed class ToolListDietTests : IAsyncLifetime
         IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
         Tool listed = tools.Single(t => t.Name == "create_wall").ProtocolTool;
         listed.InputSchema.GetProperty("properties").TryGetProperty("locationLine", out _).Should().BeFalse();
+        listed.InputSchema.GetProperty("properties").TryGetProperty("arcs", out _).Should().BeFalse("arcs is described on demand: tools/list does not grow");
         listed.InputSchema.TryGetProperty("additionalProperties", out _).Should().BeFalse();
 
         CallToolResult described = await client.CallToolAsync("describe_tool", new Dictionary<string, object?> { ["tool"] = "create_wall" }, cancellationToken: TestContext.Current.CancellationToken);
@@ -151,7 +177,11 @@ public sealed class ToolListDietTests : IAsyncLifetime
         using JsonDocument doc = JsonDocument.Parse(described.Content.OfType<TextContentBlock>().Single().Text);
         JsonElement schema = doc.RootElement.GetProperty("data").GetProperty("inputSchema");
         string[] names = [.. schema.GetProperty("properties").EnumerateObject().Select(p => p.Name)];
-        names.Should().Contain(["locationLine", "profile", "flip", "mullionTypeId", "structural", "baseOffset"]);
+        names.Should().Contain(["locationLine", "profile", "flip", "mullionTypeId", "structural", "baseOffset", "arcs"]);
+        JsonElement arcs = schema.GetProperty("properties").GetProperty("arcs");
+        arcs.GetProperty("minItems").GetInt32().Should().Be(1);
+        arcs.GetProperty("maxItems").GetInt32().Should().Be(100);
+        arcs.GetProperty("items").GetProperty("properties").EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("segment", "through");
         schema.GetProperty("additionalProperties").GetBoolean().Should().BeFalse();
     }
 
@@ -196,6 +226,16 @@ public sealed class ToolListDietTests : IAsyncLifetime
         string required = "\"ids\": [1]";
         Action unknown = () => JsonSerializer.Deserialize("{" + required + ", \"noSuchArgument\": 1}", ContractsJsonContext.Default.DeleteElementsRequest);
         unknown.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void The_framing_arguments_of_capture_view_are_in_the_full_schema_and_not_in_the_listed_one()
+    {
+        var catalog = new McpToolCatalog();
+        string[] framing = ["elementIds", "box", "margin"];
+
+        Properties(catalog.Tools.Single(t => t.Name == "capture_view").InputSchema).Should().Contain(framing);
+        Properties(catalog.GetListedTools().Single(t => t.Name == "capture_view").InputSchema).Should().NotContain(framing);
     }
 
     private static IEnumerable<ToolDescriptor> CoreDescriptors() =>

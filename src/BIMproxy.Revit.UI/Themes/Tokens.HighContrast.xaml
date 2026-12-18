@@ -6,7 +6,7 @@
     <ResourceDictionary Source="/BIMproxy.Revit.UI;component/Themes/Tokens.Common.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
-  <!-- Windows High Contrast mode maps every semantic token to system colours (docs/ui-design.md §2) -->
+  <!-- Windows High Contrast mode maps every semantic token to system colours (docs/contributing/ui-design.md §2) -->
   <SolidColorBrush x:Key="Bn.Bg" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
   <SolidColorBrush x:Key="Bn.Surface" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
   <SolidColorBrush x:Key="Bn.Surface2" Color="{DynamicResource {x:Static SystemColors.ControlColorKey}}" />

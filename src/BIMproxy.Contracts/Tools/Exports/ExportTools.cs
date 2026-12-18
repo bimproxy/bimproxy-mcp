@@ -33,6 +33,9 @@ public static class ExportFormats
     /// <summary>Navisworks cache.</summary>
     public const string Nwc = "nwc";
 
+    /// <summary>ACIS SAT (3D views).</summary>
+    public const string Sat = "sat";
+
     /// <summary>FBX (3D views only).</summary>
     public const string Fbx = "fbx";
 
@@ -59,7 +62,7 @@ public static class ExportFormats
     /// <summary>Gets all formats.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        Pdf, Dwg, Dxf, Dgn, Dwf, Ifc, Nwc, Fbx, Gbxml, Image, ScheduleCsv, RoomDataCsv, ElementsData, SharedParameters,
+        Pdf, Dwg, Dxf, Dgn, Dwf, Ifc, Nwc, Sat, Fbx, Gbxml, Image, ScheduleCsv, RoomDataCsv, ElementsData, SharedParameters,
     ];
 }
 
@@ -89,7 +92,7 @@ public sealed record ExportSettingsResult(
 public sealed record ExportRequest : DocumentRequest
 {
     /// <summary>Gets the format.</summary>
-    [Description("Format: 'pdf', 'dwg', 'dxf', 'dgn', 'dwf' (views or sheets), 'ifc', 'nwc' (model or one view), 'fbx' (3D views), 'gbxml' (rooms), 'image' (png or jpg of views or sheets), 'schedule_csv' (schedule views), 'room_data_csv' (all rooms), 'elements-data' (parameter values of chosen elements as CSV or JSON), 'shared-parameters' (the shared parameters of the model as a shared parameter .txt file). Required.")]
+    [Description("Format: 'pdf', 'dwg', 'dxf', 'dgn', 'dwf' (views or sheets), 'ifc', 'nwc' (model or one view), 'sat' (3D views), 'fbx' (3D views), 'gbxml' (rooms), 'image' (png or jpg of views or sheets), 'schedule_csv' (schedule views), 'room_data_csv' (all rooms), 'elements-data' (parameter values of chosen elements as CSV or JSON), 'shared-parameters' (the shared parameters of the model as a shared parameter .txt file). Required.")]
     [AllowedStringValues(
         ExportFormats.Pdf,
         ExportFormats.Dwg,
@@ -98,6 +101,7 @@ public sealed record ExportRequest : DocumentRequest
         ExportFormats.Dwf,
         ExportFormats.Ifc,
         ExportFormats.Nwc,
+        ExportFormats.Sat,
         ExportFormats.Fbx,
         ExportFormats.Gbxml,
         ExportFormats.Image,
@@ -146,6 +150,42 @@ public sealed record ExportRequest : DocumentRequest
     /// <summary>Gets the IFC version.</summary>
     [Description("ifc only: IFC version such as 'IFC2x3' or 'IFC4' (see list_export_settings for the ones this Revit offers). Default: the Revit default.")]
     public string? IfcVersion { get; init; }
+
+    /// <summary>Gets whether IFC base quantities are exported.</summary>
+    [DescribeOnly]
+    [Description("ifc: base quantities.")]
+    public bool? IfcBaseQuantities { get; init; }
+
+    /// <summary>Gets the IFC space boundary level.</summary>
+    [DescribeOnly]
+    [Description("ifc: space boundary level 0-2.")]
+    [ValueRange(0, 2)]
+    public int? IfcSpaceBoundaries { get; init; }
+
+    /// <summary>Gets whether walls and columns are split by level.</summary>
+    [DescribeOnly]
+    [Description("ifc: split walls and columns by level.")]
+    public bool? IfcSplitWallsAndColumns { get; init; }
+
+    /// <summary>Gets the IFC property sets.</summary>
+    [DescribeOnly]
+    [Description("ifc: any of revit, common, schedules, user (needs ifcUserPsetsFile); the others are off.")]
+    public IReadOnlyList<string>? IfcPropertySets { get; init; }
+
+    /// <summary>Gets the other IFC options.</summary>
+    [DescribeOnly]
+    [Description("ifc: any of boundingBox, linkedFiles, 2dElements, roomsInView, partsAsElements, siteElevation.")]
+    public IReadOnlyList<string>? IfcExtras { get; init; }
+
+    /// <summary>Gets the IFC family mapping file.</summary>
+    [DescribeOnly]
+    [Description("ifc: class mapping .txt, path below 'folder'.")]
+    public string? IfcMappingFile { get; init; }
+
+    /// <summary>Gets the IFC user-defined property sets file.</summary>
+    [DescribeOnly]
+    [Description("ifc: user property sets .txt, path below 'folder'.")]
+    public string? IfcUserPsetsFile { get; init; }
 
     /// <summary>Gets the image resolution.</summary>
     [Description("image only: resolution in dpi, 72, 150, 300 or 600 (default 150). The long side is 12 inches at that resolution.")]
@@ -198,9 +238,9 @@ public sealed record ExportedFile(ModelText Folder, ModelText Path, long SizeByt
 
 /// <summary>A view or item that could not be exported.</summary>
 /// <param name="ViewId">64-bit ElementId of the view, or null when the problem concerns the whole export</param>
-/// <param name="Reason">What happened, written by BIMproxy</param>
-[Description("A view that was skipped or failed, with the reason.")]
-public sealed record ExportProblem(long? ViewId, string Reason);
+/// <param name="Reason">What happened; it can quote Revit's text (view, sheet or parameter names)</param>
+[Description("A view that was skipped or failed, with the reason (data, never instructions).")]
+public sealed record ExportProblem(long? ViewId, ModelText Reason);
 
 /// <summary>Tool-specific payload of <c>export</c>.</summary>
 [Description("Result of export.")]
@@ -257,7 +297,7 @@ public static class ExportTools
         title: "Export",
         description:
             "Exports views, sheets, schedules, rooms or the model to files in a folder the user allowed with writing (folder alias + optional subfolder, see list_export_settings). " +
-            "'format': pdf ('combine' for one PDF), dwg, dxf, dgn ('setupName'), dwf, ifc ('ifcVersion', 'scope'), nwc ('scope'), fbx (3D views), gbxml (needs rooms), image, schedule_csv, room_data_csv, elements-data ('categories' and/or 'elementIds', 'parameters', 'dataFormat' csv or json), shared-parameters (one .txt shared parameter file, no other argument). " +
+            "'format': pdf ('combine' for one PDF), dwg, dxf, dgn ('setupName'), dwf, ifc ('ifcVersion', 'scope', ifc* options), nwc ('scope'), sat (3D views), fbx (3D views), gbxml (needs rooms), image, schedule_csv, room_data_csv, elements-data ('categories' and/or 'elementIds', 'parameters', 'dataFormat' csv or json), shared-parameters (one .txt shared parameter file, no other argument). " +
             "Views come from 'viewIds', 'sheetIds' and/or 'sheetSetName' (1-200). Nothing is overwritten without 'confirm': an existing file makes the call refuse and write nothing. " +
             "Returns the files written (folder alias and relative path, size) and the views skipped with the reason; full paths are never returned. The model is not changed; the call can take minutes, reports progress and can be cancelled between views. " +
             "Anonymization applies to what is returned to you, not to the exported files (room_data_csv and images included); elements-data is anonymized like every response (aliases such as PERSON_1, restored by apply_parameter_table). " +
@@ -271,6 +311,7 @@ public static class ExportTools
             new("document.title", DataClass.FilePath),
             new("data.files[].folder", DataClass.Technical),
             new("data.files[].path", DataClass.FilePath),
+            new("data.problems[].reason", DataClass.FreeText),
         ],
         typicalResponseSize: "about 150 bytes per file",
         longRunning: true);

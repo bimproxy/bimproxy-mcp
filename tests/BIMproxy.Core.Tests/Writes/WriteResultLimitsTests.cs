@@ -51,6 +51,39 @@ public sealed class WriteResultLimitsTests
     }
 
     [Fact]
+    public void A_batch_step_list_is_cut_at_twenty()
+    {
+        CutLists cut = WriteResultLimits.Cut(Refs(158), Refs(20), [], WriteResult.MaxListedPerStep);
+
+        cut.Created.Should().HaveCount(20);
+        cut.CreatedTotal.Should().Be(158);
+        cut.ModifiedTotal.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_change_repeated_on_many_elements_is_listed_three_times_and_distinct_changes_all()
+    {
+        ParameterData glazed = ParameterData.FromElement(new ElementRef(5290, "g"));
+        ParameterData empty = ParameterData.FromElement(new ElementRef(155405, "e"));
+        List<ValueChange> changes = [.. Enumerable.Range(1, 80).Select(i => new ValueChange(i, "type", glazed, empty))];
+        changes.Add(new ValueChange(100, "wallType", glazed, empty));
+        changes.Add(new ValueChange(101, "type", empty, glazed));
+
+        IReadOnlyList<ValueChange> kept = WriteResultLimits.CutChanges(changes);
+
+        kept.Select(c => c.ElementId).Should().Equal(1, 2, 3, 100, 101);
+        changes.Should().HaveCount(82);
+    }
+
+    [Fact]
+    public void Changes_that_never_repeat_more_than_three_times_are_returned_as_they_are()
+    {
+        List<ValueChange> changes = [.. Enumerable.Range(1, 30).Select(i => new ValueChange(i, "Mark", null, ParameterData.FromInteger(i)))];
+
+        WriteResultLimits.CutChanges(changes).Should().BeSameAs(changes);
+    }
+
+    [Fact]
     public void The_input_lists_are_not_modified_so_references_between_batch_steps_still_see_them()
     {
         List<ElementRef> all = Refs(150);

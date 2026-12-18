@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Core.Execution;
 using BIMproxy.Core.Expert;
@@ -27,12 +28,13 @@ public sealed record BimproxySettings(
     ApprovalModeSettings? ApprovalMode = null,
     FilesSettings? Files = null,
     ExpertSettings? Expert = null,
-    bool DefaultFolderOffered = false)
+    bool DefaultFolderOffered = false,
+    bool CentralActionsEnabled = false)
 {
     /// <summary>Maximum size of the settings file.</summary>
     public const int MaxFileBytes = 64 * 1024;
 
-    /// <summary>Gets the defaults.</summary>
+    /// <summary>Gets the defaults of a new install (no settings file).</summary>
     public static BimproxySettings Default { get; } = new(
         PrivacyLevel.Protected,
         WriteThresholds.Default,
@@ -40,11 +42,17 @@ public sealed record BimproxySettings(
         LiveViewEnabled: true,
         ApprovalMode: ApprovalModeSettings.Default);
 
-    /// <summary>Gets the default settings path.</summary>
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "BIMproxy",
-        "settings.json");
+    /// <summary>
+    /// Gets the defaults used when a settings file exists but cannot be used (unreadable, too large, not JSON): an existing
+    /// install keeps the former approval default (off), as a file without an approval section does.
+    /// </summary>
+    public static BimproxySettings ExistingFileDefaults { get; } = Default with { ApprovalMode = ApprovalModeSettings.Legacy };
+
+    /// <summary>Name of the environment variable that overrides the settings path (automated tests).</summary>
+    public const string PathVariable = "BIMPROXY_SETTINGS_PATH";
+
+    /// <summary>Gets the settings path: <c>BIMPROXY_SETTINGS_PATH</c> when set, else <c>settings.json</c> in the data folder.</summary>
+    public static string DefaultPath => BimproxyPaths.Resolve(PathVariable, "settings.json");
 
     /// <summary>Gets the effective write safety thresholds (never null).</summary>
     public WriteThresholds EffectiveThresholds => Thresholds ?? WriteThresholds.Default;
@@ -88,7 +96,7 @@ public sealed record BimproxySettings(
             if (info.Length > MaxFileBytes)
             {
                 warning = "settings.json is too large; defaults are used.";
-                return Default;
+                return ExistingFileDefaults;
             }
 
             json = File.ReadAllText(path);
@@ -96,7 +104,7 @@ public sealed record BimproxySettings(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             warning = "settings.json cannot be read (" + ex.GetType().Name + "); defaults are used.";
-            return Default;
+            return ExistingFileDefaults;
         }
 
         BimproxySettings parsed = Parse(json, out warning);
@@ -141,7 +149,7 @@ public sealed record BimproxySettings(
         catch (JsonException)
         {
             warning = "settings.json is not valid JSON; defaults are used.";
-            return Default;
+            return ExistingFileDefaults;
         }
 
         PrivacyLevel privacy = PrivacyLevel.Protected;
@@ -211,8 +219,12 @@ public sealed record BimproxySettings(
                 Enabled: rawApproval.Enabled ?? false,
                 Write: rawApproval.Write ?? true,
                 Destructive: rawApproval.Destructive ?? true,
-                Script: rawApproval.Script ?? true)
-            : ApprovalModeSettings.Default;
+                Script: rawApproval.Script ?? true,
+                // Written before the scope existed: every destructive call, as then.
+                DestructiveScope: string.Equals(rawApproval.DestructiveScope, "needsHuman", StringComparison.Ordinal)
+                    ? ApprovalDestructiveScope.NeedsHuman
+                    : ApprovalDestructiveScope.All)
+            : ApprovalModeSettings.Legacy;
 
         FilesSettings files = FilesSettings.Empty;
         if (file?.Files?.AllowedFolders is { } rawFolders)
@@ -240,7 +252,7 @@ public sealed record BimproxySettings(
 
         ExpertSettings expert = ParseExpert(file?.Expert, ref warning);
 
-        return new BimproxySettings(privacy, thresholds, circuitBreaker, liveViewEnabled, approvalMode, files, expert, file?.DefaultFolderOffered ?? false);
+        return new BimproxySettings(privacy, thresholds, circuitBreaker, liveViewEnabled, approvalMode, files, expert, file?.DefaultFolderOffered ?? false, file?.CentralActionsEnabled ?? false);
     }
 
     private static ExpertSettings ParseExpert(ExpertFile? raw, ref string? warning)
@@ -371,12 +383,14 @@ public sealed record BimproxySettings(
                     effectiveApproval.Enabled,
                     effectiveApproval.Write,
                     effectiveApproval.Destructive,
-                    effectiveApproval.Script),
+                    effectiveApproval.Script,
+                    effectiveApproval.DestructiveScope == ApprovalDestructiveScope.NeedsHuman ? "needsHuman" : "all"),
                 EffectiveFiles.Folders.Count == 0
                     ? null
                     : new FilesFile(EffectiveFiles.Folders.Select(f => new AllowedFolderFile(f.Alias, f.Path, f.Write)).ToList()),
                 EffectiveExpert.Equals(ExpertSettings.Default) ? null : ToExpertFile(EffectiveExpert, ExpertSettingsSigner.Sign(path, EffectiveExpert)),
-                DefaultFolderOffered ? true : null);
+                DefaultFolderOffered ? true : null,
+                CentralActionsEnabled ? true : null);
             string json = JsonSerializer.Serialize(file, SettingsJsonContext.Default.SettingsFile);
             File.WriteAllText(path, json + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             return true;
@@ -574,6 +588,26 @@ public sealed class BimproxySettingsStore
         return saved;
     }
 
+    /// <summary>Updates whether the AI may relinquish and synchronize with the central model (ADR 0038) and persists the settings file.</summary>
+    public bool UpdateCentralActionsEnabled(bool enabled)
+    {
+        BimproxySettings updated;
+        lock (_gate)
+        {
+            if (_current.CentralActionsEnabled == enabled)
+            {
+                return true;
+            }
+
+            updated = _current with { CentralActionsEnabled = enabled };
+            _current = updated;
+        }
+
+        bool saved = Persist(updated);
+        Changed?.Invoke(this, updated);
+        return saved;
+    }
+
     /// <summary>Updates the folders allowed for family files and exports and persists the settings file.</summary>
     public bool UpdateFiles(FilesSettings files)
     {
@@ -759,7 +793,8 @@ internal sealed record ApprovalModeFile(
     bool? Enabled,
     bool? Write,
     bool? Destructive,
-    bool? Script);
+    bool? Script,
+    string? DestructiveScope = null);
 
 internal sealed record SettingsFile(
     string? PrivacyLevel,
@@ -770,7 +805,8 @@ internal sealed record SettingsFile(
     ApprovalModeFile? ApprovalMode = null,
     FilesFile? Files = null,
     ExpertFile? Expert = null,
-    bool? DefaultFolderOffered = null);
+    bool? DefaultFolderOffered = null,
+    bool? CentralActionsEnabled = null);
 
 internal sealed record DialogRuleFile(string? Pattern, string? Button);
 

@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools;
-using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Contracts.Tools.Expert;
 using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core;
@@ -157,7 +156,7 @@ internal sealed class ToolCallBridge
         return await CallRevitToolAsync(descriptor, jsonArgs, argumentsHash, callId, session, clientName, elicitAsync, reportProgressAsync, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary><c>execute_batch</c> with a read prefix (ADR 0030 phase 2)</summary>
+    /// <summary><c>execute_batch</c> with a read prefix (ADR 0030)</summary>
     private async Task<CallToolResult> CallBatchWithReadAsync(
         ToolDescriptor descriptor,
         JsonElement jsonArgs,
@@ -350,7 +349,10 @@ internal sealed class ToolCallBridge
 
         try
         {
-            ToolCallResult result = isWrite
+            // A module call is never replayed from an earlier answer: its result depends on the store, which the user also changes.
+            ToolCallResult result = isWrite && string.Equals(name, ManageScriptModulesTool.Name, StringComparison.Ordinal)
+                ? ApplyResponseCap(name, await RunRemoteOnceAsync(call, jsonArgs, cancellationToken).ConfigureAwait(false), callId, isWrite: true)
+                : isWrite
                 ? ApplyResponseCap(name, await _idempotency.ExecuteAsync(
                     name,
                     jsonArgs,
@@ -407,23 +409,19 @@ internal sealed class ToolCallBridge
     }
 
     /// <summary>
-    /// One execution of a call in Revit: the active document check, then the script path or the confirmation flow.
+    /// One execution of a call in Revit: the script path or the confirmation flow. A live write carries the active document
+    /// the session last saw; the add-in refuses it when another document is active (no probe call).
     /// </summary>
     private async Task<ToolCallResult> RunRemoteOnceAsync(RemoteCall call, JsonElement jsonArgs, CancellationToken ct)
     {
         string name = call.Descriptor.Name;
+        string? expectedActive = call.CheckActiveDocument ? call.Session.ActiveDocument.LastActiveDocumentId : null;
 
-        // Inside the idempotency coordinator: a replay of an already applied write does not need the check.
-        if (call.CheckActiveDocument
-            && await CheckActiveDocumentUnchangedAsync(name, call.Session, call.ClientName, call.Timeout, call.CallId, ct).ConfigureAwait(false) is { } changed)
+        ToolCallResult result;
+        if (_expert is not null && string.Equals(name, ManageScriptModulesTool.Name, StringComparison.Ordinal) && IsModuleSave(jsonArgs))
         {
-            return changed;
-        }
-
-        if (call.IsScript && _expert is not null)
-        {
-            // The code is compiled and checked here; only what passes is sent to Revit (ADR 0027).
-            return await _expert.ExecuteAsync(
+            // A save is compiled and checked here like a script, then the user approves it with the code on screen.
+            result = await _expert.SaveModuleAsync(
                 jsonArgs,
                 call.CallId,
                 call.ClientName,
@@ -435,8 +433,33 @@ internal sealed class ToolCallBridge
                     token),
                 ct).ConfigureAwait(false);
         }
+        else if (call.IsScript && _expert is not null)
+        {
+            // The code is compiled and checked here; only what passes is sent to Revit (ADR 0027).
+            result = await _expert.ExecuteAsync(
+                jsonArgs,
+                call.CallId,
+                call.ClientName,
+                (payload, token) => CallGatewayWithTimeoutAsync(name, payload, call.CallId, call.ClientName, call.OnProgress, call.Timeout, token, expectedActiveDocumentId: expectedActive),
+                (card, token) => _approvalWaiter.WaitForApprovalAsync(
+                    card with { RequestedAtUtc = DateTimeOffset.UtcNow, ExpiresAtUtc = DateTimeOffset.UtcNow + _approvalWaiter.Timeout },
+                    _gateway.RequestApprovalAsync,
+                    _gateway.CancelApprovalAsync,
+                    token),
+                ct).ConfigureAwait(false);
+        }
+        else
+        {
+            result = await RunWithConfirmationAsync(name, jsonArgs, call.CallId, call.ClientName, call.ElicitAsync, call.OnProgress, call.Timeout, ct, call.Chain, expectedActive).ConfigureAwait(false);
+        }
 
-        return await RunWithConfirmationAsync(name, jsonArgs, call.CallId, call.ClientName, call.ElicitAsync, call.OnProgress, call.Timeout, ct, call.Chain).ConfigureAwait(false);
+        if (expectedActive is not null && ActiveDocumentWatch.TryReadRefusal(result) is { } active)
+        {
+            // The new baseline of the session: a retry that follows the hint is checked against it.
+            call.Session.ActiveDocument.Observe(active);
+        }
+
+        return result;
     }
 
     /// <summary>Builds the call to send (the expanded batch of a read prefix), runs it.</summary>
@@ -606,7 +629,8 @@ internal sealed class ToolCallBridge
         TimeSpan timeout,
         CancellationToken cancellationToken,
         bool isInternal = false,
-        ChainCallInfo? chain = null)
+        ChainCallInfo? chain = null,
+        string? expectedActiveDocumentId = null)
     {
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
@@ -625,7 +649,7 @@ internal sealed class ToolCallBridge
             onProgress?.Invoke(done, total);
         }
 
-        return await _gateway.CallToolAsync(name, jsonArgs, callId, clientName, deadline.Token, Extend, isInternal, chain).ConfigureAwait(false);
+        return await _gateway.CallToolAsync(name, jsonArgs, callId, clientName, deadline.Token, Extend, isInternal, chain, expectedActiveDocumentId).ConfigureAwait(false);
     }
 
     private async Task<ToolCallResult> RunWithConfirmationAsync(
@@ -637,15 +661,16 @@ internal sealed class ToolCallBridge
         Action<int, int>? onProgress,
         TimeSpan timeout,
         CancellationToken cancellationToken,
-        ChainCallInfo? chain = null)
+        ChainCallInfo? chain = null,
+        string? expectedActiveDocumentId = null)
     {
-        ToolCallResult result = await CallGatewayWithTimeoutAsync(name, jsonArgs, callId, clientName, onProgress, timeout, cancellationToken, chain: chain).ConfigureAwait(false);
+        ToolCallResult result = await CallGatewayWithTimeoutAsync(name, jsonArgs, callId, clientName, onProgress, timeout, cancellationToken, chain: chain, expectedActiveDocumentId: expectedActiveDocumentId).ConfigureAwait(false);
         return await _confirmation.HandleIfRequiredAsync(
             result,
             jsonArgs,
             callId,
             elicitAsync,
-            (confirmedArgs, ct) => CallGatewayWithTimeoutAsync(name, confirmedArgs, callId, clientName, onProgress, timeout, ct),
+            (confirmedArgs, ct) => CallGatewayWithTimeoutAsync(name, confirmedArgs, callId, clientName, onProgress, timeout, ct, expectedActiveDocumentId: expectedActiveDocumentId),
             cancellationToken,
             (prompt, cid, ct) => RequestRevitApprovalAsync(name, prompt, cid, clientName, ct)).ConfigureAwait(false);
     }
@@ -656,6 +681,12 @@ internal sealed class ToolCallBridge
         && tool.InputSchema.TryGetProperty("properties", out JsonElement properties)
         && properties.ValueKind == JsonValueKind.Object
         && properties.TryGetProperty("confirm", out _);
+
+    private static bool IsModuleSave(JsonElement arguments) =>
+        arguments.ValueKind == JsonValueKind.Object
+        && arguments.TryGetProperty("operation", out JsonElement operation)
+        && operation.ValueKind == JsonValueKind.String
+        && string.Equals(operation.GetString(), "save", StringComparison.Ordinal);
 
     private static bool IsLiveWrite(JsonElement arguments)
     {
@@ -669,46 +700,6 @@ internal sealed class ToolCallBridge
             && !string.IsNullOrEmpty(document.GetString());
         bool dryRun = arguments.TryGetProperty("dryRun", out JsonElement dry) && dry.ValueKind == JsonValueKind.True;
         return !hasDocument && !dryRun;
-    }
-
-    /// <summary>Before a write that does not name its document.</summary>
-    private async Task<ToolCallResult?> CheckActiveDocumentUnchangedAsync(
-        string tool,
-        ToolsetSessionState session,
-        string? clientName,
-        TimeSpan timeout,
-        string callId,
-        CancellationToken cancellationToken)
-    {
-        string? last = session.ActiveDocument.LastActiveDocumentId;
-        if (last is null)
-        {
-            return null;
-        }
-
-        using JsonDocument empty = JsonDocument.Parse("{}");
-        ToolCallResult probe = await CallGatewayWithTimeoutAsync(
-            ListDocumentsTool.Name,
-            empty.RootElement.Clone(),
-            Guid.NewGuid().ToString("N"),
-            clientName,
-            null,
-            timeout,
-            cancellationToken,
-            isInternal: true).ConfigureAwait(false);
-        string? active = ActiveDocumentWatch.TryReadActiveDocumentFromList(probe);
-        if (active is null || string.Equals(active, last, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        session.ActiveDocument.Observe(active);
-        return _egress.Error(new ToolError(
-            ErrorCodes.InvalidArguments,
-            "The active Revit document changed since your last call; nothing was changed.",
-            "Pass 'documentId' to target the intended document (see list_documents; the active one is now '" + active + "'), or ask the user which document to modify, then retry.",
-            ErrorDetails.Technical(("tool", tool), ("activeDocumentId", active), ("previousDocumentId", last)),
-            callId));
     }
 
     private ToolCallResult ApplyResponseCap(string tool, ToolCallResult result, string callId, bool isWrite, string? readHint = null)

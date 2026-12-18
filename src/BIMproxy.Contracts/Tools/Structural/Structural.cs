@@ -7,6 +7,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Contracts.Tools.Geometry;
 
 namespace BIMproxy.Contracts.Tools.Structural;
@@ -49,6 +50,10 @@ public sealed record CreateColumnRequest : WriteRequest
     /// <summary>Gets the rotation.</summary>
     [Description("Rotation of every column around its axis in degrees, counter-clockwise. Default 0.")]
     public double? RotationDegrees { get; init; }
+
+    /// <summary>Gets the top points of slanted columns.</summary>
+    [Description("Slanted columns: one top point [x, y] in metres per 'points' entry. Not with 'gridIds' or 'rotationDegrees'.")]
+    public IReadOnlyList<IReadOnlyList<double>>? TopPoints { get; init; }
 }
 
 /// <summary>One column created.</summary>
@@ -62,9 +67,24 @@ public sealed record CreatedColumn(ElementRef Element, double X, double Y);
 [Description("Columns created by create_column.")]
 public sealed record CreateColumnResult(ElementRef Type, ModelText TypeName, IReadOnlyList<CreatedColumn> Columns);
 
+/// <summary>Values of the <c>kind</c> argument of <c>create_beam</c>.</summary>
+public static class BeamKinds
+{
+    /// <summary>A beam (horizontal, or sloped with an end offset).</summary>
+    public const string Beam = "beam";
+
+    /// <summary>A brace (diagonal member between two elevations).</summary>
+    public const string Brace = "brace";
+}
+
 /// <summary>Arguments of <c>create_beam</c>.</summary>
 public sealed record CreateBeamRequest : WriteRequest
 {
+    /// <summary>Gets the kind.</summary>
+    [Description("'beam' (default) or 'brace' (diagonal, see 'endLevelId', 'endOffset').")]
+    [AllowedStringValues(BeamKinds.Beam, BeamKinds.Brace)]
+    public string? Kind { get; init; }
+
     /// <summary>Gets the start point.</summary>
     [Description("Start point [x, y] in project coordinates (metres), or " + PointReferenceText.Forms + " Pass 'start' and 'end', or 'alongGridId' and 'betweenGridIds'.")]
     public PlanPointInput? Start { get; init; }
@@ -88,6 +108,14 @@ public sealed record CreateBeamRequest : WriteRequest
     /// <summary>Gets the offset.</summary>
     [Description("Vertical offset of both beam ends from the level in metres (negative is below). Default 0.")]
     public double? Offset { get; init; }
+
+    /// <summary>Gets the end level id.</summary>
+    [Description("brace: level of the end (default 'levelId').")]
+    public long? EndLevelId { get; init; }
+
+    /// <summary>Gets the end offset.</summary>
+    [Description("Offset of the end from its level in metres (default 'offset'). A brace needs different end elevations.")]
+    public double? EndOffset { get; init; }
 
     /// <summary>Gets the beam type.</summary>
     [Description("64-bit ElementId of a structural framing type (list_types with category 'OST_StructuralFraming'). Omit for the first one of the model.")]
@@ -125,7 +153,7 @@ public static class FaceSelectors
 public sealed record PlaceInstanceRequest : WriteRequest
 {
     /// <summary>Gets the family type.</summary>
-    [Description("64-bit ElementId of a family type (list_types) of a level-based family (furniture, equipment, architectural column...) or, with 'hostId', of a face-based family. Doors and windows: use place_hosted_instance.")]
+    [Description("64-bit ElementId of a family type (list_types): level-based, face-based (with 'hostId'), detail component or generic annotation (with 'viewId'). Doors and windows: use place_hosted_instance.")]
     public required long TypeId { get; init; }
 
     /// <summary>Gets the position.</summary>
@@ -133,8 +161,16 @@ public sealed record PlaceInstanceRequest : WriteRequest
     public required PlanPointInput Point { get; init; }
 
     /// <summary>Gets the level id.</summary>
-    [Description("64-bit ElementId of the level (from list_levels).")]
-    public required long LevelId { get; init; }
+    [Description("64-bit ElementId of the level (from list_levels), except with 'viewId'.")]
+    public long? LevelId { get; init; }
+
+    /// <summary>Gets the view of a detail component or annotation symbol.</summary>
+    [Description("View of a detail component or generic annotation: plan, section, elevation, drafting, legend (sheet: annotations). Outside a plan, 'point' is from the view origin, x right, y up.")]
+    public long? ViewId { get; init; }
+
+    /// <summary>Gets the end of a line-based detail component.</summary>
+    [Description("Line-based detail component: end of the line from 'point'.")]
+    public PlanPoint? End { get; init; }
 
     /// <summary>Gets the host for face-based families.</summary>
     [Description("Face-based families only: element (floor, roof, ceiling...) whose highest upward face above the point receives the instance.")]
@@ -150,7 +186,7 @@ public sealed record PlaceInstanceRequest : WriteRequest
     public double? Offset { get; init; }
 
     /// <summary>Gets the rotation.</summary>
-    [Description("Rotation around the vertical axis in degrees, counter-clockwise. Default 0.")]
+    [Description("Rotation in degrees, counter-clockwise (in the view plane with 'viewId'). Default 0.")]
     public double? RotationDegrees { get; init; }
 }
 
@@ -190,7 +226,7 @@ public static class StructureTools
         title: "Create structural columns",
         description:
             "Creates structural columns at points (project coordinates, metres) or at every intersection of the given grids, from a " +
-            "base level to a top level or a height, with offsets, a type (default: first structural column type) and a rotation. " +
+            "base level to a top level or a height, with offsets, a type (default: first structural column type) and a rotation; slanted with 'topPoints'. " +
             "Returns each column with its position. " + WriteHelp,
         requestType: typeof(CreateColumnRequest),
         resultType: typeof(WriteResult<CreateColumnResult>),
@@ -203,11 +239,11 @@ public static class StructureTools
         version: 1,
         toolset: Toolsets.Structure,
         risk: RiskLevel.Write,
-        title: "Create beam",
+        title: "Create beam or brace",
         description:
-            "Creates a structural beam on a level between two points (project coordinates, metres) or along a grid between its " +
-            "intersections with two other grids, with a vertical offset and a type (default: first structural framing type). " +
-            "Returns the beam and its length. " + WriteHelp,
+            "Creates a structural beam or, with kind 'brace', a brace on a level between two points (project coordinates, metres) or along a grid between its " +
+            "intersections with two other grids, with vertical offsets at both ends and a type (default: first structural framing type). " +
+            "Returns the member and its length. " + WriteHelp,
         requestType: typeof(CreateBeamRequest),
         resultType: typeof(WriteResult<CreateBeamResult>),
         modelFields: TypeFields,
@@ -222,8 +258,9 @@ public static class StructureTools
         title: "Place family instance",
         description:
             "Places one instance of a family type at a point of a level (furniture, equipment, architectural column...), with an " +
-            "elevation and a rotation, or of a face-based family on a face of a host element chosen by 'face' (top, bottom, exterior, interior, nearest; default top) at the point. " +
-            "Refuses wall-hosted families (doors, windows: use place_hosted_instance) and line-based families. " + WriteHelp,
+            "elevation and a rotation, or of a face-based family on a face of a host element chosen by 'face' (top, bottom, exterior, interior, nearest; default top) at the point, " +
+            "or of a detail component or generic annotation in a view ('viewId', and 'end' if line-based). " +
+            "Refuses wall-hosted families (doors, windows: use place_hosted_instance) and line-based model families. " + WriteHelp,
         requestType: typeof(PlaceInstanceRequest),
         resultType: typeof(WriteResult<PlaceInstanceResult>),
         modelFields: TypeFields,

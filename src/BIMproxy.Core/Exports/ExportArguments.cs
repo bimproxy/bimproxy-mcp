@@ -28,11 +28,8 @@ public sealed record ValidatedExport(
     IReadOnlyList<string> Categories,
     IReadOnlyList<long> ElementIds,
     IReadOnlyList<string> Parameters,
-    bool Json)
-{
-    /// <summary>Whether views, sheets or a sheet set were given.</summary>
-    public bool HasViews => ViewIds.Count > 0 || SheetIds.Count > 0 || SheetSetName is not null;
-}
+    bool Json,
+    IfcExportChoices? Ifc = null);
 
 /// <summary>Checks the arguments of <c>export</c> without Revit: combinations, limits, names.</summary>
 public static class ExportArguments
@@ -73,7 +70,7 @@ public static class ExportArguments
         bool viewScope = scope == "view";
 
         bool needsViews = format is ExportFormats.Pdf or ExportFormats.Dwg or ExportFormats.Dxf or ExportFormats.Dgn
-            or ExportFormats.Dwf or ExportFormats.Fbx or ExportFormats.Image or ExportFormats.ScheduleCsv;
+            or ExportFormats.Dwf or ExportFormats.Sat or ExportFormats.Fbx or ExportFormats.Image or ExportFormats.ScheduleCsv;
         bool hasViews = viewIds.Count > 0 || sheetIds.Count > 0 || sheetSet is not null;
         if (needsViews && !hasViews)
         {
@@ -119,6 +116,15 @@ public static class ExportArguments
         Require(request.Combine is not null, format == ExportFormats.Pdf, "combine", "pdf");
         Require(Trimmed(request.SetupName) is not null, format is ExportFormats.Dwg or ExportFormats.Dxf or ExportFormats.Dgn, "setupName", "dwg, dxf and dgn");
         Require(Trimmed(request.IfcVersion) is not null, format == ExportFormats.Ifc, "ifcVersion", "ifc");
+        IfcExportChoices ifc = IfcExportChoices.Check(
+            request.IfcBaseQuantities,
+            request.IfcSpaceBoundaries,
+            request.IfcSplitWallsAndColumns,
+            request.IfcPropertySets,
+            request.IfcExtras,
+            request.IfcMappingFile,
+            request.IfcUserPsetsFile);
+        Require(!ifc.IsEmpty, format == ExportFormats.Ifc, "the ifc* options", "ifc");
         Require(request.ImageResolutionDpi is not null || request.ImageFormat is not null, format == ExportFormats.Image, "imageResolutionDpi and imageFormat", "image");
         Require(scope is not null, format is ExportFormats.Ifc or ExportFormats.Nwc, "scope", "ifc and nwc");
         Require(request.Delimiter is not null, format is ExportFormats.ScheduleCsv or ExportFormats.RoomDataCsv or ExportFormats.ElementsData, "delimiter", "schedule_csv, room_data_csv and elements-data");
@@ -205,7 +211,8 @@ public static class ExportArguments
             categories,
             elementIds,
             parameters,
-            json);
+            json,
+            ifc);
     }
 
     /// <summary>Gets the usual extension of a format, without the dot.</summary>

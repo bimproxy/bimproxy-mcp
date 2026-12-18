@@ -19,6 +19,7 @@ using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Commands.Elements;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
@@ -27,12 +28,14 @@ namespace BIMproxy.Revit.Commands.Annotation;
 public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStylesRequest, ManageLineStylesResult>
 {
     private readonly ModelTextFactory _text;
+    private readonly CategoryCatalog _categories;
 
     /// <summary>Initializes a new instance.</summary>
-    public ManageLineStylesHandler(ToolHandlerServices services, ModelTextFactory text)
+    public ManageLineStylesHandler(ToolHandlerServices services, ModelTextFactory text, CategoryCatalog categories)
         : base(services)
     {
         _text = text ?? throw new ArgumentNullException(nameof(text));
+        _categories = categories ?? throw new ArgumentNullException(nameof(categories));
     }
 
     /// <inheritdoc />
@@ -48,7 +51,7 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
     /// <inheritdoc />
     protected override WritePlan Plan(WriteContext<ManageLineStylesRequest> context)
     {
-        IReadOnlyList<LineStylePlanner.PlannedOperation> planned = LineStylePlanner.Plan(context.Document.Document, context.Request);
+        IReadOnlyList<LineStylePlanner.PlannedOperation> planned = LineStylePlanner.Plan(context.Document.Document, context.Request, _categories);
         int created = planned.Count(p => p.Outcome == LineStylePlanner.Created);
         int updated = planned.Count(p => p.Outcome == LineStylePlanner.Updated) + planned.Sum(p => p.MovedCurves);
         int deleted = planned.Count(p => p.Outcome == LineStylePlanner.Deleted);
@@ -65,7 +68,7 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
     protected override ManageLineStylesResult Apply(WriteContext<ManageLineStylesRequest> context)
     {
         Document document = context.Document.Document;
-        IReadOnlyList<LineStylePlanner.PlannedOperation> planned = LineStylePlanner.Plan(document, context.Request);
+        IReadOnlyList<LineStylePlanner.PlannedOperation> planned = LineStylePlanner.Plan(document, context.Request, _categories);
         var results = new List<LineStyleOperationResult>(planned.Count);
 
         if (context.IsDryRun)
@@ -169,6 +172,9 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
                 return ApplyStyle(context, document, operation, createdStyles);
             case LineStyleOperations.DeleteStyle:
                 return ApplyDeleteStyle(document, operation);
+            case LineStyleOperations.UpdateCategoryStyle:
+            case LineStyleOperations.CreateSubcategory:
+                return ApplyCategoryStyle(context, document, operation, createdStyles);
             default:
                 return ApplyDeletePattern(document, operation);
         }
@@ -232,9 +238,44 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
 
         Category category = style.Category;
         long id = RevitElements.ToInt64(style.Style.Id);
-
-        // A style created by this call is deleted as a whole on undo: its values need no inverse.
         bool noUndo = createdStyles.Contains(id);
+        int changes = ApplyValues(context, document, operation, style, created, noUndo);
+
+        if (operation.NewName is { } newName && !string.Equals(category.Name, newName, StringComparison.Ordinal))
+        {
+            string beforeName = category.Name;
+            RecordStyleUndo(context, style.Style, LineStyleSupport.KeyName, noUndo, operation, stringValue: beforeName);
+
+            LineStyleSupport.Rename(document, category, style.Style, newName);
+            context.RecordChange(id, "name", Text(beforeName), Text(newName));
+            changes++;
+        }
+
+        if (created)
+        {
+            return Result(operation with { Outcome = LineStylePlanner.Created }, RevitElements.ToRef(style.Style), 0);
+        }
+
+        if (changes == 0)
+        {
+            return Result(operation with { Outcome = Unchanged }, RevitElements.ToRef(style.Style), 0);
+        }
+
+        context.RecordModified(style.Style);
+        return Result(operation with { Outcome = LineStylePlanner.Updated }, RevitElements.ToRef(style.Style), 0);
+    }
+
+    // A style created by this call is deleted as a whole on undo: its values need no inverse.
+    private int ApplyValues(
+        WriteContext<ManageLineStylesRequest> context,
+        Document document,
+        LineStylePlanner.PlannedOperation operation,
+        LineStyleSupport.LineStyle style,
+        bool created,
+        bool noUndo)
+    {
+        Category category = style.Category;
+        long id = RevitElements.ToInt64(style.Style.Id);
         int changes = 0;
 
         if (operation.Color is { } color)
@@ -262,6 +303,30 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
             }
         }
 
+        if (operation.CutWeight is { } cutWeight)
+        {
+            int? before = category.GetLineWeight(GraphicsStyleType.Cut);
+            if (created || before != cutWeight)
+            {
+                RecordStyleUndo(context, style.Style, LineStyleSupport.KeyCutWeight, noUndo, operation, intValue: before);
+                category.SetLineWeight(cutWeight, GraphicsStyleType.Cut);
+                context.RecordChange(id, "cutWeight", Text(before?.ToString(CultureInfo.InvariantCulture)), Text(cutWeight.ToString(CultureInfo.InvariantCulture)));
+                changes++;
+            }
+        }
+
+        if (operation.MaterialId is { } materialId)
+        {
+            long before = category.Material is { } current ? RevitElements.ToInt64(current.Id) : -1;
+            if (created || before != materialId)
+            {
+                RecordStyleUndo(context, style.Style, LineStyleSupport.KeyMaterial, noUndo, operation, elementIdValue: before);
+                category.Material = document.GetElement(new ElementId(materialId)) as Material;
+                context.RecordChange(id, "material", Text(before < 0 ? null : before.ToString(CultureInfo.InvariantCulture)), Text(materialId.ToString(CultureInfo.InvariantCulture)));
+                changes++;
+            }
+        }
+
         if (operation.Pattern is { } patternName)
         {
             ElementId target = ResolvePatternId(document, operation, patternName);
@@ -275,28 +340,51 @@ public sealed class ManageLineStylesHandler : RevitWriteHandler<ManageLineStyles
             }
         }
 
-        if (operation.NewName is { } newName && !string.Equals(category.Name, newName, StringComparison.Ordinal))
-        {
-            string beforeName = category.Name;
-            RecordStyleUndo(context, style.Style, LineStyleSupport.KeyName, noUndo, operation, stringValue: beforeName);
+        return changes;
+    }
 
-            LineStyleSupport.Rename(document, category, style.Style, newName);
-            context.RecordChange(id, "name", Text(beforeName), Text(newName));
-            changes++;
-        }
-
+    private LineStyleOperationResult ApplyCategoryStyle(WriteContext<ManageLineStylesRequest> context, Document document, LineStylePlanner.PlannedOperation operation, HashSet<long> createdStyles)
+    {
+        bool created = operation.Outcome == LineStylePlanner.Created;
+        Category target;
         if (created)
         {
-            return Result(operation with { Outcome = LineStylePlanner.Created }, RevitElements.ToRef(style.Style), 0);
+            Category parent = Category.GetCategory(document, new ElementId(operation.ParentCategoryId)) ?? throw Missing(operation, "category");
+            target = document.Settings.Categories.NewSubcategory(parent, operation.Name);
+        }
+        else
+        {
+            target = Category.GetCategory(document, new ElementId(operation.CategoryId)) ?? throw Missing(operation, "category");
+        }
+
+        GraphicsStyle graphics = target.GetGraphicsStyle(GraphicsStyleType.Projection)
+            ?? throw new BimproxyException(
+                ErrorCodes.RevitFailure,
+                string.Format(CultureInfo.InvariantCulture, "Operation {0} ({1}): the category has no graphics style.", operation.Index, operation.Op),
+                "Change it in Revit (Manage > Object Styles). Nothing was changed.");
+        var style = new LineStyleSupport.LineStyle(target, graphics);
+        long id = RevitElements.ToInt64(graphics.Id);
+        if (created)
+        {
+            _ = createdStyles.Add(id);
+
+            // Recorded first: on undo the values restored after it are applied before the subcategory is deleted.
+            context.RecordUndoOperation(new UndoOperation(id, graphics.UniqueId, UndoOperationKind.RestoreLineStyle, ParameterKey: LineStyleSupport.KeyCreate));
+        }
+
+        int changes = ApplyValues(context, document, operation, style, created, createdStyles.Contains(id));
+        if (created)
+        {
+            return Result(operation, RevitElements.ToRef(graphics), 0);
         }
 
         if (changes == 0)
         {
-            return Result(operation with { Outcome = Unchanged }, RevitElements.ToRef(style.Style), 0);
+            return Result(operation with { Outcome = Unchanged }, RevitElements.ToRef(graphics), 0);
         }
 
-        context.RecordModified(style.Style);
-        return Result(operation with { Outcome = LineStylePlanner.Updated }, RevitElements.ToRef(style.Style), 0);
+        context.RecordModified(graphics);
+        return Result(operation, RevitElements.ToRef(graphics), 0);
     }
 
     private LineStyleOperationResult ApplyDeleteStyle(Document document, LineStylePlanner.PlannedOperation operation)

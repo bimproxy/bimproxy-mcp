@@ -138,6 +138,9 @@ public sealed class ListTypesHandler : RevitToolHandler<ListTypesRequest, ListTy
             .ThenBy(t => RevitElements.ToInt64(t.Id))
             .ToList();
 
+        Document document = toolCall.Document.Document;
+        bool includeLayers = request.IncludeLayers == true;
+
         // The category of each type is sent once, in a dictionary of the page, and referenced by id.
         var categories = new Dictionary<string, CategoryRef>();
         Page<TypeInfo> page = Paginator.Paginate(types, window, t =>
@@ -157,7 +160,10 @@ public sealed class ListTypesHandler : RevitToolHandler<ListTypesRequest, ListTy
                 new CompactElementRef(RevitElements.ToInt64(t.Id)),
                 _text.Create(t.Name, DataClass.Technical),
                 _text.Create(t.FamilyName, DataClass.Technical),
-                categoryId);
+                categoryId,
+                includeLayers && t is HostObjAttributes host && host.GetCompoundStructure() is { } structure
+                    ? TypeLayerSupport.ToInfo(document, host, structure, _text)
+                    : null);
         });
         return new ListTypesResult(page.Items, page.TotalCount, page.NextCursor, categories);
     }

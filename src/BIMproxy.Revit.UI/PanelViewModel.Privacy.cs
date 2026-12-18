@@ -80,9 +80,6 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the one-line description of the Open choice.</summary>
     public string SettingsPrivacyLineOpen => UiStrings.Get("Settings_PrivacyLineOpen");
 
-    /// <summary>Gets the line that names the level the running Revit session uses.</summary>
-    public string SettingsPrivacyInUse => UiStrings.Format("Settings_PrivacyInUse", LevelLabel(PrivacyLevel));
-
     /// <summary>Gets the line that names the level chosen for the next start.</summary>
     public string SettingsPrivacyPending => UiStrings.Format("Settings_PrivacyPending", LevelLabel(RequestedPrivacyLevel));
 

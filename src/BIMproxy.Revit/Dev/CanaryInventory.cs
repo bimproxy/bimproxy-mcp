@@ -55,6 +55,9 @@ internal static class CanaryInventory
         BuiltInParameter.PROJECT_REVISION_REVISION_ISSUED_TO,
     ];
 
+    // Last write attempted, kept on disk so that a native crash of Revit names its culprit; one file per Revit process.
+    private static readonly string TracePath = TraceFile();
+
     /// <summary>Plants the canaries in one transaction that is committed (the document is never saved).</summary>
     public static CanaryInventoryResult Plant(Document document, int maxPerCategory, string? documentId)
     {
@@ -337,9 +340,13 @@ internal static class CanaryInventory
         return builtIn != BuiltInParameter.INVALID ? builtIn.ToString() : "param:" + parameter.Definition?.Name;
     }
 
-    // Last write attempted, kept on disk so that a native crash of Revit names its culprit.
-    private static void Trace(string line) =>
-        File.WriteAllText(Path.Combine(Path.GetTempPath(), "bimproxy-canary-trace.txt"), line);
+    private static void Trace(string line) => File.WriteAllText(TracePath, line);
+
+    private static string TraceFile()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        return Path.Combine(Path.GetTempPath(), "bimproxy-canary-trace-" + process.Id.ToString(CultureInfo.InvariantCulture) + ".txt");
+    }
 
     private static string? SafeName(Element element)
     {

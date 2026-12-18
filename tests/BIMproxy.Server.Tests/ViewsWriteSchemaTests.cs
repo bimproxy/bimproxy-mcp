@@ -43,7 +43,10 @@ public sealed class ViewsWriteSchemaTests
             .Should().BeEquivalentTo(["kind", "name"]);
         createView.InputSchema.GetProperty("properties").GetProperty("kind").GetProperty("enum")
             .EnumerateArray().Select(e => e.GetString())
-            .Should().Equal(CreateViewKinds.FloorPlan, CreateViewKinds.CeilingPlan, CreateViewKinds.Elevation, CreateViewKinds.ThreeD);
+            .Should().Equal(CreateViewKinds.All);
+        createView.InputSchema.GetProperty("properties").GetProperty("viewFamilyTypeId").GetProperty("type")
+            .EnumerateArray().Select(e => e.GetString())
+            .Should().Contain("null").And.Contain("integer");
 
         Tool duplicateView = catalog.Tools.Single(t => t.Name == DuplicateViewTool.Name);
         duplicateView.InputSchema.GetProperty("required").EnumerateArray().Select(e => e.GetString())

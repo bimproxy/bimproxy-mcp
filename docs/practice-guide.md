@@ -1,39 +1,34 @@
 # Practice guide
 
-This guide is for the BIM manager or the IT person who decides whether, and how, a practice uses BIMproxy. It links to the
-other pages instead of repeating them. What BIMproxy does not do is in [Limits](limits.md).
-Version française : [guide-cabinet.fr.md](guide-cabinet.fr.md).
+For the BIM manager or IT person who decides whether, and how, a practice uses BIMproxy. It links to other pages instead of
+repeating them. What BIMproxy does not do: [Limits](limits.md). En français: [guide du cabinet](fr/practice-guide.md).
 
 ## In one page
-- **What is installed**: one Revit add-in per Revit year found, a local MCP server, and a "bimproxy" entry in the
-  configuration of Claude Desktop and Claude Code.
+- **Installed**: a Revit add-in per Revit year, a local MCP server, and a "bimproxy" entry in Claude Desktop and Claude Code.
 - **For whom**: per Windows user, no administrator rights.
-- **What leaves the computer**: BIMproxy does not use the network. It answers the local AI client (Claude Desktop, Claude
-  Code). That client then sends the responses to its AI provider. One exception: the update notice, off by default
-  (section 5).
-- **What protects**: at the Protected level, BIMproxy greatly reduces the exposure of the data (section 3). Every write is
-  journaled and can be undone, except a deletion.
-- **What is not tested**: only Revit 2027 is tested. Read [Limits](limits.md) before you decide.
-<!-- source: README.md, docs/install.md, docs/threat-model.md (I1, I5), docs/adr/0009-audit-journal.md -->
+- **Network**: none, except the update notice (off by default, section 5); your AI client sends answers to its provider.
+- **Protection**: the Protected level greatly reduces data exposure (section 3); every write is journaled and undoable, except a deletion.
+- **Not tested**: only Revit 2027 is tested. Read [Limits](limits.md) before you decide.
+<!-- source: README.md, docs/install.md, docs/security/threat-model.md (I1, I5), docs/adr/0009-audit-journal.md -->
 
 ## Installing on several computers
 - Download `bimproxy-<version>-setup.exe` and `SHA256SUMS.txt` from the
-  [GitHub releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest). Compare the SHA-256 before you run the file.
-- There is no MSI file. This version of the setup is not code-signed: SmartScreen may show "unknown publisher".
+  [GitHub releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) and compare the SHA-256 before you run it.
+- There is no MSI file. The setup is not code-signed yet: SmartScreen may show "unknown publisher".
 - Silent install: `bimproxy-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES`. Add `/UPDATENOTICE=on` or `off` for the
   update notice; without it the previous choice is kept, and "never chosen" means off.
 - Silent uninstall: `unins000.exe /VERYSILENT /SUPPRESSMSGBOXES`. Add `/DELETEDATA` to delete the history and settings too.
   Without it they stay for a reinstall.
 - Update: run a newer setup, it replaces the previous version in place.
-- The `install.ps1` script accepts `-NoClaudeDesktop`, `-NoClaudeCode` and `-NoPause`. Its exit codes: 0 done, 1 other
-  error, 2 Revit is open, 3 no supported Revit, 4 refused in a packaged app (Claude Desktop MSIX), 5 installed in Revit but no
-  AI client found. The setup runs that same script; its log is `%LOCALAPPDATA%\BIMproxy\logs\install.log`.
-- Close Revit before you install. The first time Revit starts on each computer, it asks whether to load the add-in:
+- `install.ps1` accepts `-NoClaudeDesktop`, `-NoClaudeCode` and `-NoPause`. Exit codes: 0 done, 1 other error, 2 Revit is
+  open, 3 no supported Revit, 4 refused in a packaged app (Claude Desktop MSIX), 5 installed in Revit but no AI client
+  found. The setup runs that same script; its log is `%LOCALAPPDATA%\BIMproxy\logs\install.log`.
+- Close Revit before you install. The first time Revit starts on each computer, it asks whether to load the add-in: click
   **Always load**.
 - Where each user's data is: `%LOCALAPPDATA%\BIMproxy\` (settings in `settings.json`, aliases in `privacy\`, the journal in
   `audit\`, technical logs in `logs\`). The add-in is in `%APPDATA%\Autodesk\Revit\Addins\<year>\`. An update does not touch the data.
 The detail of each install path is in the [install guide](install.md).
-<!-- source: docs/install.md (Path 3, What the install changes, Where your data lives, Uninstall) -->
+<!-- source: docs/install.md (Setup program, What the installer changes, Where your data lives, Uninstall) -->
 
 ## Privacy for a practice
 | | Open | Protected (default) | Strict |
@@ -57,7 +52,7 @@ The detail of each install path is in the [install guide](install.md).
   - detection of free text is never perfect.
 - **The agreement with the AI provider is the practice's own.** BIMproxy does not control what the client does with it. For a
   very sensitive project, use a local AI.
-The detail for each tool is in [What each tool can send to the AI](data-by-tool.md); the principle is in
+The detail for each tool is in [What each tool can send to the AI](reference/data-by-tool.md); the principle is in
 [Data that can be sent to the AI](data-transparency.md).
 <!-- source: docs/adr/0016-anonymization.md (section 3), docs/data-transparency.md, docs/adr/0018-coordinate-frames.md (amendment 2026-12-07), src/BIMproxy.Core/Settings/BimproxySettings.cs, Strings.resx (History_TabAiView, Nav_History) -->
 
@@ -71,7 +66,7 @@ The detail for each tool is in [What each tool can send to the AI](data-by-tool.
   `get_model_overview`. `qa_check` and `check_naming` apply the naming and the required parameters. The guidance text is
   given as a user preference, never as an instruction. It counts as free text: at the Strict level it is masked.
 
-Examples, copied from [`schemas/bimproxy.rules.example.json`](../schemas/bimproxy.rules.example.json):
+Examples, copied from [`docs/reference/schemas/bimproxy.rules.example.json`](reference/schemas/bimproxy.rules.example.json):
 
 ```json
 { "kind": "levels", "pattern": "^B (L\\d{2}|Roof)$", "example": "B L02" }
@@ -83,8 +78,8 @@ Examples, copied from [`schemas/bimproxy.rules.example.json`](../schemas/bimprox
   ],
 ```
 
-The schema is [`schemas/bimproxy.rules.schema.json`](../schemas/bimproxy.rules.schema.json).
-<!-- source: docs/adr/0023-resources-prompts-rules.md, schemas/README.md, schemas/bimproxy.rules.example.json -->
+The schema is [`docs/reference/schemas/bimproxy.rules.schema.json`](reference/schemas/bimproxy.rules.schema.json).
+<!-- source: docs/adr/0023-resources-prompts-rules.md, schemas/README.md, docs/reference/schemas/bimproxy.rules.example.json -->
 
 - **Practice charter (version 2 of the file)**: `"version": 2` adds `allowedTypes` (up to 50 entries, each with a category and
   up to 200 names or a pattern) and `allowedViewTemplates`. A write that creates a type or changes the type of an element
@@ -115,7 +110,7 @@ The schema is [`schemas/bimproxy.rules.schema.json`](../schemas/bimproxy.rules.s
   history is then lost when Revit closes.
 - **Exports**: there is no export command in the interface or in the tools of this version. To read the journal, use History.
 - **Deletion**: the uninstaller deletes it on request (`/DELETEDATA`).
-<!-- source: docs/adr/0009-audit-journal.md, docs/threat-model.md (T1, R1), src/BIMproxy.Audit.Sqlite/AuditJournalOptions.cs, docs/data-transparency.md, Strings.resx (Status_AuditModeLabel, Status_AuditSqlite, Status_AuditInMemory, History_TabRequest, History_TabRawResponse) -->
+<!-- source: docs/adr/0009-audit-journal.md, docs/security/threat-model.md (T1, R1), src/BIMproxy.Audit.Sqlite/AuditJournalOptions.cs, docs/data-transparency.md, Strings.resx (Status_AuditModeLabel, Status_AuditSqlite, Status_AuditInMemory, History_TabRequest, History_TabRawResponse) -->
 
 ## Before the first real project
 To do in Revit, in fifteen minutes, on a detached copy of the model (never on the central).
@@ -141,7 +136,7 @@ To do in Revit, in fifteen minutes, on a detached copy of the model (never on th
   minimal model, the relevant lines of the technical logs.
 - **What never to attach**: a client model, `audit.db`, a screenshot or an export that shows real data or real names.
 - **Where to report**: the [issues of the public repository](https://github.com/bimproxy/bimproxy-mcp/issues) for a defect.
-  For a security flaw, do not open an issue: follow [SECURITY.md](../SECURITY.md).
+  For a security flaw, do not open an issue: follow [SECURITY.md](../.github/SECURITY.md).
 - **Revit 2024 to 2026**: these versions are not tested. Give the exact Revit version in your report.
 <!-- source: .github/ISSUE_TEMPLATE/bug_report.yml, SECURITY.md, src/BIMproxy.Revit/Diagnostics/FileLoggerProvider.cs, src/BIMproxy.Server/Diagnostics/ServerFileLoggerProvider.cs, docs/install.md (Troubleshooting) -->
 

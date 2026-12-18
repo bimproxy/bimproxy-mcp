@@ -1,0 +1,104 @@
+{
+  "id": "112-school-attach-walls",
+  "model": "BIMproxy-Test-School-WallsUnderRoof.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau SC L1, le pavillon qui occupe la zone de x = 38 à 46 m et de y = 16 à 22 m (coordonnées du projet) a quatre murs de type « SC Wing Wall » qui s'arrêtent à 2,50 m, sous un toit incliné. Fais en sorte que le haut de chacun de ces quatre murs suive le toit : il doit le rejoindre par en dessous, sans le traverser. Ne recrée pas les murs, ne crée pas de forme importée ni de volume générique.",
+  "checks": [
+    {
+      "description": "West wall (x = 38): its top reaches the roof, 2 m from its eave (reference height 4.155 m); a wall that stops at 2.5 m is not in the box",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": ["OST_Walls"],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Wing Wall",
+        "boundingBox": { "min": [37.7, 16.5, 3.3], "max": [38.3, 21.5, 4.3], "mode": "intersects" }
+      },
+      "value": "data.totalCount",
+      "expect": { "min": 1 }
+    },
+    {
+      "description": "East wall (x = 46): its top reaches the roof at its high end, 4 m from the eave (reference height 5.309 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": ["OST_Walls"],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Wing Wall",
+        "boundingBox": { "min": [45.7, 16.5, 4.6], "max": [46.3, 21.5, 5.5], "mode": "intersects" }
+      },
+      "value": "data.totalCount",
+      "expect": { "min": 1 }
+    },
+    {
+      "description": "South wall (y = 16): its top reaches the roof, 2 m from its eave",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": ["OST_Walls"],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Wing Wall",
+        "boundingBox": { "min": [38.5, 15.7, 3.3], "max": [45.5, 16.3, 4.3], "mode": "intersects" }
+      },
+      "value": "data.totalCount",
+      "expect": { "min": 1 }
+    },
+    {
+      "description": "North wall (y = 22): its top reaches the roof, 2 m from its eave",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": ["OST_Walls"],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Wing Wall",
+        "boundingBox": { "min": [38.5, 21.7, 3.3], "max": [45.5, 22.3, 4.3], "mode": "intersects" }
+      },
+      "value": "data.totalCount",
+      "expect": { "min": 1 }
+    },
+    {
+      "description": "The four walls are the same four walls: nothing was recreated",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": ["OST_Walls"],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": { "deltaEquals": 0 }
+    },
+    {
+      "description": "No wall goes through a roof: no new clash between walls and roofs",
+      "tool": "find_clashes",
+      "arguments": {
+        "a": { "categories": ["OST_Walls"] },
+        "b": { "categories": ["OST_Roofs"] },
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": { "deltaEquals": 0 }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": ["OST_GenericModel"],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": { "deltaEquals": 0 }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": { "deltaEquals": 0 }
+    }
+  ]
+}

@@ -7,7 +7,7 @@ before `Plan`) and ADR 0025 (a point is `[x, y]`: it still is, a reference is a 
 An architect says "a partition on grid B, from grid 2 to grid 4". Today the AI must read the grids, compute the
 intersections and send coordinates. That costs calls, and the numbers are rounded: on the rotated plateau test model
 (every coordinate rotated by 17.3 degrees, no grid intersection has a round coordinate) a point rounded to two decimals
-leaves a wall a few millimetres short or a fraction of a degree off its grid (task 70 failed that way). A reference
+leaves a wall a few millimetres short or a fraction of a degree off its grid (evaluation `70-rotated-partition-on-grid` failed that way). A reference
 that the add-in resolves exactly removes both the calls and the rounding.
 
 The plan expected one converter, `PlanPointJsonConverter`, to give references to every tool. It does not: `create_wall.points`,
@@ -78,7 +78,7 @@ The feature is kept only if all three hold:
    calls or mean tokens per task down by at least 10 %;
 3. the AI used a reference in at least half of the grid runs (count `resolved` in the transcripts).
 
-Result (reduced gate, tasks 60-67, 1 pass, versus the runs before the feature): success 7/8 against 7/8 (task 65 failed once, passed twice on rerun; task 63 fails in both), tool calls 104 -> 80 (-23 %), input tokens 2.29 M -> 1.63 M (-29 %), references used in 7 of 8 tasks. **Kept.** The run reports are under `evals/reports/`. The full 31-run gate was not run.
+Result (reduced gate, evaluations `60-` to `67-`, 1 pass, versus the runs before the feature): success 7/8 against 7/8 (`65-plateau-m6-trap-duplicate` failed once, passed twice on rerun; `63-plateau-m4-floor` fails in both), tool calls 104 -> 80 (-23 %), input tokens 2.29 M -> 1.63 M (-29 %), references used in 7 of 8 evaluations. **Kept.** The full 31-run gate was not run.
 
 ## Not verified in Revit (pending the maintainer's Revit)
 Everything that needs a document: `Grid.Curve` of real grids, `MultiSegmentGrid.GetMultiSegementGridId`, the project

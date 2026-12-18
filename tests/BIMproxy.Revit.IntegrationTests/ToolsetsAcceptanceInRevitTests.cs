@@ -41,7 +41,7 @@ public sealed class ToolsetsAcceptanceInRevitTests
         await SaveAsync(dev);
 
         string suffix = Guid.NewGuid().ToString("N")[..6];
-        string folder = Path.Combine(Path.GetTempPath(), "bimproxy-acceptance-" + suffix);
+        string folder = Path.Combine(TestInstance.OutputFolder, "bimproxy-acceptance-" + suffix);
         _ = Directory.CreateDirectory(folder);
         string previousFolders = await SetFoldersAsync(dev, "[{\"alias\":\"" + FolderAlias + "\",\"path\":" + JsonSerializer.Serialize(folder) + ",\"write\":true}]");
 

@@ -215,8 +215,8 @@ internal sealed class ConfirmationFlow
     /// <summary>
     /// Builds the confirmation the MCP client shows to the user, in the language of Windows (French or English).
     /// </summary>
-    /// <param name="culture">The user's interface culture; English when null or not French</param>
     /// <param name="info">The confirmation details</param>
+    /// <param name="culture">The user's interface culture; English when null or not French</param>
     internal static string BuildPromptMessage(ConfirmationPromptInfo info, CultureInfo? culture = null)
     {
         if (IsFrench(culture))

@@ -54,25 +54,6 @@ public sealed class HistoryPresenterTests
     }
 
     [Fact]
-    public void Computes_relative_time_buckets()
-    {
-        DateTimeOffset now = new(2026, 11, 27, 15, 0, 0, TimeSpan.FromHours(1));
-
-        HistoryPresenter.ComputeRelativeTime(now.AddSeconds(-25), now).Unit.Should().Be(RelativeTimeUnit.JustNow);
-
-        RelativeTimeValue mins = HistoryPresenter.ComputeRelativeTime(now.AddMinutes(-7), now);
-        mins.Unit.Should().Be(RelativeTimeUnit.Minutes);
-        mins.Count.Should().Be(7);
-
-        RelativeTimeValue hrs = HistoryPresenter.ComputeRelativeTime(now.AddHours(-3), now);
-        hrs.Unit.Should().Be(RelativeTimeUnit.Hours);
-        hrs.Count.Should().Be(3);
-
-        HistoryPresenter.ComputeRelativeTime(now.AddDays(-1), now).Unit.Should().Be(RelativeTimeUnit.Yesterday);
-        HistoryPresenter.ComputeRelativeTime(now.AddDays(-3), now).Unit.Should().Be(RelativeTimeUnit.Date);
-    }
-
-    [Fact]
     public void Formats_durations_and_json_safely()
     {
         HistoryPresenter.FormatDuration(38).Should().Be("38 ms");

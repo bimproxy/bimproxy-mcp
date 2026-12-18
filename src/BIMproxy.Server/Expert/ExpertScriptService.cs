@@ -37,30 +37,34 @@ internal sealed class ExpertScriptService
     private readonly Func<CancellationToken, Task<SessionInfo>> _session;
     private readonly Func<SessionInfo, int, ScriptCompiler?> _compilerFor;
     private readonly EgressFilter _egress;
+    private readonly ScriptModuleStore? _modules;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="compilerFor">Gets the compiler for a Revit session and year</param>
-    /// <param name="egress">The server's egress filter (errors and dry runs never contain model text)</param>
     /// <param name="settings">Reads the expert settings the user chose</param>
     /// <param name="session">Gets the session of the Revit the server talks to</param>
+    /// <param name="compilerFor">Gets the compiler for a Revit session and year</param>
+    /// <param name="egress">The server's egress filter (errors and dry runs never contain model text)</param>
+    /// <param name="modules">The saved script modules (read only here); null when modules are not available</param>
     public ExpertScriptService(
         Func<ExpertSettings> settings,
         Func<CancellationToken, Task<SessionInfo>> session,
         Func<SessionInfo, int, ScriptCompiler?> compilerFor,
-        EgressFilter egress)
+        EgressFilter egress,
+        ScriptModuleStore? modules = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _compilerFor = compilerFor ?? throw new ArgumentNullException(nameof(compilerFor));
         _egress = egress ?? throw new ArgumentNullException(nameof(egress));
+        _modules = modules;
     }
 
     /// <summary>Runs a script call.</summary>
-    /// <param name="requestApproval">Shows the approval card and waits; null refuses every script that needs approval</param>
     /// <param name="arguments">Arguments given by the AI</param>
     /// <param name="callId">Correlation id</param>
     /// <param name="clientName">Raw MCP client name, shown on the approval card</param>
     /// <param name="runInRevit">Sends the arguments built for the add-in</param>
+    /// <param name="requestApproval">Shows the approval card and waits; null refuses every script that needs approval</param>
     /// <param name="cancellationToken">Cancellation token</param>
     public async Task<ToolCallResult> ExecuteAsync(
         JsonElement arguments,
@@ -91,8 +95,301 @@ internal sealed class ExpertScriptService
     {
         ExecuteCsharpRequest request = Parse(arguments);
         int timeout = request.TimeoutSeconds ?? ExecuteCsharpTool.DefaultTimeoutSeconds;
-        Validate(request, timeout);
+        ScriptToRun script = Resolve(request);
+        Validate(script, timeout);
+        string? inputJson = ReadInput(request, arguments);
 
+        (SessionInfo session, ScriptPolicy policy, ScriptCompilation compiled) = await CompileAsync(script.Code, cancellationToken).ConfigureAwait(false);
+
+        if (inputJson is not null && !compiled.SupportsInput)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "This Revit does not give System.Text.Json to scripts, so 'input' is not available. Nothing was sent to Revit.",
+                "Leave 'input' out and write the data into the code.");
+        }
+
+        if (request.DryRun)
+        {
+            return DryRunResult(script.Mode, compiled.Notes);
+        }
+
+        byte[] assembly = compiled.Assembly!;
+        string seal = ScriptSeal.Compute(session.Token, script.Code, assembly, script.Mode, policy.AllowFilesAndNetwork, policy.AllowPrograms, inputJson, script.Module?.Name);
+        var forRevit = new ExecuteCsharpCompiledRequest
+        {
+            Code = script.Code,
+            Purpose = script.Purpose,
+            Mode = script.Mode,
+            Module = script.Module?.Name,
+            ModuleSha256 = script.Module?.CodeSha256,
+            TimeoutSeconds = timeout,
+            Assembly = Convert.ToBase64String(assembly),
+            AllowFilesAndNetwork = policy.AllowFilesAndNetwork,
+            AllowPrograms = policy.AllowPrograms,
+            Notes = compiled.Notes,
+            AliasTokens = inputJson is null
+                ? ScriptLiteralAliases.FindTokens(script.Code)
+                : [.. System.Linq.Enumerable.Union(ScriptLiteralAliases.FindTokens(script.Code), ScriptLiteralAliases.FindTokensInJson(inputJson), StringComparer.Ordinal)],
+            InputJson = inputJson,
+            Seal = seal,
+            DocumentId = request.DocumentId,
+            IdempotencyKey = request.IdempotencyKey,
+            ModelVersion = request.ModelVersion,
+            OnWarning = request.OnWarning,
+            AcceptWarnings = request.AcceptWarnings,
+            Confirm = false,
+            DryRun = false,
+        };
+        JsonElement payload = JsonSerializer.SerializeToElement(forRevit, ContractsJsonContext.Default.ExecuteCsharpCompiledRequest);
+        // The card says in the user's language that this is a saved module, approved on a date and unchanged (data, not a sentence).
+        string cardPurpose = script.Module is null || string.IsNullOrWhiteSpace(request.Purpose)
+            ? script.Purpose
+            : script.Purpose + " " + request.Purpose.Trim();
+        return await ApproveAndRunAsync(
+            payload,
+            callId,
+            clientName,
+            ExecuteCsharpTool.Name,
+            cardPurpose,
+            cardPurpose,
+            ApprovalText(script.Code, inputJson),
+            ScriptSeal.ApprovalHash(script.Code, inputJson),
+            compiled.Notes,
+            "run the script",
+            runInRevit,
+            requestApproval,
+            cancellationToken,
+            script.Module?.Name,
+            script.Module?.SavedAtUtc).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sends the call to Revit; when Revit asks for the user's approval, shows the card and, on a click, sends the call again
+    /// (Revit consumes the grant bound to this code). Anything else Revit answers is returned as it is.
+    /// </summary>
+    private async Task<ToolCallResult> ApproveAndRunAsync(
+        JsonElement payload,
+        string callId,
+        string? clientName,
+        string tool,
+        string summary,
+        string purpose,
+        string code,
+        string codeHash,
+        IReadOnlyList<string> notes,
+        string action,
+        RunInRevit runInRevit,
+        RequestScriptApproval? requestApproval,
+        CancellationToken cancellationToken,
+        string? module = null,
+        DateTimeOffset? moduleApprovedAtUtc = null)
+    {
+        ToolCallResult result = await runInRevit(payload, cancellationToken).ConfigureAwait(false);
+        if (!ConfirmationFlow.TryExtractConfirmationDetails(result, out ConfirmationPromptInfo? prompt)
+            || !string.Equals(prompt!.ApprovalTarget, ApprovalProtocol.RevitApprovalTarget, StringComparison.Ordinal))
+        {
+            return result;
+        }
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var card = new ApprovalRequestMessage(
+            ApprovalId: Guid.NewGuid().ToString("N"),
+            CallId: callId,
+            Tool: tool,
+            Summary: summary,
+            CreateCount: 0,
+            ModifyCount: 0,
+            DeleteCount: 0,
+            Reversible: false,
+            EffectiveRisk: "script",
+            Reason: string.Join(",", notes),
+            RequestedAtUtc: now,
+            ExpiresAtUtc: now,
+            ClientName: clientName,
+            Code: code,
+            CodeHash: codeHash,
+            Purpose: purpose,
+            Module: module,
+            ModuleApprovedAtUtc: moduleApprovedAtUtc);
+        ApprovalWaitOutcome outcome = requestApproval is null
+            ? ApprovalWaitOutcome.Unavailable
+            : await requestApproval(card, cancellationToken).ConfigureAwait(false);
+        if (outcome != ApprovalWaitOutcome.Approved)
+        {
+            throw new BimproxyException(
+                ErrorCodes.UserRefused,
+                outcome == ApprovalWaitOutcome.Refused
+                    ? "The user refused to " + action + ". Nothing was changed."
+                    : "The user did not approve it (no answer in time, or the approval card could not be shown). Nothing was done.",
+                "Do not retry the same call. Ask the user what they want instead, or use another BIMproxy tool.");
+        }
+
+        ToolCallResult replayed = await runInRevit(payload, cancellationToken).ConfigureAwait(false);
+        return ConfirmationFlow.TryExtractConfirmationDetails(replayed, out _)
+            ? _egress.Failure(new BimproxyException(ErrorCodes.UserRefused, "The approval was not accepted by Revit. Nothing was done.", "Ask the user to try again."), callId)
+            : replayed;
+    }
+
+    /// <summary>The script a call runs: the code of the AI, or the code of a module the user approved.</summary>
+    internal sealed record ScriptToRun(string Code, string Purpose, string Mode, ScriptModule? Module);
+
+    // The code, purpose and mode of the call: given by the AI, or read from the module (checked again: signature and hash).
+    private ScriptToRun Resolve(ExecuteCsharpRequest request)
+    {
+        if (request.Module is null)
+        {
+            if (request.Code is null || request.Purpose is null || request.Mode is null)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "'code', 'purpose' and 'mode' are required (or 'module', to run a saved module).",
+                    "Send the code, the purpose and the mode, or the name of a module from manage_script_modules list.");
+            }
+
+            return new ScriptToRun(request.Code, request.Purpose.Trim(), request.Mode, null);
+        }
+
+        if (request.Code is not null)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'module' and 'code' are exclusive.",
+                "Run a module with 'module' (and 'input'), or a new script with 'code'. To keep a new script, use manage_script_modules save.");
+        }
+
+        if (_modules is null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Script modules are not available.", "Send the code of the script.");
+        }
+
+        ScriptModuleProblem problem = _modules.TryGet(request.Module, out ScriptModule? module);
+        if (problem == ScriptModuleProblem.Unreadable && !_modules.Exists(request.Module))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "There is no module with this name.",
+                "Call manage_script_modules with operation 'list' to see the saved modules, or send the code of the script.");
+        }
+
+        if (module is null)
+        {
+            throw new BimproxyException(
+                ErrorCodes.ScriptRefused,
+                "This module does not verify: its file was changed outside BIMproxy, so it is not run.",
+                "Tell the user. They can delete the module in the BIMproxy panel (Settings, Expert mode), and you can save the script again with manage_script_modules save.");
+        }
+
+        if (request.Mode is not null && !string.Equals(request.Mode, module.Mode, StringComparison.Ordinal))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The mode of a module cannot be changed: this module is '" + module.Mode + "'.",
+                "Leave 'mode' out: it comes from the module.");
+        }
+
+        if (request.Purpose is not null && (HasInvisibleCharacters(request.Purpose) || request.Purpose.Length > ExecuteCsharpTool.MaxPurposeLength))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The purpose of this run is too long or contains an invisible character.",
+                "Leave 'purpose' out (the module has its own), or say in one sentence what this run does.");
+        }
+
+        return new ScriptToRun(module.Code, module.Purpose, module.Mode, module);
+    }
+
+    /// <summary>
+    /// Saves a script as a module (<c>manage_script_modules</c> <c>save</c>): compiles and checks the code with the settings of
+    /// this moment like a dry run, then asks Revit, which stores it only after the user approved it on a card that shows the code,
+    /// in every mode.
+    /// </summary>
+    /// <param name="arguments">Arguments given by the AI</param>
+    /// <param name="callId">Correlation id</param>
+    /// <param name="clientName">Raw MCP client name, shown on the approval card</param>
+    /// <param name="runInRevit">Sends the arguments built for the add-in</param>
+    /// <param name="requestApproval">Shows the approval card and waits; null refuses</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    public async Task<ToolCallResult> SaveModuleAsync(
+        JsonElement arguments,
+        string callId,
+        string? clientName,
+        RunInRevit runInRevit,
+        RequestScriptApproval? requestApproval,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runInRevit);
+        try
+        {
+            ManageScriptModulesRequest request = ParseModules(arguments);
+            if (!string.Equals(request.Operation, "save", StringComparison.Ordinal))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "This path only saves.", "Use operation 'save'.");
+            }
+
+            if (!ScriptModuleStore.IsValidName(request.Name))
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "The module name must be " + ManageScriptModulesTool.MinNameLength.ToString(CultureInfo.InvariantCulture) + " to " + ManageScriptModulesTool.MaxNameLength.ToString(CultureInfo.InvariantCulture) + " characters: lower-case letters, digits and dashes.",
+                    "Choose a name such as 'number-doors'.");
+            }
+
+            if (request.Code is null || request.Purpose is null || request.Mode is null)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'save' needs 'name', 'purpose', 'mode' and 'code'.", "Send all four.");
+            }
+
+            string purpose = request.Purpose.Trim();
+            ValidateScript(request.Code, purpose, request.Mode);
+            if (Encoding.UTF8.GetByteCount(request.Code) > ManageScriptModulesTool.MaxCodeBytes)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "The code is larger than " + (ManageScriptModulesTool.MaxCodeBytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB.",
+                    "Split the script, or keep only the part that is worth reusing.");
+            }
+
+            (SessionInfo session, ScriptPolicy policy, ScriptCompilation compiled) = await CompileAsync(request.Code, cancellationToken).ConfigureAwait(false);
+            var forRevit = new ManageScriptModulesWireRequest
+            {
+                Operation = "save",
+                Name = request.Name,
+                Purpose = purpose,
+                Mode = request.Mode,
+                Code = request.Code,
+                AllowFilesAndNetwork = policy.AllowFilesAndNetwork,
+                AllowPrograms = policy.AllowPrograms,
+                Notes = compiled.Notes,
+                Seal = ScriptSeal.ComputeModule(session.Token, request.Name!, purpose, request.Mode, request.Code, policy.AllowFilesAndNetwork, policy.AllowPrograms),
+            };
+            JsonElement payload = JsonSerializer.SerializeToElement(forRevit, ContractsJsonContext.Default.ManageScriptModulesWireRequest);
+            string summary = "Save as module " + request.Name + " (" + request.Mode + ").";
+            return await ApproveAndRunAsync(
+                payload,
+                callId,
+                clientName,
+                ManageScriptModulesTool.Name,
+                summary,
+                purpose,
+                request.Code,
+                ScriptSeal.ModuleSaveApprovalHash(request.Code, request.Name!, request.Mode),
+                compiled.Notes,
+                "save the module",
+                runInRevit,
+                requestApproval,
+                cancellationToken,
+                request.Name).ConfigureAwait(false);
+        }
+        catch (BimproxyException ex)
+        {
+            return _egress.Failure(ex, callId);
+        }
+    }
+
+    // Expert mode on, then the code compiled and checked against the Revit installation with the settings of this moment.
+    private async Task<(SessionInfo Session, ScriptPolicy Policy, ScriptCompilation Compiled)> CompileAsync(string code, CancellationToken cancellationToken)
+    {
         ExpertSettings settings = _settings();
         if (!settings.ScriptsEnabled)
         {
@@ -111,7 +408,7 @@ internal sealed class ExpertScriptService
                 "Check that Revit is still running, then retry. If it keeps failing, ask the user to restart Revit.");
 
         var policy = new ScriptPolicy(settings.AllowFilesAndNetwork, settings.AllowPrograms);
-        ScriptCompilation compiled = compiler.Compile(request.Code, policy);
+        ScriptCompilation compiled = compiler.Compile(code, policy);
         if (compiled.Errors.Count > 0)
         {
             throw CompileError(compiled.Errors);
@@ -122,74 +419,20 @@ internal sealed class ExpertScriptService
             throw Refusal(compiled.Violations, settings);
         }
 
-        if (request.DryRun)
-        {
-            return DryRunResult(request.Mode, compiled.Notes);
-        }
+        return (session, policy, compiled);
+    }
 
-        byte[] assembly = compiled.Assembly!;
-        string seal = ScriptSeal.Compute(session.Token, request.Code, assembly, request.Mode, policy.AllowFilesAndNetwork, policy.AllowPrograms);
-        var forRevit = new ExecuteCsharpCompiledRequest
+    private static ManageScriptModulesRequest ParseModules(JsonElement arguments)
+    {
+        try
         {
-            Code = request.Code,
-            Purpose = request.Purpose.Trim(),
-            Mode = request.Mode,
-            TimeoutSeconds = timeout,
-            Assembly = Convert.ToBase64String(assembly),
-            AllowFilesAndNetwork = policy.AllowFilesAndNetwork,
-            AllowPrograms = policy.AllowPrograms,
-            Notes = compiled.Notes,
-            AliasTokens = ScriptLiteralAliases.FindTokens(request.Code),
-            Seal = seal,
-            DocumentId = request.DocumentId,
-            IdempotencyKey = request.IdempotencyKey,
-            ModelVersion = request.ModelVersion,
-            Confirm = false,
-            DryRun = false,
-        };
-        JsonElement payload = JsonSerializer.SerializeToElement(forRevit, ContractsJsonContext.Default.ExecuteCsharpCompiledRequest);
-        ToolCallResult result = await runInRevit(payload, cancellationToken).ConfigureAwait(false);
-        if (!ConfirmationFlow.TryExtractConfirmationDetails(result, out ConfirmationPromptInfo? prompt)
-            || !string.Equals(prompt!.ApprovalTarget, ApprovalProtocol.RevitApprovalTarget, StringComparison.Ordinal))
-        {
-            return result;
+            return arguments.Deserialize(ContractsJsonContext.Default.ManageScriptModulesRequest)
+                ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "Arguments must be a JSON object.");
         }
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        var card = new ApprovalRequestMessage(
-            ApprovalId: Guid.NewGuid().ToString("N"),
-            CallId: callId,
-            Tool: ExecuteCsharpTool.Name,
-            Summary: request.Purpose.Trim(),
-            CreateCount: 0,
-            ModifyCount: 0,
-            DeleteCount: 0,
-            Reversible: false,
-            EffectiveRisk: "script",
-            Reason: string.Join(",", compiled.Notes),
-            RequestedAtUtc: now,
-            ExpiresAtUtc: now,
-            ClientName: clientName,
-            Code: request.Code,
-            CodeHash: ScriptSeal.CodeHash(request.Code),
-            Purpose: request.Purpose.Trim());
-        ApprovalWaitOutcome outcome = requestApproval is null
-            ? ApprovalWaitOutcome.Unavailable
-            : await requestApproval(card, cancellationToken).ConfigureAwait(false);
-        if (outcome != ApprovalWaitOutcome.Approved)
+        catch (JsonException ex)
         {
-            throw new BimproxyException(
-                ErrorCodes.UserRefused,
-                outcome == ApprovalWaitOutcome.Refused
-                    ? "The user refused to run the script. Nothing was changed."
-                    : "The user did not approve the script (no answer in time, or the approval card could not be shown). Nothing was run.",
-                "Do not retry the same script. Ask the user what they want instead, or use another BIMproxy tool.");
+            throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.ManageScriptModulesRequest, ManageScriptModulesTool.Name);
         }
-
-        ToolCallResult replayed = await runInRevit(payload, cancellationToken).ConfigureAwait(false);
-        return ConfirmationFlow.TryExtractConfirmationDetails(replayed, out _)
-            ? _egress.Failure(new BimproxyException(ErrorCodes.UserRefused, "The approval was not accepted by Revit. Nothing was run.", "Ask the user to try again."), callId)
-            : replayed;
     }
 
     private static ExecuteCsharpRequest Parse(JsonElement arguments)
@@ -203,6 +446,53 @@ internal sealed class ExpertScriptService
         {
             throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.ExecuteCsharpRequest, ExecuteCsharpTool.Name);
         }
+    }
+
+    /// <summary>Longest part of the input shown on the approval card, in characters.</summary>
+    internal const int MaxInputShown = 2000;
+
+    /// <summary>The text of the approval card: the code, then the input as the AI sent it (aliases), cut when long.</summary>
+    internal static string ApprovalText(string code, string? inputJson)
+    {
+        if (inputJson is null)
+        {
+            return code;
+        }
+
+        string shown = inputJson.Length <= MaxInputShown
+            ? inputJson
+            : string.Concat(inputJson.AsSpan(0, MaxInputShown), "…(", (inputJson.Length - MaxInputShown).ToString(CultureInfo.InvariantCulture), " more chars)");
+        return code + "\n\n// input (as sent by the AI):\n" + shown;
+    }
+
+    // The JSON text of 'input' as the client sent it, or null when there is none; the seal covers exactly this text.
+    private static string? ReadInput(ExecuteCsharpRequest request, JsonElement arguments)
+    {
+        if (request.Input is null)
+        {
+            return null;
+        }
+
+        foreach (JsonProperty property in arguments.EnumerateObject())
+        {
+            if (!string.Equals(property.Name, "input", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string json = property.Value.GetRawText();
+            if (Encoding.UTF8.GetByteCount(json) > ExecuteCsharpTool.MaxInputBytes)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "'input' is larger than " + (ExecuteCsharpTool.MaxInputBytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB.",
+                    "Send less data, or let the script read it from the model.");
+            }
+
+            return json;
+        }
+
+        return null;
     }
 
     // Invisible and direction-changing characters let the code shown to the user differ from the code that runs.
@@ -239,9 +529,22 @@ internal sealed class ExpertScriptService
         return Rune.GetUnicodeCategory(rune) is UnicodeCategory.Format or UnicodeCategory.Control;
     }
 
-    private static void Validate(ExecuteCsharpRequest request, int timeout)
+    private static void Validate(ScriptToRun script, int timeout)
     {
-        if (HasInvisibleCharacters(request.Code ?? string.Empty) || HasInvisibleCharacters(request.Purpose ?? string.Empty))
+        ValidateScript(script.Code, script.Purpose, script.Mode);
+        if (timeout < 1 || timeout > ExecuteCsharpTool.MaxTimeoutSeconds)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The time limit is out of range.",
+                "Use 'timeoutSeconds' between 1 and " + ExecuteCsharpTool.MaxTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+    }
+
+    // What the user reads must be what runs, and the size limits of the code and of the purpose.
+    private static void ValidateScript(string code, string purpose, string mode)
+    {
+        if (HasInvisibleCharacters(code ?? string.Empty) || HasInvisibleCharacters(purpose ?? string.Empty))
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
@@ -249,7 +552,7 @@ internal sealed class ExpertScriptService
                 "Remove control, zero-width and bidirectional characters (only tab, CR and LF are accepted): what the user reads must be what runs.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > ExecuteCsharpTool.MaxCodeLength)
+        if (string.IsNullOrWhiteSpace(code) || code.Length > ExecuteCsharpTool.MaxCodeLength)
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
@@ -257,7 +560,7 @@ internal sealed class ExpertScriptService
                 "Send between 1 and " + ExecuteCsharpTool.MaxCodeLength.ToString(CultureInfo.InvariantCulture) + " characters of C#.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Purpose) || request.Purpose.Length > ExecuteCsharpTool.MaxPurposeLength)
+        if (string.IsNullOrWhiteSpace(purpose) || purpose.Length > ExecuteCsharpTool.MaxPurposeLength)
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
@@ -265,17 +568,9 @@ internal sealed class ExpertScriptService
                 "Say in one sentence (at most " + ExecuteCsharpTool.MaxPurposeLength.ToString(CultureInfo.InvariantCulture) + " characters) what the script does: the user reads it before approving.");
         }
 
-        if (request.Mode is not ("read" or "write"))
+        if (mode is not ("read" or "write"))
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "The mode must be 'read' or 'write'.", "Use 'read' when the script must not change the model, otherwise 'write'.");
-        }
-
-        if (timeout < 1 || timeout > ExecuteCsharpTool.MaxTimeoutSeconds)
-        {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "The time limit is out of range.",
-                "Use 'timeoutSeconds' between 1 and " + ExecuteCsharpTool.MaxTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + ".");
         }
     }
 

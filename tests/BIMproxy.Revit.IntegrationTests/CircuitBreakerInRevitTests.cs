@@ -10,11 +10,10 @@ using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Meta;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -27,7 +26,6 @@ public sealed class CircuitBreakerInRevitTests
 {
     private const string CircuitBreakerMethod = IpcProtocol.DevMethodPrefix + "circuitBreaker";
     private const string CapturePanelMethod = IpcProtocol.DevMethodPrefix + "capturePanel";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
 
     [Fact]
     public async Task Repeated_identical_calls_trip_circuit_breaker_update_window_and_rearm_restores_calls()
@@ -35,7 +33,7 @@ public sealed class CircuitBreakerInRevitTests
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
 
-        string captureDir = Path.Combine(Path.GetTempPath(), "bimproxy-cb-capture-" + Guid.NewGuid().ToString("N"));
+        string captureDir = Path.Combine(TestInstance.OutputFolder, "bimproxy-cb-capture-" + Guid.NewGuid().ToString("N"));
         try
         {
             var args = new Dictionary<string, object?> { ["limit"] = 5 };
@@ -66,7 +64,7 @@ public sealed class CircuitBreakerInRevitTests
             // The BIMproxy window in Revit must mirror the open state.
             JsonElement status = await dev.Connection.SendRequestAsync(
                 CircuitBreakerMethod,
-                ParseJson("{\"action\":\"status\"}"),
+                Json("{\"action\":\"status\"}"),
                 TestContext.Current.CancellationToken);
             status.GetProperty("isOpen").GetBoolean().Should().BeTrue();
             status.GetProperty("tool").GetString().Should().Be("list_levels");
@@ -77,14 +75,14 @@ public sealed class CircuitBreakerInRevitTests
             string escapedDir = JsonEncodedText.Encode(captureDir).ToString();
             JsonElement captured = await dev.Connection.SendRequestAsync(
                 CapturePanelMethod,
-                ParseJson("{\"theme\":\"light\",\"view\":\"all\",\"outputDirectory\":\"" + escapedDir + "\"}"),
+                Json("{\"theme\":\"light\",\"view\":\"all\",\"outputDirectory\":\"" + escapedDir + "\"}"),
                 TestContext.Current.CancellationToken);
             captured.GetProperty("images").GetArrayLength().Should().BeGreaterThan(0);
 
             // Trigger Re-arm (exact same PanelViewModel path as clicking the "Re-arm" button).
             JsonElement rearmed = await dev.Connection.SendRequestAsync(
                 CircuitBreakerMethod,
-                ParseJson("{\"action\":\"rearm\"}"),
+                Json("{\"action\":\"rearm\"}"),
                 TestContext.Current.CancellationToken);
             rearmed.GetProperty("isOpen").GetBoolean().Should().BeFalse();
             rearmed.GetProperty("rearmed").GetBoolean().Should().BeTrue();
@@ -97,7 +95,7 @@ public sealed class CircuitBreakerInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 CircuitBreakerMethod,
-                ParseJson("{\"action\":\"rearm\"}"),
+                Json("{\"action\":\"rearm\"}"),
                 TestContext.Current.CancellationToken);
             if (Directory.Exists(captureDir))
             {
@@ -147,7 +145,7 @@ public sealed class CircuitBreakerInRevitTests
             // Re-arm restores normal operation immediately.
             JsonElement rearmed = await dev.Connection.SendRequestAsync(
                 CircuitBreakerMethod,
-                ParseJson("{\"action\":\"rearm\"}"),
+                Json("{\"action\":\"rearm\"}"),
                 TestContext.Current.CancellationToken);
             rearmed.GetProperty("isOpen").GetBoolean().Should().BeFalse();
 
@@ -161,40 +159,8 @@ public sealed class CircuitBreakerInRevitTests
         {
             _ = await dev.Connection.SendRequestAsync(
                 CircuitBreakerMethod,
-                ParseJson("{\"action\":\"rearm\"}"),
+                Json("{\"action\":\"rearm\"}"),
                 TestContext.Current.CancellationToken);
         }
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

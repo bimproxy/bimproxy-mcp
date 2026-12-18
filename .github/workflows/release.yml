@@ -3,7 +3,7 @@
 
 name: Release
 
-# Builds the published files on GitHub, from the public source, and signs them (docs/code-signing.md).
+# Builds the published files on GitHub, from the public source, and signs them (docs/security/code-signing.md).
 # - A tag vX.Y.Z (equal to VersionPrefix in Directory.Build.props) tests, builds, signs and opens a DRAFT GitHub
 #   Release: the maintainer checks it and publishes it by hand.
 # - A manual run tests and builds the same files, unsigned, as a workflow artifact (a rehearsal: only a release is
@@ -189,6 +189,7 @@ jobs:
             artifacts/bimproxy-${{ steps.version.outputs.version }}-win-x64.zip
             artifacts/SHA256SUMS.txt
             artifacts/install-prompt.md
+            artifacts/get.ps1
           if-no-files-found: error
 
       - name: Draft the GitHub Release
@@ -205,12 +206,12 @@ jobs:
           if ($env:SIGN -eq 'true') {
             $section += "`n`n## Code signing policy`n`nFree code signing provided by [SignPath.io](https://about.signpath.io), " +
               'certificate by [SignPath Foundation](https://signpath.org). What is signed, team roles and privacy: ' +
-              '[docs/code-signing.md](https://github.com/bimproxy/bimproxy-mcp/blob/main/docs/code-signing.md).'
+              '[docs/security/code-signing.md](https://github.com/bimproxy/bimproxy-mcp/blob/main/docs/code-signing.md).'
           }
           $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
           [System.IO.File]::WriteAllText($notes, $section + "`n", (New-Object System.Text.UTF8Encoding($false)))
-          # install-prompt.md too: the website links to it in the release of each version.
+          # install-prompt.md too: the website links to it in the release of each version. get.ps1: the one-command install.
           gh release create "v$env:VERSION" --draft --verify-tag --title "BIMproxy $env:VERSION" --notes-file $notes `
             "artifacts/bimproxy-$env:VERSION-setup.exe" "artifacts/bimproxy-$env:VERSION-win-x64.zip" artifacts/SHA256SUMS.txt `
-            artifacts/install-prompt.md
+            artifacts/install-prompt.md artifacts/get.ps1
           if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }

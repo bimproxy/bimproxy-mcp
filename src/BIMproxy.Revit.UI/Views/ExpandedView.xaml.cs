@@ -99,6 +99,16 @@ public partial class ExpandedView : UserControl
         return null;
     }
 
+    // The language menu opens with Enter, Space or an arrow: the arrows alone would switch the language at every press.
+    private void OnLanguagePickerPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is ComboBox { IsDropDownOpen: false } picker && e.Key is Key.Enter or Key.Space or Key.Up or Key.Down)
+        {
+            picker.IsDropDownOpen = true;
+            e.Handled = true;
+        }
+    }
+
     private void OnViewPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.F6)

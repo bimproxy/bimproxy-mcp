@@ -22,7 +22,7 @@ namespace BIMproxy.Revit.LiveView;
 /// <summary>Manages registration, settings, auto-clear timer (4 s)</summary>
 public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposable
 {
-    // Accent colors from docs/ui-design.md §2 (Bn.Accent: Light #0067C0, Dark #4CC2FF).
+    // Accent colors from docs/contributing/ui-design.md §2 (Bn.Accent: Light #0067C0, Dark #4CC2FF).
     private static readonly (byte R, byte G, byte B) LightAccent = (0x00, 0x67, 0xC0);
     private static readonly (byte R, byte G, byte B) DarkAccent = (0x4C, 0xC2, 0xFF);
 
@@ -53,9 +53,6 @@ public sealed partial class LiveViewController : ILiveViewHighlighter, IDisposab
         _ = _server.SetEnabled(_settings.Current.LiveViewEnabled);
         _settings.Changed += OnSettingsChanged;
     }
-
-    /// <summary>Gets a value indicating whether the DirectContext3D server is registered with Revit.</summary>
-    public bool IsRegistered => _registered;
 
     /// <summary>Registers the <see cref="LiveViewServer"/> with Revit's DirectContext3D external service.</summary>
     public void Register()

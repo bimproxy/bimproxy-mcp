@@ -1,6 +1,6 @@
 # ADR 0029: update notice, off unless the user turns it on
 
-Status: accepted (2026-12-04). Security-sensitive. Updates `docs/threat-model.md` (I1, I5) and makes the one exception
+Status: accepted (2026-12-04). Security-sensitive. Updates `docs/security/threat-model.md` (I1, I5) and makes the one exception
 to principle 3 of the specification ("zero outbound network"), decided by the product owner on 2026-12-04.
 
 ## Context

@@ -21,6 +21,7 @@ using BIMproxy.Core.Paging;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
+using BIMproxy.Revit.Privacy;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
@@ -124,7 +125,7 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
     /// <inheritdoc />
     protected override WritePlan Plan(WriteContext<CreateViewFilterRequest> context)
     {
-        Prepared prepared = Prepare(context.Document.Document, context.Request);
+        Prepared prepared = Prepare(context.Document.Document, context.Request, context.Egress);
         return new WritePlan(
             1,
             0,
@@ -141,7 +142,7 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
     protected override CreateViewFilterResult Apply(WriteContext<CreateViewFilterRequest> context)
     {
         Document document = context.Document.Document;
-        Prepared prepared = Prepare(document, context.Request);
+        Prepared prepared = Prepare(document, context.Request, context.Egress);
         List<ElementId> categoryIds = prepared.Categories.Select(c => c.Id).ToList();
 
         ParameterFilterElement filter = context.Transaction("BIMproxy: create view filter", () =>
@@ -369,7 +370,7 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
         return (StorageType.String, null);
     }
 
-    private Prepared Prepare(Document document, CreateViewFilterRequest request)
+    private Prepared Prepare(Document document, CreateViewFilterRequest request, EgressFilter egress)
     {
         string name = ValidateName(document, request.Name);
         if (request.Categories is null || request.Categories.Count == 0)
@@ -406,6 +407,12 @@ public sealed class CreateViewFilterHandler : RevitWriteHandler<CreateViewFilter
             {
                 ElementId parameterId = FindParameter(document, available, rule.Parameter);
                 (StorageType storage, ForgeTypeId? spec) = Describe(document, parameterId, categoryIds);
+                if (storage == StorageType.String)
+                {
+                    // A filtered view shows or hides elements: a part or order rule would test hidden text (ADR 0016).
+                    TextOracleScan.Ensure(document, egress, parameterId, TextOracleGuard.Classify(rule.Operator));
+                }
+
                 try
                 {
                     built.Add(BuildRule(parameterId, storage, spec, rule));

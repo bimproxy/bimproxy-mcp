@@ -8,7 +8,7 @@ $script:BimproxyAddInId = '8d2f6c41-5e7a-4b39-a1c8-3f9e2d7b6a10'
 
 # Removes what the pre-rename install created: the old manifest and the old add-in folder, in every Revit year
 # under $AddinsBase (the ...\Autodesk\Revit\Addins folder). The same AddInId loaded twice would break Revit, so
-# the old manifest is removed only when it carries our AddInId; the old folder only when it holds our loader.
+# the old manifest is removed only when it carries the BIMproxy AddInId; the old folder only when it holds the BIMproxy loader.
 function Remove-LegacyAddin {
     param([Parameter(Mandatory)][string]$AddinsBase)
     $legacyName = 'BIM' + 'node'
@@ -136,15 +136,598 @@ function Remove-ClaudeDesktopMcpEntry {
     return $backup
 }
 
-# Removes the backups Backup-ClaudeConfig wrote next to a Claude config file (<name>.bak-*). Returns how many.
+# Removes the backups the installer wrote next to a client config file: <name>.bak-* (Claude Desktop, Backup-ClaudeConfig)
+# and <name>.bimproxy-*.bak (the other clients, Backup-ClientConfig). Returns how many.
 function Remove-ClaudeConfigBackups {
     param([Parameter(Mandatory)][string]$Path)
     $dir = Split-Path $Path
     if (-not (Test-Path $dir)) { return 0 }
     $leaf = Split-Path $Path -Leaf
-    $old = @(Get-ChildItem $dir -Filter "$leaf.bak-*" -File)
+    $old = @(Get-ChildItem $dir -Filter "$leaf.bak-*" -File) + @(Get-ChildItem $dir -Filter "$leaf.bimproxy-*.bak" -File)
     foreach ($f in $old) { Remove-Item $f.FullName -Force }
     return $old.Count
+}
+
+# The backups the installer wrote next to the config of another assistant (<file>.bimproxy-<timestamp>.bak), and nothing else.
+function Remove-ClientConfigBackups {
+    param([Parameter(Mandatory)][string]$Path)
+    $dir = Split-Path $Path
+    if (-not (Test-Path -LiteralPath $dir)) { return 0 }
+    $leaf = Split-Path $Path -Leaf
+    $old = @(Get-ChildItem -LiteralPath $dir -Filter "$leaf.bimproxy-*.bak" -File)
+    foreach ($f in $old) { Remove-Item -LiteralPath $f.FullName -Force }
+    return $old.Count
+}
+
+# Every config file of the other assistants where the installer may have written, present or not (the backups of a file
+# deleted because it held only BIMproxy are next to where it was).
+function Get-OtherClientConfigPaths {
+    param([Parameter(Mandatory)]$Roots)
+    $paths = @(foreach ($id in @('codex', 'vscode', 'cursor', 'gemini')) { Get-ClientTargetPaths -Id $id -Roots $Roots })
+    $paths += Join-Path $Roots.UserHome '.gemini\config\mcp_config.json'
+    $paths += Join-Path $Roots.UserHome '.gemini\antigravity\mcp_config.json'
+    return @($paths)
+}
+
+# ---- AI clients ---------------------------------------------------------------------------------------------------
+# One entry named 'bimproxy' (the installed BIMproxy.Server.exe, no arguments) is registered in each AI assistant the user
+# asks for. Seven clients: claude-desktop, claude-code, codex, antigravity, vscode, cursor, gemini. Every config path
+# derives from a Roots object (Get-ClientRoots), so that the tests run on a sandbox folder and never on the real user files.
+
+$script:McpClientIds = @('claude-desktop', 'claude-code', 'codex', 'antigravity', 'vscode', 'cursor', 'gemini')
+$script:McpClientNames = @{
+    'claude-desktop' = 'Claude Desktop'
+    'claude-code'    = 'Claude Code'
+    'codex'          = 'Codex'
+    'antigravity'    = 'Antigravity'
+    'vscode'         = 'Visual Studio Code'
+    'cursor'         = 'Cursor'
+    'gemini'         = 'Gemini CLI'
+}
+
+# The folders client configs live in. With -ConfigRoot (tests) everything is below that folder: it replaces the user profile
+# (<root>), %APPDATA% (<root>\AppData\Roaming), %LOCALAPPDATA% (<root>\AppData\Local) and CODEX_HOME (<root>\.codex).
+function Get-ClientRoots {
+    param([string]$ConfigRoot = '')
+    if ($ConfigRoot) {
+        return [pscustomobject]@{
+            Sandboxed    = $true
+            UserHome     = $ConfigRoot
+            AppData      = (Join-Path $ConfigRoot 'AppData\Roaming')
+            LocalAppData = (Join-Path $ConfigRoot 'AppData\Local')
+            CodexHome    = (Join-Path $ConfigRoot '.codex')
+        }
+    }
+    $userHome = $env:USERPROFILE
+    if (-not $userHome) { $userHome = [Environment]::GetFolderPath('UserProfile') }
+    $codexHome = $env:CODEX_HOME
+    if (-not $codexHome) { $codexHome = Join-Path $userHome '.codex' }
+    return [pscustomobject]@{
+        Sandboxed    = $false
+        UserHome     = $userHome
+        AppData      = $env:APPDATA
+        LocalAppData = $env:LOCALAPPDATA
+        CodexHome    = $codexHome
+    }
+}
+
+# Splits the value of -Client (several strings, or one comma-separated string) into lower-case words and reports the
+# words that are not a client id, 'all' or 'none'.
+function Resolve-ClientRequest {
+    param([string[]]$Value)
+    $tokens = @()
+    foreach ($v in @($Value)) {
+        if ([string]::IsNullOrWhiteSpace($v)) { continue }
+        $tokens += @($v -split '[,;\s]+' | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() })
+    }
+    $valid = $script:McpClientIds + @('all', 'none')
+    $invalid = @($tokens | Where-Object { $valid -notcontains $_ })
+    return [pscustomobject]@{ Tokens = @($tokens | Select-Object -Unique); Invalid = $invalid }
+}
+
+# True when a program of that name is found on PATH.
+function Test-CommandOnPath {
+    param([Parameter(Mandatory)][string]$Name)
+    return $null -ne (Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+
+# Full path of the Claude Code CLI, or ''. -ClaudeCliPath (tests) replaces the PATH search; -NoPathProbe turns the search off.
+function Get-ClaudeCliPath {
+    param([string]$ClaudeCliPath = '', [switch]$NoPathProbe)
+    if ($ClaudeCliPath) {
+        if (Test-Path -LiteralPath $ClaudeCliPath -PathType Leaf) { return $ClaudeCliPath }
+        return ''
+    }
+    if ($NoPathProbe) { return '' }
+    $found = Get-Command 'claude' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($found) { return $found.Source }
+    return ''
+}
+
+# The config files of a file-based client. For antigravity -All also returns the legacy file when it exists.
+function Get-ClientTargetPaths {
+    param([Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)]$Roots, [switch]$All)
+    switch ($Id) {
+        # https://modelcontextprotocol.io/docs/develop/connect-local-servers
+        'claude-desktop' { return @(Get-ClaudeDesktopConfigPaths -AppData $Roots.AppData -LocalAppData $Roots.LocalAppData) }
+        # https://developers.openai.com/codex/mcp
+        'codex' { return @(Join-Path $Roots.CodexHome 'config.toml') }
+        # https://antigravity.google/docs/mcp/ : the global file; ~/.gemini/antigravity holds caches. A legacy file is used
+        # only when the global one is absent.
+        'antigravity' {
+            $global = Join-Path $Roots.UserHome '.gemini\config\mcp_config.json'
+            $legacy = Join-Path $Roots.UserHome '.gemini\antigravity\mcp_config.json'
+            if ($All) { return @(@($global, $legacy) | Where-Object { Test-Path -LiteralPath $_ }) }
+            if ((-not (Test-Path -LiteralPath $global)) -and (Test-Path -LiteralPath $legacy)) { return @($legacy) }
+            return @($global)
+        }
+        # https://code.visualstudio.com/docs/copilot/customization/mcp-servers (user profile)
+        'vscode' { return @(Join-Path $Roots.AppData 'Code\User\mcp.json') }
+        # Location from Cursor's docs (https://cursor.com/docs/context/mcp), not re-checked.
+        'cursor' { return @(Join-Path $Roots.UserHome '.cursor\mcp.json') }
+        # https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md
+        'gemini' { return @(Join-Path $Roots.UserHome '.gemini\settings.json') }
+        default { return @() }
+    }
+}
+
+# Every client with whether it looks installed and where its config goes: objects { Id, Name, Detected, Target }.
+# -NoPathProbe: only folders and files are looked at, never the PATH (tests).
+function Get-DetectedClients {
+    param([Parameter(Mandatory)]$Roots, [switch]$NoPathProbe, [string]$ClaudeCliPath = '')
+    $probe = -not $NoPathProbe
+    $list = @()
+    foreach ($id in $script:McpClientIds) {
+        $detected = $false
+        $target = ''
+        switch ($id) {
+            'claude-desktop' {
+                $paths = @(Get-ClientTargetPaths -Id $id -Roots $Roots)
+                if ($paths.Count -gt 0) { $detected = $true; $target = $paths[0] }
+                else { $target = Join-Path $Roots.AppData 'Claude\claude_desktop_config.json' }
+            }
+            'claude-code' {
+                # The CLI itself does the registration (claude mcp add --scope user).
+                $cli = Get-ClaudeCliPath -ClaudeCliPath $ClaudeCliPath -NoPathProbe:$NoPathProbe
+                if ($cli) { $detected = $true; $target = $cli } else { $target = 'claude mcp add --scope user' }
+            }
+            'codex' {
+                $target = @(Get-ClientTargetPaths -Id $id -Roots $Roots)[0]
+                $detected = (Test-Path -LiteralPath $Roots.CodexHome) -or ($probe -and (Test-CommandOnPath 'codex'))
+            }
+            'antigravity' {
+                $target = @(Get-ClientTargetPaths -Id $id -Roots $Roots)[0]
+                $detected = (Test-Path -LiteralPath (Join-Path $Roots.UserHome '.gemini\config')) -or
+                    (Test-Path -LiteralPath (Join-Path $Roots.LocalAppData 'Programs\Antigravity')) -or ($probe -and (Test-CommandOnPath 'agy'))
+            }
+            'vscode' {
+                $target = @(Get-ClientTargetPaths -Id $id -Roots $Roots)[0]
+                $detected = (Test-Path -LiteralPath (Join-Path $Roots.AppData 'Code\User')) -or ($probe -and (Test-CommandOnPath 'code'))
+            }
+            'cursor' {
+                $target = @(Get-ClientTargetPaths -Id $id -Roots $Roots)[0]
+                $detected = (Test-Path -LiteralPath (Join-Path $Roots.UserHome '.cursor')) -or ($probe -and (Test-CommandOnPath 'cursor'))
+            }
+            'gemini' {
+                $target = @(Get-ClientTargetPaths -Id $id -Roots $Roots)[0]
+                $detected = (Test-Path -LiteralPath $target) -or ($probe -and (Test-CommandOnPath 'gemini'))
+            }
+        }
+        $list += [pscustomobject]@{ Id = $id; Name = $script:McpClientNames[$id]; Detected = [bool]$detected; Target = $target }
+    }
+    return $list
+}
+
+# Timestamped copy <file>.bimproxy-<yyyyMMdd-HHmmss>.bak (a numeric suffix when the name is taken). Returns '' when the
+# file does not exist.
+function Backup-ClientConfig {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return '' }
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $backup = "$Path.bimproxy-$stamp.bak"
+    $n = 1
+    while (Test-Path -LiteralPath $backup) { $backup = "$Path.bimproxy-$stamp-$n.bak"; $n++ }
+    Copy-Item -LiteralPath $Path -Destination $backup
+    return $backup
+}
+
+function ConvertTo-CompactJson {
+    param($Value)
+    return (ConvertTo-Json -InputObject $Value -Depth 8 -Compress)
+}
+
+# True when <Key>.bimproxy of the JSON config file already equals Entry. Throws on an invalid file or a Key that is not an
+# object (the callers then change nothing).
+function Test-McpJsonEntryCurrent {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Key, [Parameter(Mandatory)]$Entry)
+    $obj = Read-ClaudeConfig -Path $Path
+    if ($null -eq $obj) { return $false }
+    if (-not (Test-JsonProperty $obj $Key)) { return $false }
+    $section = $obj.$Key
+    if ($section -isnot [System.Management.Automation.PSCustomObject]) { throw "Invalid config in ${Path}: $Key is not a JSON object. Nothing was changed." }
+    if (-not (Test-JsonProperty $section 'bimproxy')) { return $false }
+    return (ConvertTo-CompactJson $section.bimproxy) -ceq (ConvertTo-CompactJson $Entry)
+}
+
+# Adds or replaces only <Key>.bimproxy of a JSON config file. Every other key and entry is kept. Does nothing (no write, no
+# backup) when the entry is already there. Creates the file and its folder when missing. Refuses an invalid JSON file, or a
+# Key that is not an object, without changing anything. -PlanOnly computes the result and writes nothing.
+# Returns { Status = 'registered' | 'unchanged'; Backup }.
+function Set-McpJsonEntry {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Key, [Parameter(Mandatory)]$Entry, [switch]$PlanOnly)
+    $obj = Read-ClaudeConfig -Path $Path
+    if ($null -eq $obj) { $obj = [pscustomobject]@{} }
+    if (Test-JsonProperty $obj $Key) {
+        $section = $obj.$Key
+        if ($section -isnot [System.Management.Automation.PSCustomObject]) { throw "Invalid config in ${Path}: $Key is not a JSON object. Nothing was changed." }
+        if (Test-JsonProperty $section 'bimproxy') {
+            if ((ConvertTo-CompactJson $section.bimproxy) -ceq (ConvertTo-CompactJson $Entry)) { return [pscustomobject]@{ Status = 'unchanged'; Backup = '' } }
+            $section.bimproxy = $Entry
+        }
+        else { $section | Add-Member -NotePropertyName 'bimproxy' -NotePropertyValue $Entry }
+    }
+    else {
+        $obj | Add-Member -NotePropertyName $Key -NotePropertyValue ([pscustomobject]@{ bimproxy = $Entry })
+    }
+    if ($PlanOnly) { return [pscustomobject]@{ Status = 'registered'; Backup = '' } }
+    $json = $obj | ConvertTo-Json -Depth 32
+    $backup = Backup-ClientConfig -Path $Path
+    $dir = Split-Path $Path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    Write-Utf8NoBom -Path $Path -Text $json
+    return [pscustomobject]@{ Status = 'registered'; Backup = $backup }
+}
+
+# Removes only <Key>.bimproxy of a JSON config file (same rules as Remove-ClaudeDesktopMcpEntry, backup in the
+# <file>.bimproxy-<stamp>.bak form). Returns the backup path ('' when nothing changed).
+function Remove-McpJsonEntry {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Key)
+    $obj = Read-ClaudeConfig -Path $Path
+    if ($null -eq $obj) { return '' }
+    if (-not (Test-JsonProperty $obj $Key)) { return '' }
+    if ($obj.$Key -isnot [System.Management.Automation.PSCustomObject]) { return '' }
+    if (-not (Test-JsonProperty $obj.$Key 'bimproxy')) { return '' }
+    $obj.$Key.PSObject.Properties.Remove('bimproxy')
+    if (@($obj.$Key.PSObject.Properties).Count -eq 0) { $obj.PSObject.Properties.Remove($Key) }
+    $backup = Backup-ClientConfig -Path $Path
+    if (@($obj.PSObject.Properties).Count -eq 0) { Remove-Item -LiteralPath $Path -Force }
+    else { Write-Utf8NoBom -Path $Path -Text ($obj | ConvertTo-Json -Depth 32) }
+    return $backup
+}
+
+# ---- Codex (TOML) ----
+# Codex has a command to add a server (codex mcp add), but it cannot set tool_timeout_sec: Revit writes can last longer than
+# the 60 s default. The file is edited as text instead, and only the [mcp_servers.bimproxy] table is replaced.
+
+# 'mcp_servers."bimproxy"' -> @('mcp_servers', 'bimproxy'): the parts of a TOML table name, quotes removed.
+function ConvertTo-TomlKeyPath {
+    param([string]$Name)
+    $parts = @()
+    $part = New-Object System.Text.StringBuilder
+    $quote = ''
+    foreach ($ch in $Name.ToCharArray()) {
+        $c = [string]$ch
+        if ($quote -ne '') {
+            if ($c -ceq $quote) { $quote = '' } else { [void]$part.Append($c) }
+        }
+        elseif (($c -ceq '"') -or ($c -ceq "'")) { $quote = $c }
+        elseif ($c -ceq '.') { $parts += $part.ToString().Trim(); [void]$part.Clear() }
+        else { [void]$part.Append($c) }
+    }
+    $parts += $part.ToString().Trim()
+    return $parts
+}
+
+# $null when the line is not a table header ([a.b] or [[a.b]]), else { Array; Path }.
+function Get-TomlTableHeader {
+    param([string]$Line)
+    $m = [regex]::Match($Line, '^\s*(\[\[?)(.*)$')
+    if (-not $m.Success) { return $null }
+    $rest = $m.Groups[2].Value
+    $quote = ''
+    $end = -1
+    for ($i = 0; $i -lt $rest.Length; $i++) {
+        $c = [string]$rest[$i]
+        if ($quote -ne '') { if ($c -ceq $quote) { $quote = '' } }
+        elseif (($c -ceq '"') -or ($c -ceq "'")) { $quote = $c }
+        elseif ($c -ceq ']') { $end = $i; break }
+    }
+    if ($end -lt 0) { return $null }
+    return [pscustomobject]@{ Array = ($m.Groups[1].Value -eq '[['); Path = @(ConvertTo-TomlKeyPath -Name $rest.Substring(0, $end)) }
+}
+
+# Tracks multi-line strings (""" and ''') so that a line inside one is never read as a table header.
+# State: '' (none), 'basic' or 'literal'. Returns the state after the line.
+function Update-TomlStringState {
+    param([string]$Line, [string]$State)
+    $pos = 0
+    $ordinal = [System.StringComparison]::Ordinal
+    while ($pos -lt $Line.Length) {
+        if ($State -eq 'basic') {
+            $j = $Line.IndexOf('"""', $pos, $ordinal)
+            if ($j -lt 0) { break }
+            $State = ''
+            $pos = $j + 3
+        }
+        elseif ($State -eq 'literal') {
+            $j = $Line.IndexOf("'''", $pos, $ordinal)
+            if ($j -lt 0) { break }
+            $State = ''
+            $pos = $j + 3
+        }
+        else {
+            $hash = $Line.IndexOf('#', $pos, $ordinal)
+            $b = $Line.IndexOf('"""', $pos, $ordinal)
+            $l = $Line.IndexOf("'''", $pos, $ordinal)
+            $first = -1
+            $kind = ''
+            if ($b -ge 0) { $first = $b; $kind = 'basic' }
+            if (($l -ge 0) -and (($first -lt 0) -or ($l -lt $first))) { $first = $l; $kind = 'literal' }
+            if ($first -lt 0) { break }
+            if (($hash -ge 0) -and ($hash -lt $first)) { break }
+            $State = $kind
+            $pos = $first + 3
+        }
+    }
+    return $State
+}
+
+# The line ranges of the [mcp_servers.bimproxy] table and its sub-tables: objects { Start; End } (End excluded). A block
+# runs to the next table header that is not part of it; the blank and comment lines just before that header stay out of it
+# (they belong to the next table).
+function Get-TomlBimproxyBlocks {
+    param([string[]]$Lines)
+    $blocks = New-Object System.Collections.ArrayList
+    $state = ''
+    $start = -1
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        if ($state -eq '') {
+            $h = Get-TomlTableHeader -Line $Lines[$i]
+            if ($null -ne $h) {
+                $mine = ($h.Path.Count -ge 2) -and ($h.Path[0] -ceq 'mcp_servers') -and ($h.Path[1] -ceq 'bimproxy')
+                if (($start -ge 0) -and (-not $mine)) {
+                    [void]$blocks.Add((Get-TomlBlockRange -Lines $Lines -Start $start -End $i))
+                    $start = -1
+                }
+                if ($mine -and ($start -lt 0)) { $start = $i }
+            }
+        }
+        $state = Update-TomlStringState -Line $Lines[$i] -State $state
+    }
+    if ($start -ge 0) { [void]$blocks.Add((Get-TomlBlockRange -Lines $Lines -Start $start -End $Lines.Count)) }
+    return $blocks.ToArray()
+}
+
+function Get-TomlBlockRange {
+    param([string[]]$Lines, [int]$Start, [int]$End)
+    while ($End - 1 -gt $Start) {
+        $t = $Lines[$End - 1].Trim()
+        if (($t -eq '') -or $t.StartsWith('#')) { $End-- } else { break }
+    }
+    return [pscustomobject]@{ Start = $Start; End = $End }
+}
+
+# Splits a text into lines that keep their own line ending.
+function Split-TextLines {
+    param([string]$Text)
+    if ($Text.Length -eq 0) { return @() }
+    # The split leaves an empty last element when the text ends with a line ending: it is dropped.
+    return $Text -split '(?<=\n)' | Where-Object { $_ -ne '' }
+}
+
+# Reads a text file keeping what is needed to write it back unchanged: { Text; Bom; Exists }.
+function Read-TextKeepingBom {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return [pscustomobject]@{ Text = ''; Bom = $false; Exists = $false } }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    $bom = ($bytes.Length -ge 3) -and ($bytes[0] -eq 0xEF) -and ($bytes[1] -eq 0xBB) -and ($bytes[2] -eq 0xBF)
+    $offset = if ($bom) { 3 } else { 0 }
+    $text = (New-Object System.Text.UTF8Encoding($false)).GetString($bytes, $offset, $bytes.Length - $offset)
+    return [pscustomobject]@{ Text = $text; Bom = $bom; Exists = $true }
+}
+
+# The table written for Codex. command is a TOML literal string (single quotes: backslashes stay as they are); a path that
+# contains a single quote uses a basic string with escapes instead.
+function Get-CodexBimproxyBlock {
+    param([Parameter(Mandatory)][string]$ServerExe, [string]$NewLine = "`n")
+    if ($ServerExe.Contains("'")) { $command = '"' + ($ServerExe.Replace('\', '\\').Replace('"', '\"')) + '"' }
+    else { $command = "'" + $ServerExe + "'" }
+    $lines = @('[mcp_servers.bimproxy]', "command = $command", 'args = []', 'tool_timeout_sec = 300', 'startup_timeout_sec = 30')
+    return (($lines -join $NewLine) + $NewLine)
+}
+
+# Writes the [mcp_servers.bimproxy] table into the Codex config.toml and keeps everything else byte for byte. An existing
+# bimproxy table (and its sub-tables) is replaced in place; otherwise the table is appended. Creates the file and its folder.
+# Does nothing (no write, no backup) when the file already holds exactly this table. -PlanOnly writes nothing.
+# Returns { Status = 'registered' | 'unchanged'; Backup }.
+function Set-CodexTomlEntry {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$ServerExe, [switch]$PlanOnly)
+    $file = Read-TextKeepingBom -Path $Path
+    $text = $file.Text
+    $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $block = Get-CodexBimproxyBlock -ServerExe $ServerExe -NewLine $nl
+    $lines = @(Split-TextLines -Text $text)
+    $blocks = @(Get-TomlBimproxyBlocks -Lines $lines)
+    if ($blocks.Count -gt 0) {
+        $out = New-Object System.Text.StringBuilder
+        $i = 0
+        $inserted = $false
+        foreach ($b in $blocks) {
+            while ($i -lt $b.Start) { [void]$out.Append($lines[$i]); $i++ }
+            if (-not $inserted) { [void]$out.Append($block); $inserted = $true }
+            $i = $b.End
+        }
+        while ($i -lt $lines.Count) { [void]$out.Append($lines[$i]); $i++ }
+        $newText = $out.ToString()
+    }
+    else {
+        $newText = $text
+        if (($newText.Length -gt 0) -and (-not $newText.EndsWith("`n"))) { $newText += $nl }
+        $last = @(Split-TextLines -Text $newText)
+        if (($last.Count -gt 0) -and ($last[$last.Count - 1].Trim() -ne '')) { $newText += $nl }
+        $newText += $block
+    }
+    if ($file.Exists -and ($newText -ceq $text)) { return [pscustomobject]@{ Status = 'unchanged'; Backup = '' } }
+    if ($PlanOnly) { return [pscustomobject]@{ Status = 'registered'; Backup = '' } }
+    $backup = Backup-ClientConfig -Path $Path
+    $dir = Split-Path $Path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $prefix = if ($file.Bom) { [string][char]0xFEFF } else { '' }
+    Write-Utf8NoBom -Path $Path -Text ($prefix + $newText)
+    return [pscustomobject]@{ Status = 'registered'; Backup = $backup }
+}
+
+# Removes the [mcp_servers.bimproxy] table (and its sub-tables) from the Codex config.toml; the rest stays byte for byte.
+# Does nothing (no backup) when the file or the table is absent. A file that held only BIMproxy is deleted (after a backup).
+# Returns the backup path ('' when nothing changed).
+function Remove-CodexTomlEntry {
+    param([Parameter(Mandatory)][string]$Path)
+    $file = Read-TextKeepingBom -Path $Path
+    if (-not $file.Exists) { return '' }
+    $lines = @(Split-TextLines -Text $file.Text)
+    $blocks = @(Get-TomlBimproxyBlocks -Lines $lines)
+    if ($blocks.Count -eq 0) { return '' }
+    $drop = New-Object 'System.Collections.Generic.HashSet[int]'
+    foreach ($b in $blocks) {
+        for ($i = $b.Start; $i -lt $b.End; $i++) { [void]$drop.Add($i) }
+        # The blank line that separated the table from what came before goes with it when nothing follows or a blank follows.
+        $before = $b.Start - 1
+        if (($before -ge 0) -and ($lines[$before].Trim() -eq '') -and (($b.End -ge $lines.Count) -or ($lines[$b.End].Trim() -eq ''))) { [void]$drop.Add($before) }
+    }
+    $out = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt $lines.Count; $i++) { if (-not $drop.Contains($i)) { [void]$out.Append($lines[$i]) } }
+    $newText = $out.ToString()
+    $backup = Backup-ClientConfig -Path $Path
+    if ($newText.Trim() -eq '') { Remove-Item -LiteralPath $Path -Force }
+    else {
+        $prefix = if ($file.Bom) { [string][char]0xFEFF } else { '' }
+        Write-Utf8NoBom -Path $Path -Text ($prefix + $newText)
+    }
+    return $backup
+}
+
+# ---- Claude Code (CLI) ----
+
+# Native stderr output must not throw in Windows PowerShell 5.1: only the exit code counts.
+function Invoke-ClaudeMcpCli {
+    param([Parameter(Mandatory)][string]$CliPath, [Parameter(Mandatory)][string[]]$Arguments)
+    $savedPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $CliPath @Arguments *> $null
+        return $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $savedPreference }
+}
+
+function New-McpClientResult {
+    param([string]$Id, [string]$Status, [string]$Detail, $Changes = @())
+    return [pscustomobject]@{ Id = $Id; Name = $script:McpClientNames[$Id]; Status = $Status; Detail = $Detail; Changes = @($Changes) }
+}
+
+# Registers the server in one client. Status: registered | unchanged | skipped | failed. A change that wrote a file is listed
+# in Changes ({ Path; Backup }) so that a failed install can put it back. -PlanOnly changes nothing and reports what would
+# happen (Status 'registered' then means "would be registered").
+# -ClaudeConfigPaths overrides the Claude Desktop files; -SkipCli skips the clients that need a command line (Claude Code).
+function Register-McpClient {
+    param(
+        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ServerExe,
+        [Parameter(Mandatory)]$Roots,
+        [string[]]$ClaudeConfigPaths,
+        [string]$ClaudeCliPath = '',
+        [switch]$NoPathProbe,
+        [switch]$SkipCli,
+        [switch]$PlanOnly
+    )
+    if ($Id -eq 'claude-code') {
+        # Source: the Claude Code documentation, page /docs/en/mcp (scopes; 'claude mcp add --scope user').
+        if ($SkipCli) { return New-McpClientResult $Id 'skipped' 'command-line step skipped / etape en ligne de commande ignoree' }
+        $cli = Get-ClaudeCliPath -ClaudeCliPath $ClaudeCliPath -NoPathProbe:$NoPathProbe
+        if (-not $cli) { return New-McpClientResult $Id 'skipped' 'not found on PATH / introuvable' }
+        if ($PlanOnly) { return New-McpClientResult $Id 'registered' "would run: claude mcp add --scope user bimproxy $ServerExe" }
+        [void](Invoke-ClaudeMcpCli -CliPath $cli -Arguments @('mcp', 'remove', 'bimproxy', '--scope', 'user'))
+        $exit = Invoke-ClaudeMcpCli -CliPath $cli -Arguments @('mcp', 'add', '--scope', 'user', 'bimproxy', $ServerExe)
+        if ($exit -eq 0) { return New-McpClientResult $Id 'registered' 'user scope' }
+        return New-McpClientResult $Id 'failed' "'claude mcp add' failed (exit $exit)"
+    }
+
+    if (($Id -eq 'claude-desktop') -and $ClaudeConfigPaths) { $targets = @($ClaudeConfigPaths) }
+    else { $targets = @(Get-ClientTargetPaths -Id $Id -Roots $Roots) }
+    if ($targets.Count -eq 0) { return New-McpClientResult $Id 'skipped' 'config not found / configuration introuvable' }
+
+    $key = if ($Id -eq 'vscode') { 'servers' } else { 'mcpServers' }
+    $entry = if ($Id -eq 'vscode') { [pscustomobject]@{ type = 'stdio'; command = $ServerExe; args = @() } } else { [pscustomobject]@{ command = $ServerExe; args = @() } }
+    $registered = 0
+    $unchanged = 0
+    $failures = @()
+    $notes = @()
+    $changes = @()
+    foreach ($target in $targets) {
+        try {
+            if ($Id -eq 'codex') { $r = Set-CodexTomlEntry -Path $target -ServerExe $ServerExe -PlanOnly:$PlanOnly }
+            elseif ($Id -eq 'claude-desktop') {
+                # Claude Desktop keeps its own backup naming (<file>.bak-*, the 3 latest kept).
+                if (Test-McpJsonEntryCurrent -Path $target -Key $key -Entry $entry) { $r = [pscustomobject]@{ Status = 'unchanged'; Backup = '' } }
+                elseif ($PlanOnly) { $r = [pscustomobject]@{ Status = 'registered'; Backup = '' } }
+                else { $r = [pscustomobject]@{ Status = 'registered'; Backup = (Set-ClaudeDesktopMcpEntry -Path $target -ServerExe $ServerExe) } }
+            }
+            else { $r = Set-McpJsonEntry -Path $target -Key $key -Entry $entry -PlanOnly:$PlanOnly }
+            if ($r.Status -eq 'unchanged') { $unchanged++; $notes += "$target (already up to date / deja a jour)" }
+            else {
+                $registered++
+                $notes += "$target (backup: $(if ($r.Backup) { $r.Backup } else { 'none, new file' }))"
+                if (-not $PlanOnly) { $changes += [pscustomobject]@{ Path = $target; Backup = $r.Backup } }
+            }
+        }
+        catch { $failures += "$target left unchanged. $($_.Exception.Message)" }
+    }
+    $detail = (@($notes) + @($failures)) -join '; '
+    if (($registered + $unchanged) -eq 0) { return New-McpClientResult $Id 'failed' $detail }
+    if ($registered -gt 0) { return New-McpClientResult $Id 'registered' $detail $changes }
+    return New-McpClientResult $Id 'unchanged' $detail
+}
+
+# Removes the server from one client. Status: removed | absent | skipped | failed. Every existing config file of the client is
+# handled (both Antigravity files); a backup is written before a change. -ClaudeConfigPaths overrides the Claude Desktop files.
+# Paths lists the files looked at (the callers clean the backups of them with -RemoveUserData).
+function Unregister-McpClient {
+    param(
+        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)]$Roots,
+        [string[]]$ClaudeConfigPaths,
+        [string]$ClaudeCliPath = '',
+        [switch]$NoPathProbe,
+        [switch]$SkipCli
+    )
+    $name = $script:McpClientNames[$Id]
+    if ($Id -eq 'claude-code') {
+        if ($SkipCli) { return [pscustomobject]@{ Id = $Id; Name = $name; Status = 'skipped'; Detail = 'command-line step skipped'; Paths = @() } }
+        $cli = Get-ClaudeCliPath -ClaudeCliPath $ClaudeCliPath -NoPathProbe:$NoPathProbe
+        if (-not $cli) { return [pscustomobject]@{ Id = $Id; Name = $name; Status = 'skipped'; Detail = 'not found on PATH'; Paths = @() } }
+        # A missing entry is fine.
+        [void](Invoke-ClaudeMcpCli -CliPath $cli -Arguments @('mcp', 'remove', 'bimproxy', '--scope', 'user'))
+        return [pscustomobject]@{ Id = $Id; Name = $name; Status = 'removed'; Detail = 'server entry removed (if present)'; Paths = @() }
+    }
+    if (($Id -eq 'claude-desktop') -and $ClaudeConfigPaths) { $targets = @($ClaudeConfigPaths) }
+    else { $targets = @(Get-ClientTargetPaths -Id $Id -Roots $Roots -All) }
+    $key = if ($Id -eq 'vscode') { 'servers' } else { 'mcpServers' }
+    $removed = 0
+    $notes = @()
+    $failures = @()
+    foreach ($target in $targets) {
+        if (-not (Test-Path -LiteralPath $target)) { continue }
+        try {
+            if ($Id -eq 'codex') { $backup = Remove-CodexTomlEntry -Path $target }
+            elseif ($Id -eq 'claude-desktop') { $backup = Remove-ClaudeDesktopMcpEntry -Path $target }
+            else { $backup = Remove-McpJsonEntry -Path $target -Key $key }
+            if ($backup) { $removed++; $notes += "entry removed from $target (backup: $backup)" }
+        }
+        catch { $failures += "$target left unchanged. $($_.Exception.Message)" }
+    }
+    $detail = (@($notes) + @($failures)) -join '; '
+    $status = if ($failures.Count -gt 0) { 'failed' } elseif ($removed -gt 0) { 'removed' } else { 'absent' }
+    return [pscustomobject]@{ Id = $Id; Name = $name; Status = $status; Detail = $detail; Paths = @($targets) }
 }
 
 # Safety nets against a wrong -DataRoot / -AddinsRoot (the scripts delete folders below them).
@@ -158,7 +741,7 @@ function Assert-AddinsRoot {
     if ((Split-Path $Path.TrimEnd([char]92, [char]47) -Leaf) -ne 'Addins') { throw "Refused: -AddinsRoot must be a folder named Addins (got '$Path')." }
 }
 
-# True when the file is a Revit manifest that carries our AddInId.
+# True when the file is a Revit manifest that carries the BIMproxy AddInId.
 function Test-OurManifest {
     param([string]$Path)
     return (Test-Path $Path) -and ((Get-Content $Path -Raw) -match [regex]::Escape($script:BimproxyAddInId))
@@ -213,6 +796,24 @@ function Undo-FolderSwap {
     param([Parameter(Mandatory)][string]$Target)
     if (Test-Path $Target) { Remove-Item $Target -Recurse -Force }
     if (Test-Path "$Target.old") { Move-Item "$Target.old" $Target }
+}
+
+# Removes the "downloaded from the Internet" mark (the Zone.Identifier stream) from every file under the given paths
+# and returns how many files carried it. Revit 2024 (.NET Framework) refuses add-in assemblies with that mark, and
+# SmartScreen warns on a marked server exe. A file that cannot be read or unblocked is left as it is.
+function Remove-InternetMark {
+    param([string[]]$Paths)
+    $count = 0
+    foreach ($p in @($Paths)) {
+        if (-not $p -or -not (Test-Path -LiteralPath $p)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+            $marked = $null -ne (Get-Item -LiteralPath $f.FullName -Stream 'Zone.Identifier' -ErrorAction SilentlyContinue)
+            if (-not $marked) { continue }
+            try { Unblock-File -LiteralPath $f.FullName -ErrorAction Stop; $count++ }
+            catch { Write-Verbose "Not unblocked: $($f.FullName): $($_.Exception.Message)" }
+        }
+    }
+    return $count
 }
 
 # Revit years (2024-2027) to install for: the Revit.exe exists under ProgramFilesRoot\Autodesk\Revit <year>, or the

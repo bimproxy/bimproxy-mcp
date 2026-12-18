@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Import Project="..\..\build\Revit.props" />
+  <Import Project="..\build\Revit.props" />
 
   <PropertyGroup>
     <RootNamespace>BIMproxy.Revit.Loader</RootNamespace>

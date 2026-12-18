@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text;
+using BIMproxy.Contracts;
 using BIMproxy.Transport;
 using BIMproxy.Transport.Security;
 using Microsoft.Extensions.Logging;
@@ -43,8 +44,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     }
 
     /// <summary>Gets the default log folder.</summary>
-    public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "logs");
+    public static string DefaultDirectory => BimproxyPaths.Combine("logs");
 
     /// <summary>Writes one entry to the default add-in log, with the same rules as the logger.</summary>
     public static void LogToDefault(LogLevel level, string category, string message)
@@ -154,7 +154,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or TransportException)
             {
-                // No ACL support or not our folder: keep the inherited permissions (%LOCALAPPDATA%).
+                // No ACL support or a folder not owned by the user: keep the inherited permissions (%LOCALAPPDATA%).
                 _prepared = true;
                 return true;
             }

@@ -1,0 +1,198 @@
+{
+  "id": "111-school-low-wall",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau SC L1, les deux murs droits de type « SC Low Wall » du terrain forment les deux extrémités d'un muret. Relie-les par un mur courbe de même type : un vrai arc de cercle, tangent aux deux murs droits en leurs extrémités libres, de 1 m de haut, du niveau SC L1. Ne crée pas de forme importée ni de volume générique.",
+  "checks": [
+    {
+      "description": "One more SC Low Wall in the low wall zone",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "boundingBox": {
+          "min": [
+            23,
+            15,
+            -1.5
+          ],
+          "max": [
+            35,
+            25,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One arc wall of the fact length (6.283 m, 1 cm) and height (1 m), the quarter circle of centre (30, 20) and radius 4: its box leaves no room for the other quarter circle through the same ends, which would stick out by half the thickness on the west and north sides",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.273
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.293
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "ge",
+            "value": 0.99
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "le",
+            "value": 1.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            29.95,
+            15.5,
+            -1.5
+          ],
+          "max": [
+            34.5,
+            20.05,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the free end of the first straight wall, (30, 16)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.273
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.293
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            29.9,
+            15.9,
+            -1.5
+          ],
+          "max": [
+            30.1,
+            16.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the free end of the second straight wall, (34, 20)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.273
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.293
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            33.9,
+            19.9,
+            -1.5
+          ],
+          "max": [
+            34.1,
+            20.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

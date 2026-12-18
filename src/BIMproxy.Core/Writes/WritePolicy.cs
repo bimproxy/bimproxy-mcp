@@ -50,6 +50,8 @@ public enum PolicyAction
 /// <param name="OffCharterTypeName">
 /// Name of a type this write would create that the practice charter does not allow (ADR 0034); null otherwise.
 /// </param>
+/// <param name="OwnModifyCount">Part of <paramref name="ModifyCount"/> that elements created by this session make up (not counted).</param>
+/// <param name="OwnDeleteCount">Part of <paramref name="DeleteCount"/> that elements created by this session make up (not counted).</param>
 public sealed record WriteImpact(
     int CreateCount,
     int ModifyCount,
@@ -57,7 +59,30 @@ public sealed record WriteImpact(
     SensitiveDeletedKinds DeletedKinds,
     string Summary,
     bool AlwaysConfirm = false,
-    string? OffCharterTypeName = null);
+    string? OffCharterTypeName = null,
+    int OwnModifyCount = 0,
+    int OwnDeleteCount = 0)
+{
+    /// <summary>Gets the modifications that count in the thresholds.</summary>
+    public int CountedModify => Math.Max(0, ModifyCount - Math.Max(0, OwnModifyCount));
+
+    /// <summary>Gets the deletions that count in the thresholds.</summary>
+    public int CountedDelete => Math.Max(0, DeleteCount - Math.Max(0, OwnDeleteCount));
+
+    /// <summary>
+    /// Gets a value indicating whether this write only deletes elements that committed writes of this session created:
+    /// every deleted element (requested and dependent) is own, nothing is created, no foreign element is modified, and
+    /// no always-confirm reason (purge, save, close, file overwrite, ...) or charter reason applies. Such a deletion
+    /// needs no confirmation and no approval card, whatever the kind of the elements and whatever their number.
+    /// </summary>
+    public bool IsAllOwnDeletion =>
+        DeleteCount > 0
+        && OwnDeleteCount >= DeleteCount
+        && CreateCount == 0
+        && CountedModify == 0
+        && !AlwaysConfirm
+        && OffCharterTypeName is null;
+}
 
 /// <summary>Result of evaluating <see cref="WritePolicy.Decide"/>.</summary>
 /// <param name="Action">Run, Confirm or Refuse</param>
@@ -65,12 +90,17 @@ public sealed record WriteImpact(
 /// <param name="Reason">Technical explanation when confirmation or refusal is triggered</param>
 /// <param name="Reversible">False when any element is deleted; true otherwise</param>
 /// <param name="RequiresRevitApproval">True when optional "Approve in Revit" mode applies to <paramref name="EffectiveRisk"/></param>
+/// <param name="OwnElementsOnly">
+/// True when the write would have needed a confirmation or an approval, but it only deletes elements this session created
+/// (<see cref="WriteImpact.IsAllOwnDeletion"/>): it runs without either.
+/// </param>
 public sealed record PolicyDecision(
     PolicyAction Action,
     RiskLevel EffectiveRisk,
     string? Reason,
     bool Reversible,
-    bool RequiresRevitApproval = false);
+    bool RequiresRevitApproval = false,
+    bool OwnElementsOnly = false);
 
 /// <summary>Pure permission and safety-threshold evaluator for write operations.</summary>
 public static class WritePolicy
@@ -106,14 +136,25 @@ public static class WritePolicy
                 reversible);
         }
 
-        bool modifyExceedsThreshold = impact.ModifyCount > thresholds.MaxModifyWithoutConfirm;
+        bool modifyExceedsThreshold = impact.CountedModify > thresholds.MaxModifyWithoutConfirm;
         RiskLevel effectiveRisk = modifyExceedsThreshold && declaredRisk < RiskLevel.Destructive
             ? RiskLevel.Destructive
             : declaredRisk;
 
         string? confirmReason = GetConfirmationReason(impact, thresholds, modifyExceedsThreshold);
 
-        if (approvalMode?.RequiresApproval(effectiveRisk) == true)
+        // A change that needs a human (a threshold, an always-confirm operation, a sensitive deletion) goes to the Revit card
+        // when destructive changes are approved there, whatever its declared risk: the AI cannot confirm it by itself.
+        bool approvalNeeded = approvalMode?.RequiresApproval(effectiveRisk, needsHuman: confirmReason is not null) == true;
+
+        // Own work is free to delete: when every removed element was created by this session, neither the confirmation nor
+        // the Revit card applies, whatever the kind, the count or the approval scope. Reported so the response can say why.
+        if (impact.IsAllOwnDeletion)
+        {
+            return new PolicyDecision(PolicyAction.Run, effectiveRisk, null, reversible, OwnElementsOnly: confirmReason is not null || approvalNeeded);
+        }
+
+        if (approvalNeeded)
         {
             string approvalReason = confirmReason ?? FormatApprovalModeReason(effectiveRisk);
             return approvedInRevit
@@ -162,22 +203,36 @@ public static class WritePolicy
             return "Deleting views, sheets, levels or families requires user confirmation.";
         }
 
-        if (impact.DeleteCount > thresholds.MaxDeleteWithoutConfirm)
+        if (impact.CountedDelete > thresholds.MaxDeleteWithoutConfirm)
         {
-            return string.Format(
-                CultureInfo.InvariantCulture,
-                "Deleting {0} element(s) exceeds the confirmation threshold of {1}.",
-                impact.DeleteCount,
-                thresholds.MaxDeleteWithoutConfirm);
+            return impact.OwnDeleteCount > 0
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Deleting {0} element(s) ({1} created by this session, not counted) exceeds the confirmation threshold of {2}.",
+                    impact.DeleteCount,
+                    impact.OwnDeleteCount,
+                    thresholds.MaxDeleteWithoutConfirm)
+                : string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Deleting {0} element(s) exceeds the confirmation threshold of {1}.",
+                    impact.DeleteCount,
+                    thresholds.MaxDeleteWithoutConfirm);
         }
 
         if (modifyExceedsThreshold)
         {
-            return string.Format(
-                CultureInfo.InvariantCulture,
-                "Modifying {0} element(s) exceeds the threshold of {1} and upgrades the call to Destructive.",
-                impact.ModifyCount,
-                thresholds.MaxModifyWithoutConfirm);
+            return impact.OwnModifyCount > 0
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Modifying {0} element(s) ({1} created by this session, not counted) exceeds the threshold of {2} and upgrades the call to Destructive.",
+                    impact.ModifyCount,
+                    impact.OwnModifyCount,
+                    thresholds.MaxModifyWithoutConfirm)
+                : string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Modifying {0} element(s) exceeds the threshold of {1} and upgrades the call to Destructive.",
+                    impact.ModifyCount,
+                    thresholds.MaxModifyWithoutConfirm);
         }
 
         return null;

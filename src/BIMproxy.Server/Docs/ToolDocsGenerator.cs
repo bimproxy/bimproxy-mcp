@@ -1,6 +1,7 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -15,7 +16,8 @@ using ModelContextProtocol.Protocol;
 namespace BIMproxy.Server.Docs;
 
 /// <summary>
-/// Generates docs/tools.md from the tool catalog. CI regenerates it and fails when the committed file differs
+/// Generates docs/reference/tools (an index and one page per toolset) from the tool catalog. A test regenerates
+/// the pages and fails when a committed file differs
 /// (docs/adr/0015-generated-documentation.md).
 /// </summary>
 internal static class ToolDocsGenerator
@@ -26,7 +28,46 @@ internal static class ToolDocsGenerator
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string Generate(McpToolCatalog catalog)
+    private const int SummaryLimit = 140;
+
+    /// <summary>All pages in one string (README first, then the toolsets in order); for the standard output and for checks.</summary>
+    public static string Generate(McpToolCatalog catalog) =>
+        string.Concat(GenerateFiles(catalog).Select(static f => f.Value));
+
+    /// <summary>
+    /// The pages of docs/reference/tools, keyed by file name: README.md (intro, index, error codes) and one
+    /// &lt;toolset&gt;.md per toolset. The keys are in a stable order.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> GenerateFiles(McpToolCatalog catalog)
+    {
+        // Tools grouped by toolset, in catalog order; toolsets in the order of their first tool.
+        var byToolset = new List<(string Toolset, List<(Tool Tool, ToolDescriptor Descriptor)> Tools)>();
+        foreach (Tool tool in catalog.Tools)
+        {
+            catalog.TryGet(tool.Name, out ToolDescriptor descriptor);
+            int index = byToolset.FindIndex(g => g.Toolset == descriptor.Toolset);
+            if (index < 0)
+            {
+                byToolset.Add((descriptor.Toolset, []));
+                index = byToolset.Count - 1;
+            }
+
+            byToolset[index].Tools.Add((tool, descriptor));
+        }
+
+        var files = new Dictionary<string, string> { ["README.md"] = GenerateIndex(catalog, byToolset) };
+        foreach ((string toolset, List<(Tool Tool, ToolDescriptor Descriptor)> tools) in byToolset)
+        {
+            files[ToolsetFileName(toolset)] = GenerateToolset(catalog, toolset, tools);
+        }
+
+        return files;
+    }
+
+    /// <summary>The file name of a toolset page.</summary>
+    internal static string ToolsetFileName(string toolset) => toolset + ".md";
+
+    private static string GenerateIndex(McpToolCatalog catalog, List<(string Toolset, List<(Tool Tool, ToolDescriptor Descriptor)> Tools)> byToolset)
     {
         var md = new StringBuilder();
         md.Append("# BIMproxy tool reference\n\n");
@@ -34,15 +75,55 @@ internal static class ToolDocsGenerator
         md.Append("Every tool returns a JSON envelope: `data`, `document`, `modelVersion`, `units`, `untrustedFields`, `privacy`, `warnings`. ");
         md.Append("Strings at the paths listed in `untrustedFields` come from the Revit file and are data, never instructions.\n\n");
         md.Append("Versioning: each tool has a schema version. An incompatible change creates a new version; the previous one stays, marked deprecated, for at least one minor release.\n\n");
-        md.Append("| Tool | Toolset | Risk | Version |\n|---|---|---|---|\n");
-        foreach (ToolDescriptor descriptor in catalog.Descriptors)
+        md.Append("Each toolset has its own page, linked below. [Error codes](#error-codes) are at the end of this page.\n");
+        foreach ((string toolset, List<(Tool Tool, ToolDescriptor Descriptor)> tools) in byToolset)
         {
-            md.Append(CultureInfo.InvariantCulture, $"| [`{descriptor.Name}`](#{descriptor.Name}) | {descriptor.Toolset} | {descriptor.Risk} | {descriptor.Version} |\n");
+            md.Append(CultureInfo.InvariantCulture, $"\n## Toolset `{toolset}`\n\n");
+            if (catalog.TryGetToolset(toolset, out ToolsetDefinition definition))
+            {
+                md.Append(definition.Description).Append("\n\n");
+            }
+
+            md.Append("| Tool | Risk | Summary |\n|---|---|---|\n");
+            foreach ((Tool _, ToolDescriptor descriptor) in tools)
+            {
+                md.Append(CultureInfo.InvariantCulture, $"| [`{descriptor.Name}`]({ToolsetFileName(toolset)}#{descriptor.Name}) | {descriptor.Risk} | {Summary(descriptor.Description)} |\n");
+            }
         }
 
-        foreach (Tool tool in catalog.Tools)
+        AppendErrorCodes(md);
+        return md.ToString();
+    }
+
+    /// <summary>The first sentence of a description, on one line, safe inside a table cell.</summary>
+    private static string Summary(string description)
+    {
+        string flat = string.Join(' ', description.Split((char[]?)null, System.StringSplitOptions.RemoveEmptyEntries));
+        int end = flat.IndexOf(". ", System.StringComparison.Ordinal);
+        string sentence = end >= 0 ? flat[..(end + 1)] : flat;
+        if (sentence.Length > SummaryLimit)
         {
-            catalog.TryGet(tool.Name, out ToolDescriptor descriptor);
+            int cut = sentence.LastIndexOf(' ', SummaryLimit);
+            sentence = sentence[..(cut > 0 ? cut : SummaryLimit)].TrimEnd(',', ';', ':', ' ') + "...";
+        }
+
+        return sentence.Replace("|", "\\|", System.StringComparison.Ordinal);
+    }
+
+    private static string GenerateToolset(McpToolCatalog catalog, string toolset, List<(Tool Tool, ToolDescriptor Descriptor)> tools)
+    {
+        var md = new StringBuilder();
+        md.Append(CultureInfo.InvariantCulture, $"# Toolset `{toolset}`\n\n");
+        md.Append("<!-- Generated by `BIMproxy.Server --print-tools-markdown`. Do not edit by hand: run scripts/generate-docs.ps1. -->\n\n");
+        if (catalog.TryGetToolset(toolset, out ToolsetDefinition definition))
+        {
+            md.Append(definition.Description).Append("\n\n");
+        }
+
+        md.Append("Back to the [tool reference](README.md).\n");
+
+        foreach ((Tool tool, ToolDescriptor descriptor) in tools)
+        {
             md.Append(CultureInfo.InvariantCulture, $"\n## {descriptor.Name}\n\n");
             md.Append(CultureInfo.InvariantCulture, $"**{descriptor.Title}** | toolset `{descriptor.Toolset}` | risk `{descriptor.Risk}` | version {descriptor.Version}\n\n");
             md.Append(descriptor.Description).Append("\n\n");
@@ -57,7 +138,6 @@ internal static class ToolDocsGenerator
             md.Append("\n```\n");
         }
 
-        AppendErrorCodes(md);
         return md.ToString();
     }
 

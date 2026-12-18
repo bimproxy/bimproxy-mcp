@@ -14,6 +14,7 @@ using ModelText = BIMproxy.Contracts.Model.ModelText;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Expert.Compatibility;
 
@@ -24,8 +25,9 @@ internal sealed record ScriptRunOutcome(
     string? ResultJson,
     IReadOnlyList<string> Logs,
     TimeSpan Duration,
-    int WarningsDeleted,
-    int ErrorsRolledBack,
+    IReadOnlyList<ScriptFailureEntry> Failures,
+    int FailuresDropped,
+    int TransactionsRolledBack,
     bool Unloadable,
     int FamilyDocumentsClosed,
     int FamilyDocumentsLeftOpen);
@@ -41,8 +43,11 @@ internal static class ScriptRunner
     private const string EntryMethodName = "Execute";
     private const int MaxLogLineLength = 2000;
 
+    // The field of the generated ScriptContext that holds the JSON text of the input (ScriptSourceBuilder.InputFieldName).
+    private const string InputFieldName = "_inputJson";
+
     /// <summary>Runs a script.</summary>
-    public static ScriptRunOutcome Run(UIApplication app, Document document, byte[] assembly, TimeSpan timeout, int maxResultBytes, IReadOnlyDictionary<string, string> aliasMap, Func<string, string> filterLeaf, CancellationToken callToken)
+    public static ScriptRunOutcome Run(UIApplication app, Document document, byte[] assembly, TimeSpan timeout, int maxResultBytes, IReadOnlyDictionary<string, string> aliasMap, string? inputJson, FailurePolicy failurePolicy, Func<string, string> filterLeaf, CancellationToken callToken)
     {
         using LoadedScript loaded = LoadedScript.Load(assembly);
         Assembly script = loaded.Assembly;
@@ -71,8 +76,14 @@ internal static class ScriptRunner
         object context = constructor.Invoke([document, ActiveUiDocumentOf(app, document), linked.Token]);
 
         contextType.GetField("_aliases", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, CopyOf(aliasMap));
+        if (inputJson is not null)
+        {
+            // The text holds aliases; the context restores them when the script reads Input.
+            (contextType.GetField(InputFieldName, BindingFlags.NonPublic | BindingFlags.Instance) ?? throw Internal("The script context has no input."))
+                .SetValue(context, inputJson);
+        }
 
-        using var failures = new ScriptFailureGuard(app.Application);
+        using var failures = new ScriptFailureGuard(app.Application, failurePolicy);
         List<Document> openBefore = OpenDocuments(app);
         (int Closed, int LeftOpen) familyDocuments = (0, 0);
         var clock = Stopwatch.StartNew();
@@ -136,7 +147,7 @@ internal static class ScriptRunner
                 "Commit or roll back every Transaction you start (use 'using' and call Commit()), then retry.");
         }
 
-        return new ScriptRunOutcome(json, logs, clock.Elapsed, failures.WarningsDeleted, failures.ErrorsRolledBack, LoadedScript.IsUnloadable, familyDocuments.Closed, familyDocuments.LeftOpen);
+        return new ScriptRunOutcome(json, logs, clock.Elapsed, failures.Failures, failures.Dropped, failures.TransactionsRolledBack, LoadedScript.IsUnloadable, familyDocuments.Closed, familyDocuments.LeftOpen);
     }
 
     private static List<Document> OpenDocuments(UIApplication app)

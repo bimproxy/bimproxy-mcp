@@ -19,6 +19,7 @@ using BIMproxy.Core.Idempotency;
 using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Paging;
 using BIMproxy.Core.Presentation;
+using BIMproxy.Core.Reports;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Updates;
@@ -53,6 +54,7 @@ using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Parameters;
 using BIMproxy.Revit.Privacy;
 using BIMproxy.Revit.Query;
+using BIMproxy.Revit.Reports;
 using BIMproxy.Revit.Tools;
 using BIMproxy.Revit.UI;
 using BIMproxy.Revit.UI.Compatibility;
@@ -186,6 +188,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<IRevitToolHandler, ListLevelsHandler>();
         services.AddSingleton<IRevitToolHandler, ListGridsHandler>();
         services.AddSingleton<IRevitToolHandler, ListPhasesHandler>();
+        AddWriteHandler<ManagePhaseFiltersHandler>(services);
         services.AddSingleton<IRevitToolHandler, ListWorksetsHandler>();
         services.AddSingleton<IRevitToolHandler, ListViewsHandler>();
         AddWriteHandler<CreateViewHandler>(services);
@@ -210,6 +213,15 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<CreateCeilingHandler>(services);
         AddWriteHandler<CreateRoofHandler>(services);
         AddWriteHandler<CreateReferencePlaneHandler>(services);
+        AddWriteHandler<CreateOpeningHandler>(services);
+        AddWriteHandler<CreateRailingHandler>(services);
+        AddWriteHandler<EditSlabShapeHandler>(services);
+        AddWriteHandler<ManagePartsHandler>(services);
+        AddWriteHandler<CreateFromMassHandler>(services);
+        AddWriteHandler<ModifyGridHandler>(services);
+        AddWriteHandler<ManageToposolidHandler>(services);
+        AddWriteHandler<CreateHostedSweepHandler>(services);
+        AddWriteHandler<EditSketchHandler>(services);
         AddWriteHandler<CreateRoomHandler>(services);
         AddWriteHandler<CreateRoomSeparatorHandler>(services);
         AddWriteHandler<CreateStairsHandler>(services);
@@ -218,6 +230,9 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<PlaceInstanceHandler>(services);
         AddWriteHandler<CreateFoundationHandler>(services);
         AddWriteHandler<CreateRebarHandler>(services);
+        AddWriteHandler<CreateReinforcementHandler>(services);
+        AddWriteHandler<CreateFramingSystemHandler>(services);
+        AddWriteHandler<CreateStructuralJointHandler>(services);
         services.AddSingleton<IRevitToolHandler, ListRebarHandler>();
         services.AddSingleton<IRevitToolHandler, ListStructuralLoadsHandler>();
         AddWriteHandler<StructuralLoadsHandler>(services);
@@ -232,9 +247,12 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<ManageRevisionsHandler>(services);
         AddWriteHandler<ManageLineStylesHandler>(services);
         services.AddSingleton<IRevitToolHandler, ListLineStylesHandler>();
+        AddWriteHandler<ManageFillPatternsHandler>(services);
+        services.AddSingleton<IRevitToolHandler, ListFillPatternsHandler>();
         services.AddSingleton<IRevitToolHandler, FindAnnotationGapsHandler>();
         services.AddSingleton<IRevitToolHandler, ListRevisionsHandler>();
         services.AddSingleton<IRevitToolHandler, ListKeynotesHandler>();
+        AddWriteHandler<ReloadKeynotesHandler>(services);
         AddWriteHandler<DuplicateViewHandler>(services);
         AddWriteHandler<ApplyViewTemplateHandler>(services);
         AddWriteHandler<CreateViewFilterHandler>(services);
@@ -242,15 +260,18 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<OverrideGraphicsHandler>(services);
         AddWriteHandler<SetViewRangeHandler>(services);
         AddWriteHandler<SetCropRegionHandler>(services);
+        AddWriteHandler<PlaceLegendComponentHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Materials.ListMaterialsHandler>();
         AddWriteHandler<Commands.Materials.ManageMaterialsHandler>(services);
         AddWriteHandler<Commands.Materials.AssignMaterialHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Materials.MaterialTakeoffHandler>();
         services.AddSingleton<IRevitToolHandler, Commands.Families.ListFamilyFilesHandler>();
         AddWriteHandler<Commands.Families.LoadFamilyHandler>(services);
+        AddWriteHandler<Commands.Families.EditFamilyHandler>(services);
         AddWriteHandler<Commands.Families.ManageTypesHandler>(services);
         AddWriteHandler<Commands.Families.PurgeUnusedHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Exports.ListExportSettingsHandler>();
+        AddWriteHandler<Commands.Exports.ManageExportSetupsHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Exports.ExportHandler>();
         services.AddSingleton<IRevitToolHandler, Commands.Parameters.ListParameterDefinitionsHandler>();
         AddWriteHandler<Commands.Parameters.ManageProjectParametersHandler>(services);
@@ -270,11 +291,18 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<Commands.Architecture.CreateRoomsInClosedAreasHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Architecture.ListAreasHandler>();
         AddWriteHandler<Commands.Architecture.ManageAreasHandler>(services);
+        services.AddSingleton<IRevitToolHandler, Commands.Architecture.ListColorFillSchemesHandler>();
+        AddWriteHandler<Commands.Architecture.ManageColorFillHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Architecture.ListSpacesHandler>();
         AddWriteHandler<Commands.Architecture.ManageSpacesHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Documents.SaveDocumentHandler>();
         services.AddSingleton<IRevitToolHandler, Commands.Documents.CheckpointHandler>();
         services.AddSingleton<IRevitToolHandler, Commands.Documents.OpenDocumentHandler>();
+        services.AddSingleton<IRevitToolHandler, Commands.Documents.NewDocumentHandler>();
+        services.AddSingleton<IRevitToolHandler, Commands.Documents.CloseDocumentHandler>();
+        AddWriteHandler<Commands.Documents.ManageUnitsHandler>(services);
+        AddWriteHandler<Commands.Documents.ManageEnergySettingsHandler>(services);
+        AddWriteHandler<Commands.Exports.ManagePrintingHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Documents.ListRecentDocumentsHandler>();
         AddWriteHandler<Commands.Documents.SetProjectInfoHandler>(services);
         AddWriteHandler<Commands.Selection.ManageSelectionsHandler>(services);
@@ -283,6 +311,8 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<Commands.Mep.ConnectMepHandler>(services);
         AddWriteHandler<Commands.Mep.PlaceMepFamilyHandler>(services);
         AddWriteHandler<Commands.Mep.SetSystemClassificationHandler>(services);
+        AddWriteHandler<Commands.Mep.ModifyMepHandler>(services);
+        AddWriteHandler<Commands.Mep.ManageElectricalHandler>(services);
         services.AddSingleton<IRevitToolHandler, Commands.Mep.ListMepSystemsHandler>();
         services.AddSingleton<IRevitToolHandler, Commands.Mep.AnalyzeMepNetworkHandler>();
         services.AddSingleton<IRevitToolHandler, Commands.Mep.FindMepIssuesHandler>();
@@ -292,11 +322,16 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<IRevitToolHandler, Commands.Coordination.GetCoordinatesHandler>();
         AddWriteHandler<Commands.Coordination.SetCoordinatesHandler>(services);
         AddWriteHandler<Commands.Coordination.AssignWorksetsHandler>(services);
+        AddWriteHandler<Commands.Worksets.ManageWorksetsHandler>(services);
+        services.AddSingleton<IRevitToolHandler, Commands.Coordination.CentralModelHandler>();
         services.AddSingleton<IRevitToolHandler, ListViewFiltersHandler>();
         services.AddSingleton<IRevitToolHandler, ListSheetsHandler>();
         services.AddSingleton<IRevitToolHandler, GetScheduleDataHandler>();
         services.AddSingleton<IRevitToolHandler, QaCheckHandler>();
         services.AddSingleton<IRevitToolHandler, CheckNamingHandler>();
+        services.AddSingleton<IReportStore>(_ => new ReportStore(ReportStore.DefaultDirectory, AuditJournalOptions.DefaultRetentionDays));
+        services.AddSingleton<IReportLinkRunner, ReportLinkRunner>();
+        services.AddSingleton<IRevitToolHandler, ReportTaskHandler>();
         services.AddSingleton<IRevitToolHandler, GetViewSettingsHandler>();
         services.AddSingleton<IRevitToolHandler, GetProjectRulesHandler>();
         services.AddSingleton<IRevitToolHandler, GetChangesSinceHandler>();
@@ -304,6 +339,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<IRevitToolHandler, ListLinksHandler>();
         services.AddSingleton<IRevitToolHandler, GetElementHandler>();
         services.AddSingleton<IRevitToolHandler, GetElementGeometryHandler>();
+        services.AddSingleton<IRevitToolHandler, GetSketchHandler>();
         services.AddSingleton<IRevitToolHandler, GetParametersHandler>();
         services.AddSingleton<IRevitToolHandler, QueryElementsHandler>();
         services.AddSingleton<IRevitToolHandler, GetSelectionHandler>();
@@ -334,6 +370,8 @@ public sealed partial class BimproxyApplication : IExternalApplication
         AddWriteHandler<UndoActionHandler>(services);
         AddWriteHandler<CreateWallHandler>(services);
         AddWriteHandler<ModifyWallHandler>(services);
+        AddWriteHandler<ManageCurtainWallHandler>(services);
+        services.AddSingleton<IRevitToolHandler, GetCurtainGridHandler>();
         AddWriteHandler<Commands.Families.PlaceHostedInstanceHandler>(services);
 
         // Expert mode (ADR 0027): off until the user turns it on in the panel.
@@ -341,7 +379,9 @@ public sealed partial class BimproxyApplication : IExternalApplication
         services.AddSingleton<DialogAnswerService>();
         services.AddSingleton<ExpertSettingsAuditor>();
         services.AddSingleton<PrivacyLevelAuditor>();
+        services.AddSingleton(_ => new ScriptModuleStore(BimproxySettings.DefaultPath));
         AddWriteHandler<ExecuteCsharpHandler>(services);
+        services.AddSingleton<IRevitToolHandler, ManageScriptModulesHandler>();
         services.AddSingleton<IRevitToolHandler, SetDialogAnswersHandler>();
         services.AddSingleton<BatchRunner>();
         services.AddSingleton<IRevitToolHandler, ExecuteBatchHandler>();
@@ -382,6 +422,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
             sp.GetRequiredService<OverlayAnchorReader>(),
             RevitThemeBridge.GetMainWindowHandle(application)));
 #if DEBUG
+        services.AddSingleton<Dev.ReportsDevMethod>();
         services.AddSingleton<IDevRequestHandler, Dev.DevRequestHandler>();
         services.AddSingleton<IRevitToolHandler, Dev.DevWriteProbeHandler>();
 #endif
@@ -420,6 +461,7 @@ public sealed partial class BimproxyApplication : IExternalApplication
         PanelViewModel viewModel = _services.GetRequiredService<PanelViewModel>();
         viewModel.AttachAliasTables(_services.GetRequiredService<IAliasTableProvider>());
         viewModel.AttachSettings(_services.GetRequiredService<BimproxySettingsStore>());
+        viewModel.AttachModules(_services.GetRequiredService<ScriptModuleStore>());
         viewModel.AttachUndo(
             _services.GetRequiredService<IUndoStore>(),
             _services.GetRequiredService<IUndoActionRunner>());
@@ -427,6 +469,10 @@ public sealed partial class BimproxyApplication : IExternalApplication
             _services.GetRequiredService<CircuitBreakerMonitor>(),
             _services.GetRequiredService<ICircuitBreakerRearmer>());
         viewModel.AttachLiveView(_liveView);
+        viewModel.AttachReports(
+            _services.GetRequiredService<IReportStore>(),
+            _services.GetRequiredService<IReportLinkRunner>(),
+            _services.GetRequiredService<IAliasTableProvider>());
         viewModel.AttachCanceller(_services.GetRequiredService<ICallCanceller>());
         viewModel.AttachApprovals(
             _services.GetRequiredService<ApprovalStateMachine>(),

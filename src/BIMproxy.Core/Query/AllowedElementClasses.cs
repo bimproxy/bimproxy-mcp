@@ -59,6 +59,7 @@ public static class AllowedElementClasses
         new("DetailCurve", IsElementTypeClass: false),
         new("RevitLinkInstance", IsElementTypeClass: false),
         new("ImportInstance", IsElementTypeClass: false),
+        new("DirectShape", IsElementTypeClass: false),
 
         // Element types (require includeTypes: true)
         new("ElementType", IsElementTypeClass: true),

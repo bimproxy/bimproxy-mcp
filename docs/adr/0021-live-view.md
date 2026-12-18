@@ -10,7 +10,7 @@ changing the document and without an undo entry. Clicking an action in the histo
 - **DirectContext3D server** (`Autodesk.Revit.DB.DirectContext3D`, `IDirectContext3DServer`, registered through
   `ExternalServices`; available in Revit 2024-2027, check the `<since>` tags in the compatibility layer). It draws
   the edges of the bounding box of each highlighted element as a line buffer in the BIMproxy accent color
-  (`docs/ui-design.md`), with a light transparent fill of the boxes. Nothing is written in the document.
+  (`docs/contributing/ui-design.md`), with a light transparent fill of the boxes. Nothing is written in the document.
 - **What is highlighted**: the elements of `created` and `modified` of a write; for reads, the elements returned by
   `get_element`, `get_element_geometry` and `set_selection` only (not lists, to stay quiet). At most 200 elements;
   above, the first 200 and nothing more.

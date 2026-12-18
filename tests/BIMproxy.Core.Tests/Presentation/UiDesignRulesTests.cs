@@ -12,7 +12,7 @@ namespace BIMproxy.Core.Tests.Presentation;
 
 /// <summary>
 /// Rules of the views that a reader of the XAML can check without a window: accessible names, texts in both
-/// languages, one way to draw a choice. See docs/ui-design.md.
+/// languages, one way to draw a choice. See docs/contributing/ui-design.md.
 /// </summary>
 public sealed class UiDesignRulesTests
 {

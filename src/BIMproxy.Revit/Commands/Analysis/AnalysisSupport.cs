@@ -72,7 +72,9 @@ internal static class AnalysisSupport
     }
 
     /// <summary>Gets the bounding box of an element as an <see cref="AnalysisBox"/> in internal feet.</summary>
-    public static AnalysisBox? GetBox(Element element)
+    /// <param name="element">Element</param>
+    /// <param name="toHost">Transform of the link that holds the element, to give the box in host coordinates; null for the host</param>
+    public static AnalysisBox? GetBox(Element element, Transform? toHost = null)
     {
         BoundingBoxXYZ? box = element.get_BoundingBox(null);
         if (box is null)
@@ -82,7 +84,7 @@ internal static class AnalysisSupport
 
         XYZ min = box.Min;
         XYZ max = box.Max;
-        Transform t = box.Transform;
+        Transform t = toHost is null ? box.Transform : toHost.Multiply(box.Transform);
         if (!t.IsIdentity)
         {
             var corners = new List<XYZ>(8);

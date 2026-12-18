@@ -11,7 +11,7 @@ namespace BIMproxy.Server.Tests;
 
 /// <summary>
 /// Every property of every tool's input schema is typed. An untyped property (schema <c>true</c>) lets a client send any
-/// JSON, and real clients then send structured values as strings, which the server refuses (read_chain 'return', lot C).
+/// JSON, and real clients then send structured values as strings, which the server refuses (read_chain 'return').
 /// </summary>
 public sealed class InputSchemaTypingTests
 {

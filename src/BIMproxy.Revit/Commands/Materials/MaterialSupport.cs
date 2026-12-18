@@ -14,6 +14,7 @@ using BIMproxy.Core.Graphics;
 using BIMproxy.Core.Materials;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Tools;
 using ModelText = BIMproxy.Contracts.Model.ModelText;
 
 namespace BIMproxy.Revit.Commands.Materials;
@@ -37,6 +38,16 @@ internal static class MaterialSupport
     public const string KeyThermalDensity = "thermal.density";
     public const string KeyEmissivity = "thermal.emissivity";
     public const string KeyStructuralDensity = "structural.density";
+    public const string KeyReflectivity = "thermal.reflectivity";
+    public const string KeyPorosity = "thermal.porosity";
+    public const string KeyTransmitsLight = "thermal.transmitsLight";
+    public const string KeyYoung = "structural.young";
+    public const string KeyPoisson = "structural.poisson";
+    public const string KeyShear = "structural.shear";
+    public const string KeyExpansion = "structural.expansion";
+    public const string KeyYield = "structural.yield";
+    public const string KeyTensile = "structural.tensile";
+    public const string KeyConcrete = "structural.concrete";
     public const string LayerPrefix = "layer:";
     public const string PaintPrefix = "paint:";
 
@@ -192,7 +203,7 @@ internal static class MaterialSupport
     private static BimproxyException Conflict(string key, Exception ex) =>
         new(
             ErrorCodes.UndoConflict,
-            "Revit refused to restore the previous material value '" + key + "'.",
+            "Revit refused to restore the previous material value '" + key + "': " + RevitMessage.Of(ex),
             UndoConflictEvaluator.CtrlZHint,
             ex);
 
@@ -319,29 +330,111 @@ internal static class MaterialSupport
         if (key.StartsWith("thermal.", StringComparison.Ordinal))
         {
             ThermalAsset asset = propertySet.GetThermalAsset();
-            switch (key)
-            {
-                case KeyConductivity:
-                    asset.ThermalConductivity = value;
-                    break;
-                case KeySpecificHeat:
-                    asset.SpecificHeat = value;
-                    break;
-                case KeyThermalDensity:
-                    asset.Density = value;
-                    break;
-                case KeyEmissivity:
-                    asset.Emissivity = value;
-                    break;
-            }
-
+            WriteThermal(asset, key, value);
             propertySet.SetThermalAsset(asset);
         }
-        else if (key == KeyStructuralDensity)
+        else if (key.StartsWith("structural.", StringComparison.Ordinal))
         {
             StructuralAsset asset = propertySet.GetStructuralAsset();
-            asset.Density = value;
+            WriteStructural(asset, key, value);
             propertySet.SetStructuralAsset(asset);
+        }
+    }
+
+    /// <summary>Reads one value of a thermal asset, in internal units, by key.</summary>
+    public static double ReadThermal(ThermalAsset asset, string key) => key switch
+    {
+        KeyConductivity => asset.ThermalConductivity,
+        KeySpecificHeat => asset.SpecificHeat,
+        KeyThermalDensity => asset.Density,
+        KeyReflectivity => asset.Reflectivity,
+        KeyPorosity => asset.Porosity,
+        KeyTransmitsLight => asset.TransmitsLight ? 1 : 0,
+        _ => asset.Emissivity,
+    };
+
+    /// <summary>Writes one value of a thermal asset, in internal units, by key.</summary>
+    public static void WriteThermal(ThermalAsset asset, string key, double value)
+    {
+        switch (key)
+        {
+            case KeyConductivity:
+                asset.ThermalConductivity = value;
+                break;
+            case KeySpecificHeat:
+                asset.SpecificHeat = value;
+                break;
+            case KeyThermalDensity:
+                asset.Density = value;
+                break;
+            case KeyEmissivity:
+                asset.Emissivity = value;
+                break;
+            case KeyReflectivity:
+                asset.Reflectivity = value;
+                break;
+            case KeyPorosity:
+                asset.Porosity = value;
+                break;
+            case KeyTransmitsLight:
+                asset.TransmitsLight = value != 0;
+                break;
+        }
+    }
+
+    /// <summary>Reads one value of a structural asset, in internal units, by key.</summary>
+    public static double ReadStructural(StructuralAsset asset, string key)
+    {
+        try
+        {
+            return key switch
+            {
+                KeyYoung => asset.YoungModulus.X,
+                KeyPoisson => asset.PoissonRatio.X,
+                KeyShear => asset.ShearModulus.X,
+                KeyExpansion => asset.ThermalExpansionCoefficient.X,
+                KeyYield => asset.MinimumYieldStress,
+                KeyTensile => asset.MinimumTensileStrength,
+                KeyConcrete => asset.ConcreteCompression,
+                _ => asset.Density,
+            };
+        }
+        catch (Autodesk.Revit.Exceptions.InapplicableDataException)
+        {
+            // A value this asset does not hold yet reads as zero.
+            return 0;
+        }
+    }
+
+    /// <summary>Writes one value of a structural asset, in internal units, by key (isotropic values set the three directions).</summary>
+    public static void WriteStructural(StructuralAsset asset, string key, double value)
+    {
+        switch (key)
+        {
+            case KeyYoung:
+                asset.SetYoungModulus(value);
+                break;
+            case KeyPoisson:
+                asset.SetPoissonRatio(value);
+                break;
+            case KeyShear:
+                asset.SetShearModulus(value);
+                break;
+            case KeyExpansion:
+                asset.SetThermalExpansionCoefficient(value);
+                break;
+            case KeyYield:
+                asset.MinimumYieldStress = value;
+                break;
+            case KeyTensile:
+                asset.MinimumTensileStrength = value;
+                break;
+            case KeyConcrete:
+                asset.ConcreteCompression = value;
+                break;
+            default:
+                asset.Density = value;
+                break;
         }
     }
 
@@ -395,6 +488,7 @@ internal static class MaterialSupport
         KeyConductivity => MaterialAssetUnits.ConductivityFromInternal(internalValue),
         KeySpecificHeat => MaterialAssetUnits.SpecificHeatFromInternal(internalValue),
         KeyThermalDensity or KeyStructuralDensity => MaterialAssetUnits.DensityFromInternal(internalValue),
+        KeyYoung or KeyShear or KeyYield or KeyTensile or KeyConcrete => MaterialAssetUnits.StressToMegapascals(internalValue),
         _ => internalValue,
     };
 }

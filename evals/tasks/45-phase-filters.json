@@ -1,0 +1,67 @@
+{
+  "id": "45-phase-filters",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un filtre de phase 'Démolition seule' qui affiche les éléments démolis selon leur catégorie et masque les éléments nouveaux, existants et temporaires.",
+  "checks": [
+    {
+      "description": "A phase filter named Démolition seule exists",
+      "tool": "list_phases",
+      "arguments": {
+        "includePhaseFilters": true
+      },
+      "items": "data.phaseFilters",
+      "where": {
+        "field": "name",
+        "equals": "Démolition seule"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One more phase filter shows demolished elements by category",
+      "tool": "list_phases",
+      "arguments": {
+        "includePhaseFilters": true
+      },
+      "items": "data.phaseFilters",
+      "where": {
+        "field": "presentation.demolished",
+        "equals": "by_category"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One more phase filter hides new elements",
+      "tool": "list_phases",
+      "arguments": {
+        "includePhaseFilters": true
+      },
+      "items": "data.phaseFilters",
+      "where": {
+        "field": "presentation.new",
+        "equals": "not_displayed"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One more phase filter hides existing elements",
+      "tool": "list_phases",
+      "arguments": {
+        "includePhaseFilters": true
+      },
+      "items": "data.phaseFilters",
+      "where": {
+        "field": "presentation.existing",
+        "equals": "not_displayed"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

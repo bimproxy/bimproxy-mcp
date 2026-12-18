@@ -28,6 +28,72 @@ public sealed class SetupDesignTests
     }
 
     [Fact]
+    public void The_welcome_screen_lists_every_supported_assistant_in_order_with_one_box_for_claude()
+    {
+        string setup = Setup;
+        string[] rows =
+        [
+            "AddClient('claude', 'Claude',", "AddClient('codex', 'Codex',", "AddClient('antigravity', 'Antigravity',",
+            "AddClient('vscode', 'VS Code',", "AddClient('cursor', 'Cursor',", "AddClient('gemini', 'Gemini CLI',",
+        ];
+        int[] positions = [.. rows.Select(r => setup.IndexOf(r, StringComparison.Ordinal))];
+        positions.Should().OnlyContain(p => p >= 0, "every supported assistant has a row");
+        positions.Should().BeInAscendingOrder("the order is Claude, Codex, Antigravity, VS Code, Cursor, Gemini CLI");
+
+        // The one Claude box gives install.ps1 the ids of the Claude apps found; a row not found is greyed out, unchecked.
+        setup.Should().Contain("Id := 'claude-desktop'").And.Contain("Id := Id + 'claude-code'");
+        setup.Should().Contain("ClientBoxes[ClientCount].Enabled := Found;").And.Contain("ClientBoxes[ClientCount].Checked := Found;");
+        setup.Should().Contain("english.ClientNotFound=(not found)").And.Contain("french.ClientNotFound=(non trouvé)");
+    }
+
+    [Fact]
+    public void The_done_screen_names_the_assistants_that_were_connected()
+    {
+        Setup.Should().Contain("english.Step1RestartOne=Restart %1.").And.Contain("french.Step1RestartOne=Redémarrez %1.")
+            .And.Contain("english.Step1RestartTwo=Restart %1 and %2.").And.Contain("french.Step1RestartTwo=Redémarrez %1 et %2.")
+            .And.Contain("english.Step1RestartMany=Restart your AI assistants (%1).")
+            .And.Contain("french.Step1RestartMany=Redémarrez vos assistants IA (%1).")
+            .And.Contain("if ClientFound[I] and ClientBoxes[I].Checked then");
+    }
+
+    [Fact]
+    public void The_install_summary_speaks_of_the_ai_assistant_not_of_claude_alone()
+    {
+        string install = File.ReadAllText(Path.Combine(Root, "packaging", "install.ps1"), Encoding.UTF8);
+        install.Should().Contain("3. In your AI assistant, ask:").And.Contain("3. Dans votre assistant IA, demandez :")
+            .And.Contain("that the assistant was restarted").And.Contain("que l'assistant a ete redemarre")
+            .And.NotContain("In Claude, ask").And.NotContain("Dans Claude, demandez");
+    }
+
+    [Fact]
+    public void The_welcome_screen_is_laid_out_from_its_content_so_every_state_fits()
+    {
+        string setup = Setup;
+        string layout = setup[setup.IndexOf("procedure LayoutWelcome;", StringComparison.Ordinal)..setup.IndexOf("// Refreshes the live part of the welcome screen", StringComparison.Ordinal)];
+
+        // Taller than the modern default, blocks placed one under the other, Retry beside the "Revit is open" line.
+        setup.Should().Contain("WizardSizePercent=120,128");
+        layout.Should().Contain("Top := Top + UpdateHint.Height").And.Contain("if WelcomeInfo.Visible then")
+            .And.Contain("RetryButton.Left := WelcomeLeft + WelcomeWidth - RetryButton.Width;")
+            .And.NotContainAny("Top := 3", "Top := 4");
+        Regex.Matches(layout, @"\b\d{2,}\b").Cast<Match>().Select(m => layout.Substring(Math.Max(0, m.Index - 7), 7))
+            .Should().OnlyContain(before => before.EndsWith("ScaleY(", StringComparison.Ordinal) || before.EndsWith("ScaleX(", StringComparison.Ordinal), "every length is in scaled units");
+        string refresh = setup[setup.IndexOf("procedure RefreshWelcome;", StringComparison.Ordinal)..setup.IndexOf("procedure RetryClick", StringComparison.Ordinal)];
+        refresh.Should().Contain("LayoutWelcome;", "showing or hiding a line moves the blocks under it");
+    }
+
+    [Fact]
+    public void The_simulated_detection_of_assistants_exists_only_in_the_test_build()
+    {
+        string setup = Setup;
+        int use = setup.IndexOf("{param:BIMPROXYTESTCLIENTS|}", StringComparison.Ordinal);
+        use.Should().BePositive();
+        int ifdef = setup.LastIndexOf("#ifdef TestBuild", use, StringComparison.Ordinal);
+        int endif = setup.LastIndexOf("#endif", use, StringComparison.Ordinal);
+        ifdef.Should().BeGreaterThan(endif, "the switch is read only between #ifdef TestBuild and its #endif");
+    }
+
+    [Fact]
     public void The_setup_has_three_screens_and_no_path_group_ready_or_licence_page()
     {
         string setup = Setup;
@@ -94,15 +160,15 @@ public sealed class SetupDesignTests
         int end = setup.IndexOf("end;", start, StringComparison.Ordinal);
         string next = setup[start..end];
 
-        next.Should().Contain("RestartClaude").And.Contain("not WizardSilent");
+        next.Should().Contain("RestartApps").And.Contain("not WizardSilent");
     }
 
     [Fact]
     public void Restarting_Claude_shows_a_marquee_bar_that_is_hidden_again_on_success_and_on_failure()
     {
         string setup = Setup;
-        int start = setup.IndexOf("function RestartClaude", StringComparison.Ordinal);
-        int end = setup.IndexOf("procedure PrepareDonePage", StringComparison.Ordinal);
+        int start = setup.IndexOf("function RestartApps", StringComparison.Ordinal);
+        int end = setup.IndexOf("procedure ShowRestartButtons", StringComparison.Ordinal);
         start.Should().BeGreaterThan(0);
         end.Should().BeGreaterThan(start);
         string restart = setup[start..end];
@@ -113,7 +179,7 @@ public sealed class SetupDesignTests
         restart.IndexOf("RestartProgress.Visible := False", StringComparison.Ordinal)
             .Should().BeGreaterThan(restart.IndexOf("finally", StringComparison.Ordinal));
         restart.IndexOf("RestartProgress.Visible := True", StringComparison.Ordinal)
-            .Should().BeLessThan(restart.IndexOf("RunScript(", StringComparison.Ordinal));
+            .Should().BeLessThan(restart.IndexOf("RunHidden(", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -140,7 +206,7 @@ public sealed class SetupDesignTests
     [InlineData("packaging/install.ps1")]
     [InlineData("packaging/install-prompt.md")]
     [InlineData("docs/install.md")]
-    [InlineData("docs/install.fr.md")]
+    [InlineData("docs/fr/install.md")]
     [InlineData("src/BIMproxy.Revit.UI/Resources/Strings.resx")]
     [InlineData("src/BIMproxy.Revit.UI/Resources/Strings.fr.resx")]
     public void User_facing_texts_do_not_say_beta(string relativePath)

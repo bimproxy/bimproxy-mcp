@@ -19,6 +19,8 @@ public sealed class AnnotationRulesTests
     [InlineData("OST_StructuralFraming", "OST_StructuralFramingTags", true)]
     [InlineData("OST_Doors", "OST_KeynoteTags", true)]
     [InlineData("OST_Walls", "OST_MultiCategoryTags", true)]
+    [InlineData("OST_Walls", "OST_MaterialTags", true)]
+    [InlineData("OST_Rooms", "OST_MaterialTags", false)]
     [InlineData("OST_Rooms", "OST_RoomTags", true)]
     [InlineData("OST_Areas", "OST_AreaTags", true)]
     [InlineData("OST_Doors", "OST_WindowTags", false)]

@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BIMproxy.Contracts;
 
 namespace BIMproxy.Core.Presentation;
 
@@ -18,13 +19,16 @@ public enum ExpandedPage
     /// <summary>Audit journal history (master-detail).</summary>
     History,
 
+    /// <summary>Reports the AI left at the end of its tasks, with links to the elements they name.</summary>
+    Reports,
+
     /// <summary>Settings and their sub-pages.</summary>
     Settings,
 }
 
 /// <summary>
 /// Persisted per-user UI preferences stored in <c>%LOCALAPPDATA%\BIMproxy\ui.json</c>: expanded window size/position,
-/// mode and selected page.
+/// mode, selected page and the language the user chose (English until they choose).
 /// </summary>
 public sealed record UiPreferences(
     double? WindowLeft,
@@ -33,12 +37,13 @@ public sealed record UiPreferences(
     double WindowHeight,
     bool IsExpanded,
     ExpandedPage SelectedPage,
-    bool NotificationsEnabled)
+    bool NotificationsEnabled,
+    string Language = UiLanguage.English)
 {
-    /// <summary>Minimum width of the expanded window (docs/ui-design.md §5).</summary>
+    /// <summary>Minimum width of the expanded window (docs/contributing/ui-design.md §5).</summary>
     public const double MinWindowWidth = 900;
 
-    /// <summary>Minimum height of the expanded window (docs/ui-design.md §5).</summary>
+    /// <summary>Minimum height of the expanded window (docs/contributing/ui-design.md §5).</summary>
     public const double MinWindowHeight = 560;
 
     /// <summary>Default width of the expanded window.</summary>
@@ -58,13 +63,11 @@ public sealed record UiPreferences(
         WindowHeight: DefaultWindowHeight,
         IsExpanded: false,
         SelectedPage: ExpandedPage.Status,
-        NotificationsEnabled: true);
+        NotificationsEnabled: true,
+        Language: UiLanguage.English);
 
     /// <summary>Gets the default path (<c>%LOCALAPPDATA%\BIMproxy\ui.json</c>).</summary>
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "BIMproxy",
-        "ui.json");
+    public static string DefaultPath => BimproxyPaths.Combine("ui.json");
 
     /// <summary>Loads preferences from disk; returns <see cref="Default"/> when missing, oversized, or invalid.</summary>
     public static UiPreferences Load(string path)
@@ -133,7 +136,9 @@ public sealed record UiPreferences(
             height,
             dto.IsExpanded ?? false,
             page,
-            dto.NotificationsEnabled ?? true);
+            dto.NotificationsEnabled ?? true,
+            // A file written before the language could be chosen has none: English, whatever language the panel showed.
+            UiLanguage.Normalize(dto.Language));
     }
 
     /// <summary>Serializes preferences to JSON.</summary>
@@ -146,7 +151,8 @@ public sealed record UiPreferences(
             Math.Max(MinWindowHeight, WindowHeight),
             IsExpanded,
             SelectedPage.ToString(),
-            NotificationsEnabled);
+            NotificationsEnabled,
+            UiLanguage.Normalize(Language));
         return JsonSerializer.Serialize(dto, UiPreferencesJsonContext.Default.UiPreferencesDto);
     }
 
@@ -186,7 +192,8 @@ internal sealed record UiPreferencesDto(
     double? WindowHeight,
     bool? IsExpanded,
     string? SelectedPage,
-    bool? NotificationsEnabled);
+    bool? NotificationsEnabled,
+    string? Language = null);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

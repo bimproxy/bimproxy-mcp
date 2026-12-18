@@ -9,7 +9,7 @@
   </ResourceDictionary.MergedDictionaries>
 
 
-  <!-- Keyboard focus ring (2 px Bn.Accent, docs/ui-design.md §6) -->
+  <!-- Keyboard focus ring (2 px Bn.Accent, docs/contributing/ui-design.md §6) -->
   <Style x:Key="Bn.FocusVisual">
     <Setter Property="Control.Template">
       <Setter.Value>
@@ -114,7 +114,7 @@
     </Setter>
   </Style>
 
-  <!-- Group of rows: small title, one card, optional explanation under the card (docs/ui-design.md §3) -->
+  <!-- Group of rows: small title, one card, optional explanation under the card (docs/contributing/ui-design.md §3) -->
   <Style TargetType="controls:SettingsGroup">
     <Setter Property="Template">
       <Setter.Value>
@@ -179,6 +179,10 @@
                   <TextBlock Text="{TemplateBinding Label}"
                              Style="{StaticResource Bn.Text.Body}"
                              TextWrapping="Wrap" />
+                  <ContentPresenter x:Name="DetailHost"
+                                    Content="{TemplateBinding Detail}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,4" />
                   <TextBlock x:Name="Desc"
                              Text="{TemplateBinding Description}"
                              Style="{StaticResource Bn.Text.Secondary}"
@@ -209,6 +213,9 @@
             <Trigger Property="Description" Value="{x:Null}">
               <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
               <Setter TargetName="Root" Property="MinHeight" Value="{StaticResource Bn.Height.GroupedRow}" />
+            </Trigger>
+            <Trigger Property="Detail" Value="{x:Null}">
+              <Setter TargetName="DetailHost" Property="Visibility" Value="Collapsed" />
             </Trigger>
             <Trigger Property="IsLocked" Value="True">
               <Setter TargetName="Lock" Property="Visibility" Value="Visible" />
@@ -676,7 +683,7 @@
     </Setter>
   </Style>
 
-  <!-- 40 x 22 pill toggle switch (docs/ui-design.md §3) -->
+  <!-- 40 x 22 pill toggle switch (docs/contributing/ui-design.md §3) -->
   <Style x:Key="Bn.Switch" TargetType="ToggleButton">
     <Setter Property="Width" Value="{StaticResource Bn.Size.SwitchWidth}" />
     <Setter Property="Height" Value="{StaticResource Bn.Size.SwitchHeight}" />
@@ -1007,6 +1014,91 @@
     </Setter>
   </Style>
 
+  <!-- Language menu at the foot of the left rail: a quiet field (globe, name of the language, small chevron) that opens a short list upwards. -->
+  <Style x:Key="Bn.Picker.Language" TargetType="ComboBox">
+    <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
+    <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bn.Text2}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Bn.FocusVisual}" />
+    <Setter Property="ItemContainerStyle" Value="{StaticResource Bn.PickerItem}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ComboBox">
+          <Grid>
+            <Border x:Name="Root"
+                    Background="{TemplateBinding Background}"
+                    CornerRadius="{StaticResource Bn.Radius.Control}"
+                    SnapsToDevicePixels="True" />
+            <!-- The whole field opens the list; the globe, the name and the chevron are the content of this button -->
+            <ToggleButton Focusable="False"
+                          ClickMode="Press"
+                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border Background="Transparent" Padding="8,0,8,0">
+                    <ContentPresenter VerticalAlignment="Center" />
+                  </Border>
+                </ControlTemplate>
+              </ToggleButton.Template>
+              <StackPanel Orientation="Horizontal">
+                <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
+                                     Height="{StaticResource Bn.Size.Icon16}"
+                                     Margin="0,0,8,0"
+                                     IconKey="Icon.Globe"
+                                     Tone="Neutral"
+                                     VerticalAlignment="Center" />
+                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                  ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                  VerticalAlignment="Center" />
+                <controls:VectorIcon Width="{StaticResource Bn.Size.Icon16}"
+                                     Height="{StaticResource Bn.Size.Icon16}"
+                                     Margin="4,0,0,0"
+                                     IconKey="Icon.ChevronDown"
+                                     Tone="Neutral"
+                                     VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+            <Popup x:Name="PART_Popup"
+                   Placement="Top"
+                   VerticalOffset="-4"
+                   AllowsTransparency="True"
+                   Focusable="False"
+                   PopupAnimation="None"
+                   IsOpen="{TemplateBinding IsDropDownOpen}">
+              <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                      Background="{DynamicResource Bn.Surface}"
+                      BorderBrush="{DynamicResource Bn.ControlBorder}"
+                      BorderThickness="{StaticResource Bn.Border.Thin}"
+                      CornerRadius="{StaticResource Bn.Radius.Control}"
+                      Padding="4"
+                      SnapsToDevicePixels="True">
+                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+              </Border>
+            </Popup>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+              <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
+            </Trigger>
+            <Trigger Property="IsDropDownOpen" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
+              <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Single-line text input of the expert mode rules (the number input, left aligned and as wide as its column). -->
   <Style x:Key="Bn.TextInput" TargetType="TextBox" BasedOn="{StaticResource Bn.NumberInput}">
     <Setter Property="Width" Value="Auto" />
@@ -1119,28 +1211,6 @@
               <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
             </Trigger>
           </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
-  <!-- Progress bar (4 px rounded track) -->
-  <Style x:Key="Bn.ProgressBar" TargetType="ProgressBar">
-    <Setter Property="Height" Value="{StaticResource Bn.Size.ProgressHeight}" />
-    <Setter Property="Foreground" Value="{DynamicResource Bn.Accent}" />
-    <Setter Property="Background" Value="{DynamicResource Bn.Track}" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ProgressBar">
-          <Border x:Name="PART_Track"
-                  Background="{TemplateBinding Background}"
-                  CornerRadius="{StaticResource Bn.Radius.Bar}"
-                  ClipToBounds="True">
-            <Border x:Name="PART_Indicator"
-                    Background="{TemplateBinding Foreground}"
-                    CornerRadius="{StaticResource Bn.Radius.Bar}"
-                    HorizontalAlignment="Left" />
-          </Border>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

@@ -9,7 +9,7 @@ Status: accepted (2026-11-26). Security-sensitive.
   `PipeOptions.CurrentUserOnly` (.NET), which verifies the pipe owner (anti-squatting).
 - **Discovery and token**: the add-in writes `%LOCALAPPDATA%\BIMproxy\sessions\{instanceId}.json` (folder and file ACL:
   current user only, no inheritance) with the pipe name, a **256-bit token** (CSPRNG), pid and process start time.
-  Stale files (dead process or reused pid) are ignored and deleted. Override folder: `BIMPROXY_SESSIONS_DIR` (tests).
+  Stale files (dead process or reused pid) are ignored and deleted. The folder follows `BIMPROXY_DATA_DIR`; override folder: `BIMPROXY_SESSIONS_DIR` (tests).
 - **Handshake**: the first frame must be `bimproxy/hello` with token and `protocolVersion`, within 5 s. Token compared in
   constant time. Mismatch of version: explicit `ProtocolMismatch` error. Anything else: connection closed.
 - **Framing**: 4-byte little-endian length + UTF-8 JSON, max 16 MiB, length validated before allocation, pooled
@@ -47,7 +47,7 @@ The handshake, token, ACL and protocol are unchanged.
 
 ## Threats addressed
 Unauthorized local or remote connection, pipe squatting, token theft by other users, oversized or malformed
-messages, slow-loris clients. See `docs/threat-model.md`.
+messages, slow-loris clients. See `docs/security/threat-model.md`.
 
 ## Out of scope
 A process running as the same Windows user can read the token: the same user is the trust boundary (as for any

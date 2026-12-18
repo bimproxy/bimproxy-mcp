@@ -7,10 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using BIMproxy.Contracts.Ipc;
 using BIMproxy.Transport.Hosting;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 using static BIMproxy.Revit.IntegrationTests.VerificationSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
@@ -25,7 +25,6 @@ public sealed class CharterInRevitTests
 {
     private const string AllowedName = "BIMproxy Charter Allowed";
     private const string OtherName = "BIMproxy Charter Other";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string CharterJson = "{ \"version\": 2, \"allowedTypes\": [ { \"category\": \"OST_Walls\", \"names\": [\"" + AllowedName + "\"] } ], \"allowedViewTemplates\": { \"pattern\": \"^TPL .+$\" } }";
     private const string V1Json = "{ \"version\": 1, \"naming\": [ { \"kind\": \"views\", \"viewType\": \"FloorPlan\", \"pattern\": \"^Niveau .+$\" } ], \"guidance\": \"Names in French.\" }";
 
@@ -85,7 +84,7 @@ public sealed class CharterInRevitTests
                 .Select(o => o.GetProperty("element").GetProperty("id").GetInt64())
                 .Should().Contain(other);
 
-            // A version 1 file next to the model: get_project_rules answers as before the lot (the two sources are the only addition).
+            // A version 1 file next to the model: get_project_rules answers as for a rules file without the firm file (the two sources are the only addition).
             File.WriteAllText(rulesPath, V1Json);
             JsonElement v1 = (await CallSuccessAsync(client, "run_tool", Gateway("get_project_rules", new()))).GetProperty("data");
             v1.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("present", "valid", "errors", "naming", "requiredParameters", "guidance", "namingSource");
@@ -176,11 +175,6 @@ public sealed class CharterInRevitTests
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
     }
-
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
-
-    private static string Text(CallToolResult result) => result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static async Task SaveAsync(ClientSession session) =>
         await session.Connection.SendRequestAsync(MutateLevelMethod, Parse("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Import Project="..\..\build\NetStandard.props" />
+  <Import Project="..\build\NetStandard.props" />
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>

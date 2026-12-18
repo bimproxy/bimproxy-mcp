@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Ipc;
@@ -13,6 +14,7 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Core.Documents;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Expert;
 using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
@@ -80,32 +82,31 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
     /// <summary>Evaluates thresholds and confirmation policy for the specified declared risk level.</summary>
     protected PolicyDecision EvaluatePolicy(WriteContext<TRequest> context, WritePlan plan, RiskLevel declaredRisk)
     {
-        var planImpact = new WriteImpact(
-            plan.CreateCount,
-            plan.ModifyCount,
-            plan.DeleteCount,
-            ToSensitiveKinds(plan.DeletedKinds),
-            plan.Summary,
-            plan.AlwaysConfirm,
-            plan.OffCharterTypeName);
+        WriteImpact planImpact = ToImpact(plan);
 
         WriteThresholds thresholds = Services.Settings.Current.EffectiveThresholds;
         ApprovalModeSettings approvalMode = Services.Settings.Current.EffectiveApprovalMode;
 
         // Deletions and modifications that earlier calls made on this document within the window count too.
         WriteSafetyState? safety = Services.Safety;
-        int recentModify = 0;
-        int recentDelete = 0;
-        if (safety is not null && UsesCumulativeThresholds)
+        // The elements this session created count in neither the call nor the window.
+        RecentWrites recent = default;
+
+        // A call that only deletes the session's own work is free whatever the window holds: it is not weighed against it.
+        if (safety is not null && UsesCumulativeThresholds && !planImpact.IsAllOwnDeletion)
         {
-            (recentModify, recentDelete) = safety.Cumulative.GetRecent(context.Document.Id, thresholds.CumulativeWindow);
+            recent = safety.Cumulative.GetRecentWrites(context.Document.Id, thresholds.CumulativeWindow);
         }
 
+        int recentModify = recent.Modified;
+        int recentDelete = recent.Deleted;
         WriteImpact impact = recentModify > 0 || recentDelete > 0
             ? planImpact with
             {
                 ModifyCount = AddSaturated(plan.ModifyCount, recentModify),
                 DeleteCount = AddSaturated(plan.DeleteCount, recentDelete),
+                OwnModifyCount = AddSaturated(plan.OwnModifyCount, recent.OwnModified),
+                OwnDeleteCount = AddSaturated(plan.OwnDeleteCount, recent.OwnDeleted),
             }
             : planImpact;
 
@@ -174,17 +175,26 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         }
 
         context.UserConfirmed = userConfirmed;
-        if (approvedInRevit)
+        // The label is journaled and, through it, reported to the AI as `authorization`.
+        if (ApprovalDecisions.Of(decision, approvedInRevit, context.Request.Confirm) is { } approvalLabel)
         {
-            context.Call.SetApprovalDecision("approved-revit");
-        }
-        else if (decision.Reason is not null && context.Request.Confirm)
-        {
-            context.Call.SetApprovalDecision("confirmed");
+            context.Call.SetApprovalDecision(approvalLabel);
         }
 
         return decision;
     }
+
+    private static WriteImpact ToImpact(WritePlan plan) =>
+        new(
+            plan.CreateCount,
+            plan.ModifyCount,
+            plan.DeleteCount,
+            ToSensitiveKinds(plan.DeletedKinds),
+            plan.Summary,
+            plan.AlwaysConfirm,
+            plan.OffCharterTypeName,
+            plan.OwnModifyCount,
+            plan.OwnDeleteCount);
 
     private static int AddSaturated(int a, int b) => (int)Math.Min(int.MaxValue, (long)a + b);
 
@@ -218,6 +228,12 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             ("tool", Descriptor.Name),
             ("planFingerprint", fingerprint.ToString()),
         };
+        if (plan.OwnModifyCount > 0 || plan.OwnDeleteCount > 0)
+        {
+            detailPairs.Add(("ownModifyCount", plan.OwnModifyCount.ToString(CultureInfo.InvariantCulture)));
+            detailPairs.Add(("ownDeleteCount", plan.OwnDeleteCount.ToString(CultureInfo.InvariantCulture)));
+        }
+
         if (cumulativeModify > 0 || cumulativeDelete > 0)
         {
             detailPairs.Add(("cumulativeModifyCount", cumulativeModify.ToString(CultureInfo.InvariantCulture)));
@@ -329,6 +345,11 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         try
         {
             WriteResult<TData> result = ExecuteInContext(toolCall, context, dialogWatch);
+            foreach (KnownDialogAnswer known in dialogWatch.KnownAnswers)
+            {
+                context.Warn(known.WarningCode, known.Note);
+            }
+
             TryRecordLastWrite(context, toolCall.CallId, null);
             return result;
         }
@@ -392,12 +413,15 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         context.Request = RehydrateHook(context);
         context.Request = PointReferenceResolver.Resolve(context.Request, RequestTypeInfo, context.Document.Document, context.Egress, context);
 
+        // onWarning and acceptWarnings are checked before anything runs, dry runs included.
+        _ = context.FailurePolicy;
+
         // Step 3: Check modelVersion concurrency token.
         CheckModelVersion(context);
         context.CancellationToken.ThrowIfCancellationRequested();
 
         // Step 4: Plan (read-only validation + counted impact).
-        WritePlan plan = Plan(context);
+        WritePlan plan = WithOwnNote(Plan(context));
         context.CancellationToken.ThrowIfCancellationRequested();
 
         // Step 5: Policy check (skipped for dry runs per ADR 0020 §1.7 & §3).
@@ -516,6 +540,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
 
             Services.Pending?.OnWriteCommitted(context.Document, context.CallId, Descriptor.Name, snapshot);
             RecordCumulative(context, plan, snapshot);
+            UpdateOwnElements(context, snapshot);
             IReadOnlyList<ElementRef> highlighted = LiveViewSelector.SelectForWrite(
                 snapshot.Created,
                 snapshot.Modified,
@@ -532,7 +557,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             cut.Created,
             cut.Modified,
             cut.Deleted,
-            snapshot.Changes,
+            WriteResultLimits.CutChanges(snapshot.Changes),
             snapshot.TotalChanges,
             undo,
             EffectiveRisk: effectiveRisk,
@@ -599,6 +624,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
         {
             RunOnCommitted(context);
             RecordCumulative(context, plan, snapshot);
+            UpdateOwnElements(context, snapshot);
         }
 
         // Only the response is cut (ADR 0031 section 7): undo, live view.
@@ -610,7 +636,7 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             cut.Created,
             cut.Modified,
             cut.Deleted,
-            snapshot.Changes,
+            WriteResultLimits.CutChanges(snapshot.Changes),
             snapshot.TotalChanges,
             undo,
             EffectiveRisk: effectiveRisk,
@@ -698,10 +724,56 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             return;
         }
 
+        // Own elements that Revit modified along the way (panels, mullions of an own wall) are not counted either.
+        int ownModified = context.Call.Own?.Count(snapshot.Modified.Select(static e => (e.Id, e.UniqueId))) ?? 0;
         Services.Safety.Cumulative.Record(
             context.Document.Id,
             Math.Max(plan.ModifyCount, snapshot.Modified.Count),
-            Math.Max(plan.DeleteCount, snapshot.Deleted.Count));
+            Math.Max(plan.DeleteCount, snapshot.Deleted.Count),
+            Math.Max(plan.OwnModifyCount, ownModified),
+            plan.OwnDeleteCount);
+    }
+
+    private static WritePlan WithOwnNote(WritePlan plan) =>
+        ToImpact(plan).IsAllOwnDeletion
+            ? plan with
+            {
+                Summary = plan.Summary + string.Format(
+                    CultureInfo.InvariantCulture,
+                    " All {0} deleted element(s) were created by this session: no confirmation needed.",
+                    plan.DeleteCount),
+            }
+            : plan.OwnModifyCount > 0 || plan.OwnDeleteCount > 0
+            ? plan with
+            {
+                Summary = plan.Summary + string.Format(
+                    CultureInfo.InvariantCulture,
+                    " Created by this session, not counted toward the confirmation thresholds: {0} modified, {1} deleted.",
+                    plan.OwnModifyCount,
+                    plan.OwnDeleteCount),
+            }
+            : plan;
+
+    /// <summary>
+    /// Keeps the set of own elements in step with a committed write: what it created is the session's, what it deleted
+    /// (an undo included) is no longer.
+    /// </summary>
+    private void UpdateOwnElements(WriteContext<TRequest> context, WriteChangeSnapshot snapshot)
+    {
+        if (Services.Safety is not { } safety)
+        {
+            return;
+        }
+
+        if (snapshot.Deleted.Count > 0)
+        {
+            safety.Own.Forget(context.Document.Id, snapshot.Deleted.Select(static deleted => deleted.Id));
+        }
+
+        // What Revit created behind the scenes (the views, dimensions and constraints that go with a level, the panels of a
+        // wall...) is the session's too, exactly as the undo record keeps it: deleting the work removes them with it.
+        IEnumerable<ElementRef> internalCreated = snapshot.InternalCreated ?? [];
+        context.Call.Own?.Add(snapshot.Created.Concat(internalCreated).Select(static created => (created.Id, created.UniqueId)));
     }
 
     private void SaveUndoRecord(WriteContext<TRequest> context, WriteChangeSnapshot snapshot, bool keepDeletions)
@@ -827,7 +899,10 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             hostContext.Egress,
             Descriptor.Name,
             hostContext.CallId,
-            hostContext.CancellationToken);
+            hostContext.CancellationToken)
+        {
+            Own = hostContext.Own,
+        };
 
         WriteContext<TRequest>? stepContext = null;
         stepContext = new WriteContext<TRequest>(

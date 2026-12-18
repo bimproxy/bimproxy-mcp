@@ -143,4 +143,19 @@ public sealed class DialogAnswerPolicyTests
 
         registry.TakeForCall().Should().ContainSingle().Which.Pattern.Should().Be("second");
     }
+
+    // The AI's part patterns see the message with aliases (ADR 0016): a piece of a hidden value matches nothing.
+    [Fact]
+    public void The_ai_answers_match_the_message_as_the_ai_sees_it_and_the_users_rules_the_real_one()
+    {
+        const string real = "Canary Tower.rvt is missing";
+        const string shown = "FILE_1 is missing";
+        DialogRule[] ai = [new DialogRule("nary To", "yes")];
+
+        DialogAnswerPolicy.Decide(With(DialogAnswerMode.AsTheAiDecides), ai, string.Empty, real, shown).Should().BeNull();
+        DialogAnswerPolicy.Decide(With(DialogAnswerMode.AsTheAiDecides), [new DialogRule("FILE_1 is*", "yes")], string.Empty, real, shown)
+            .Should().NotBeNull();
+        DialogAnswerPolicy.Decide(With(DialogAnswerMode.WithMyRules, new DialogRule("nary To", "ok")), null, string.Empty, real, shown)
+            .Should().NotBeNull();
+    }
 }

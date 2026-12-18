@@ -17,6 +17,7 @@ using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Tools;
 
@@ -74,6 +75,10 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
         {
             summary = "Create 1 profile-edited wall.";
         }
+        else if (validated.Segments.Count(static s => s.Arc is not null) is > 0 and int arcCount)
+        {
+            summary += string.Format(CultureInfo.InvariantCulture, " {0} of them on arcs.", arcCount);
+        }
 
         return new WritePlan(
             CreateCount: validated.Segments.Count + typeCopies,
@@ -94,10 +99,13 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
         double baseZInternal = validated.BaseLevel.Elevation;
         double baseOffsetFeet = WallSupport.MetresToFeet(validated.BaseOffsetMetres);
         double topOffsetFeet = WallSupport.MetresToFeet(validated.TopOffsetMetres);
-        double initialHeightFeet = validated.TopLevel is not null
-            ? (validated.TopLevel.Elevation + topOffsetFeet) - (baseZInternal + baseOffsetFeet)
-            : WallSupport.MetresToFeet(validated.HeightMetres!.Value);
+        double initialHeightFeet = validated.Profile is not null
+            ? 0.0
+            : validated.TopLevel is not null
+                ? (validated.TopLevel.Elevation + topOffsetFeet) - (baseZInternal + baseOffsetFeet)
+                : WallSupport.MetresToFeet(validated.HeightMetres!.Value);
 
+        List<WallJunction>? junctions = null;
         List<WallSummary> summaries = context.Transaction("BIMproxy: create walls", () =>
         {
             WallType wallType = validated.Curtain is { } curtain
@@ -107,11 +115,12 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
             if (validated.Profile is { } profile)
             {
                 Wall profileWall = CreateProfileWall(document, context.Request, validated, wallType, profile, projectToInternal);
+                document.Regenerate();
                 context.RecordCreated(profileWall);
                 return [WallSupport.BuildSummary(document, profileWall, projectFrame, _text)];
             }
 
-            var createdWalls = new List<(Wall Wall, Line Line)>(validated.Segments.Count);
+            var createdWalls = new List<(Wall Wall, Curve Curve)>(validated.Segments.Count);
 
             foreach (WallSegment2D segment in validated.Segments)
             {
@@ -124,16 +133,20 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
                 XYZ startInternal = new(startInternalXy.X, startInternalXy.Y, baseZInternal);
                 XYZ endInternal = new(endInternalXy.X, endInternalXy.Y, baseZInternal);
 
-                Line curve;
+                Curve curve;
                 try
                 {
-                    curve = Line.CreateBound(startInternal, endInternal);
+                    curve = segment.Arc is { } arc
+                        ? CreateArc(startInternal, endInternal, arc, projectToInternal, baseZInternal)
+                        : Line.CreateBound(startInternal, endInternal);
                 }
                 catch (Autodesk.Revit.Exceptions.ArgumentException ex)
                 {
                     throw new BimproxyException(
                         ErrorCodes.InvalidArguments,
-                        "One of the wall segments is not a valid line curve for Revit.",
+                        segment.Arc is null
+                            ? "One of the wall segments is not a valid line curve for Revit."
+                            : "Revit refused one of the arcs as a wall curve.",
                         "Ensure consecutive points are distinct and separated by at least Revit's short-curve tolerance.",
                         ex);
                 }
@@ -175,28 +188,18 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
                     _ = SpecialWallSupport.TrySetDouble(wall, BuiltInParameter.WALL_TOP_OFFSET, topOffsetFeet);
                 }
 
-                if (validated.LocationLine != WallLocationLine.WallCenterline)
-                {
-                    _ = wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM)?.Set((int)validated.LocationLine);
-                }
-
                 WallUtils.AllowWallJoinAtEnd(wall, 0);
                 WallUtils.AllowWallJoinAtEnd(wall, 1);
 
                 createdWalls.Add((wall, curve));
             }
 
-            // Regenerating updates LocationCurve to the new reference line.
+            // Revit keeps the body centred on the location curve whatever the location line says: the curve is moved so that the
+            // requested face of the wall lies on the path given, then the location line is set and the face is checked on the body.
             if (validated.LocationLine != WallLocationLine.WallCenterline)
             {
                 document.Regenerate();
-                foreach ((Wall wall, Line curve) in createdWalls)
-                {
-                    if (wall.Location is LocationCurve locationCurve)
-                    {
-                        locationCurve.Curve = curve;
-                    }
-                }
+                PlaceOnLocationLine(context, document, createdWalls, wallType, validated.LocationLine, validated.Closed);
             }
 
             document.Regenerate();
@@ -208,21 +211,151 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
                 result.Add(WallSupport.BuildSummary(document, wall, projectFrame, _text));
             }
 
+            junctions = ReadJunctions(createdWalls.Select(static c => c.Wall).ToList(), validated, projectFrame);
             return result;
         });
 
-        return new CreateWallResult(CoordinateFrames.Project, summaries);
+        return new CreateWallResult(CoordinateFrames.Project, summaries, junctions);
+    }
+
+    // Moves each wall so that its requested location line lies on the curve it was drawn along (corners of straight walls are mitred).
+    private static void PlaceOnLocationLine(
+        WriteContext<CreateWallRequest> context,
+        Document document,
+        List<(Wall Wall, Curve Curve)> walls,
+        WallType wallType,
+        WallLocationLine line,
+        bool closed)
+    {
+        double offset = WallPlacementSupport.FaceOffsetFeet(wallType, line);
+        var shifts = new double[walls.Count];
+        for (int i = 0; i < walls.Count; i++)
+        {
+            // Along the measure of Shifted: the centre goes back by the offset of the line towards the exterior.
+            shifts[i] = -offset * WallPlacementSupport.ExteriorSign(walls[i].Wall, walls[i].Curve);
+        }
+
+        var targets = new Curve?[walls.Count];
+        for (int i = 0; i < walls.Count; i++)
+        {
+            targets[i] = WallPlacementSupport.Shifted(walls[i].Curve, shifts[i], document.Application.ShortCurveTolerance);
+        }
+
+        // Straight neighbours meet at the intersection of their shifted lines, as walls drawn on the path would.
+        for (int i = 0; i < walls.Count; i++)
+        {
+            int next = (i + 1) % walls.Count;
+            if ((i == walls.Count - 1 && !closed) || walls.Count < 2)
+            {
+                continue;
+            }
+
+            if (walls[i].Curve is Line && walls[next].Curve is Line && targets[i] is Line a && targets[next] is Line b
+                && WallPlacementSupport.Intersect(a, b) is { } corner)
+            {
+                targets[i] = Line.CreateBound(a.GetEndPoint(0), new XYZ(corner.X, corner.Y, a.GetEndPoint(1).Z));
+                targets[next] = Line.CreateBound(new XYZ(corner.X, corner.Y, b.GetEndPoint(0).Z), b.GetEndPoint(1));
+            }
+        }
+
+        for (int i = 0; i < walls.Count; i++)
+        {
+            if (targets[i] is { } target && walls[i].Wall.Location is LocationCurve locationCurve)
+            {
+                locationCurve.Curve = target;
+            }
+        }
+
+        document.Regenerate();
+        double toleranceFeet = WallSupport.MetresToFeet(0.001);
+        for (int i = 0; i < walls.Count; i++)
+        {
+            Wall wall = walls[i].Wall;
+            _ = wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM)?.Set((int)line);
+        }
+
+        document.Regenerate();
+        for (int i = 0; i < walls.Count; i++)
+        {
+            Wall wall = walls[i].Wall;
+            if (walls[i].Curve is not { } path || WallPlacementSupport.BodyRange(wall, path) is not { } range)
+            {
+                continue;
+            }
+
+            // The requested face: the centre of the body moved towards the exterior by the offset of the line, measured on the body.
+            int sign = WallPlacementSupport.ExteriorSign(wall, path);
+            double face = ((range.Min + range.Max) / 2.0) + (sign * offset);
+            if (Math.Abs(face - WallPlacementSupport.ReferenceMeasure(path)) > toleranceFeet)
+            {
+                context.Warn(
+                    "value_not_applied",
+                    "The requested location line of wall " + RevitElements.ToInt64(wall.Id).ToString(CultureInfo.InvariantCulture) + " is " + ((face - WallPlacementSupport.ReferenceMeasure(path)) * 304.8).ToString("0.#", CultureInfo.InvariantCulture) + " mm from the path given.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// For each junction of an arc with its neighbour, whether the two walls are tangent, read from the location curves Revit
+    /// holds after regeneration. A closed loop also has the junction of its last segment with its first.
+    /// </summary>
+    private static List<WallJunction>? ReadJunctions(List<Wall> walls, ValidatedCreatePlan validated, ResolvedCoordinateFrame frame)
+    {
+        if (validated.Segments.All(static s => s.Arc is null))
+        {
+            return null;
+        }
+
+        int count = walls.Count;
+        var junctions = new List<WallJunction>();
+        for (int i = 0; i < (validated.Closed ? count : count - 1); i++)
+        {
+            int next = (i + 1) % count;
+            if (validated.Segments[i].Arc is null && validated.Segments[next].Arc is null)
+            {
+                continue;
+            }
+
+            if (WallCurveReader.ReadTangent(walls[i], frame, atEnd: true) is { } leaving
+                && WallCurveReader.ReadTangent(walls[next], frame, atEnd: false) is { } entering)
+            {
+                double deflection = ArcMath.DeflectionDegrees(leaving, entering);
+                junctions.Add(new WallJunction(i + 1, next + 1, ArcMath.AreTangent(leaving, entering), Math.Round(deflection, 3) + 0.0));
+            }
+        }
+
+        return junctions.Count == 0 ? null : junctions;
+    }
+
+    private static Arc CreateArc(XYZ start, XYZ end, Arc2D arc, Transform projectToInternal, double baseZInternal)
+    {
+        (double mx, double my) = arc.MidPoint;
+        XYZ midInternalXy = projectToInternal.OfPoint(new XYZ(WallSupport.MetresToFeet(mx), WallSupport.MetresToFeet(my), 0.0));
+        return Arc.Create(start, end, new XYZ(midInternalXy.X, midInternalXy.Y, baseZInternal));
     }
 
     private ValidatedCreatePlan Validate(Document document, CreateWallRequest request)
     {
         double minSegmentMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
-        IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(Coordinates(request), request.Closed, minSegmentMetres);
+        if (request.Profile is not null && request.Arcs is not null)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'profile' and 'arcs' cannot be combined: a profile wall is one straight wall.",
+                "Draw the arc as walls without 'profile', or give each straight wall its own 'profile'.");
+        }
+
+        // An arc may not be tighter than half the wall thickness: the type is needed before the path.
+        WallType? arcType = request.Arcs is { Count: > 0 }
+            ? WallSupport.ResolveBasicWallType(document, _text, request.TypeId, request.TypeName, required: true, allowSpecialKinds: true)
+            : null;
+        double minArcRadiusMetres = arcType is null ? 0.0 : RevitUnits.ToMetres(arcType.Width) / 2.0;
+        IReadOnlyList<WallSegment2D> segments = WallPathBuilder.BuildSegments(Coordinates(request), request.Closed, request.Arcs, minSegmentMetres, minArcRadiusMetres);
 
         string canonicalLocationLine = WallPathBuilder.ParseLocationLine(request.LocationLine);
         WallLocationLine locationLine = WallSupport.ToRevitLocationLine(canonicalLocationLine);
 
-        WallType wallType = WallSupport.ResolveBasicWallType(document, _text, request.TypeId, request.TypeName, required: true, allowSpecialKinds: true)!;
+        WallType wallType = arcType ?? WallSupport.ResolveBasicWallType(document, _text, request.TypeId, request.TypeName, required: true, allowSpecialKinds: true)!;
         CurtainOptions? curtain = SpecialWallSupport.Validate(
             document,
             _text,
@@ -304,7 +437,8 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
             topOffsetMetres,
             locationLine,
             curtain,
-            null);
+            null,
+            request.Closed);
     }
 
     // The points are coordinates here: the write pipeline resolved every reference before Plan (ADR 0033).
@@ -407,7 +541,7 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
         }
 
         double baseOffset = request.BaseOffset is { } bo ? WallPathBuilder.ValidateOffset(bo, "baseOffset") : 0.0;
-        return new ValidatedCreatePlan(segments, wallType, baseLevel, null, null, baseOffset, 0.0, locationLine, curtain, points);
+        return new ValidatedCreatePlan(segments, wallType, baseLevel, null, null, baseOffset, 0.0, locationLine, curtain, points, request.Closed);
     }
 
     private static Wall CreateProfileWall(
@@ -476,5 +610,6 @@ public sealed class CreateWallHandler : RevitWriteHandler<CreateWallRequest, Cre
         double TopOffsetMetres,
         WallLocationLine LocationLine,
         CurtainOptions? Curtain,
-        IReadOnlyList<(double Along, double Up)>? Profile);
+        IReadOnlyList<(double Along, double Up)>? Profile,
+        bool Closed);
 }

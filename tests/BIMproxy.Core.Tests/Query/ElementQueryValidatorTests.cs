@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using BIMproxy.Contracts.Responses;
@@ -51,6 +52,50 @@ public sealed class ElementQueryValidatorTests
         query.Fields.IncludeUniqueId.Should().BeTrue();
         query.Fields.IncludeName.Should().BeTrue();
         query.Fields.ParameterQueries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_design_option_is_an_opt_in_field_and_a_positive_id_filter()
+    {
+        ValidatedElementQuery defaults = ElementQueryValidator.Validate(new QueryElementsRequest(), Limits);
+        defaults.Fields.IncludeDesignOption.Should().BeFalse();
+        defaults.DesignOptionId.Should().BeNull();
+
+        ValidatedElementQuery query = ElementQueryValidator.Validate(new QueryElementsRequest { Fields = ["designOption"], DesignOptionId = 812 }, Limits);
+        query.Fields.IncludeDesignOption.Should().BeTrue();
+        query.Fields.ParameterQueries.Should().BeEmpty();
+        query.DesignOptionId.Should().Be(812);
+
+        Action bad = () => ElementQueryValidator.Validate(new QueryElementsRequest { DesignOptionId = -1 }, Limits);
+        bad.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.InvalidArguments);
+    }
+
+    [Fact]
+    public void The_workset_and_phase_filters_are_read_and_the_status_defaults_to_new()
+    {
+        ValidatedElementQuery none = ElementQueryValidator.Validate(new QueryElementsRequest(), Limits);
+        none.WorksetId.Should().BeNull();
+        none.PhaseId.Should().BeNull();
+        none.PhaseStatus.Should().BeNull();
+
+        ValidatedElementQuery query = ElementQueryValidator.Validate(new QueryElementsRequest { WorksetId = 3, PhaseId = 40 }, Limits);
+        query.WorksetId.Should().Be(3);
+        query.PhaseId.Should().Be(40);
+        query.PhaseStatus.Should().Be("new");
+
+        ElementQueryValidator.Validate(new QueryElementsRequest { PhaseId = 40, PhaseStatus = "Demolished" }, Limits).PhaseStatus.Should().Be("demolished");
+    }
+
+    [Theory]
+    [InlineData(-1, null, null)]
+    [InlineData(null, 40L, "past")]
+    [InlineData(null, null, "new")]
+    [InlineData(null, -5L, null)]
+    public void Bad_workset_and_phase_filters_are_refused(int? workset, long? phase, string? status)
+    {
+        Action bad = () => ElementQueryValidator.Validate(new QueryElementsRequest { WorksetId = workset, PhaseId = phase, PhaseStatus = status }, Limits);
+
+        bad.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.InvalidArguments);
     }
 
     [Fact]
@@ -265,6 +310,30 @@ public sealed class ElementQueryValidatorTests
             new QueryElementsRequest { ParameterFilters = [new ParameterFilterSpec { Parameter = "WALL_BASE_CONSTRAINT", Op = "eq", Value = Json("{\"id\":311}") }] },
             Limits);
         objectValue.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.InvalidArguments);
+    }
+
+    [Fact]
+    public void The_in_operator_takes_an_array_of_ids_and_nothing_else()
+    {
+        ValidatedElementQuery ok = ElementQueryValidator.Validate(
+            new QueryElementsRequest { ParameterFilters = [new ParameterFilterSpec { Parameter = "WALL_BASE_CONSTRAINT", Op = "in", Value = Json("[311, 312]") }] },
+            Limits);
+        ok.ParameterFilters[0].Op.Should().Be(QueryOperator.In);
+        ok.ParameterFilters[0].Value.TryAsIdList(out IReadOnlyList<long> ids).Should().BeTrue();
+        ids.Should().Equal(311, 312);
+
+        foreach (string bad in new[] { "311", "[]", "[\"a\"]", "[1.5]" })
+        {
+            Action invalid = () => ElementQueryValidator.Validate(
+                new QueryElementsRequest { ParameterFilters = [new ParameterFilterSpec { Parameter = "WALL_BASE_CONSTRAINT", Op = "in", Value = Json(bad) }] },
+                Limits);
+            invalid.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.InvalidArguments);
+        }
+
+        Action arrayWithEq = () => ElementQueryValidator.Validate(
+            new QueryElementsRequest { ParameterFilters = [new ParameterFilterSpec { Parameter = "WALL_BASE_CONSTRAINT", Op = "eq", Value = Json("[311]") }] },
+            Limits);
+        arrayWithEq.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.InvalidArguments);
     }
 
     private static JsonElement Json(string literal)

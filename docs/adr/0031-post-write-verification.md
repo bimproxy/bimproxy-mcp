@@ -11,7 +11,7 @@ applied without a word, and nothing in the response tells the AI. Today the serv
 back what it made and to run `qa_check` after modelling: two to three more turns per modelling request (estimate, to
 measure), and the AI only finds what it thinks of looking for.
 
-Decision D-1 of 2026-12-07 makes "proven trust" the strong point of the product: every modification is verified,
+The decision of 2026-12-07 makes "proven trust" the strong point of the product: every modification is verified,
 undoable, confidential and measured. This ADR is the "verified" part.
 
 ## Decision
@@ -25,7 +25,7 @@ state it would produce, before anything is kept.
 `execute_batch` returns one report for the whole batch (its steps return none). `execute_csharp` in write mode
 returns the same report: expert mode is verified too.
 
-### 2. The report informs, it never cancels (decision D-3)
+### 2. The report informs, it never cancels
 A report with issues never rolls the write back, never turns the response into an error and never asks for a
 confirmation. The AI decides what to do with it; `undo_action` exists. The same holds for a failure of the
 verification itself: if a probe or a rule fails or runs out of budget, the write is applied as if there were no
@@ -115,15 +115,16 @@ are `qa_check`, on demand, on the whole model).
 | Wiring | `RevitWriteHandler` | After `Apply`, where the change snapshot is taken, before the group is rolled back or assimilated |
 
 ### 7. Size of the element lists in a write response
-Found while preparing phase 2 of ADR 0030: `created`, `modified` and `deleted` are returned whole. One write on 1,500
+Found while preparing the read prefix of `execute_batch` (ADR 0030, stage 2): `created`, `modified` and `deleted` are returned whole. One write on 1,500
 elements returns more than 100,000 characters of references, and above the response cap the server answers "applied,
 but the response is too large", which hides a successful write behind an error.
 Decision: each of the three lists is cut at **100** entries in the response sent to the AI, with the total given
 next to it (`createdTotal`, `modifiedTotal`, `deletedTotal`, present only when the list was cut). The undo record, the
 live view, the change log, the cumulative thresholds and the references between the steps of a batch keep using the
 complete lists: only the response is cut. The step result a batch keeps for its references (`$<step>.created[150].id`)
-is **not** cut; the per-step lists of the final `execute_batch` response follow the same rule once every reference is
-resolved. The complete list stays available through
+is **not** cut; the per-step lists of the final `execute_batch` response are cut at **20** once every reference is
+resolved (the batch lists above carry the rest). In `changes`, one change (same field, before and after) is listed 3
+times at most; `totalChanges` counts them all. The complete list stays available through
 `get_changes_since`.
 
 ### 8. Server instructions
@@ -149,7 +150,7 @@ instructions commit is reverted and the gate is run again.
 
 **Gate result: passed.** This is 29 runs after (claude-opus-5-5, the 8 trap tasks with 3 passes
 and the 5 witness tasks with 1 pass), compared with the baseline:
-1. success is equal: traps 24/24, witnesses 4/5 (task 63 fails as before, no floor created);
+1. success is equal: traps 24/24, witnesses 4/5 (evaluation `63-plateau-m4-floor` fails as before, no floor created);
 2. `newIssues` is 0 on every run;
 3. mean tool calls per task go from 14.87 to 13.18 (-11.4 %) and mean input tokens from 328,644 to 297,877 (-9.4 %) over
    the 13 tasks (traps -12.7 % and -10.7 %, witnesses -9.0 % and -6.6 %).
@@ -194,7 +195,7 @@ Observed with the Debug hook `bimproxy/dev/verification` (`observeGroup`) and th
   witness tasks without trap in the bench, and the removal rule of section 4.
 
 ## Alternatives considered
-- **Roll back a write with issues.** Refused (D-3): a near miss can be intended, and a tool that undoes on its own
+- **Roll back a write with issues.** Refused: a near miss can be intended, and a tool that undoes on its own
   judgement is not predictable.
 - **A separate verification tool to call after writes.** That is today's `qa_check` instruction: it costs turns and
   depends on the AI remembering.

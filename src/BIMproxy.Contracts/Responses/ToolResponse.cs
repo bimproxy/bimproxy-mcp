@@ -26,4 +26,12 @@ public sealed record ToolResponse<T>(
 /// <summary>A non-blocking warning attached to a response.</summary>
 /// <param name="Message">Message written by BIMproxy (never contains model text)</param>
 /// <param name="Code">Stable machine-readable code</param>
-public sealed record ToolWarning(string Code, string Message);
+/// <param name="FailureId">GUID of the Revit failure (<c>revit_warning</c> only); null otherwise</param>
+/// <param name="FailureName">Name of the Revit failure, such as <c>RoomFailures.RoomsInSameRegionRooms</c>; null when it has none</param>
+/// <param name="ElementIds">Ids of every element the Revit warning concerns; null otherwise</param>
+public sealed record ToolWarning(
+    string Code,
+    string Message,
+    string? FailureId = null,
+    string? FailureName = null,
+    IReadOnlyList<long>? ElementIds = null);

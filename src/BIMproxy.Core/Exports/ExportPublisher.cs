@@ -9,6 +9,7 @@ using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Settings;
 
 namespace BIMproxy.Core.Exports;
 
@@ -88,6 +89,13 @@ public static class ExportPublisher
         }
 
         overwrote = existing.Count > 0;
+
+        // Checked again right before the move: a link created below the target since the export started is refused.
+        string target = Path.GetFullPath(targetDirectory);
+        foreach ((string _, string to) in moves)
+        {
+            AllowedFolders.RefuseReparsePoints(target, Path.GetFullPath(to));
+        }
 
         // Not atomic but never lossy: targets move aside first, then the new files move in; on failure new files
         // are removed and asides restored.

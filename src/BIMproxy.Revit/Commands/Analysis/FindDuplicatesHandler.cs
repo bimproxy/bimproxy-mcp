@@ -140,8 +140,9 @@ public sealed class FindDuplicatesHandler : RevitToolHandler<FindDuplicatesReque
 
     internal static DuplicateCandidate? Candidate(Element element, Category category)
     {
-        // Rooms, areas and spaces are not compared.
-        if (element is SpatialElement)
+        // Rooms, areas and spaces are not compared. Nor are sketch lines: each belongs to one sketch, where Revit refuses
+        // overlaps, and sketches of different elements (a floor and the roof above) often share an edge.
+        if (element is SpatialElement || category.BuiltInCategory == BuiltInCategory.OST_SketchLines)
         {
             return null;
         }

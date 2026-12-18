@@ -42,8 +42,8 @@ public sealed class ThemeManager : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="revitBridge">Optional Revit theme bridge; when null, starts in Light (or HighContrast)</param>
     /// <param name="dispatcher">UI dispatcher (Revit main thread)</param>
+    /// <param name="revitBridge">Optional Revit theme bridge; when null, starts in Light (or HighContrast)</param>
     public ThemeManager(Dispatcher dispatcher, RevitThemeBridge? revitBridge = null)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));

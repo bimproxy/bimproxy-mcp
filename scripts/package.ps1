@@ -4,7 +4,8 @@
 <#
 .SYNOPSIS
   Builds the package: artifacts\bimproxy-<version>-win-x64.zip, artifacts\bimproxy-<version>-setup.exe,
-  artifacts\SHA256SUMS.txt and the filled install prompt (artifacts\install-prompt.md).
+  artifacts\SHA256SUMS.txt, the filled install prompt (artifacts\install-prompt.md) and the one-command installer
+  (artifacts\get.ps1).
   The version is the VersionPrefix of Directory.Build.props (the single place of the product version) unless -Version is given.
   A failed Release build stops the script. A package of a dirty working tree, or of a version with a "dev" suffix, is
   refused unless -AllowDev is given.
@@ -167,11 +168,12 @@ else {
     foreach ($f in @('install.ps1', 'uninstall.ps1', 'install-lib.ps1', 'README.txt')) {
         Copy-Item (Join-Path $RepoRoot "packaging\$f") $stage -Force
     }
-    foreach ($f in @('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt')) {
+    foreach ($f in @('LICENSE', 'NOTICE')) {
         Copy-Item (Join-Path $RepoRoot $f) $stage -Force
     }
     [System.IO.File]::WriteAllText((Join-Path $stage 'VERSION'), "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
     Copy-Item (Join-Path $RepoRoot 'packaging\restart-claude.ps1') $setupFiles -Force
+    Copy-Item (Join-Path $RepoRoot 'packaging\restart-apps.ps1') $setupFiles -Force
 
     if ($Phase -eq 'Stage') {
         Write-Host "Stage: $stage"
@@ -227,6 +229,13 @@ if ($iscc) {
 else {
     Write-Warning 'Inno Setup (ISCC.exe) not found: the setup .exe is skipped. Set BIMPROXY_ISCC or install Inno Setup 6.'
 }
+# 7. One-command installer (packaging\get.ps1), published next to the zip: it installs the release it comes with.
+$getSource = [System.IO.File]::ReadAllText((Join-Path $RepoRoot 'packaging\get.ps1'))
+if (-not $getSource.Contains("'{{VERSION}}'")) { throw 'get.ps1 has no {{VERSION}} placeholder.' }
+$getPath = Join-Path $artifacts 'get.ps1'
+[System.IO.File]::WriteAllText($getPath, $getSource.Replace("'{{VERSION}}'", "'$Version'"), (New-Object System.Text.UTF8Encoding($false)))
+$getHash = (Get-FileHash $getPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$sums += "$getHash  get.ps1`n"
 [System.IO.File]::WriteAllText((Join-Path $artifacts 'SHA256SUMS.txt'), $sums, (New-Object System.Text.UTF8Encoding($false)))
 
 Remove-Item $stage, $setupFiles -Recurse -Force
@@ -237,3 +246,5 @@ if ($iscc) {
     Write-Host ("Setup:   {0} ({1:N1} MB)" -f $setupPath, ((Get-Item $setupPath).Length / 1MB))
     Write-Host "SHA-256: $setupHash"
 }
+Write-Host "get.ps1: $getPath"
+Write-Host "SHA-256: $getHash"

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Linq;
 using System.Text.Json;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
@@ -38,6 +39,22 @@ public sealed class ViewsWriteContractTests
         parsed.DryRun.Should().BeTrue();
         parsed.IdempotencyKey.Should().Be("k1");
         parsed.ModelVersion.Should().Be("d.e.1");
+        parsed.ViewFamilyTypeId.Should().BeNull();
+
+        CreateViewRequest? drafting = JsonSerializer.Deserialize(
+            "{\"kind\":\"drafting\",\"name\":\"Details\",\"viewFamilyTypeId\":42}",
+            ContractsJsonContext.Default.CreateViewRequest);
+        drafting!.Kind.Should().Be(CreateViewKinds.Drafting);
+        drafting.ViewFamilyTypeId.Should().Be(42L);
+    }
+
+    [Fact]
+    public void Create_view_kinds_needing_a_level_are_the_plans()
+    {
+        CreateViewKinds.All.Where(CreateViewKinds.IsPlan)
+            .Should().Equal(CreateViewKinds.FloorPlan, CreateViewKinds.CeilingPlan, CreateViewKinds.StructuralPlan);
+        CreateViewKinds.IsPlan(null).Should().BeFalse();
+        CreateViewKinds.IsPlan("FloorPlan").Should().BeFalse();
     }
 
     [Fact]

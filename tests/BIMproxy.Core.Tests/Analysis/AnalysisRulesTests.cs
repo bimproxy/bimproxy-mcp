@@ -44,6 +44,19 @@ public sealed class AnalysisRulesTests
     }
 
     [Fact]
+    public void Sets_of_two_documents_keep_equal_ids_and_both_orders_as_different_pairs()
+    {
+        // Host element 1 overlaps link element 1 and 2; host element 2 overlaps link element 1.
+        AnalysisBox[] host = [Box(1, 0, 2), Box(2, 1.5, 3)];
+        AnalysisBox[] link = [Box(1, 1, 2.5), Box(2, 0, 1.2)];
+
+        IReadOnlyList<IdPair> pairs = AnalysisRules.FindCandidatePairs(host, link, 100, out bool truncated, separateDocuments: true);
+
+        truncated.Should().BeFalse();
+        pairs.Should().Equal(new IdPair(1, 1), new IdPair(1, 2), new IdPair(2, 1));
+    }
+
+    [Fact]
     public void Pairs_are_capped_and_flagged()
     {
         AnalysisBox[] boxes = Enumerable.Range(1, 10).Select(i => Box(i, 0, 1)).ToArray();

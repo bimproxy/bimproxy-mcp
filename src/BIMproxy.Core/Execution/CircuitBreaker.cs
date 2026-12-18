@@ -303,18 +303,6 @@ public sealed class CircuitBreaker
         }
     }
 
-    /// <summary>Gets the active trip when the circuit is currently open, else null.</summary>
-    public CircuitBreakerTrip? CurrentTrip
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return IsOpenUnlocked(_utcNow()) ? _currentTrip : null;
-            }
-        }
-    }
-
     /// <summary>
     /// Returns whether a tool is exempt from the circuit breaker: <c>describe_capabilities</c> and
     /// <c>describe_tool</c> (cheap, server-side lookups the AI needs to recover) always stay allowed and are never

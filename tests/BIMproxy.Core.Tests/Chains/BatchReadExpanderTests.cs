@@ -16,7 +16,7 @@ using BIMproxy.Core.Writes;
 
 namespace BIMproxy.Core.Tests.Chains;
 
-/// <summary>The expansion of the read prefix of execute_batch (ADR 0030 phase 2), without server.</summary>
+/// <summary>The expansion of the read prefix of execute_batch (ADR 0030), without server.</summary>
 public sealed class BatchReadExpanderTests
 {
     private static readonly JsonElement Walls = Json("""

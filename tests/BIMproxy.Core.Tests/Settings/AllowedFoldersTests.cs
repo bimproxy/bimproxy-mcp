@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Settings;
@@ -200,11 +201,38 @@ public sealed class AllowedFoldersTests
     [Fact]
     public void Settings_refuse_the_bimproxy_data_folder_with_write()
     {
-        string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy");
+        string own = BimproxyPaths.DataRoot;
 
         FilesSettings.TryCreate([new AllowedFolder("own", own, Write: true)], out _, out _).Should().BeFalse();
         FilesSettings.TryCreate([new AllowedFolder("own", Path.Combine(own, "audit"), Write: true)], out _, out _).Should().BeFalse();
         FilesSettings.TryCreate([new AllowedFolder("ok", @"C:\BimproxyTest\Exports", Write: true)], out _, out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Settings_refuse_with_write_a_folder_that_contains_the_bimproxy_data_folder()
+    {
+        string own = BimproxyPaths.DataRoot;
+        string parent = Path.GetDirectoryName(own.TrimEnd(Path.DirectorySeparatorChar))!;
+
+        FilesSettings.TryCreate([new AllowedFolder("parent", parent, Write: true)], out _, out _).Should().BeFalse();
+        FilesSettings.TryCreate([new AllowedFolder("parent", parent, Write: false)], out _, out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Resolve_refuses_a_path_below_the_bimproxy_data_folder_even_when_the_allowed_folder_contains_it()
+    {
+        string own = BimproxyPaths.DataRoot.TrimEnd(Path.DirectorySeparatorChar);
+        string parent = Path.GetDirectoryName(own)!;
+        FilesSettings.TryCreate([new AllowedFolder("parent", parent, Write: false)], out FilesSettings? settings, out _).Should().BeTrue();
+        var folders = new AllowedFolders(settings!);
+        string below = Path.GetFileName(own) + "/modules/x.cs";
+
+        Action resolve = () => folders.Resolve("parent", below, requireWrite: false);
+        Action resolveRoot = () => folders.Resolve("parent", Path.GetFileName(own), requireWrite: false);
+
+        resolve.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.FolderNotAllowed);
+        resolveRoot.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.FolderNotAllowed);
+        folders.Resolve("parent", "Other/x.txt", requireWrite: false).Should().Be(Path.Combine(parent, "Other", "x.txt"));
     }
 
     [Fact]
@@ -245,6 +273,52 @@ public sealed class AllowedFoldersTests
         }
         finally
         {
+            if (Directory.Exists(junction))
+            {
+                Directory.Delete(junction);
+            }
+
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Resolve_refuses_a_dangling_junction_below_the_folder()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "bimproxy-dangling-" + Guid.NewGuid().ToString("N"));
+        string outside = Path.Combine(root, "outside");
+        string allowed = Path.Combine(root, "allowed");
+        string junction = Path.Combine(allowed, "link");
+        _ = Directory.CreateDirectory(outside);
+        _ = Directory.CreateDirectory(allowed);
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c mklink /J \"" + junction + "\" \"" + outside + "\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            };
+            using (System.Diagnostics.Process process = System.Diagnostics.Process.Start(start)!)
+            {
+                process.WaitForExit();
+            }
+
+            Directory.Exists(junction).Should().BeTrue("the junction must have been created");
+
+            // The target goes away: the link points nowhere.
+            Directory.Delete(outside);
+            FilesSettings.TryCreate([new AllowedFolder("a", allowed, Write: true)], out FilesSettings? settings, out _).Should().BeTrue();
+            var folders = new AllowedFolders(settings!);
+
+            Action dangling = () => folders.Resolve("a", "link/new.rfa", requireWrite: true);
+
+            dangling.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.FolderNotAllowed);
+            folders.Resolve("a", "missing/new.rfa", requireWrite: true).Should().EndWith(@"missing\new.rfa");
+        }
+        finally
+        {
+            // A dangling junction cannot be removed by a recursive delete: give it its target back first.
+            _ = Directory.CreateDirectory(outside);
             if (Directory.Exists(junction))
             {
                 Directory.Delete(junction);

@@ -45,7 +45,7 @@ public sealed class LineStylesContractTests
         AllowedStringValuesAttribute allowed = typeof(LineStyleOperation)
             .GetProperty(nameof(LineStyleOperation.Op))!
             .GetCustomAttribute<AllowedStringValuesAttribute>()!;
-        allowed.Values.Should().Equal("create_pattern", "create_style", "update_style", "delete_style", "delete_pattern");
+        allowed.Values.Should().Equal("create_pattern", "create_style", "update_style", "delete_style", "delete_pattern", "update_category_style", "create_subcategory");
 
         foreach (string property in new[] { nameof(LineStyleOperation.Name), nameof(LineStyleOperation.NewName), nameof(LineStyleOperation.Pattern), nameof(LineStyleOperation.ReplaceWith) })
         {
@@ -74,5 +74,23 @@ public sealed class LineStylesContractTests
 
         Action missing = () => JsonSerializer.Deserialize("{\"operations\":[{\"name\":\"x\"}]}", ContractsJsonContext.Default.ManageLineStylesRequest);
         missing.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void Object_style_operations_read_the_category_weights_and_material()
+    {
+        ManageLineStylesRequest? request = JsonSerializer.Deserialize(
+            "{\"operations\":[{\"op\":\"update_category_style\",\"category\":\"OST_Walls\",\"color\":\"#808080\",\"weight\":2,\"cutWeight\":5,\"materialId\":42},"
+            + "{\"op\":\"create_subcategory\",\"category\":\"Walls\",\"name\":\"Fire\",\"pattern\":\"Solid\"}]}",
+            ContractsJsonContext.Default.ManageLineStylesRequest);
+
+        request!.Operations[0].Name.Should().BeNull();
+        request.Operations[0].Category.Should().Be("OST_Walls");
+        request.Operations[0].CutWeight.Should().Be(5);
+        request.Operations[0].MaterialId.Should().Be(42);
+        request.Operations[1].Name.Should().Be("Fire");
+
+        ListLineStylesRequest? list = JsonSerializer.Deserialize("{\"category\":\"OST_Walls\"}", ContractsJsonContext.Default.ListLineStylesRequest);
+        list!.Category.Should().Be("OST_Walls");
     }
 }

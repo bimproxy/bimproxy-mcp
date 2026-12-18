@@ -124,7 +124,8 @@ public enum UndoOperationKind
     /// cref="UndoOperation.ElementIdValue"/> is its previous system type), <c>systemAdd</c> (the element is a system;
     /// StringValue lists the element ids added by the call, comma separated, to be removed again) or
     /// <c>systemRemove</c> (the element is a system; StringValue lists <c>elementId:connectorId</c> pairs, comma
-    /// separated, that the call removed and that are added again), <c>deleteFitting</c>.
+    /// separated, that the call removed and that are added again), <c>deleteFitting</c>, and the keys of the MEP editing tools
+    /// (breaks, insulation, routing rules, zones, circuits, panel slots; listed in <c>MepEditUndo</c>).
     /// </summary>
     RestoreMepConnectivity,
 
@@ -143,6 +144,121 @@ public enum UndoOperationKind
     /// <c>segments</c> on a line pattern.
     /// </summary>
     RestoreLineStyle,
+
+    /// <summary>
+    /// Restore the location curve or the attachments of a wall, selected by <see cref="UndoOperation.ParameterKey"/>:
+    /// <c>curve</c> (<see cref="UndoOperation.PointA"/> and <see cref="UndoOperation.PointB"/> are the ends, <see
+    /// cref="UndoOperation.StringValue"/> is a point <c>x;y;z</c> an arc passes through, empty for a line; internal
+    /// feet), <c>attachTop</c> or <c>attachBase</c> (<see cref="UndoOperation.StringValue"/> lists, comma separated, the
+    /// ids the wall was attached to before; the others are detached and these are attached again), or
+    /// <c>joinStart</c> or <c>joinEnd</c> (<see cref="UndoOperation.IntValue"/> 1 when joins were allowed at that end before).
+    /// </summary>
+    RestoreWallState,
+
+    /// <summary>
+    /// Restore the points of a toposolid: <see cref="UndoOperation.StringValue"/> holds the vertices of the top before the
+    /// change as <c>x,y,z;x,y,z</c> in internal feet, or nothing when the shape was not editable yet (the shape is reset).
+    /// </summary>
+    RestoreToposolidPoints,
+
+    /// <summary>
+    /// Put back grid lines, mullions and panel types a curtain wall edit removed: the element is the curtain wall and
+    /// <see cref="UndoOperation.StringValue"/> holds a <c>CurtainRemovalSnapshot</c> (positions, mullion types, panel types).
+    /// </summary>
+    RestoreCurtainGrid,
+
+    /// <summary>
+    /// Restore a cut between two elements: <see cref="UndoOperation.ElementId"/> is the element cut, <see
+    /// cref="UndoOperation.ElementIdValue"/> the cutter and <see cref="UndoOperation.IntValue"/> the inverse action
+    /// (remove or add a solid cut, a void instance cut or an excavation of a toposolid).
+    /// </summary>
+    CutGeometry,
+
+    /// <summary>
+    /// Draw the loops of a sketch again (floor, ceiling, footprint roof or wall profile) in a sketch edit: <see
+    /// cref="UndoOperation.StringValue"/> holds the curves of each loop, with the slope of each roof edge, as JSON (internal
+    /// feet).
+    /// </summary>
+    RestoreSketch,
+
+    /// <summary>
+    /// Make a footprint roof again after <c>edit_sketch</c> replaced it: <see cref="UndoOperation.ElementId"/> is the roof that
+    /// replaced it (deleted with the created elements), <see cref="UndoOperation.StringValue"/> a JSON snapshot of the old roof
+    /// (type, level, offset, loops with slopes, parameters, attached walls).
+    /// </summary>
+    RecreateRoof,
+
+    /// <summary>
+    /// Restore the layers of a wall, floor, roof or ceiling type: the element is the type and <see
+    /// cref="UndoOperation.StringValue"/> holds the <c>LayerAssembly</c> before the change.
+    /// </summary>
+    RestoreLayers,
+
+    /// <summary>
+    /// Restore what a phase filter shows: <see cref="UndoOperation.StringValue"/> holds the presentation of each phase
+    /// status before the change, as written by <c>PhaseFilterPlanner.Encode</c>.
+    /// </summary>
+    RestorePhaseFilter,
+
+    /// <summary>
+    /// Restore the format of one measurable quantity of the project units: the element is the project information, <see
+    /// cref="UndoOperation.ParameterKey"/> the full spec type id and <see cref="UndoOperation.StringValue"/> the format
+    /// before the change, as written by <c>UnitFormatState.Encode</c>.
+    /// </summary>
+    RestoreUnits,
+
+    /// <summary>
+    /// Restore a fill pattern, selected by <see cref="UndoOperation.ParameterKey"/>: <c>name</c> (<see
+    /// cref="UndoOperation.StringValue"/> is the previous name) or <c>definition</c> (StringValue is the previous target,
+    /// orientation and grids, as written by <c>FillPatternSupport.Encode</c>).
+    /// </summary>
+    RestoreFillPattern,
+
+    /// <summary>
+    /// Undo an alignment of <c>align_face</c>: <see cref="UndoOperation.ElementIdValue"/> is the alignment dimension the call made
+    /// (-1 when none, deleted first), <see cref="UndoOperation.PointA"/> the translation that moves the element back (internal feet).
+    /// </summary>
+    RestoreAlignment,
+
+    /// <summary>
+    /// Restore the shape of a floor, roof or toposolid: <see cref="UndoOperation.IntValue"/> is 1 when its shape was editable,
+    /// <see cref="UndoOperation.StringValue"/> holds the points and the drawn creases as written by <c>SlabShapeSupport.Capture</c>.
+    /// </summary>
+    RestoreSlabShape,
+
+    /// <summary>
+    /// Restore a grid, selected by <see cref="UndoOperation.ParameterKey"/>: <c>extents</c> (<see cref="UndoOperation.PointA"/> holds
+    /// bottom and top, internal feet) or <c>view</c> (<see cref="UndoOperation.StringValue"/> holds the extent types, 2D curve and
+    /// bubbles in one view, as written by <c>GridUndo.CaptureView</c>).
+    /// </summary>
+    RestoreGrid,
+
+    /// <summary>
+    /// Restore one energy setting of the project: the element is the energy data settings, <see
+    /// cref="UndoOperation.ParameterKey"/> the setting name and <see cref="UndoOperation.StringValue"/> its value before the
+    /// change, in the text form the setting is read in.
+    /// </summary>
+    RestoreEnergySettings,
+
+    /// <summary>
+    /// Restore a setting of the document, selected by <see cref="UndoOperation.ParameterKey"/>: <c>areaVolume</c> and
+    /// <c>revisionNumbering</c> (the element is the project information, <see cref="UndoOperation.StringValue"/> the settings
+    /// before the change) or <c>colorFill</c> (the element is the color fill scheme, StringValue its state as JSON).
+    /// </summary>
+    RestoreDocumentSettings,
+
+    /// <summary>
+    /// Restore a family parameter, a family type or an association in a family document: <see cref="UndoOperation.StringValue"/>
+    /// holds a <c>FamilyUndoStep</c> (by names: family parameters and types are not elements); the element is the family of
+    /// the document, or the element whose parameter was associated.
+    /// </summary>
+    RestoreFamily,
+
+    /// <summary>
+    /// Restore the properties of an analytical member or panel: the element is the analytical element and <see
+    /// cref="UndoOperation.StringValue"/> holds the state before the change, as written by <c>AnalyticalState.Encode</c>.
+    /// </summary>
+    RestoreAnalytical,
 }
 
 /// <summary>Typed storage kind of a captured parameter value (internal Revit representation).</summary>

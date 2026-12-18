@@ -8,9 +8,8 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -20,9 +19,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class WriteFailuresInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string DevWriteProbeTool = "dev_write_probe";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string UndoLastMethod = IpcProtocol.DevMethodPrefix + "undoLast";
 
     [Fact]
@@ -30,7 +27,7 @@ public sealed class WriteFailuresInRevitTests
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
         using ClientSession devSession = await ConnectDevAsync();
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
 
         bool needsUndo = false;
         try
@@ -52,9 +49,9 @@ public sealed class WriteFailuresInRevitTests
                 codes.Should().Contain("revit_warning");
             }
 
-            await devSession.Connection.SendRequestAsync(UndoLastMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+            await devSession.Connection.SendRequestAsync(UndoLastMethod, Json("{}"), TestContext.Current.CancellationToken);
             needsUndo = false;
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
 
             // 2. Blocking failure rolls back the transaction and returns structured revit_failure leaving model unmodified.
             ToolCallResult failResult = await CallRevitToolAsync(devSession, DevWriteProbeTool, "fail-" + Guid.NewGuid().ToString("N"), new Dictionary<string, object?>
@@ -70,7 +67,7 @@ public sealed class WriteFailuresInRevitTests
                 error.GetProperty("details").GetProperty("severity").GetString().Should().BeOneOf(["Error", "DocumentCorruption"], "a blocking failure is never a warning");
             }
 
-            JsonElement statusRaw = await devSession.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+            JsonElement statusRaw = await devSession.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
             HostStatusResult status = statusRaw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
             status.Documents.Single(d => d.IsActive).IsModified.Should().BeFalse();
         }
@@ -78,10 +75,10 @@ public sealed class WriteFailuresInRevitTests
         {
             if (needsUndo)
             {
-                await devSession.Connection.SendRequestAsync(UndoLastMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+                await devSession.Connection.SendRequestAsync(UndoLastMethod, Json("{}"), TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -91,34 +88,11 @@ public sealed class WriteFailuresInRevitTests
         string callId,
         Dictionary<string, object?> arguments)
     {
-        JsonElement argsJson = ParseJson(JsonSerializer.Serialize(arguments));
+        JsonElement argsJson = Json(JsonSerializer.Serialize(arguments));
         JsonElement callParams = JsonSerializer.SerializeToElement(
             new ToolCallParams(tool, argsJson, callId, "BIMproxy.IntegrationTests"),
             ContractsJsonContext.Default.ToolCallParams);
         JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.ToolsCallMethod, callParams, TestContext.Current.CancellationToken);
         return raw.Deserialize(ContractsJsonContext.Default.ToolCallResult)!;
-    }
-
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
     }
 }

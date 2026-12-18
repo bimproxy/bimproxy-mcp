@@ -8,11 +8,8 @@ using Autodesk.Revit.UI.Events;
 namespace BIMproxy.Revit.UI.Compatibility;
 
 /// <summary>
-/// Compatibility bridge over Revit's UI theme API and main window handle across Revit 2024–2027. <list
-/// type="bullet"> <item><c>UIThemeManager.CurrentTheme</c> and <c>UITheme</c>: available since Revit
-/// 2014.</item> <item><c>UIControlledApplication.ThemeChanged</c>: available since Revit 2022 (Revit 2024+ with
-/// <c>ThemeChangedEventArgs</c>).</item> <item><c>UIControlledApplication.MainWindowHandle</c>: available since
-/// Revit 2019.</item> </list>
+/// Bridges Revit's UI theme (<c>UIThemeManager.CurrentTheme</c>, <c>ThemeChanged</c>) and main window handle across
+/// Revit 2024-2027.
 /// </summary>
 public sealed class RevitThemeBridge : IDisposable
 {

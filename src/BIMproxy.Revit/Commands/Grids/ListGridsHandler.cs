@@ -60,10 +60,14 @@ public sealed class ListGridsHandler : RevitToolHandler<ListGridsRequest, Page<G
             .ThenBy(grid => RevitElements.ToInt64(grid.Id))
             .ToList();
 
+        XYZ baseFeet = BasePoint.GetProjectBasePoint(doc)?.Position ?? XYZ.Zero;
         return Paginator.Paginate(grids, window, grid => new GridInfo(
             RevitElements.ToRef(grid),
             _text.Create(grid.Name, DataClass.Technical),
             grid.IsCurved,
-            Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(grid.Curve.Length, UnitTypeId.Meters))));
+            Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(grid.Curve.Length, UnitTypeId.Meters)),
+            MultiSegmentGrid.GetMultiSegementGridId(grid) is { } chain && chain != ElementId.InvalidElementId ? RevitElements.ToInt64(chain) : null,
+            CreateGridHandler.ExtentMetres(grid, baseFeet, top: false),
+            CreateGridHandler.ExtentMetres(grid, baseFeet, top: true)));
     }
 }

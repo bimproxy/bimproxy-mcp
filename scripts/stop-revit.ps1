@@ -8,11 +8,13 @@
   Exit code 3 when it is not safe (report it; never work around it).
   Exit code 4 when Revit closed but its journal shows that BIMproxy failed in that session (for example an exception
   in OnShutdown, which Revit reports with the dialog "Revit cannot run the external application BIMproxy").
+  With -ProcessId, closes that Revit only (one started by start-revit.ps1 -Instance), whatever else runs.
 #>
 param(
     [int]$TimeoutSeconds = 120,
     # Folder whose unmodified documents may be closed; default tests/models/.work (generate-large-model.ps1 uses its own).
-    [string]$SafeFolder = ''
+    [string]$SafeFolder = '',
+    [int]$ProcessId = 0
 )
 
 . "$PSScriptRoot\common.ps1"
@@ -23,10 +25,10 @@ if ($owner -and $owner -ne $RepoRoot) {
     exit 3
 }
 
-$revit = @(Get-RevitProcess)
+$revit = @(Get-RevitProcess | Where-Object { $ProcessId -eq 0 -or $_.Id -eq $ProcessId })
 if ($revit.Count -eq 0) {
     Write-Host 'Revit is not running.'
-    Clear-RevitLock
+    if (@(Get-RevitProcess).Count -eq 0) { Clear-RevitLock }
     exit 0
 }
 if ($revit.Count -gt 1) {
@@ -34,7 +36,15 @@ if ($revit.Count -gt 1) {
     exit 3
 }
 
-$code = Invoke-DevTool @('can-close', $(if ($SafeFolder) { $SafeFolder } else { $WorkFolder }))
+# The dev tool answers for the Revit being closed, not for the first one it finds.
+$previousPin = $env:BIMPROXY_REVIT_PID
+$env:BIMPROXY_REVIT_PID = [string]$revit[0].Id
+try {
+    $code = Invoke-DevTool @('can-close', $(if ($SafeFolder) { $SafeFolder } else { $WorkFolder }))
+}
+finally {
+    $env:BIMPROXY_REVIT_PID = $previousPin
+}
 if ($code -eq 2) {
     # BIMproxy is not loaded in this Revit: only the home screen is considered safe.
     $title = $revit[0].MainWindowTitle
@@ -64,16 +74,15 @@ if (-not $exited) {
     exit 3
 }
 Write-Host 'Revit closed.'
-Clear-RevitLock
+if (@(Get-RevitProcess).Count -eq 0) { Clear-RevitLock }
 
 # A failure of BIMproxy in Revit (at start, while running or while closing) is written to the journal of that session.
+# With several instances the journal of this one is not known: every journal written since it started is read.
 $journals = Join-Path $env:LOCALAPPDATA 'Autodesk\Revit\Autodesk Revit 2027\Journals'
-$journal = Get-ChildItem $journals -Filter 'journal.*.txt' -ErrorAction SilentlyContinue |
-    Where-Object { $_.LastWriteTime -ge $startedAt } | Sort-Object LastWriteTime | Select-Object -Last 1
-if ($journal) {
+foreach ($journal in @(Get-ChildItem $journals -Filter 'journal.*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $startedAt })) {
     $failures = @(Select-String -Path $journal.FullName -Pattern 'External_Tool_Failure|^'' +at BIMproxy\.' -ErrorAction SilentlyContinue)
     if ($failures.Count -gt 0) {
-        Write-Warning "BIMproxy failed in this Revit session (see $($journal.FullName)):"
+        Write-Warning "BIMproxy failed in a Revit session (see $($journal.FullName)):"
         $failures | Select-Object -First 8 | ForEach-Object { Write-Warning ('  ' + $_.Line.Trim()) }
         exit 4
     }

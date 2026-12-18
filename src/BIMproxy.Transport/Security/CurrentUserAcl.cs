@@ -60,15 +60,6 @@ public static class CurrentUserAcl
         directory.SetAccessControl(security);
     }
 
-    /// <summary>Restricts a file to the current user, without inheritance from the parent.</summary>
-    public static void ApplyToFile(FileInfo file)
-    {
-        var security = new FileSecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        security.AddAccessRule(new FileSystemAccessRule(CurrentUser, FileSystemRights.FullControl, AccessControlType.Allow));
-        file.SetAccessControl(security);
-    }
-
     /// <summary>Creates a new file that only the current user can access.</summary>
     public static FileStream CreateUserOnlyFile(string path)
     {

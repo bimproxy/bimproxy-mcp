@@ -49,7 +49,7 @@ public sealed partial class PanelViewModel
             // A script shows the purpose the AI gave (in the user's language of notes), never a fixed English sentence.
             if (pending.Code is not null && !string.IsNullOrWhiteSpace(pending.Purpose))
             {
-                return UiStrings.ScriptApprovalSummary(pending.Purpose!, pending.Reason, pending.Code);
+                return UiStrings.ScriptApprovalSummary(pending.Purpose!, pending.Reason, pending.Code, pending.Module, pending.ModuleApprovedAtUtc);
             }
 
             string counts = UiStrings.ImpactSentence(pending.CreateCount, pending.ModifyCount, pending.DeleteCount);

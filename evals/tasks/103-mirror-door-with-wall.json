@@ -1,0 +1,123 @@
+{
+  "id": "103-mirror-door-with-wall",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L1, la cloison « PM Partition A » de la file 3, entre les files A et C, porte une porte. Fais-en une copie en miroir, avec sa porte, autour de la file F : l'original reste en place.",
+  "checks": [
+    {
+      "description": "One more wall in total",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One more door in total",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The new wall is the mirror of the partition about grid F (x = 36 m): x from 58.2 to 72 m on grid 3",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            57.9,
+            10.9,
+            -0.1
+          ],
+          "max": [
+            72.3,
+            11.9,
+            3.6
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The new door is mirrored with it: its centre moves from x = 3 m to x = 69 m",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            67.0,
+            10.5,
+            -0.1
+          ],
+          "max": [
+            71.0,
+            12.3,
+            3.6
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The original partition's door stays in place",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            1.0,
+            10.5,
+            -0.1
+          ],
+          "max": [
+            5.0,
+            12.3,
+            3.6
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

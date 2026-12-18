@@ -29,7 +29,8 @@ internal sealed record BatchHostContext(
     IWriteContextHost Host,
     bool IsDryRun,
     CallDialogWatch? DialogWatch,
-    CancellationToken CancellationToken);
+    CancellationToken CancellationToken,
+    OwnElementView? Own = null);
 
 /// <summary>Result produced by applying one step inside a batch.</summary>
 internal sealed record BatchStepOutcome(
@@ -167,13 +168,17 @@ public sealed class BatchRunner
             planHost,
             IsDryRun: true,
             context.DialogWatch,
-            context.CancellationToken);
+            context.CancellationToken,
+            context.Call.Own);
 
         int totalCreate = 0;
         int totalModify = 0;
         int totalDelete = 0;
+        int totalOwnModify = 0;
+        int totalOwnDelete = 0;
         DeletedElementKinds combinedDeletedKinds = DeletedElementKinds.None;
         bool alwaysConfirm = false;
+        string? offCharterTypeName = null;
         bool hasDestructiveStep = false;
         RiskLevel maxRisk = RiskLevel.Write;
         var priorResults = new List<JsonElement>(resolvedSteps.Count);
@@ -229,8 +234,13 @@ public sealed class BatchRunner
                     totalCreate += stepPlan.CreateCount;
                     totalModify += stepPlan.ModifyCount;
                     totalDelete += stepPlan.DeleteCount;
+                    totalOwnModify += stepPlan.OwnModifyCount;
+                    totalOwnDelete += stepPlan.OwnDeleteCount;
                     combinedDeletedKinds |= stepPlan.DeletedKinds;
                     alwaysConfirm |= stepPlan.AlwaysConfirm;
+
+                    // The charter confirmation of a step must survive in the batch plan.
+                    offCharterTypeName ??= stepPlan.OffCharterTypeName;
 
                     // Apply steps 1..N-1 inside the rolled-back group so later steps can resolve $<step>.* ids and validate
                     // against elements created or modified by earlier steps.
@@ -247,6 +257,12 @@ public sealed class BatchRunner
                 catch (Exception ex) when (RevitRefusal.Is(ex))
                 {
                     throw BatchReferenceResolver.WrapStepException(stepNumber, toolName, RevitRefusal.ToException(ex));
+                }
+#pragma warning disable CA1031 // A bug in a step is named by step and tool, then reported as internal_error.
+                catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+                {
+                    throw BatchReferenceResolver.WrapUnexpectedStepException(stepNumber, toolName, ex);
                 }
             }
         }
@@ -271,7 +287,10 @@ public sealed class BatchRunner
             DeleteCount: totalDelete,
             DeletedKinds: combinedDeletedKinds,
             Summary: summary,
-            AlwaysConfirm: alwaysConfirm);
+            AlwaysConfirm: alwaysConfirm,
+            OffCharterTypeName: offCharterTypeName,
+            OwnModifyCount: totalOwnModify,
+            OwnDeleteCount: totalOwnDelete);
 
         return new BatchPlanOutcome(totalPlan, hasDestructiveStep, maxRisk);
     }
@@ -296,7 +315,8 @@ public sealed class BatchRunner
             context,
             context.IsDryRun,
             context.DialogWatch,
-            context.CancellationToken);
+            context.CancellationToken,
+            context.Call.Own);
 
         var priorResults = new List<JsonElement>(operations.Count);
         var stepResults = new List<ExecuteBatchStepResult>(operations.Count);
@@ -325,7 +345,7 @@ public sealed class BatchRunner
                 // References between steps read the complete step result (outcome.WriteResultJson)
                 priorResults.Add(outcome.WriteResultJson);
                 preparedList.Add(prepared);
-                CutLists cut = WriteResultLimits.Cut(outcome.Snapshot.Created, outcome.Snapshot.Modified, outcome.Snapshot.Deleted);
+                CutLists cut = WriteResultLimits.Cut(outcome.Snapshot.Created, outcome.Snapshot.Modified, outcome.Snapshot.Deleted, WriteResult.MaxListedPerStep);
                 stepResults.Add(new ExecuteBatchStepResult(
                     Step: stepNumber,
                     Tool: toolName,
@@ -345,6 +365,12 @@ public sealed class BatchRunner
             catch (Exception ex) when (RevitRefusal.Is(ex))
             {
                 throw BatchReferenceResolver.WrapStepException(stepNumber, toolName, RevitRefusal.ToException(ex));
+            }
+#pragma warning disable CA1031 // A bug in a step is named by step and tool, then reported as internal_error.
+            catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+            {
+                throw BatchReferenceResolver.WrapUnexpectedStepException(stepNumber, toolName, ex);
             }
             finally
             {

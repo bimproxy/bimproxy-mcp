@@ -7,7 +7,7 @@ using BIMproxy.Core.Presentation;
 
 namespace BIMproxy.Revit.UI.Controls;
 
-/// <summary>Displays one of the 12 unified states as icon + label + semantic colour (docs/ui-design.md §3).</summary>
+/// <summary>Displays one of the 12 unified states as icon + label + semantic colour (docs/contributing/ui-design.md §3).</summary>
 public partial class StateBadge : UserControl
 {
     /// <summary>Identifies the <see cref="IconKey"/> dependency property.</summary>

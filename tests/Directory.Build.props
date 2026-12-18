@@ -4,7 +4,12 @@
 
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
+  <!-- The benchmarks and the developer tool also live here: they are not test projects. -->
   <PropertyGroup>
+    <BimproxyIsTestProject>$(MSBuildProjectName.EndsWith('Tests'))</BimproxyIsTestProject>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(BimproxyIsTestProject)' == 'true'">
     <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -12,14 +17,14 @@
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(BimproxyIsTestProject)' == 'true'">
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="AwesomeAssertions" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(BimproxyIsTestProject)' == 'true'">
     <Using Include="Xunit" />
     <Using Include="AwesomeAssertions" />
   </ItemGroup>

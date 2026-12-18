@@ -5,7 +5,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -13,12 +12,11 @@ using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -29,9 +27,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class ProgressAndCancellationInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
 
     [Fact]
     public async Task Set_parameters_500_comments_reports_five_progress_chunks_and_omits_notifications_without_token()
@@ -103,7 +99,7 @@ public sealed class ProgressAndCancellationInRevitTests
         await using McpClient client = await StartServerAsync();
         using ClientSession devSession = await ConnectDevAsync();
 
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         (await GetActiveDocumentIsModifiedAsync(devSession)).Should().BeFalse();
 
         (long Id, string Comment)[] wallsBefore = await ListTestWallsAsync(devSession);
@@ -178,7 +174,7 @@ public sealed class ProgressAndCancellationInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -203,7 +199,7 @@ public sealed class ProgressAndCancellationInRevitTests
 
     private static async Task<(long Id, string Comment)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -214,46 +210,9 @@ public sealed class ProgressAndCancellationInRevitTests
 
     private static async Task<bool> GetActiveDocumentIsModifiedAsync(ClientSession session)
     {
-        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
         HostStatusResult status = raw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         return status.Documents.Single(d => d.IsActive).IsModified;
-    }
-
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1",
-            "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private sealed class ImmediateProgress : IProgress<ProgressNotificationValue>

@@ -74,7 +74,7 @@ public sealed class AiContractServerTests : IAsyncLifetime
         string[] links = Properties(ListLinksTool.Descriptor).GetProperty("kind").GetProperty("enum").EnumerateArray().Select(e => e.GetString()!).ToArray();
 
         categories.Should().BeEquivalentTo("model", "annotation", "analytical", "internal");
-        links.Should().BeEquivalentTo("revit", "cad");
+        links.Should().BeEquivalentTo("revit", "cad", "image", "pointCloud");
     }
 
     private static JsonElement Properties(ToolDescriptor descriptor) =>

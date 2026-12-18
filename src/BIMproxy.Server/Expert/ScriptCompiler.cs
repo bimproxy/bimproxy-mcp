@@ -13,10 +13,10 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace BIMproxy.Server.Expert;
 
 /// <summary>One compile error, located in the code of the AI.</summary>
-/// <param name="Message">Compiler message (English, never contains model text)</param>
 /// <param name="Line">Line, 1-based</param>
 /// <param name="Column">Column, 1-based</param>
 /// <param name="Id">Compiler error id, for example <c>CS1002</c></param>
+/// <param name="Message">Compiler message (English, never contains model text)</param>
 internal sealed record ScriptDiagnostic(int Line, int Column, string Id, string Message);
 
 /// <summary>Outcome of compiling and checking a script.</summary>
@@ -34,6 +34,9 @@ internal sealed record ScriptCompilation(
 {
     /// <summary>Gets a value indicating whether the script compiled and passed the static checks.</summary>
     public bool Succeeded => Assembly is not null;
+
+    /// <summary>Gets a value indicating whether the context of this script has <c>Input</c> (the references hold System.Text.Json).</summary>
+    public bool SupportsInput { get; init; } = true;
 }
 
 /// <summary>
@@ -68,7 +71,8 @@ internal sealed class ScriptCompiler
 
         // Aliases in string literals are restored when the script runs.
         string rewritten = ScriptLiteralAliases.Rewrite(code, out bool constantsSkipped);
-        ScriptSource source = ScriptSourceBuilder.Build(rewritten);
+        bool withInput = _references.Files.Any(f => string.Equals(Path.GetFileName(f), "System.Text.Json.dll", StringComparison.OrdinalIgnoreCase));
+        ScriptSource source = ScriptSourceBuilder.Build(rewritten, withInput);
         var errors = new List<ScriptDiagnostic>();
         if (source.Form == ScriptForm.Class && !ScriptSourceBuilder.HasEntryMethod(source.User))
         {
@@ -135,7 +139,7 @@ internal sealed class ScriptCompiler
             return new ScriptCompilation(null, errors.Take(MaxReportedErrors).ToArray(), [], [], source.Form);
         }
 
-        return new ScriptCompilation(stream.ToArray(), [], [], notes, source.Form);
+        return new ScriptCompilation(stream.ToArray(), [], [], notes, source.Form) { SupportsInput = withInput };
     }
 
     private static List<string> DescribeAllowed(IReadOnlyList<ScriptViolation> strictViolations)

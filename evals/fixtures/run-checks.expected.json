@@ -1,0 +1,16 @@
+{
+  "clean": [],
+  "bad": [
+    "run: 1 call(s) answered internal_error",
+    "run: 1 call(s) answered confirmation_required",
+    "run: 1 verified step(s) < 6"
+  ],
+  "noChecks": [],
+  "partsClean": [],
+  "partsBad": [
+    "run: 4 verified step(s) < 6"
+  ],
+  "otherServer": [
+    "run: 5 verified step(s) < 6"
+  ]
+}

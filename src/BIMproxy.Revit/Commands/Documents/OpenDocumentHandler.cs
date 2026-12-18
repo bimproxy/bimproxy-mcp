@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json.Serialization.Metadata;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -14,6 +16,7 @@ using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Documents;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Execution;
@@ -43,6 +46,22 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
     protected override JsonTypeInfo<ToolResponse<WriteResult<OpenDocumentResult>>> ResponseTypeInfo =>
         ContractsJsonContext.Default.ToolResponseWriteResultOpenDocumentResult;
 
+    private static List<WorksetChoice> ReadWorksets(string path)
+    {
+        try
+        {
+            using ModelPath modelPath = ModelPathUtils.ConvertUserVisiblePathToModelPath(path);
+            return WorksharingUtils.GetUserWorksetInfo(modelPath).Select(w => new WorksetChoice(w.Id.IntegerValue, w.Name)).ToList();
+        }
+        catch (Exception ex) when (RevitRefusal.Is(ex))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Revit cannot read the worksets of this file: " + DocumentFileSupport.HidePaths(ex.Message, path),
+                "Open it without 'worksets', or check the file with the user.");
+        }
+    }
+
     /// <inheritdoc />
     internal override WriteResult<OpenDocumentResult> Execute(SessionCall<OpenDocumentRequest> call)
     {
@@ -55,7 +74,7 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
                 "The path does not point to an existing file in this folder.",
-                "Check the folder alias and the relative path of the .rvt file.");
+                "Check the folder alias and the relative path of the .rvt or .rfa file.");
         }
 
         // A link to elsewhere is not followed.
@@ -64,7 +83,8 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
             throw new BimproxyException(ErrorCodes.InvalidArguments, "The path is a link: BIMproxy does not follow links.", "Use the real file below the folder.");
         }
 
-        DocumentSessionRules.EnsureProjectFileExtension(Path.GetExtension(full));
+        DocumentSessionRules.EnsureOpenableFileExtension(Path.GetExtension(full));
+        bool family = string.Equals(Path.GetExtension(full), DocumentSessionRules.FamilyExtension, StringComparison.OrdinalIgnoreCase);
         OpenPlan plan;
         string? savedVersion;
         bool workshared;
@@ -91,6 +111,15 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
                 "Check the file with the user.");
         }
 
+        OpenWorksetSelection.CheckArguments(request.Worksets, request.OpenAllWorksets, workshared);
+        IReadOnlyList<int>? chosenWorksets = null;
+        if (request.Worksets is { } named)
+        {
+            chosenWorksets = OpenWorksetSelection.Resolve(
+                named.Select(n => AliasRehydrator.RehydrateText(n, call.Egress)).ToList(),
+                ReadWorksets(full));
+        }
+
         string title = Path.GetFileNameWithoutExtension(full);
         if (plan.UpgradeInMemory)
         {
@@ -100,7 +129,7 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
         if (request.DryRun)
         {
             return DocumentFileSupport.Result(
-                new OpenDocumentResult(false, null, _text.Create(title, DataClass.FilePath, Aliases.File), DocumentKindNames.Project, workshared, plan.Detach, savedVersion, plan.UpgradeInMemory),
+                new OpenDocumentResult(false, null, _text.Create(title, DataClass.FilePath, Aliases.File), family ? DocumentKindNames.Family : DocumentKindNames.Project, workshared, plan.Detach, savedVersion, plan.UpgradeInMemory),
                 true,
                 plan.Detach ? "Open the model detached from its central model." : "Open the model.");
         }
@@ -114,7 +143,13 @@ public sealed class OpenDocumentHandler : SessionToolHandler<OpenDocumentRequest
 
         if (workshared)
         {
-            options.SetOpenWorksetsConfiguration(new WorksetConfiguration(request.OpenAllWorksets == true ? WorksetConfigurationOption.OpenAllWorksets : WorksetConfigurationOption.CloseAllWorksets));
+            var configuration = new WorksetConfiguration(request.OpenAllWorksets == true ? WorksetConfigurationOption.OpenAllWorksets : WorksetConfigurationOption.CloseAllWorksets);
+            if (chosenWorksets is not null)
+            {
+                configuration.Open(chosenWorksets.Select(id => new WorksetId(id)).ToList());
+            }
+
+            options.SetOpenWorksetsConfiguration(configuration);
         }
 
         UIDocument opened;

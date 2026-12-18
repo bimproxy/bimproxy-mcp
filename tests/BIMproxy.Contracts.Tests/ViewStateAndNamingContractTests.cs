@@ -71,11 +71,4 @@ public sealed class ViewStateAndNamingContractTests
         ViewSetupTools.ShowElements.Description.Should().Contain("alone opens");
         ViewSetupTools.ShowElements.Risk.Should().Be(RiskLevel.View);
     }
-
-    [Fact]
-    public void Group_statuses_match_the_analyzer_statuses()
-    {
-        NamingGroupStatuses.Pattern.Should().Be("pattern");
-        NamingGroupStatuses.NoDominantPattern.Should().Be("no_dominant_pattern");
-    }
 }

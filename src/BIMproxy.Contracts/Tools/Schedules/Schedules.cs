@@ -11,6 +11,28 @@ using BIMproxy.Contracts.Responses;
 
 namespace BIMproxy.Contracts.Tools.Schedules;
 
+/// <summary>Values of <see cref="CreateScheduleRequest.Kind"/>.</summary>
+public static class ScheduleKinds
+{
+    /// <summary>Schedule of the elements of one category.</summary>
+    public const string Regular = "regular";
+
+    /// <summary>Key schedule of one category.</summary>
+    public const string Key = "key";
+
+    /// <summary>Material takeoff of one category.</summary>
+    public const string MaterialTakeoff = "materialTakeoff";
+
+    /// <summary>Sheet list.</summary>
+    public const string SheetList = "sheetList";
+
+    /// <summary>Note block of one generic annotation family.</summary>
+    public const string NoteBlock = "noteBlock";
+
+    /// <summary>Revision schedule of a title block family document.</summary>
+    public const string Revision = "revision";
+}
+
 /// <summary>A filter of a schedule created by <c>create_schedule</c>.</summary>
 public sealed record ScheduleFilterSpec
 {
@@ -47,9 +69,19 @@ public sealed record ScheduleSortSpec
 /// <summary>Arguments of <c>create_schedule</c>.</summary>
 public sealed record CreateScheduleRequest : WriteRequest
 {
+    /// <summary>Gets the schedule kind.</summary>
+    [Description("Default regular. sheetList, revision (title block family): no category. noteBlock: 'family'.")]
+    [AllowedStringValues(ScheduleKinds.Regular, ScheduleKinds.Key, ScheduleKinds.MaterialTakeoff, ScheduleKinds.SheetList, ScheduleKinds.NoteBlock, ScheduleKinds.Revision)]
+    public string? Kind { get; init; }
+
     /// <summary>Gets the category scheduled.</summary>
-    [Description("Category to schedule: built-in id or EN/FR display name (for example 'OST_Doors', 'Doors', 'Portes').")]
-    public required string Category { get; init; }
+    [Description("Category: built-in id or EN/FR display name (e.g. 'OST_Doors', 'Doors', 'Portes').")]
+    public string? Category { get; init; }
+
+    /// <summary>Gets the generic annotation family of a note block.</summary>
+    [Description("noteBlock: generic annotation family name.")]
+    [ModelTextInput]
+    public string? Family { get; init; }
 
     /// <summary>Gets the schedule name.</summary>
     [Description("Schedule name, unique among schedules. Aliases are restored to real values.")]
@@ -87,7 +119,8 @@ public sealed record CreateScheduleResult(
     CategoryRef Category,
     IReadOnlyList<ScheduleColumn> Columns,
     int FilterCount,
-    int SortCount);
+    int SortCount,
+    ModelText? KeyParameter = null);
 
 /// <summary>Arguments of <c>get_schedule_data</c>.</summary>
 public sealed record GetScheduleDataRequest : PagedDocumentRequest
@@ -135,7 +168,7 @@ public static class ScheduleTools
         risk: RiskLevel.Write,
         title: "Create schedule",
         description:
-            "Creates a schedule of one category with ordered fields (parameter names in English or French, or built-in ids), " +
+            "Creates a schedule of any kind with ordered fields (parameter names in English or French, or built-in ids), " +
             "optional filters, sort and group keys, itemized or not; it shows the last phase of the project. Unknown field names return the available fields. " +
             "Read the result with get_schedule_data and put it on a sheet with place_view_on_sheet. " +
             "Write operation, undoable via undo_action; pass dryRun: true to validate, 'modelVersion' and 'idempotencyKey'. " +
@@ -145,7 +178,8 @@ public static class ScheduleTools
         modelFields: WriteModelFields.With(
             new ModelField("data.data.name", DataClass.Technical),
             new ModelField("data.data.category.name", DataClass.Technical),
-            new ModelField("data.data.columns[].name", DataClass.Technical)),
+            new ModelField("data.data.columns[].name", DataClass.Technical),
+            new ModelField("data.data.keyParameter", DataClass.Technical)),
         typicalResponseSize: "about 1 KB");
 
     /// <summary>Gets the descriptor of <c>get_schedule_data</c>.</summary>

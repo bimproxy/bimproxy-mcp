@@ -50,7 +50,7 @@ internal static class SharedParametersExporter
             InternalDefinition? definition = parameter.GetDefinition();
             if (definition is null)
             {
-                problems.Add(new ExportProblem(null, "Shared parameter " + parameter.GuidValue.ToString("D") + " has no definition and was skipped."));
+                problems.Add(ExportProblems.Of(null, "Shared parameter " + parameter.GuidValue.ToString("D") + " has no definition and was skipped."));
                 continue;
             }
 
@@ -67,7 +67,7 @@ internal static class SharedParametersExporter
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException)
             {
-                problems.Add(new ExportProblem(
+                problems.Add(ExportProblems.Of(
                     null,
                     "Shared parameter " + parameter.GuidValue.ToString("D") + " was skipped: its name is already used by another one or its data type cannot be written."));
             }

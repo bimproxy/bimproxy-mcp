@@ -1,0 +1,11 @@
+{
+  "model": "BIMproxy-Test-MEP.rvt",
+  "level": "M L00",
+  "spaces": 3,
+  "zoneType": true,
+  "panels": 1,
+  "devices": 2,
+  "deviceCategory": "OST_LightingFixtures",
+  "distributionSystem": true,
+  "wireTypes": 2
+}

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Autodesk.Revit.DB;
@@ -23,13 +24,15 @@ internal sealed class MaterialAssetReader
     private readonly Document _document;
     private readonly ModelTextFactory _text;
     private readonly AllowedFolders _folders;
+    private readonly bool _appearanceProperties;
     private readonly Dictionary<long, int> _appearanceUsers = new();
     private readonly Dictionary<long, int> _thermalUsers = new();
     private readonly Dictionary<long, int> _structuralUsers = new();
 
     /// <summary>Initializes a new instance and counts how many materials use each asset.</summary>
-    public MaterialAssetReader(Document document, ModelTextFactory text, AllowedFolders folders)
+    public MaterialAssetReader(Document document, ModelTextFactory text, AllowedFolders folders, bool appearanceProperties = false)
     {
+        _appearanceProperties = appearanceProperties;
         _document = document ?? throw new ArgumentNullException(nameof(document));
         _text = text ?? throw new ArgumentNullException(nameof(text));
         _folders = folders ?? throw new ArgumentNullException(nameof(folders));
@@ -85,6 +88,9 @@ internal sealed class MaterialAssetReader
         }
     }
 
+    // Unit conversions leave noise in the last digits.
+    private static double Round(double value) => Math.Round(value, 6, MidpointRounding.AwayFromZero);
+
     private static string Lower(object value) => value.ToString()!.ToLowerInvariant();
 
     private MaterialThermalAsset? ReadThermal(Material material)
@@ -99,7 +105,7 @@ internal sealed class MaterialAssetReader
             _text.Create(set.Name, DataClass.Technical),
             Lower(asset.ThermalMaterialType),
             Lower(asset.Behavior),
-            MaterialAssetUnits.ConductivityFromInternal(asset.ThermalConductivity),
+            Round(MaterialAssetUnits.ConductivityFromInternal(asset.ThermalConductivity)),
             MaterialAssetUnits.SpecificHeatFromInternal(asset.SpecificHeat),
             MaterialAssetUnits.DensityFromInternal(asset.Density),
             asset.Emissivity,
@@ -122,13 +128,13 @@ internal sealed class MaterialAssetReader
             Lower(asset.StructuralAssetClass),
             Lower(asset.Behavior),
             MaterialAssetUnits.DensityFromInternal(asset.Density),
-            SafeVector(() => asset.YoungModulus, MaterialAssetUnits.StressToMegapascals),
+            SafeVector(() => asset.YoungModulus, static v => Round(MaterialAssetUnits.StressToMegapascals(v))),
             SafeVector(() => asset.PoissonRatio, static v => v),
-            SafeVector(() => asset.ShearModulus, MaterialAssetUnits.StressToMegapascals),
+            SafeVector(() => asset.ShearModulus, static v => Round(MaterialAssetUnits.StressToMegapascals(v))),
             SafeVector(() => asset.ThermalExpansionCoefficient, static v => v),
-            Safe(() => MaterialAssetUnits.StressToMegapascals(asset.MinimumYieldStress)),
-            Safe(() => MaterialAssetUnits.StressToMegapascals(asset.MinimumTensileStrength)),
-            Safe(() => MaterialAssetUnits.StressToMegapascals(asset.ConcreteCompression)),
+            Safe(() => Round(MaterialAssetUnits.StressToMegapascals(asset.MinimumYieldStress))),
+            Safe(() => Round(MaterialAssetUnits.StressToMegapascals(asset.MinimumTensileStrength))),
+            Safe(() => Round(MaterialAssetUnits.StressToMegapascals(asset.ConcreteCompression))),
             _structuralUsers.TryGetValue(RevitElements.ToInt64(set.Id), out int n) ? n : 1);
     }
 
@@ -162,8 +168,46 @@ internal sealed class MaterialAssetReader
             Alias(texture),
             Alias(bump),
             (AppearanceProperties.Find(asset, AppearanceProperties.BumpAmount) as AssetPropertyDouble)?.Value,
-            AppearanceUsers(element.Id));
+            AppearanceUsers(element.Id),
+            TintOf(asset),
+            Optional((AppearanceProperties.Find(asset, AppearanceProperties.BaseSchema) as AssetPropertyString)?.Value),
+            _appearanceProperties ? ScalarProperties(asset) : null);
     }
+
+    private ModelText? Optional(string? raw) => string.IsNullOrEmpty(raw) ? null : _text.Create(raw, DataClass.Technical);
+
+    private static string? TintOf(Asset asset) =>
+        AppearanceProperties.Find(asset, AppearanceProperties.TintToggle) is AssetPropertyBoolean { Value: true }
+        && AppearanceProperties.Find(asset, AppearanceProperties.TintColor) is AssetPropertyDoubleArray4d color
+            ? MaterialSupport.ToHex(color.GetValueAsColor())
+            : null;
+
+    private static List<AppearancePropertyValue> ScalarProperties(Asset asset)
+    {
+        var values = new List<AppearancePropertyValue>();
+        for (int i = 0; i < asset.Size; i++)
+        {
+            AssetProperty property = asset[i];
+            (string Type, string Value)? read = property switch
+            {
+                AssetPropertyDouble number => ("double", Number(number.Value)),
+                AssetPropertyFloat single => ("double", Number(single.Value)),
+                AssetPropertyInteger whole => ("integer", whole.Value.ToString(CultureInfo.InvariantCulture)),
+                AssetPropertyEnum choice => ("enum", choice.Value.ToString(CultureInfo.InvariantCulture)),
+                AssetPropertyBoolean flag => ("boolean", flag.Value ? "true" : "false"),
+                AssetPropertyDoubleArray4d color => ("color", MaterialSupport.ToHex(color.GetValueAsColor())),
+                _ => null,
+            };
+            if (read is { } found)
+            {
+                values.Add(new AppearancePropertyValue(property.Name, found.Type, found.Value));
+            }
+        }
+
+        return values;
+    }
+
+    private static string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
     private static double? Percent(AssetProperty? property) =>
         property is AssetPropertyDouble number ? Math.Round(number.Value * 100.0, 4, MidpointRounding.AwayFromZero) : null;

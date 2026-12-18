@@ -224,7 +224,7 @@ public sealed class PrivacyLevelSelectorTests : IDisposable
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"\b(RequestPrivacyLevel|RestoreRequestedPrivacyLevel|RestorePrivacyLevel)\s*\("))
             .Where(f => !allowed.Any(a => f.EndsWith(a, StringComparison.OrdinalIgnoreCase)))
-            .Where(f => !f.EndsWith(Path.Combine("Dev", "DevRequestHandler.cs"), StringComparison.OrdinalIgnoreCase))
+            .Where(f => !f.EndsWith(Path.Combine("Dev", "CanaryInventoryDevMethod.cs"), StringComparison.OrdinalIgnoreCase))
             .Select(f => Path.GetRelativePath(root, f))
             .ToArray();
 

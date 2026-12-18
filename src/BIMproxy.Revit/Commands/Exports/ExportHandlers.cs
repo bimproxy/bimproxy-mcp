@@ -131,6 +131,11 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
         // Everything that can be refused is refused before Revit does any work and before a file is written.
         List<string> expected = Prepare(context);
+        if (arguments.Format == ExportFormats.Ifc)
+        {
+            context.IfcMappingFile = ExistingFile(folders, toolCall, arguments.Ifc?.MappingFile, "ifcMappingFile");
+            context.IfcUserPsetsFile = ExistingFile(folders, toolCall, arguments.Ifc?.UserPsetsFile, "ifcUserPsetsFile");
+        }
 
         // The AI sets 'confirm' itself, so with "Approve in Revit" on for destructive writes.
         bool needsApproval = Services.Settings.Current.EffectiveApprovalMode.RequiresApproval(RiskLevel.Destructive);
@@ -193,11 +198,27 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
 
         foreach (ExportProblem problem in problems)
         {
-            toolCall.Warn("export_problem", problem.ViewId is { } id ? "View " + id.ToString(CultureInfo.InvariantCulture) + ": " + problem.Reason : problem.Reason);
+            toolCall.WarnPrefiltered("export_problem", toolCall.Egress.FilterFreeText(Describe(problem)));
         }
 
         toolCall.ReportProgress(1, 1);
         return new ExportResult(arguments.Format, files, problems, overwrote);
+    }
+
+    private static string? ExistingFile(AllowedFolders folders, ToolCall<ExportRequest> call, string? relative, string argument)
+    {
+        if (relative is null)
+        {
+            return null;
+        }
+
+        string full = folders.Resolve(call.Request.Folder, relative, requireWrite: false, call.Egress);
+        if (!File.Exists(full) || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+        {
+            throw Invalid("'" + argument + "' does not point to an existing file below the folder.", "Check the relative path; BIMproxy does not create or follow links.");
+        }
+
+        return full;
     }
 
     private BimproxyException ApprovalRequired(BimproxyException conflict)
@@ -221,6 +242,9 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
                 ("approvalTarget", ApprovalProtocol.RevitApprovalTarget)));
     }
 
+    private static string Describe(ExportProblem problem) =>
+        problem.ViewId is { } id ? "View " + id.ToString(CultureInfo.InvariantCulture) + ": " + problem.Reason.Value : problem.Reason.Value;
+
     private static void ThrowWhenEveryViewFailed(string staging, List<ExportProblem> problems)
     {
         if (problems.Count == 0 || Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).Any())
@@ -228,18 +252,17 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             return;
         }
 
-        var pairs = new List<(string Key, string Value)>();
+        var details = new Dictionary<string, ModelText>(StringComparer.Ordinal);
         for (int i = 0; i < problems.Count && i < MaxListedProblems; i++)
         {
-            ExportProblem problem = problems[i];
-            pairs.Add(("problem" + (i + 1).ToString(CultureInfo.InvariantCulture), problem.ViewId is { } id ? "View " + id.ToString(CultureInfo.InvariantCulture) + ": " + problem.Reason : problem.Reason));
+            details["problem" + (i + 1).ToString(CultureInfo.InvariantCulture)] = new ModelText(Describe(problems[i]), isTruncated: false, DataClass.FreeText);
         }
 
         throw new BimproxyException(
             ErrorCodes.RevitFailure,
             "Revit could not export any of the views.",
             "See the details for each view, fix them (printable view, options), or try fewer or other views.",
-            ErrorDetails.Technical(pairs.ToArray()));
+            details);
     }
 
     private List<string> Prepare(Run run)
@@ -386,7 +409,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             }
             else
             {
-                run.Problems.Add(new ExportProblem(RevitElements.ToInt64(view.Id), reason));
+                run.Problems.Add(ExportProblems.Of(RevitElements.ToInt64(view.Id), reason));
             }
         }
 
@@ -394,7 +417,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         {
             throw Invalid(
                 "None of the views can be exported as " + v.Format + ".",
-                run.Problems.Count > 0 ? run.Problems[0].Reason : "Pass at least one view.");
+                run.Problems.Count > 0 ? run.Call.Egress.FilterFreeText(run.Problems[0].Reason.Value) : "Pass at least one view.");
         }
 
         return kept;
@@ -424,9 +447,9 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             return "A placeholder sheet has no content.";
         }
 
-        if (format == ExportFormats.Fbx && view is not View3D)
+        if (format is ExportFormats.Fbx or ExportFormats.Sat && view is not View3D)
         {
-            return "FBX only exports 3D views.";
+            return (format == ExportFormats.Sat ? "SAT" : "FBX") + " only exports 3D views.";
         }
 
         if (format is ExportFormats.Pdf or ExportFormats.Dwg or ExportFormats.Dxf or ExportFormats.Dgn or ExportFormats.Dwf && !view.CanBePrinted)
@@ -474,6 +497,9 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             case ExportFormats.Dgn:
                 ExportEach(run, (view, folder, name) => run.Document.Export(folder, name, new List<ElementId> { view.Id }, CadOptions<DGNExportOptions>(run, DGNExportOptions.GetPredefinedOptions)));
                 break;
+            case ExportFormats.Sat:
+                ExportEach(run, (view, folder, name) => run.Document.Export(folder, name, new List<ElementId> { view.Id }, new SATExportOptions()));
+                break;
             case ExportFormats.Fbx:
                 ExportEach(run, (view, folder, name) => run.Document.Export(folder, name, ToViewSet([view]), new FBXExportOptions()));
                 break;
@@ -496,7 +522,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
                 }
                 catch (Exception ex) when (IsRevitFailure(ex))
                 {
-                    throw new BimproxyException(ErrorCodes.RevitFailure, "Revit refused the NWC export.", "Check that the Navisworks exporter works in Revit and that the view or model can be exported, or export IFC instead.", ex);
+                    throw new BimproxyException(ErrorCodes.RevitFailure, "Revit refused the NWC export: " + RevitMessage.Of(ex), "Check that the Navisworks exporter works in Revit and that the view or model can be exported, or export IFC instead.", ex);
                 }
 
                 break;
@@ -565,7 +591,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             }
             catch (Exception ex) when (IsRevitFailure(ex))
             {
-                run.Problems.Add(new ExportProblem(RevitElements.ToInt64(schedule.Id), "Revit could not export this schedule."));
+                run.Problems.Add(ExportProblems.Of(RevitElements.ToInt64(schedule.Id), "Revit could not export this schedule: " + RevitMessage.Of(ex)));
             }
         }
 
@@ -584,7 +610,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         int unplaced = rooms.RemoveAll(r => r.Location is null);
         if (unplaced > 0)
         {
-            run.Problems.Add(new ExportProblem(null, unplaced.ToString(CultureInfo.InvariantCulture) + " room(s) are not placed and were left out."));
+            run.Problems.Add(ExportProblems.Of(null, unplaced.ToString(CultureInfo.InvariantCulture) + " room(s) are not placed and were left out."));
         }
 
         if (rooms.Count == 0)
@@ -637,6 +663,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             string folder = Path.Combine(run.Staging, "v" + i.ToString(CultureInfo.InvariantCulture));
             _ = Directory.CreateDirectory(folder);
             bool ok;
+            string reason = "Revit could not export this view.";
             try
             {
                 ok = exportOne(view, folder, desired);
@@ -644,11 +671,12 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             catch (Exception ex) when (IsRevitFailure(ex))
             {
                 ok = false;
+                reason = "Revit could not export this view: " + RevitMessage.Of(ex);
             }
 
             if (!ok)
             {
-                run.Problems.Add(new ExportProblem(id, "Revit could not export this view."));
+                run.Problems.Add(ExportProblems.Of(id, reason));
             }
 
             Flatten(run, folder, desired);
@@ -664,7 +692,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         string[] main = files.Where(f => extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).ToArray();
         foreach (string file in files)
         {
-            // When there is exactly one file of the format, it takes the name we chose; extra files keep Revit's names.
+            // When there is exactly one file of the format, it takes the requested name; extra files keep Revit's names.
             string name = main.Length == 1 && string.Equals(file, main[0], StringComparison.Ordinal)
                 ? desired + Path.GetExtension(file)
                 : Path.GetFileName(file);
@@ -723,6 +751,39 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
     private static IFCExportOptions IfcOptions(Run run)
     {
         var options = new IFCExportOptions { FileVersion = run.IfcVersion };
+        if (run.Arguments.Ifc is { } ifc)
+        {
+            if (ifc.BaseQuantities is { } quantities)
+            {
+                options.ExportBaseQuantities = quantities;
+            }
+
+            if (ifc.SpaceBoundaries is { } boundaries)
+            {
+                options.SpaceBoundaryLevel = boundaries;
+            }
+
+            if (ifc.SplitWallsAndColumns is { } split)
+            {
+                options.WallAndColumnSplitting = split;
+            }
+
+            foreach (KeyValuePair<string, string> option in ifc.ToOptions())
+            {
+                options.AddOption(option.Key, option.Value);
+            }
+
+            if (run.IfcMappingFile is { } mapping)
+            {
+                options.FamilyMappingFile = mapping;
+            }
+
+            if (run.IfcUserPsetsFile is { } user)
+            {
+                options.AddOption("ExportUserDefinedPsetsFileName", user);
+            }
+        }
+
         if (run.Single is { } view)
         {
             options.FilterViewId = view.Id;
@@ -774,7 +835,7 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
             }
             catch (Exception ex) when (IsRevitFailure(ex))
             {
-                throw new BimproxyException(ErrorCodes.RevitFailure, "Revit refused the " + run.Arguments.Format + " export.", "Check the options and the model state, or export another format.", ex);
+                throw new BimproxyException(ErrorCodes.RevitFailure, "Revit refused the " + run.Arguments.Format + " export: " + RevitMessage.Of(ex), "Check the options and the model state, or export another format.", ex);
             }
             finally
             {
@@ -842,6 +903,10 @@ public sealed class ExportHandler : RevitToolHandler<ExportRequest, ExportResult
         public View? Single { get; set; }
 
         public IFCVersion IfcVersion { get; set; }
+
+        public string? IfcMappingFile { get; set; }
+
+        public string? IfcUserPsetsFile { get; set; }
 
         public List<BuiltInCategory> DataCategories { get; set; } = [];
     }

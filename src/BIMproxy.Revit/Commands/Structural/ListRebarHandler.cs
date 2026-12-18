@@ -38,7 +38,7 @@ public sealed class ListRebarHandler : RevitToolHandler<ListRebarRequest, Page<R
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.ListRebar;
+    public override ToolDescriptor Descriptor => StructuralElementTools.ListRebar;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<ListRebarRequest> RequestTypeInfo => ContractsJsonContext.Default.ListRebarRequest;
@@ -54,7 +54,7 @@ public sealed class ListRebarHandler : RevitToolHandler<ListRebarRequest, Page<R
     {
         PageWindow window = _paginator.GetWindow(toolCall.Request);
         Document document = toolCall.Document.Document;
-        HashSet<long>? hosts = toolCall.Request.HostIds is null ? null : Structure2Support.Ids(toolCall.Request.HostIds, "hostIds", MaxHosts).ToHashSet();
+        HashSet<long>? hosts = toolCall.Request.HostIds is null ? null : StructuralElementSupport.Ids(toolCall.Request.HostIds, "hostIds", MaxHosts).ToHashSet();
 
         using FilteredElementCollector collector = toolCall.Request.ViewId is { } viewId
             ? new FilteredElementCollector(document, ViewId(document, viewId))
@@ -69,7 +69,7 @@ public sealed class ListRebarHandler : RevitToolHandler<ListRebarRequest, Page<R
             RebarBarType? barType = document.GetElement(rebar.GetTypeId()) as RebarBarType;
             return new RebarInfo(
                 RevitElements.ToRef(rebar),
-                Structure2Support.RefOf(document, rebar.GetHostId()),
+                StructuralElementSupport.RefOf(document, rebar.GetHostId()),
                 barType is null ? null : RevitElements.ToRef(barType),
                 _text.Create(barType?.Name ?? string.Empty, DataClass.Technical),
                 rebar.Quantity,

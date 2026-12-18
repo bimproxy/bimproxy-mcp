@@ -145,4 +145,12 @@ public sealed class WriteCheckContractTests
     {
         public string Render(ModelText text) => text.Value;
     }
+
+    [Fact]
+    public void Warnings_on_created_elements_are_written_only_when_there_are_some()
+    {
+        JsonSerializer.Serialize(new WriteCheck(true, 3, WarningsOnCreated: 1), ContractsJsonContext.Default.WriteCheck)
+            .Should().Be("{\"ok\":true,\"checked\":3,\"warningsOnCreated\":1}");
+        JsonSerializer.Serialize(new WriteCheck(true, 3), ContractsJsonContext.Default.WriteCheck).Should().NotContain("warningsOnCreated");
+    }
 }

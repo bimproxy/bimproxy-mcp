@@ -81,5 +81,6 @@ public static class UndoActionTool
         requestType: typeof(UndoActionRequest),
         resultType: typeof(WriteResult<UndoActionResult>),
         modelFields: WriteModelFields.Base,
-        typicalResponseSize: "about 500 bytes");
+        typicalResponseSize: "about 500 bytes",
+        documentKinds: DocumentKinds.Any);
 }

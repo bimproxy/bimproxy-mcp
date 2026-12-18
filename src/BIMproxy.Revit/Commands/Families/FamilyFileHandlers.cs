@@ -17,10 +17,13 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Families;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Families;
 using BIMproxy.Core.Paging;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Families;
@@ -36,6 +39,9 @@ internal static class FamilyFileSupport
 
     // Revit backup files: Name.0001.rfa.
     private static readonly Regex BackupFile = new(@"\.\d{4}\.rfa$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Gets the path of the type catalog of a family file: the .txt of the same name.</summary>
+    public static string CatalogPath(string familyPath) => System.IO.Path.ChangeExtension(familyPath, TypeCatalog.Extension);
 
     /// <summary>Gets the allowed folders of the current settings.</summary>
     public static AllowedFolders Folders(ToolHandlerServices services) => new(services.Settings.Current.EffectiveFiles);
@@ -152,11 +158,12 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
 
         string? filter = string.IsNullOrWhiteSpace(toolCall.Request.NameContains) ? null : toolCall.Request.NameContains!.Trim();
         HashSet<string> loaded = FamilyFileSupport.LoadedFamilyNames(toolCall.Document.Document);
-        var entries = new List<(AllowedPath Path, string Name, long Size)>(files.Count);
+        var entries = new List<(AllowedPath Path, string Name, long Size, bool Catalog)>(files.Count);
         foreach (string file in files)
         {
             string name = System.IO.Path.GetFileNameWithoutExtension(file);
-            if (filter is not null && name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
+            // Matched on the file name as the AI sees it (aliases): a piece of a hidden value matches nothing.
+            if (!TextOracleGuard.VisibleContains(toolCall.Egress, name, filter))
             {
                 continue;
             }
@@ -166,7 +173,7 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
                 continue;
             }
 
-            entries.Add((relative, name, new FileInfo(file).Length));
+            entries.Add((relative, name, new FileInfo(file).Length, File.Exists(FamilyFileSupport.CatalogPath(file))));
         }
 
         entries.Sort((a, b) => string.CompareOrdinal(a.Path.RelativePath, b.Path.RelativePath));
@@ -175,11 +182,15 @@ public sealed class ListFamilyFilesHandler : RevitToolHandler<ListFamilyFilesReq
             _text.Create(e.Path.RelativePath, DataClass.Technical),
             _text.Create(e.Name, DataClass.Technical),
             e.Size,
-            loaded.Contains(e.Name)));
+            loaded.Contains(e.Name),
+            e.Catalog));
     }
 }
 
-/// <summary>Handler for <c>load_family</c> (families, Write): loads a .rfa from an allowed folder.</summary>
+/// <summary>
+/// Handler for <c>load_family</c> (families, Write): loads a .rfa from an allowed folder (all its types or some of them) or an
+/// open family document.
+/// </summary>
 public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, LoadFamilyResult>
 {
     private readonly ModelTextFactory _text;
@@ -209,13 +220,24 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
     protected override WritePlan Plan(WriteContext<LoadFamilyRequest> context)
     {
         Prepared prepared = Prepare(context);
+        int created = prepared.Existing is null ? 1 : 0;
+        if (prepared.Types is { } types)
+        {
+            created += types.Count - prepared.ReplacedTypes;
+        }
+
+        string summary = prepared.Source is not null
+            ? (prepared.Existing is null ? "Load an open family document." : "Reload a family from an open family document.")
+            : prepared.Types is not null
+                ? "Load types of a family file."
+                : prepared.Existing is null ? "Load a family file." : "Replace a loaded family by its file.";
         return new WritePlan(
-            CreateCount: prepared.Existing is null ? 1 : 0,
-            ModifyCount: prepared.Existing is null ? 0 : 1,
+            CreateCount: created,
+            ModifyCount: prepared.Replaces ? 1 : 0,
             DeleteCount: 0,
             DeletedKinds: DeletedElementKinds.None,
-            Summary: prepared.Existing is null ? "Load a family file." : "Replace a loaded family by its file.",
-            AlwaysConfirm: prepared.Existing is not null);
+            Summary: summary,
+            AlwaysConfirm: prepared.Replaces);
     }
 
     /// <inheritdoc />
@@ -226,60 +248,21 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
         Prepared prepared = Prepare(context);
         if (context.IsDryRun)
         {
+            IReadOnlyList<string>? available = prepared.Source is null ? AvailableTypes(document, prepared) : null;
             return new LoadFamilyResult(
                 prepared.Existing is null ? null : RevitElements.ToRef(prepared.Existing),
                 _text.Create(prepared.Name, DataClass.Technical),
-                prepared.Existing is not null,
-                []);
+                prepared.Replaces,
+                [],
+                available?.Select(t => _text.Create(t, DataClass.Technical)).ToList());
         }
 
-        // The path overload Document.LoadFamily(string, ...) returns false without a reason inside the call's TransactionGroup,
-        // whereas this one works and reports Revit's exception text.
-        Family? family = null;
-        string? revitReason = null;
-        Exception? revitException = null;
-        try
-        {
-            Document familyDocument = document.Application.OpenDocumentFile(prepared.FullPath);
-            try
-            {
-                family = familyDocument.IsFamilyDocument
-                    ? familyDocument.LoadFamily(document, new LoadOptions(context.Request.OverwriteParameterValues == true))
-                    : null;
-                revitReason = familyDocument.IsFamilyDocument ? null : "the file is not a family document.";
-            }
-            finally
-            {
-                _ = familyDocument.Close(false);
-            }
-        }
-        catch (Autodesk.Revit.Exceptions.ApplicationException ex)
-        {
-            // Revit's own message can hold the full path of the file: it stays in the inner exception.
-            family = null;
-            revitReason = "Revit reported an error while opening or loading it.";
-            revitException = ex;
-        }
-
-        if (family is null)
-        {
-            if (prepared.Existing is null || revitReason is not null)
-            {
-                string message = revitReason is null ? "Revit could not load this family file." : "Revit could not load this family file: " + revitReason;
-                string hint = "Check that the file is a valid family (.rfa) saved by a Revit version that can be opened here.";
-                throw revitException is null
-                    ? new BimproxyException(ErrorCodes.RevitFailure, message, hint)
-                    : new BimproxyException(ErrorCodes.RevitFailure, message, hint, revitException);
-            }
-
-            context.Warn("family_unchanged", "The file is identical to the family already loaded: nothing changed.");
-            family = prepared.Existing!;
-        }
+        Family family = prepared.Types is not null ? LoadTypes(context, prepared) : LoadWhole(context, prepared);
 
         // A transaction that commits keeps the call's group (LoadFamily made its own).
         context.Transaction("BIMproxy: load family", () => { });
 
-        _overwritten = prepared.Existing is not null;
+        _overwritten = prepared.Replaces;
         if (prepared.Existing is null)
         {
             context.RecordCreated(family);
@@ -287,6 +270,12 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
         else
         {
             context.RecordModified(family);
+        }
+
+        bool closed = false;
+        if (prepared.Source is { } source && context.Request.CloseSource == true)
+        {
+            closed = source.Close(false);
         }
 
         var types = new List<LoadedFamilyType>();
@@ -298,7 +287,7 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
             }
         }
 
-        return new LoadFamilyResult(RevitElements.ToRef(family), _text.Create(prepared.Name, DataClass.Technical), _overwritten, types);
+        return new LoadFamilyResult(RevitElements.ToRef(family), _text.Create(prepared.Name, DataClass.Technical), _overwritten, types, SourceClosed: closed);
     }
 
     /// <inheritdoc />
@@ -314,9 +303,186 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
             : base.BuildUndoHook(context, changes);
     }
 
+    private static Family LoadWhole(WriteContext<LoadFamilyRequest> context, Prepared prepared)
+    {
+        Document document = context.Document.Document;
+        var options = new LoadOptions(context.Request.OverwriteParameterValues == true);
+
+        // The path overload Document.LoadFamily(string, ...) returns false without a reason inside the call's TransactionGroup,
+        // whereas this one works and reports Revit's exception text.
+        Family? family = null;
+        string? revitReason = null;
+        Exception? revitException = null;
+        try
+        {
+            if (prepared.Source is { } source)
+            {
+                family = source.LoadFamily(document, options);
+            }
+            else
+            {
+                Document familyDocument = document.Application.OpenDocumentFile(prepared.FullPath);
+                try
+                {
+                    family = familyDocument.IsFamilyDocument ? familyDocument.LoadFamily(document, options) : null;
+                    revitReason = familyDocument.IsFamilyDocument ? null : "the file is not a family document.";
+                }
+                finally
+                {
+                    _ = familyDocument.Close(false);
+                }
+            }
+        }
+        catch (Autodesk.Revit.Exceptions.ApplicationException ex)
+        {
+            // RevitMessage masks the local paths Revit's message can hold.
+            family = null;
+            revitReason = RevitMessage.Of(ex);
+            revitException = ex;
+        }
+
+        if (family is not null)
+        {
+            return family;
+        }
+
+        if (prepared.Existing is null || revitReason is not null)
+        {
+            string message = revitReason is null ? "Revit could not load this family." : "Revit could not load this family: " + revitReason;
+            string hint = prepared.Source is null
+                ? "Check that the file is a valid family (.rfa) saved by a Revit version that can be opened here."
+                : "Check that the family can be loaded into this document (category, kind of family).";
+            throw revitException is null
+                ? new BimproxyException(ErrorCodes.RevitFailure, message, hint)
+                : new BimproxyException(ErrorCodes.RevitFailure, message, hint, revitException);
+        }
+
+        context.Warn("family_unchanged", "The family is identical to the one already loaded: nothing changed.");
+        return prepared.Existing;
+    }
+
+    private static Family LoadTypes(WriteContext<LoadFamilyRequest> context, Prepared prepared)
+    {
+        Document document = context.Document.Document;
+        IReadOnlyList<string> available = AvailableTypes(document, prepared);
+        string[] missing = prepared.Types!.Where(t => !available.Contains(t, StringComparer.OrdinalIgnoreCase)).ToArray();
+        if (missing.Length > 0)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Some 'types' are neither in the type catalog nor in the family file.",
+                "Use names listed in availableTypes (dry run).",
+                ErrorDetails.Technical(("missing", string.Join(", ", missing)), ("availableTypes", string.Join(", ", available.Take(50)))));
+        }
+
+        var options = new LoadOptions(context.Request.OverwriteParameterValues == true);
+        Family? family = prepared.Existing;
+        foreach (string type in prepared.Types!)
+        {
+            FamilySymbol? symbol = null;
+            bool loaded = context.Transaction("BIMproxy: load family type", () => document.LoadFamilySymbol(prepared.FullPath, type, options, out symbol));
+            if (!loaded && !prepared.ExistingTypes.Contains(type))
+            {
+                throw new BimproxyException(
+                    ErrorCodes.RevitFailure,
+                    "Revit could not load a type of this family.",
+                    "Check the type catalog with the user, or load the whole family without 'types'.",
+                    ErrorDetails.Technical(("type", type)));
+            }
+
+            family ??= symbol?.Family;
+        }
+
+        family ??= FindFamily(document, prepared.Name);
+        return family ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit loaded no type of this family.", "Load the whole family without 'types'.");
+    }
+
+    // The types of the catalog next to the file, or the types stored in the file.
+    private static IReadOnlyList<string> AvailableTypes(Document document, Prepared prepared)
+    {
+        if (prepared.CatalogTypes is { } catalog)
+        {
+            return catalog;
+        }
+
+        try
+        {
+            Document familyDocument = document.Application.OpenDocumentFile(prepared.FullPath);
+            try
+            {
+                var names = new List<string>();
+                if (familyDocument.IsFamilyDocument)
+                {
+                    foreach (FamilyType type in familyDocument.FamilyManager.Types)
+                    {
+                        if (!string.IsNullOrWhiteSpace(type.Name))
+                        {
+                            names.Add(type.Name);
+                        }
+                    }
+                }
+
+                return names;
+            }
+            finally
+            {
+                _ = familyDocument.Close(false);
+            }
+        }
+        catch (Autodesk.Revit.Exceptions.ApplicationException ex)
+        {
+            throw new BimproxyException(
+                ErrorCodes.RevitFailure,
+                "Revit could not open this family file to read its types: " + RevitMessage.Of(ex),
+                "Check that the file is a valid family (.rfa) saved by a Revit version that can be opened here.",
+                ex);
+        }
+    }
+
     private Prepared Prepare(WriteContext<LoadFamilyRequest> context)
     {
         LoadFamilyRequest request = context.Request;
+        if (request.OverwriteParameterValues == true && request.Overwrite != true)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'overwriteParameterValues' only applies with 'overwrite': true.",
+                "Remove 'overwriteParameterValues', or pass 'overwrite': true to replace the family.");
+        }
+
+        Prepared prepared = string.IsNullOrWhiteSpace(request.FamilyDocumentId)
+            ? PrepareFile(context)
+            : PrepareSource(context);
+        if (prepared.Replaces && request.Overwrite != true)
+        {
+            string hint = prepared.Existing is not null && prepared.Types is null
+                ? string.Format(CultureInfo.InvariantCulture, "Pass 'overwrite': true (with confirm) to replace it, or use the loaded family (element {0}).", RevitElements.ToInt64(prepared.Existing.Id))
+                : "Pass 'overwrite': true (with confirm) to replace the loaded types, or leave them out of 'types'.";
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                prepared.Types is null ? "A family with this name is already loaded." : "Some of these types are already loaded.",
+                hint);
+        }
+
+        return prepared;
+    }
+
+    private Prepared PrepareFile(WriteContext<LoadFamilyRequest> context)
+    {
+        LoadFamilyRequest request = context.Request;
+        if (string.IsNullOrWhiteSpace(request.Folder) || string.IsNullOrWhiteSpace(request.Path))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Say what to load: 'folder' and 'path' of a family file, or 'familyDocumentId'.",
+                "Use a 'path' returned by list_family_files, or the documentId of an open family document.");
+        }
+
+        if (request.CloseSource == true)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'closeSource' only applies with 'familyDocumentId'.", "Remove 'closeSource'.");
+        }
+
         string full = FamilyFileSupport.Folders(Services).ResolveFile(request.Folder, request.Path, context.Egress);
         if (!full.EndsWith(FamilyFileSupport.Extension, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
         {
@@ -326,32 +492,129 @@ public sealed class LoadFamilyHandler : RevitWriteHandler<LoadFamilyRequest, Loa
                 "Use a 'path' returned by list_family_files.");
         }
 
-        if (request.OverwriteParameterValues == true && request.Overwrite != true)
+        string name = System.IO.Path.GetFileNameWithoutExtension(full);
+        Family? existing = FindFamily(context.Document.Document, name);
+        string catalogPath = FamilyFileSupport.CatalogPath(full);
+        IReadOnlyList<string>? catalog = File.Exists(catalogPath) ? TypeCatalog.ReadTypeNames(TypeCatalog.Decode(File.ReadAllBytes(catalogPath))) : null;
+        if (request.Types is null)
+        {
+            return new Prepared(full, name, existing, null, Types: null, catalog, ExistingTypes: EmptyNames, ReplacedTypes: 0, Replaces: existing is not null);
+        }
+
+        List<string> types = request.Types.Select(t => (t ?? string.Empty).Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (types.Count == 0)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'types' holds no type name.", "Pass type names, or omit 'types' to load the whole family.");
+        }
+
+        if (catalog is not null)
+        {
+            string[] unknown = types.Where(t => !catalog.Contains(t, StringComparer.OrdinalIgnoreCase)).ToArray();
+            if (unknown.Length > 0)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Some 'types' are not in the type catalog of this family.",
+                    "Use names of the catalog (dry run: availableTypes).",
+                    ErrorDetails.Technical(("missing", string.Join(", ", unknown)), ("availableTypes", string.Join(", ", catalog.Take(50)))));
+            }
+        }
+
+        var loadedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (existing is not null)
+        {
+            foreach (ElementId id in existing.GetFamilySymbolIds())
+            {
+                if (context.Document.Document.GetElement(id) is FamilySymbol symbol)
+                {
+                    _ = loadedTypes.Add(symbol.Name);
+                }
+            }
+        }
+
+        int replaced = types.Count(loadedTypes.Contains);
+        return new Prepared(full, name, existing, null, types, catalog, loadedTypes, replaced, Replaces: replaced > 0);
+    }
+
+    private static Prepared PrepareSource(WriteContext<LoadFamilyRequest> context)
+    {
+        LoadFamilyRequest request = context.Request;
+        if (!string.IsNullOrWhiteSpace(request.Folder) || !string.IsNullOrWhiteSpace(request.Path) || request.Types is not null)
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "'overwriteParameterValues' only applies with 'overwrite': true.",
-                "Remove 'overwriteParameterValues', or pass 'overwrite': true to replace the family.");
+                "'familyDocumentId' replaces 'folder', 'path' and 'types'.",
+                "Pass either an open family document, or a family file.");
         }
 
-        string name = System.IO.Path.GetFileNameWithoutExtension(full);
-        using var elementCollector2 = new FilteredElementCollector(context.Document.Document);
-        Family? existing = elementCollector2
+        Document target = context.Document.Document;
+        Document? source = null;
+        foreach (Document open in target.Application.Documents)
+        {
+            if (!open.IsLinked && string.Equals(DocumentResolver.GetId(open), request.FamilyDocumentId, StringComparison.Ordinal))
+            {
+                source = open;
+                break;
+            }
+        }
+
+        if (source is null || !source.IsFamilyDocument)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                source is null ? "No open document has this 'familyDocumentId'." : "'familyDocumentId' is not a family document.",
+                "Pass the documentId of an open family document (list_documents, open_document, edit_family 'open').");
+        }
+
+        if (source.Equals(target))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A family document cannot be loaded into itself.", "Target the project (or family) to load it into with 'documentId'.");
+        }
+
+        if (request.CloseSource == true)
+        {
+            // A copy opened from the project (edit_family 'open') has no file of its own: its changes are in the load.
+            if (source.IsModified && !string.IsNullOrEmpty(source.PathName) && File.Exists(source.PathName))
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "The family document has unsaved changes and a file: closing it would lose them.",
+                    "Save it first with save_document, or omit 'closeSource'.");
+            }
+
+            if (context.Call.Application.ActiveUIDocument?.Document is { } active && active.Equals(source))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "The family document is the one shown in Revit: add-ins cannot close it.", "Omit 'closeSource' and use close_document.");
+            }
+        }
+
+        string title = source.Title ?? string.Empty;
+        string name = title.EndsWith(FamilyFileSupport.Extension, StringComparison.OrdinalIgnoreCase) ? title.Substring(0, title.Length - FamilyFileSupport.Extension.Length) : title;
+        Family? existing = FindFamily(target, name);
+        return new Prepared(string.Empty, name, existing, source, Types: null, CatalogTypes: null, EmptyNames, ReplacedTypes: 0, Replaces: existing is not null);
+    }
+
+    private static Family? FindFamily(Document document, string name)
+    {
+        using var collector = new FilteredElementCollector(document);
+        return collector
             .OfClass(typeof(Family))
             .Cast<Family>()
             .FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null && request.Overwrite != true)
-        {
-            throw new BimproxyException(
-                ErrorCodes.InvalidArguments,
-                "A family with this name is already loaded.",
-                string.Format(CultureInfo.InvariantCulture, "Pass 'overwrite': true (with confirm) to replace it, or use the loaded family (element {0}).", RevitElements.ToInt64(existing.Id)));
-        }
-
-        return new Prepared(full, name, existing);
     }
 
-    private sealed record Prepared(string FullPath, string Name, Family? Existing);
+    private static readonly HashSet<string> EmptyNames = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record Prepared(
+        string FullPath,
+        string Name,
+        Family? Existing,
+        Document? Source,
+        IReadOnlyList<string>? Types,
+        IReadOnlyList<string>? CatalogTypes,
+        HashSet<string> ExistingTypes,
+        int ReplacedTypes,
+        bool Replaces);
 
     private sealed class LoadOptions : IFamilyLoadOptions
     {

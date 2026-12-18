@@ -48,6 +48,21 @@ internal sealed class ResolvedCoordinateFrame
     /// <summary>Gets the explicit length, angle, and angular reference units.</summary>
     public GeometryUnits GeometryUnits { get; }
 
+    /// <summary>Gets this frame of the host for the elements of a link: from the internal coordinates of the link.</summary>
+    /// <param name="linkToHost">Transform from the internal coordinates of the link to those of the host (feet)</param>
+    public ResolvedCoordinateFrame ForLink(Transform linkToHost)
+    {
+        Transform composed = InternalToFrame.Multiply(linkToHost);
+        var pure = new CoordinateFrameTransform(
+            Frame,
+            GeometryUnits,
+            FeetToMetres(composed.Origin),
+            new Point3D(composed.BasisX.X, composed.BasisX.Y, composed.BasisX.Z),
+            new Point3D(composed.BasisY.X, composed.BasisY.Y, composed.BasisY.Z),
+            new Point3D(composed.BasisZ.X, composed.BasisZ.Y, composed.BasisZ.Z));
+        return new ResolvedCoordinateFrame(Frame, composed, pure, EnvelopeUnits, GeometryUnits);
+    }
+
     /// <summary>
     /// Converts a Revit point (already transformed into this frame in internal feet) to a rounded <see cref="Point3D"/> in
     /// metres.

@@ -8,7 +8,7 @@ using BIMproxy.Core.Execution;
 
 namespace BIMproxy.Core.Presentation;
 
-/// <summary>Unified state set used across the compact panel, expanded window, and ribbon button (docs/ui-design.md §4).</summary>
+/// <summary>Unified state set used across the compact panel, expanded window, and ribbon button (docs/contributing/ui-design.md §4).</summary>
 public enum UiState
 {
     /// <summary>No MCP client connected.</summary>
@@ -67,7 +67,7 @@ public enum UiTone
     Err,
 }
 
-/// <summary>Visual state of the 12 px badge drawn on the Revit ribbon button (docs/ui-design.md §4).</summary>
+/// <summary>Visual state of the 12 px badge drawn on the Revit ribbon button (docs/contributing/ui-design.md §4).</summary>
 public enum RibbonBadgeKind
 {
     /// <summary>No badge (disconnected).</summary>
@@ -153,17 +153,6 @@ public static class StatePresentationMapper
         or ActivityState.WaitingForRevit
         or ActivityState.Reading
         or ActivityState.Modifying;
-
-    /// <summary>Returns whether a <see cref="ActivityState.WaitingForRevit"/> event has a cause that requires user intervention.</summary>
-    public static bool NeedsUserAction(ActivityEvent activity)
-    {
-        if (activity is null)
-        {
-            throw new ArgumentNullException(nameof(activity));
-        }
-
-        return activity.State == ActivityState.WaitingForRevit && IsUserActionableCause(activity.Cause);
-    }
 
     /// <summary>Returns whether a waiting cause string represents a user-actionable blocker such as a Revit dialog.</summary>
     public static bool IsUserActionableCause(string? cause)
@@ -256,7 +245,7 @@ public static class StatePresentationMapper
     }
 }
 
-/// <summary>Maps MCP tool names to plain-language resource keys for the compact panel (docs/ui-design.md §8).</summary>
+/// <summary>Maps MCP tool names to plain-language resource keys for the compact panel (docs/contributing/ui-design.md §8).</summary>
 public static class ToolLabelCatalog
 {
     private static readonly Dictionary<string, (string PastKey, string ActiveKey)> KnownTools = new(StringComparer.Ordinal)
@@ -287,6 +276,8 @@ public static class ToolLabelCatalog
         ["modify_elements"] = ("ToolPast_modify_elements", "ToolActive_modify_elements"),
         ["execute_csharp"] = ("ToolPast_execute_csharp", "ToolActive_execute_csharp"),
         ["set_dialog_answers"] = ("ToolPast_set_dialog_answers", "ToolActive_set_dialog_answers"),
+        ["describe_revit_api"] = ("ToolPast_describe_revit_api", "ToolActive_describe_revit_api"),
+        ["manage_script_modules"] = ("ToolPast_manage_script_modules", "ToolActive_manage_script_modules"),
         ["dialog_answer"] = ("ToolPast_dialog_answer", "ToolActive_dialog_answer"),
         ["expert_settings"] = ("ToolPast_expert_settings", "ToolActive_expert_settings"),
         ["privacy_level"] = ("ToolPast_privacy_level", "ToolActive_privacy_level"),
@@ -294,6 +285,16 @@ public static class ToolLabelCatalog
         ["create_ceiling"] = ("ToolPast_create_ceiling", "ToolActive_create_ceiling"),
         ["create_roof"] = ("ToolPast_create_roof", "ToolActive_create_roof"),
         ["create_reference_plane"] = ("ToolPast_create_reference_plane", "ToolActive_create_reference_plane"),
+        ["create_opening"] = ("ToolPast_create_opening", "ToolActive_create_opening"),
+        ["create_railing"] = ("ToolPast_create_railing", "ToolActive_create_railing"),
+        ["edit_slab_shape"] = ("ToolPast_edit_slab_shape", "ToolActive_edit_slab_shape"),
+        ["manage_parts"] = ("ToolPast_manage_parts", "ToolActive_manage_parts"),
+        ["create_from_mass"] = ("ToolPast_create_from_mass", "ToolActive_create_from_mass"),
+        ["modify_grid"] = ("ToolPast_modify_grid", "ToolActive_modify_grid"),
+        ["manage_toposolid"] = ("ToolPast_manage_toposolid", "ToolActive_manage_toposolid"),
+        ["manage_phase_filters"] = ("ToolPast_manage_phase_filters", "ToolActive_manage_phase_filters"),
+        ["create_hosted_sweep"] = ("ToolPast_create_hosted_sweep", "ToolActive_create_hosted_sweep"),
+        ["edit_sketch"] = ("ToolPast_edit_sketch", "ToolActive_edit_sketch"),
         ["create_room"] = ("ToolPast_create_room", "ToolActive_create_room"),
         ["create_room_separator"] = ("ToolPast_create_room_separator", "ToolActive_create_room_separator"),
         ["create_column"] = ("ToolPast_create_column", "ToolActive_create_column"),
@@ -301,6 +302,9 @@ public static class ToolLabelCatalog
         ["place_instance"] = ("ToolPast_place_instance", "ToolActive_place_instance"),
         ["create_foundation"] = ("ToolPast_create_foundation", "ToolActive_create_foundation"),
         ["create_rebar"] = ("ToolPast_create_rebar", "ToolActive_create_rebar"),
+        ["create_reinforcement"] = ("ToolPast_create_reinforcement", "ToolActive_create_reinforcement"),
+        ["create_framing_system"] = ("ToolPast_create_framing_system", "ToolActive_create_framing_system"),
+        ["create_structural_joint"] = ("ToolPast_create_structural_joint", "ToolActive_create_structural_joint"),
         ["list_rebar"] = ("ToolPast_list_rebar", "ToolActive_list_rebar"),
         ["list_structural_loads"] = ("ToolPast_list_structural_loads", "ToolActive_list_structural_loads"),
         ["structural_loads"] = ("ToolPast_structural_loads", "ToolActive_structural_loads"),
@@ -313,12 +317,14 @@ public static class ToolLabelCatalog
         ["override_graphics"] = ("ToolPast_override_graphics", "ToolActive_override_graphics"),
         ["set_view_range"] = ("ToolPast_set_view_range", "ToolActive_set_view_range"),
         ["set_crop_region"] = ("ToolPast_set_crop_region", "ToolActive_set_crop_region"),
+        ["place_legend_component"] = ("ToolPast_place_legend_component", "ToolActive_place_legend_component"),
         ["list_materials"] = ("ToolPast_list_materials", "ToolActive_list_materials"),
         ["manage_materials"] = ("ToolPast_manage_materials", "ToolActive_manage_materials"),
         ["assign_material"] = ("ToolPast_assign_material", "ToolActive_assign_material"),
         ["material_takeoff"] = ("ToolPast_material_takeoff", "ToolActive_material_takeoff"),
         ["list_family_files"] = ("ToolPast_list_family_files", "ToolActive_list_family_files"),
         ["load_family"] = ("ToolPast_load_family", "ToolActive_load_family"),
+        ["edit_family"] = ("ToolPast_edit_family", "ToolActive_edit_family"),
         ["manage_types"] = ("ToolPast_manage_types", "ToolActive_manage_types"),
         ["purge_unused"] = ("ToolPast_purge_unused", "ToolActive_purge_unused"),
         ["list_parameter_definitions"] = ("ToolPast_list_parameter_definitions", "ToolActive_list_parameter_definitions"),
@@ -330,6 +336,7 @@ public static class ToolLabelCatalog
         ["measure"] = ("ToolPast_measure", "ToolActive_measure"),
         ["model_statistics"] = ("ToolPast_model_statistics", "ToolActive_model_statistics"),
         ["audit_families"] = ("ToolPast_audit_families", "ToolActive_audit_families"),
+        ["manage_energy_settings"] = ("ToolPast_manage_energy_settings", "ToolActive_manage_energy_settings"),
         ["get_relationships"] = ("ToolPast_get_relationships", "ToolActive_get_relationships"),
         ["preview_change_impact"] = ("ToolPast_preview_change_impact", "ToolActive_preview_change_impact"),
         ["find_duplicates"] = ("ToolPast_find_duplicates", "ToolActive_find_duplicates"),
@@ -338,11 +345,17 @@ public static class ToolLabelCatalog
         ["create_rooms_in_closed_areas"] = ("ToolPast_create_rooms_in_closed_areas", "ToolActive_create_rooms_in_closed_areas"),
         ["list_areas"] = ("ToolPast_list_areas", "ToolActive_list_areas"),
         ["manage_areas"] = ("ToolPast_manage_areas", "ToolActive_manage_areas"),
+        ["list_color_fill_schemes"] = ("ToolPast_list_color_fill_schemes", "ToolActive_list_color_fill_schemes"),
+        ["manage_color_fill"] = ("ToolPast_manage_color_fill", "ToolActive_manage_color_fill"),
         ["list_spaces"] = ("ToolPast_list_spaces", "ToolActive_list_spaces"),
         ["manage_spaces"] = ("ToolPast_manage_spaces", "ToolActive_manage_spaces"),
         ["save_document"] = ("ToolPast_save_document", "ToolActive_save_document"),
         ["checkpoint"] = ("ToolPast_checkpoint", "ToolActive_checkpoint"),
         ["open_document"] = ("ToolPast_open_document", "ToolActive_open_document"),
+        ["new_document"] = ("ToolPast_new_document", "ToolActive_new_document"),
+        ["close_document"] = ("ToolPast_close_document", "ToolActive_close_document"),
+        ["manage_units"] = ("ToolPast_manage_units", "ToolActive_manage_units"),
+        ["manage_printing"] = ("ToolPast_manage_printing", "ToolActive_manage_printing"),
         ["list_recent_documents"] = ("ToolPast_list_recent_documents", "ToolActive_list_recent_documents"),
         ["set_project_info"] = ("ToolPast_set_project_info", "ToolActive_set_project_info"),
         ["manage_selections"] = ("ToolPast_manage_selections", "ToolActive_manage_selections"),
@@ -351,6 +364,8 @@ public static class ToolLabelCatalog
         ["connect_mep"] = ("ToolPast_connect_mep", "ToolActive_connect_mep"),
         ["place_mep_family"] = ("ToolPast_place_mep_family", "ToolActive_place_mep_family"),
         ["set_system_classification"] = ("ToolPast_set_system_classification", "ToolActive_set_system_classification"),
+        ["modify_mep"] = ("ToolPast_modify_mep", "ToolActive_modify_mep"),
+        ["manage_electrical"] = ("ToolPast_manage_electrical", "ToolActive_manage_electrical"),
         ["list_mep_systems"] = ("ToolPast_list_mep_systems", "ToolActive_list_mep_systems"),
         ["analyze_mep_network"] = ("ToolPast_analyze_mep_network", "ToolActive_analyze_mep_network"),
         ["find_mep_issues"] = ("ToolPast_find_mep_issues", "ToolActive_find_mep_issues"),
@@ -360,6 +375,7 @@ public static class ToolLabelCatalog
         ["manage_view_templates"] = ("ToolPast_manage_view_templates", "ToolActive_manage_view_templates"),
         ["create_view_special"] = ("ToolPast_create_view_special", "ToolActive_create_view_special"),
         ["show_elements"] = ("ToolPast_show_elements", "ToolActive_show_elements"),
+        ["report_task"] = ("ToolPast_report_task", "ToolActive_report_task"),
         ["manage_sheets"] = ("ToolPast_manage_sheets", "ToolActive_manage_sheets"),
         ["analyze_sheet_layout"] = ("ToolPast_analyze_sheet_layout", "ToolActive_analyze_sheet_layout"),
         ["manage_view_sets"] = ("ToolPast_manage_view_sets", "ToolActive_manage_view_sets"),
@@ -369,6 +385,9 @@ public static class ToolLabelCatalog
         ["get_coordinates"] = ("ToolPast_get_coordinates", "ToolActive_get_coordinates"),
         ["set_coordinates"] = ("ToolPast_set_coordinates", "ToolActive_set_coordinates"),
         ["assign_worksets"] = ("ToolPast_assign_worksets", "ToolActive_assign_worksets"),
+        ["manage_worksets"] = ("ToolPast_manage_worksets", "ToolActive_manage_worksets"),
+        ["central_model"] = ("ToolPast_central_model", "ToolActive_central_model"),
+        ["manage_export_setups"] = ("ToolPast_manage_export_setups", "ToolActive_manage_export_setups"),
         ["create_stairs"] = ("ToolPast_create_stairs", "ToolActive_create_stairs"),
         ["tag_elements"] = ("ToolPast_tag_elements", "ToolActive_tag_elements"),
         ["create_text_note"] = ("ToolPast_create_text_note", "ToolActive_create_text_note"),
@@ -380,7 +399,10 @@ public static class ToolLabelCatalog
         ["manage_revisions"] = ("ToolPast_manage_revisions", "ToolActive_manage_revisions"),
         ["list_line_styles"] = ("ToolPast_list_line_styles", "ToolActive_list_line_styles"),
         ["manage_line_styles"] = ("ToolPast_manage_line_styles", "ToolActive_manage_line_styles"),
+        ["list_fill_patterns"] = ("ToolPast_list_fill_patterns", "ToolActive_list_fill_patterns"),
+        ["manage_fill_patterns"] = ("ToolPast_manage_fill_patterns", "ToolActive_manage_fill_patterns"),
         ["list_keynotes"] = ("ToolPast_list_keynotes", "ToolActive_list_keynotes"),
+        ["reload_keynotes"] = ("ToolPast_reload_keynotes", "ToolActive_reload_keynotes"),
         ["qa_check"] = ("ToolPast_qa_check", "ToolActive_qa_check"),
         ["get_project_rules"] = ("ToolPast_get_project_rules", "ToolActive_get_project_rules"),
         ["check_naming"] = ("ToolPast_check_naming", "ToolActive_check_naming"),
@@ -391,6 +413,7 @@ public static class ToolLabelCatalog
         ["find_schedule_elements"] = ("ToolPast_find_schedule_elements", "ToolActive_find_schedule_elements"),
         ["query_elements"] = ("ToolPast_query_elements", "ToolActive_query_elements"),
         ["get_element_geometry"] = ("ToolPast_get_element_geometry", "ToolActive_get_element_geometry"),
+        ["get_sketch"] = ("ToolPast_get_sketch", "ToolActive_get_sketch"),
         ["list_documents"] = ("ToolPast_list_documents", "ToolActive_list_documents"),
         ["get_document_info"] = ("ToolPast_get_document_info", "ToolActive_get_document_info"),
         ["list_revit_instances"] = ("ToolPast_list_revit_instances", "ToolActive_list_revit_instances"),
@@ -412,6 +435,8 @@ public static class ToolLabelCatalog
         ["create_grid"] = ("ToolPast_create_grid", "ToolActive_create_grid"),
         ["create_wall"] = ("ToolPast_create_wall", "ToolActive_create_wall"),
         ["modify_wall"] = ("ToolPast_modify_wall", "ToolActive_modify_wall"),
+        ["get_curtain_grid"] = ("ToolPast_get_curtain_grid", "ToolActive_get_curtain_grid"),
+        ["manage_curtain_wall"] = ("ToolPast_manage_curtain_wall", "ToolActive_manage_curtain_wall"),
         ["place_hosted_instance"] = ("ToolPast_place_hosted_instance", "ToolActive_place_hosted_instance"),
         ["create_view"] = ("ToolPast_create_view", "ToolActive_create_view"),
         ["rename_view"] = ("ToolPast_rename_view", "ToolActive_rename_view"),

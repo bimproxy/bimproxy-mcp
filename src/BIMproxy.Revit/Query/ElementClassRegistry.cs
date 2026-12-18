@@ -80,6 +80,7 @@ internal static class ElementClassRegistry
             Subtype("DetailCurve", typeof(CurveElement), typeof(DetailCurve)),
             Direct("RevitLinkInstance", typeof(RevitLinkInstance)),
             Direct("ImportInstance", typeof(ImportInstance)),
+            Direct("DirectShape", typeof(DirectShape)),
 
             // Element types
             Direct("ElementType", typeof(ElementType)),

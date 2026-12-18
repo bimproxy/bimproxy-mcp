@@ -55,6 +55,9 @@ public enum QueryOperator
 
     /// <summary>Parameter has no value.</summary>
     HasNoValue = 9,
+
+    /// <summary>Value is one of a list of ids (ElementId parameters only).</summary>
+    In = 10,
 }
 
 /// <summary>JSON value kind carried by a <see cref="QueryFilterValue"/>.</summary>
@@ -74,6 +77,9 @@ public enum QueryFilterValueKind
 
     /// <summary>Boolean (convertible to 0/1 for Yes/No integer parameters).</summary>
     Boolean = 4,
+
+    /// <summary>List of exact 64-bit integers (the <c>in</c> operator).</summary>
+    IdList = 5,
 }
 
 /// <summary>Parsed comparison value of a parameter filter.</summary>
@@ -83,9 +89,11 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
     private readonly long _integer;
     private readonly double _number;
     private readonly bool _boolean;
+    private readonly long[]? _ids;
 
-    private QueryFilterValue(QueryFilterValueKind kind, string? text, long integer, double number, bool boolean)
+    private QueryFilterValue(QueryFilterValueKind kind, string? text, long integer, double number, bool boolean, long[]? ids = null)
     {
+        _ids = ids;
         Kind = kind;
         _text = text;
         _integer = integer;
@@ -110,6 +118,22 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
 
     /// <summary>Creates a boolean filter value.</summary>
     public static QueryFilterValue FromBoolean(bool value) => new(QueryFilterValueKind.Boolean, null, value ? 1 : 0, value ? 1.0 : 0.0, value);
+
+    /// <summary>Creates a list of ids.</summary>
+    public static QueryFilterValue FromIdList(long[] ids) => new(QueryFilterValueKind.IdList, null, 0, 0, false, ids);
+
+    /// <summary>Attempts to read the value as a list of 64-bit ids.</summary>
+    public bool TryAsIdList(out IReadOnlyList<long> ids)
+    {
+        if (Kind == QueryFilterValueKind.IdList && _ids is not null)
+        {
+            ids = _ids;
+            return true;
+        }
+
+        ids = Array.Empty<long>();
+        return false;
+    }
 
     /// <summary>Attempts to read the value as a string.</summary>
     public bool TryAsString(out string value)
@@ -183,6 +207,7 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
         QueryFilterValueKind.WholeNumber => _integer == other._integer,
         QueryFilterValueKind.RealNumber => _number.Equals(other._number),
         QueryFilterValueKind.Boolean => _boolean == other._boolean,
+        QueryFilterValueKind.IdList => (_ids ?? Array.Empty<long>()).AsSpan().SequenceEqual(other._ids ?? Array.Empty<long>()),
         _ => false,
     };
 
@@ -196,6 +221,7 @@ public readonly struct QueryFilterValue : IEquatable<QueryFilterValue>
         QueryFilterValueKind.WholeNumber => _integer.GetHashCode(),
         QueryFilterValueKind.RealNumber => _number.GetHashCode(),
         QueryFilterValueKind.Boolean => _boolean.GetHashCode(),
+        QueryFilterValueKind.IdList => _ids?.Length ?? 0,
         _ => 0,
     };
 
@@ -234,7 +260,8 @@ public sealed record ValidatedFieldSelection(
     bool IncludeBoundingBox,
     bool IncludeLocation,
     bool IncludeUniqueId,
-    IReadOnlyList<string> ParameterQueries);
+    IReadOnlyList<string> ParameterQueries,
+    bool IncludeDesignOption = false);
 
 /// <summary>Pure validated representation of a <see cref="QueryElementsRequest"/> ready for Revit execution.</summary>
 public sealed record ValidatedElementQuery(
@@ -248,7 +275,11 @@ public sealed record ValidatedElementQuery(
     ValidatedBoundingBox? BoundingBox,
     IReadOnlyList<ValidatedParameterFilter> ParameterFilters,
     bool IncludeTypes,
-    ValidatedFieldSelection Fields);
+    ValidatedFieldSelection Fields,
+    long? DesignOptionId = null,
+    int? WorksetId = null,
+    long? PhaseId = null,
+    string? PhaseStatus = null);
 
 /// <summary>
 /// Pure validator for <see cref="QueryElementsRequest"/>: validates paging, allow-list classes, bounding box,
@@ -271,6 +302,7 @@ public static class ElementQueryValidator
         new(QueryOperator.StartsWith, QueryOperators.StartsWith, EmptyLabels),
         new(QueryOperator.HasValue, QueryOperators.HasValue, EmptyLabels),
         new(QueryOperator.HasNoValue, QueryOperators.HasNoValue, EmptyLabels),
+        new(QueryOperator.In, QueryOperators.In, EmptyLabels),
     ]);
 
     /// <summary>Built-in field names accepted in <see cref="QueryElementsRequest.Fields"/>.</summary>
@@ -283,6 +315,7 @@ public static class ElementQueryValidator
         QueryFields.BoundingBox,
         QueryFields.Location,
         QueryFields.UniqueId,
+        QueryFields.DesignOption,
     ];
 
     /// <summary>Validates <paramref name="request"/> and returns a pure <see cref="ValidatedElementQuery"/>.</summary>
@@ -305,6 +338,21 @@ public static class ElementQueryValidator
         string? typeName = ValidateOptionalNonEmpty(request.TypeName, "typeName");
         long? levelId = ValidatePositiveId(request.LevelId, "levelId");
         long? viewId = ValidatePositiveId(request.ViewId, "viewId");
+        long? designOptionId = ValidatePositiveId(request.DesignOptionId, "designOptionId");
+        long? phaseId = ValidatePositiveId(request.PhaseId, "phaseId");
+        if (request.WorksetId is < 0)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'worksetId' must be 0 or more.", "Pass a workset id from list_worksets.");
+        }
+
+        string? phaseStatus = request.PhaseStatus?.Trim().ToLowerInvariant();
+        if (phaseStatus is not null && (phaseId is null || phaseStatus is not ("new" or "existing" or "demolished" or "temporary")))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'phaseStatus' needs 'phaseId' and must be new, existing, demolished or temporary.",
+                "Pass a phase id from list_phases and one of the four statuses.");
+        }
 
         if (viewId.HasValue && request.IncludeTypes)
         {
@@ -329,7 +377,11 @@ public static class ElementQueryValidator
             boundingBox,
             parameterFilters,
             request.IncludeTypes,
-            fields);
+            fields,
+            designOptionId,
+            request.WorksetId,
+            phaseId,
+            phaseId is null ? null : phaseStatus ?? "new");
     }
 
     private static IReadOnlyList<string> ValidateCategories(IReadOnlyList<string>? categories)
@@ -555,14 +607,14 @@ public static class ElementQueryValidator
                 throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
                     "'parameterFilters[].op' is required and cannot be empty.",
-                    "Use one of: eq, ne, lt, le, gt, ge, contains, startsWith, hasValue, hasNoValue.");
+                    "Use one of: eq, ne, lt, le, gt, ge, contains, startsWith, hasValue, hasNoValue, in.");
             }
 
             NameEntry<QueryOperator> opEntry = NameResolutionErrors.UnwrapOrThrow(
                 OperatorResolver.Resolve(spec.Op.Trim()),
                 spec.Op,
                 "parameter filter operator",
-                discoveryHint: "Use one of: eq, ne, lt, le, gt, ge, contains, startsWith, hasValue, hasNoValue.");
+                discoveryHint: "Use one of: eq, ne, lt, le, gt, ge, contains, startsWith, hasValue, hasNoValue, in.");
             QueryOperator op = opEntry.Key;
 
             bool hasValue = spec.Value.HasValue && spec.Value.Value.ValueKind != JsonValueKind.Null && spec.Value.Value.ValueKind != JsonValueKind.Undefined;
@@ -634,11 +686,42 @@ public static class ElementQueryValidator
                 value = QueryFilterValue.FromBoolean(false);
                 break;
 
+            case JsonValueKind.Array when op == QueryOperator.In:
+                var ids = new List<long>();
+                foreach (JsonElement item in element.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt64(out long id))
+                    {
+                        throw new BimproxyException(
+                            ErrorCodes.InvalidArguments,
+                            "'in' needs a JSON array of 64-bit integer ids.",
+                            "Pass e.g. [311, 312].");
+                    }
+
+                    ids.Add(id);
+                }
+
+                if (ids.Count is 0 or > 100)
+                {
+                    throw new BimproxyException(ErrorCodes.InvalidArguments, "'in' needs 1 to 100 ids.", "Pass between 1 and 100 ids.");
+                }
+
+                value = QueryFilterValue.FromIdList(ids.ToArray());
+                break;
+
             default:
                 throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
-                    "'parameterFilters[].value' must be a JSON string, number, or boolean.",
+                    "'parameterFilters[].value' must be a JSON string, number, or boolean (an array of ids with 'in').",
                     "Pass a scalar value matching the parameter's storage type (for elementId parameters, pass the 64-bit integer id).");
+        }
+
+        if (op == QueryOperator.In && value.Kind != QueryFilterValueKind.IdList)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Operator 'in' requires an array of ids.",
+                "Pass e.g. \"value\": [311, 312] on an ElementId parameter.");
         }
 
         if (op is QueryOperator.Contains or QueryOperator.StartsWith && value.Kind != QueryFilterValueKind.Text)
@@ -682,6 +765,7 @@ public static class ElementQueryValidator
         bool boundingBox = false;
         bool location = false;
         bool uniqueId = false;
+        bool designOption = false;
         var parameterQueries = new List<string>();
         var seenParameters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -692,7 +776,7 @@ public static class ElementQueryValidator
                 throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
                     "'fields' cannot contain empty entries.",
-                    "Use built-in field names ('name', 'category', 'type', 'level', 'uniqueId', 'boundingBox', 'location') and/or parameter ids/names.");
+                    "Use built-in field names ('name', 'category', 'type', 'level', 'uniqueId', 'boundingBox', 'location', 'designOption') and/or parameter ids/names.");
             }
 
             string trimmed = fields[i].Trim();
@@ -724,12 +808,16 @@ public static class ElementQueryValidator
             {
                 uniqueId = true;
             }
+            else if (string.Equals(trimmed, QueryFields.DesignOption, StringComparison.OrdinalIgnoreCase))
+            {
+                designOption = true;
+            }
             else if (seenParameters.Add(trimmed))
             {
                 parameterQueries.Add(trimmed);
             }
         }
 
-        return new ValidatedFieldSelection(name, category, type, level, boundingBox, location, uniqueId, parameterQueries);
+        return new ValidatedFieldSelection(name, category, type, level, boundingBox, location, uniqueId, parameterQueries, designOption);
     }
 }

@@ -67,7 +67,7 @@ Notes:
 - Future geometry/query/creation tools (`query_elements` bbox filter, typed creation tools) share `Point3D`,
   `BoundingBox3D`, `CurveSummary`, `CoordinateFrameTransform`, and `CoordinateFrameResolver`.
 
-## Amendment 2026-12-07: real-world coordinates are withheld below the Open level (decision D-10)
+## Amendment 2026-12-07: real-world coordinates are withheld below the Open level
 
 Aliases hide names, addresses and people, but the exact position of the building on Earth would still leave in clear:
 the shared coordinates of the base points, the offsets of the project locations, and geometry read in the `shared`
@@ -105,5 +105,5 @@ untouched at every level.
 
 ### Not built yet
 A **reveal by the user** (a card in the BIMproxy panel that lets one answer carry the real values) is postponed to a
-lot of its own: the existing approval card is built for modifications and replays the call with `confirm: true`, which
+separate change: the existing approval card is built for modifications and replays the call with `confirm: true`, which
 a read request does not accept.

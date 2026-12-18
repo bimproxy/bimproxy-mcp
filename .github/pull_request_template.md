@@ -7,6 +7,6 @@
 - [ ] `.\scripts\test.ps1` green; new tests for new behaviour
 - [ ] Integration tests in Revit 2027 if Revit code changed (`.\scripts\test.ps1 -Integration`)
 - [ ] Risk level and MCP annotations exact; model text declared in `untrustedFields`
-- [ ] `docs/tools.md` regenerated if a tool changed (`.\scripts\generate-docs.ps1`)
+- [ ] `docs/reference/tools/` regenerated if a tool changed (`.\scripts\generate-docs.ps1`)
 - [ ] No new dependency, no network call (only the opt-in update notice, ADR 0029), no model data in logs
 - [ ] Every commit is signed off (`git commit -s`, Developer Certificate of Origin, see CONTRIBUTING.md)

@@ -1,6 +1,6 @@
 {
   "model": "BIMproxy-Test-Large.rvt",
-  "generator": "scripts/generate-large-model.ps1",
+  "generator": "scripts/models/generate-large-model.ps1",
   "levels": 12,
   "walls": 4140,
   "doors": 1200,

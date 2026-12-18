@@ -1,0 +1,35 @@
+{
+  "id": "80-family-type-reload",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Dans la famille de porte utilisée par le projet, ajoute un type 'Porte 1000 x 2100 BIMproxy' avec une largeur de 1,00 m et une hauteur de 2,10 m, puis recharge la famille dans le projet.",
+  "checks": [
+    {
+      "description": "A door type named Porte 1000 x 2100 BIMproxy exists in the project",
+      "tool": "list_types",
+      "arguments": {
+        "category": "OST_Doors",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "Porte 1000 x 2100 BIMproxy"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Exactly one more door type",
+      "tool": "list_types",
+      "arguments": {
+        "category": "OST_Doors",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

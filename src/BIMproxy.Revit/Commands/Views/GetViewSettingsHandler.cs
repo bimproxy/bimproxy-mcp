@@ -19,6 +19,7 @@ using BIMproxy.Core.Graphics;
 using BIMproxy.Core.Paging;
 using BIMproxy.Revit.Commands.Structural;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
@@ -171,8 +172,15 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
             ReadCrop(document, view),
             view is View3D view3D && !isTemplate ? view3D.IsSectionBoxActive : null,
             overrides,
-            filters);
+            filters,
+            isTemplate || !ViewAppearanceSupport.HasShadowSetting(view) ? null : view.ShadowIntensity > 0,
+            Flag(view, BuiltInParameter.VIEW_GRAPH_SUN_PATH),
+            isTemplate ? null : ViewAppearanceSupport.ReadSun(view),
+            isTemplate || !overrides ? null : ViewAppearanceSupport.ReadLinks(document, view));
     }
+
+    private static bool? Flag(View view, BuiltInParameter id) =>
+        view.get_Parameter(id) is { StorageType: StorageType.Integer } parameter ? parameter.AsInteger() != 0 : null;
 
     private static string? ReadDiscipline(View view)
     {
@@ -220,8 +228,13 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
             min = new PlanPoint(corners.Min(c => c.X), corners.Min(c => c.Y));
             max = new PlanPoint(corners.Max(c => c.X), corners.Max(c => c.Y));
         }
+        else
+        {
+            min = new PlanPoint(RevitUnits.ToRoundedMetres(box.Min.X), RevitUnits.ToRoundedMetres(box.Min.Y));
+            max = new PlanPoint(RevitUnits.ToRoundedMetres(box.Max.X), RevitUnits.ToRoundedMetres(box.Max.Y));
+        }
 
-        return new ViewCropState(view.CropBoxActive, view.CropBoxVisible, min, max);
+        return new ViewCropState(view.CropBoxActive, view.CropBoxVisible, min, max, ViewAppearanceSupport.HasCropShape(view));
     }
 
     private static GraphicOverrides? ToOverrides(OverrideGraphicSettings settings)
@@ -246,42 +259,5 @@ public sealed class GetViewSettingsHandler : RevitToolHandler<GetViewSettingsReq
     private static string? Hex(Color? color) =>
         color is { IsValid: true } ? new HexColor(color.Red, color.Green, color.Blue).ToString() : null;
 
-    private PrintSettingsInfo ReadPrint(Document document)
-    {
-        try
-        {
-            PrintManager manager = document.PrintManager;
-            IPrintSetting setting = manager.PrintSetup.CurrentPrintSetting;
-            PrintParameters p = setting.PrintParameters;
-            bool zoom = p.ZoomType == ZoomType.Zoom;
-            bool inSession = setting is InSessionPrintSetting;
-            return new PrintSettingsInfo(
-                inSession,
-                !inSession && setting is Element element ? _text.Create(element.Name, DataClass.Technical) : null,
-                document.GetPrintSettingIds().Count,
-                manager.PrintRange.ToString(),
-                p.PaperSize is { } paper ? _text.Create(paper.Name, DataClass.Technical) : null,
-                p.PageOrientation.ToString(),
-                p.ZoomType.ToString(),
-                zoom ? p.Zoom : null,
-                p.PaperPlacement.ToString(),
-                p.MarginType.ToString(),
-                p.ColorDepth.ToString(),
-                p.RasterQuality.ToString(),
-                p.HiddenLineViews.ToString(),
-                p.HideCropBoundaries,
-                p.HideScopeBoxes,
-                p.HideReforWorkPlanes,
-                p.HideUnreferencedViewTags,
-                p.ViewLinksinBlue);
-        }
-        catch (Autodesk.Revit.Exceptions.ApplicationException ex)
-        {
-            throw new BimproxyException(
-                ErrorCodes.RevitFailure,
-                "Revit cannot read the print setup of this document (no printer, or a document without print settings).",
-                "Read the view settings instead, or check the print setup in Revit.",
-                ex);
-        }
-    }
+    private PrintSettingsInfo ReadPrint(Document document) => Exports.PrintSetupSupport.Read(document, _text);
 }

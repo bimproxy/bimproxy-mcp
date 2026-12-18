@@ -84,7 +84,7 @@ public sealed class WriteCheckServerTests : IAsyncLifetime
         });
 
         await using McpClient client = await StartServerAsync();
-        var arguments = new Dictionary<string, object?> { ["ids"] = new[] { 303L }, ["idempotencyKey"] = "p13-check-key" };
+        var arguments = new Dictionary<string, object?> { ["ids"] = new[] { 303L }, ["idempotencyKey"] = "write-check-key" };
 
         string first = await CallAsync(client, arguments);
         string replay = await CallAsync(client, arguments);
@@ -113,7 +113,7 @@ public sealed class WriteCheckServerTests : IAsyncLifetime
     {
         var transport = new StdioClientTransport(new StdioClientTransportOptions
         {
-            Name = "bimproxy-p13-check-test",
+            Name = "bimproxy-write-check-test",
             Command = "dotnet",
             Arguments = [Path.Combine(System.AppContext.BaseDirectory, "BIMproxy.Server.dll")],
             EnvironmentVariables = new Dictionary<string, string?>

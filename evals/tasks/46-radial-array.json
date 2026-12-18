@@ -1,0 +1,22 @@
+{
+  "id": "46-radial-array",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Sur le niveau B L01, dessine un mur de 4 m à partir du point (60, 0) vers le point (64, 0), puis fais-en un réseau radial : 4 copies autour du point (60, 0), chacune tournée de 60 degrés de plus que la précédente.",
+  "checks": [
+    {
+      "description": "Five more walls: the new wall and its four copies",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 5
+      }
+    }
+  ]
+}

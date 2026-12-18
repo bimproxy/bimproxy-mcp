@@ -9,7 +9,7 @@ using BIMproxy.Core.Presentation;
 namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
-/// Compact action row: status icon, plain-language label, one-line meta, and relative time (docs/ui-design.md
+/// Compact action row: status icon, plain-language label, one-line meta, and relative time (docs/contributing/ui-design.md
 /// §3).
 /// </summary>
 public partial class ActionRow : UserControl

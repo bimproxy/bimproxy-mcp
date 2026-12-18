@@ -83,6 +83,29 @@ public sealed record CaptureViewRequest : CaptureRequest
     /// <summary>Gets the id of the view to capture.</summary>
     [Description("ElementId of the view (from list_views).")]
     public required long ViewId { get; init; }
+
+    /// <summary>Gets the ids of the elements to frame (1 to 200); not with <see cref="Box"/>.</summary>
+    [DescribeOnly]
+    public IReadOnlyList<long>? ElementIds { get; init; }
+
+    /// <summary>Gets the box to frame; not with <see cref="ElementIds"/>.</summary>
+    [DescribeOnly]
+    public FrameBox? Box { get; init; }
+
+    /// <summary>Gets the margin around the elements, in metres (0 to 50, default 0.5).</summary>
+    [ValueRange(0, 50)]
+    [DescribeOnly]
+    public double? Margin { get; init; }
+}
+
+/// <summary>Box to frame a capture on, [x, y, z] in project metres. No descriptions: the tool text says it (size budget).</summary>
+public sealed record FrameBox
+{
+    /// <summary>Gets the minimum corner.</summary>
+    public required IReadOnlyList<double> Min { get; init; }
+
+    /// <summary>Gets the maximum corner.</summary>
+    public required IReadOnlyList<double> Max { get; init; }
 }
 
 /// <summary>Arguments of <c>capture_sheet</c>.</summary>
@@ -145,6 +168,10 @@ public sealed record CreateSectionRequest : PermanentViewRequest
     /// <summary>Gets a value indicating whether the section is kept in the model.</summary>
     [Description("When true, the section view is kept in the model (one undo entry, named 'BIMproxy Section <n>'). Default false: temporary, nothing is left in the model.")]
     public bool Permanent { get; init; }
+
+    /// <summary>Gets the optional id of a section or detail view family type.</summary>
+    [Description("Optional 64-bit ElementId of a section or detail view family type; a detail type makes a detail section. Default: the first section type; a wrong id lists the valid ones.")]
+    public long? ViewFamilyTypeId { get; init; }
 }
 
 /// <summary>Arguments of <c>create_3d_view_with_section_box</c>.</summary>
@@ -220,6 +247,8 @@ public sealed record VisibleCategory(CategoryRef Category, int Count);
 /// <param name="Image">Image facts</param>
 /// <param name="Masked">What was hidden before export</param>
 /// <param name="Ocr">Result of the local OCR check</param>
+/// <param name="Frame">Box shown when <c>capture_view</c> was framed, in project coordinates; null for a whole view</param>
+/// <param name="MetresPerPixel">Model metres across one image pixel (plan, section, elevation); null in 3D</param>
 [Description("Description of a captured image of the model; the image follows as an image content block.")]
 public sealed record CaptureResult(
     CapturedView View,
@@ -228,4 +257,6 @@ public sealed record CaptureResult(
     ImageFacts Image,
     IReadOnlyList<string> Masked,
     OcrCheck Ocr,
-    IReadOnlyList<VisibleCategory> VisibleCategories);
+    IReadOnlyList<VisibleCategory> VisibleCategories,
+    BoundingBox3D? Frame = null,
+    double? MetresPerPixel = null);

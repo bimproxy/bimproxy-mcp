@@ -13,6 +13,7 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Vision;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Revit.Commands.Views;
 using BIMproxy.Revit.Tools;
 using BIMproxy.Revit.Vision;
 
@@ -68,14 +69,19 @@ public sealed class CreateSectionHandler : RevitToolHandler<CreateSectionRequest
         Document document = toolCall.Document.Document;
         SectionVolume volume = ResolveVolume(document, request, VisionGeometry.Feet(depth));
         BoundingBox3D box = VisionViews.WorldBox(document, volume);
+        ViewFamilyType type = request.ViewFamilyTypeId is null
+            ? (ViewFamilyType)document.GetElement(VisionGeometry.ViewFamilyTypeOf(document, ViewFamily.Section))
+            : ViewWriteHelpers.ResolveViewFamilyType(document, request.ViewFamilyTypeId, _text, ViewFamily.Section, ViewFamily.Detail);
+        bool detail = type.ViewFamily == ViewFamily.Detail;
 
         if (!request.Permanent || request.DryRun)
         {
-            var temporary = new CapturedView(null, null, ViewType.Section.ToString(), scale, Temporary: true);
-            return _capturer.Capture(toolCall, width, doc => new PreparedView(VisionViews.CreateSection(doc, volume, scale), temporary, SectionBox: box));
+            var temporary = new CapturedView(null, null, (detail ? ViewType.Detail : ViewType.Section).ToString(), scale, Temporary: true);
+            return _capturer.Capture(toolCall, width, doc => new PreparedView(VisionViews.CreateSection(doc, volume, scale, type), temporary, SectionBox: box));
         }
 
-        ElementId id = VisionViews.CreatePermanent(document, toolCall.ToolName, "BIMproxy Section", doc => VisionViews.CreateSection(doc, volume, scale));
+        string prefix = detail ? "BIMproxy Detail" : "BIMproxy Section";
+        ElementId id = VisionViews.CreatePermanent(document, toolCall.ToolName, prefix, doc => VisionViews.CreateSection(doc, volume, scale, type));
         CapturedView description = CaptureViewHandler.Describe((View)document.GetElement(id), _text);
         return _capturer.Capture(toolCall, width, doc => new PreparedView((View)doc.GetElement(id), description, SectionBox: box));
     }

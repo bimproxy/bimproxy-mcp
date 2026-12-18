@@ -288,6 +288,46 @@ public sealed class ExportPublisherTests : IDisposable
     }
 
     [Fact]
+    public void A_junction_below_the_target_is_refused_before_any_move()
+    {
+        string target = Path.Combine(_root, "out");
+        string outside = Path.Combine(_root, "elsewhere");
+        _ = Directory.CreateDirectory(target);
+        _ = Directory.CreateDirectory(outside);
+        string staging = ExportPublisher.CreateStaging(target);
+        _ = Directory.CreateDirectory(Path.Combine(staging, "sub"));
+        File.WriteAllText(Path.Combine(staging, "sub", "a.pdf"), "x");
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c mklink /J \"" + Path.Combine(target, "sub") + "\" \"" + outside + "\"")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+        };
+        using (System.Diagnostics.Process process = System.Diagnostics.Process.Start(start)!)
+        {
+            process.WaitForExit();
+        }
+
+        try
+        {
+            Directory.Exists(Path.Combine(target, "sub")).Should().BeTrue("the junction must have been created");
+
+            Action act = () => ExportPublisher.Publish(staging, target, overwrite: false, out _);
+
+            act.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.FolderNotAllowed);
+            Directory.GetFileSystemEntries(outside).Should().BeEmpty();
+        }
+        finally
+        {
+            // The junction is removed by itself: a recursive delete of its parent fails on it.
+            ExportPublisher.DeleteStaging(staging);
+            if (Directory.Exists(Path.Combine(target, "sub")))
+            {
+                Directory.Delete(Path.Combine(target, "sub"));
+            }
+        }
+    }
+
+    [Fact]
     public void An_existing_file_is_refused_without_confirm_and_nothing_is_written()
     {
         string target = Path.Combine(_root, "out");

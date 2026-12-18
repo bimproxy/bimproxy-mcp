@@ -149,4 +149,27 @@ public sealed class ParameterFilterEvaluatorTests
             ParameterStorageKind.None);
         noneHasNoValue.Should().NotThrow();
     }
+
+    [Fact]
+    public void The_in_operator_matches_a_list_of_ids_on_element_id_parameters_only()
+    {
+        long[] ids = [311, 312];
+        ParameterFilterEvaluator.EvaluateElementId(312, QueryOperator.In, 0, ids).Should().BeTrue();
+        ParameterFilterEvaluator.EvaluateElementId(313, QueryOperator.In, 0, ids).Should().BeFalse();
+        ParameterFilterEvaluator.EvaluateElementId(null, QueryOperator.In, 0, ids).Should().BeFalse();
+
+        var filter = new ValidatedParameterFilter("WALL_BASE_CONSTRAINT", QueryOperator.In, QueryFilterValue.FromIdList(ids));
+        Action onIds = () => ParameterFilterEvaluator.ValidateForStorageType(filter, ParameterStorageKind.ElementId);
+        onIds.Should().NotThrow();
+        foreach (ParameterStorageKind kind in new[] { ParameterStorageKind.Text, ParameterStorageKind.WholeNumber, ParameterStorageKind.RealNumber })
+        {
+            Action other = () => ParameterFilterEvaluator.ValidateForStorageType(filter, kind);
+            other.Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.InvalidArguments);
+        }
+
+        Action ordering = () => ParameterFilterEvaluator.ValidateForStorageType(
+            new ValidatedParameterFilter("WALL_BASE_CONSTRAINT", QueryOperator.Lt, QueryFilterValue.FromWholeNumber(1)),
+            ParameterStorageKind.ElementId);
+        ordering.Should().Throw<BimproxyException>().Which.Hint.Should().Contain("'in'");
+    }
 }

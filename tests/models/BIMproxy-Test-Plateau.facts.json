@@ -1,6 +1,6 @@
 {
   "model": "BIMproxy-Test-Plateau.rvt",
-  "generator": "scripts/generate-modelling-model.ps1",
+  "generator": "scripts/models/generate-modelling-model.ps1",
   "one": 1,
   "wallWidth": 0.1385,
   "levels": 3,

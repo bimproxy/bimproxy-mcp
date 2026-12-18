@@ -45,7 +45,7 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.AnalyzeConnections;
+    public override ToolDescriptor Descriptor => StructuralElementTools.AnalyzeConnections;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<AnalyzeStructuralConnectionsRequest> RequestTypeInfo => ContractsJsonContext.Default.AnalyzeStructuralConnectionsRequest;
@@ -320,7 +320,6 @@ public sealed class AnalyzeStructuralConnectionsHandler : RevitToolHandler<Analy
 
         private static bool IsNearSolid(Solid solid, XYZ point, double tolerance)
         {
-            // Distance to the surface.
             foreach (Face face in solid.Faces)
             {
                 if (face.Project(point) is { } projection && projection.Distance <= tolerance)

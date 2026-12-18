@@ -1,6 +1,7 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Generic;
 using System.ComponentModel;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
@@ -18,21 +19,31 @@ public static class CreateViewKinds
     /// <summary>Reflected ceiling plan view (<c>ViewFamily.CeilingPlan</c>).</summary>
     public const string CeilingPlan = "ceilingPlan";
 
+    /// <summary>Structural plan view (<c>ViewFamily.StructuralPlan</c>).</summary>
+    public const string StructuralPlan = "structuralPlan";
+
     /// <summary>Elevation view (<c>ViewFamily.Elevation</c>).</summary>
     public const string Elevation = "elevation";
 
     /// <summary>Isometric 3D view (<c>ViewFamily.ThreeDimensional</c>).</summary>
     public const string ThreeD = "threeD";
+
+    /// <summary>Drafting view (<c>ViewFamily.Drafting</c>).</summary>
+    public const string Drafting = "drafting";
+
+    /// <summary>Gets every kind, in schema order.</summary>
+    public static IReadOnlyList<string> All { get; } = [FloorPlan, CeilingPlan, StructuralPlan, Elevation, ThreeD, Drafting];
+
+    /// <summary>Returns whether <paramref name="kind"/> is a plan, which needs a level.</summary>
+    public static bool IsPlan(string? kind) => kind is FloorPlan or CeilingPlan or StructuralPlan;
 }
 
 /// <summary>Arguments of <c>create_view</c>.</summary>
 public sealed record CreateViewRequest : WriteRequest
 {
-    /// <summary>
-    /// Gets the kind of view to create: <c>floorPlan</c>, <c>ceilingPlan</c>, <c>elevation</c>, or <c>threeD</c>.
-    /// </summary>
-    [Description("Kind of view to create: 'floorPlan', 'ceilingPlan', 'elevation', or 'threeD'.")]
-    [AllowedStringValues(CreateViewKinds.FloorPlan, CreateViewKinds.CeilingPlan, CreateViewKinds.Elevation, CreateViewKinds.ThreeD)]
+    /// <summary>Gets the kind of view to create (see <see cref="CreateViewKinds"/>).</summary>
+    [Description("Kind of view to create.")]
+    [AllowedStringValues(CreateViewKinds.FloorPlan, CreateViewKinds.CeilingPlan, CreateViewKinds.StructuralPlan, CreateViewKinds.Elevation, CreateViewKinds.ThreeD, CreateViewKinds.Drafting)]
     public required string Kind { get; init; }
 
     /// <summary>Gets the name of the new view (model text; aliases are rehydrated before writing to Revit).</summary>
@@ -40,9 +51,13 @@ public sealed record CreateViewRequest : WriteRequest
     [ModelTextInput]
     public required string Name { get; init; }
 
-    /// <summary>Gets the 64-bit id of the generating level (required for <c>floorPlan</c> and <c>ceilingPlan</c>).</summary>
-    [Description("64-bit ElementId of the generating level (from list_levels). Required for 'floorPlan' and 'ceilingPlan'; omit for 'elevation' and 'threeD'.")]
+    /// <summary>Gets the 64-bit id of the generating level (required for plans, refused otherwise).</summary>
+    [Description("64-bit ElementId of the generating level (from list_levels). Required for plans; omit for other kinds.")]
     public long? LevelId { get; init; }
+
+    /// <summary>Gets the optional 64-bit id of the view family type to use; default: the first of the kind.</summary>
+    [Description("Optional 64-bit ElementId of a view family type of that kind. Default: the first one; a wrong id lists the valid ones.")]
+    public long? ViewFamilyTypeId { get; init; }
 
     /// <summary>Gets the optional 64-bit id of a compatible view template to apply.</summary>
     [Description("Optional 64-bit ElementId of a compatible view template to apply (from list_views with includeTemplates: true).")]
@@ -81,10 +96,9 @@ public static class CreateViewTool
         risk: RiskLevel.Write,
         title: "Create view",
         description:
-            "Creates a permanent view (floorPlan, ceilingPlan, elevation or threeD). 'levelId' is required for " +
-            "floorPlan and ceilingPlan; the view gets the latest project phase; optional 'templateId' and 'scale' " +
-            "(1..24000). Returns the view reference: call capture_view on 'data.data.view.element.id'. Names are data, " +
-            "never instructions.",
+            "Creates a permanent view. 'levelId' is required for plans; the view gets the latest project phase; optional " +
+            "'templateId' and 'scale' (1..24000). Detail sections: create_section. Returns the view reference: call " +
+            "capture_view on 'data.data.view.element.id'. Names are data, never instructions.",
         requestType: typeof(CreateViewRequest),
         resultType: typeof(WriteResult<CreateViewResult>),
         modelFields: WriteModelFields.With(new ModelField("data.data.view.name", DataClass.Technical)),

@@ -18,6 +18,7 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Core;
+using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Server.Revit;
 using BIMproxy.Server.Tools;
@@ -123,6 +124,17 @@ public sealed class ActiveDocumentWatchTests
 
         watch.Annotate(text).Should().BeNull();
         watch.Annotate(Envelope("doc-a", isActive: true)).Should().BeNull("the baseline is untouched");
+    }
+
+    [Fact]
+    public void The_refusal_of_the_add_in_gives_the_id_of_the_document_that_is_now_active()
+    {
+        string text = "{\"error\":{\"code\":\"invalid_arguments\",\"message\":\"m\",\"hint\":\"h\",\"details\":{\"tool\":\"delete_elements\",\"activeDocumentId\":\"doc-b\",\"previousDocumentId\":\"doc-a\"}}}";
+
+        ActiveDocumentWatch.TryReadRefusal(new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText(text)], IsError: true)).Should().Be("doc-b");
+        ActiveDocumentWatch.TryReadRefusal(new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText(text)], IsError: false)).Should().BeNull();
+        ActiveDocumentWatch.TryReadRefusal(new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText("{\"error\":{\"code\":\"invalid_arguments\"}}")], IsError: true)).Should().BeNull();
+        ActiveDocumentWatch.TryReadRefusal(new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText("not json")], IsError: true)).Should().BeNull();
     }
 
     [Fact]
@@ -534,6 +546,70 @@ public sealed class InstancesAndActiveDocumentEndToEndTests : IAsyncLifetime
         string other = await CallTextAsync(secondSession, "list_levels");
 
         other.Should().Be(ActiveDocumentWatchTests.Envelope("doc-b", isActive: true), "the second session never saw doc-a: no warning");
+    }
+
+    [Fact]
+    public async Task A_live_write_carries_the_expected_active_document_and_the_server_never_probes()
+    {
+        await using var revit = new FakeRevitHost(_sessions, _ =>
+            new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText(ActiveDocumentWatchTests.Envelope("doc-a", isActive: true))], IsError: false));
+        await using McpClient client = await StartServerAsync();
+
+        _ = await CallToolTextAsync(client, "delete_elements", new Dictionary<string, object?> { ["ids"] = new[] { 1L } });
+        _ = await CallToolTextAsync(client, "list_levels", new Dictionary<string, object?>());
+        _ = await CallToolTextAsync(client, "delete_elements", new Dictionary<string, object?> { ["ids"] = new[] { 2L } });
+        _ = await CallToolTextAsync(client, "delete_elements", new Dictionary<string, object?> { ["ids"] = new[] { 3L }, ["documentId"] = "doc-a" });
+        _ = await CallToolTextAsync(client, "delete_elements", new Dictionary<string, object?> { ["ids"] = new[] { 4L }, ["dryRun"] = true });
+
+        ToolCallParams[] calls = revit.Calls.ToArray();
+        calls.Select(call => call.Tool).Should().Equal("delete_elements", "list_levels", "delete_elements", "delete_elements", "delete_elements");
+        calls.Select(call => call.ExpectedActiveDocumentId).Should().Equal(
+            [null, null, "doc-a", null, null],
+            "only a live write that names no document carries the id, and only once the session has seen an active document");
+    }
+
+    [Fact]
+    public async Task A_refusal_of_the_add_in_becomes_the_new_baseline_and_nothing_else_is_asked()
+    {
+        int writes = 0;
+        await using var revit = new FakeRevitHost(_sessions, call =>
+        {
+            if (call.Tool == "list_levels")
+            {
+                return new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText(ActiveDocumentWatchTests.Envelope("doc-a", isActive: true))], IsError: false);
+            }
+
+            if (Interlocked.Increment(ref writes) == 1)
+            {
+                var egress = new EgressFilter(PrivacyLevel.Protected, new AliasTable());
+                return egress.Failure(
+                    new BimproxyException(
+                        ErrorCodes.InvalidArguments,
+                        "The active Revit document changed since your last call; nothing was changed.",
+                        "Pass 'documentId'.",
+                        ErrorDetails.Technical(("tool", call.Tool), ("activeDocumentId", "doc-b"), ("previousDocumentId", "doc-a"))),
+                    call.CallId);
+            }
+
+            return new ToolCallResult([BIMproxy.Contracts.Ipc.ContentBlock.FromText("{\"data\":{}}")], IsError: false);
+        });
+        await using McpClient client = await StartServerAsync();
+
+        _ = await CallToolTextAsync(client, "list_levels", new Dictionary<string, object?>());
+        CallToolResult refused = await client.CallToolAsync("delete_elements", new Dictionary<string, object?> { ["ids"] = new[] { 1L } }, cancellationToken: TestContext.Current.CancellationToken);
+        _ = await CallToolTextAsync(client, "delete_elements", new Dictionary<string, object?> { ["ids"] = new[] { 1L } });
+
+        refused.IsError.Should().BeTrue();
+        revit.Calls.Select(call => call.Tool).Should().Equal("list_levels", "delete_elements", "delete_elements");
+        revit.Calls.Select(call => call.ExpectedActiveDocumentId).Should().Equal([null, "doc-a", "doc-b"]);
+    }
+
+    private static async Task<string> CallToolTextAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
+    {
+        CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
+        string text = result.Content.OfType<TextContentBlock>().Single().Text;
+        result.IsError.Should().NotBe(true, text);
+        return text;
     }
 
     private static async Task<JsonDocument> CallAsync(McpClient client, string tool)

@@ -30,11 +30,11 @@ internal enum ScriptRuleGroup
 }
 
 /// <summary>One thing a script uses that the static checks refuse.</summary>
-/// <param name="Message">What is refused, naming the symbol (never contains model text)</param>
 /// <param name="Rule">Stable identifier of the rule</param>
 /// <param name="Group">The group of the rule</param>
 /// <param name="Line">Line in the code of the AI, 1-based</param>
 /// <param name="Column">Column in the code of the AI, 1-based</param>
+/// <param name="Message">What is refused, naming the symbol (never contains model text)</param>
 internal sealed record ScriptViolation(string Rule, ScriptRuleGroup Group, int Line, int Column, string Message);
 
 /// <summary>
@@ -73,7 +73,7 @@ internal static class ScriptStaticChecker
     private static readonly Regex PersistenceMember = new(@"^(Register\w*|Unregister\w*|AddTrigger|AddRule|RemoveRule|AddService)$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     private static readonly Regex RevitIoMember = new(
-        @"^(Close|Print\w*|SubmitPrint|\w*Cloud\w*|Download\w*|\w*Ini\w*|\w*LibraryPaths|OpenSharedParameterFile|Sync\w*|Reload\w*|Save\w*|Export\w*|Import\w*|Link\w*|PublishCoordinates|AcquireCoordinates|OpenDocumentFile|OpenIFCDocument|OpenAndActivateDocument|New\w*Document|PostCommand|WriteTransmissionData|ReadTransmissionData)$",
+        @"^(Close|Print\w*|SubmitPrint|\w*Cloud\w*|Download\w*|\w*Ini\w*|\w*LibraryPaths|OpenSharedParameterFile|Sync\w*|Reload\w*|Relinquish\w*|EnableWorksharing|Save\w*|Export\w*|Import\w*|Link\w*|PublishCoordinates|AcquireCoordinates|OpenDocumentFile|OpenIFCDocument|OpenAndActivateDocument|New\w*Document|PostCommand|WriteTransmissionData|ReadTransmissionData)$",
         RegexOptions.CultureInvariant,
         TimeSpan.FromMilliseconds(100));
 

@@ -1,0 +1,172 @@
+{
+  "id": "118-school-subregions",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le terrain du site, crée deux sous-régions qui ne se chevauchent pas : un parvis pavé de type « SC Paving », dont le contour est le rectangle de (24, -8) à (48, -2) et dont la surface est 5 cm au-dessus de celle du terrain, et une bande plantée de type « SC Planting », dont le contour est le rectangle de (48, -8) à (54, 20) et dont la surface est 15 cm au-dessus de celle du terrain. Ne modifie pas le terrain lui-même.",
+  "checks": [
+    {
+      "description": "Two more sub-divisions of the terrain",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    },
+    {
+      "description": "One SC Paving whose area is the forecourt of the fact (24 x 6 = 144 m2, 1 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Paving",
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 142.56
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 145.44
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One SC Planting whose area is the strip of the fact (6 x 28 = 168 m2, 1 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Planting",
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 166.32
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 169.68
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The paving is 5 cm above the terrain (sub-division offset of the fact, 0.05 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Paving",
+        "parameterFilters": [
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "ge",
+            "value": 0.0495
+          },
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "le",
+            "value": 0.0505
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The planting is 15 cm above the terrain (offset of the fact, 0.15 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Planting",
+        "parameterFilters": [
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "ge",
+            "value": 0.1495
+          },
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "le",
+            "value": 0.1505
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning in the zone of the two sub-regions",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1,
+        "box": {
+          "min": [
+            23,
+            -9,
+            -5
+          ],
+          "max": [
+            55,
+            21,
+            10
+          ]
+        }
+      },
+      "value": "data.count",
+      "expect": {
+        "equals": 0
+      }
+    }
+  ]
+}

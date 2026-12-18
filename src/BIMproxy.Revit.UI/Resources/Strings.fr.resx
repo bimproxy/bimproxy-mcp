@@ -50,6 +50,14 @@
   <data name="Nav_History" xml:space="preserve"><value>Historique</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Réglages</value></data>
   <data name="Nav_Status" xml:space="preserve"><value>Statut</value></data>
+  <data name="Nav_Reports" xml:space="preserve"><value>Rapports</value></data>
+  <data name="Reports_Title" xml:space="preserve"><value>Rapports</value></data>
+  <data name="Reports_Empty" xml:space="preserve"><value>Aucun rapport pour l'instant. Quand votre IA termine une tâche, son rapport apparaît ici.</value></data>
+  <data name="Reports_SelectPrompt" xml:space="preserve"><value>Sélectionnez un rapport pour le lire.</value></data>
+  <data name="Reports_Notice_DocumentNotActive" xml:space="preserve"><value>Rendez actif dans Revit le modèle de ce rapport, puis cliquez de nouveau sur le lien.</value></data>
+  <data name="Reports_Notice_ElementsMissing" xml:space="preserve"><value>Ces éléments ne sont plus dans le modèle.</value></data>
+  <data name="Reports_Notice_NotShown" xml:space="preserve"><value>Revit n'a pas pu afficher ces éléments maintenant. Réessayez, ou ouvrez une vue où ils apparaissent.</value></data>
+  <data name="Reports_Notice_ModelNotOpen" xml:space="preserve"><value>Ouvrez dans Revit le modèle de ce rapport pour utiliser ses liens.</value></data>
   <data name="Activity_Empty" xml:space="preserve"><value>Aucune activité pour l'instant. Posez une question à votre IA sur le modèle : ses actions apparaissent ici.</value></data>
   <data name="History_Title" xml:space="preserve"><value>Historique</value></data>
   <data name="History_SearchPlaceholder" xml:space="preserve"><value>Filtrer par outil ou code d&apos;erreur</value></data>
@@ -69,15 +77,17 @@
   <data name="Settings_Title" xml:space="preserve"><value>Réglages</value></data>
   <data name="Settings_PrivacySection" xml:space="preserve"><value>Confidentialité</value></data>
   <data name="Settings_PrivacyLabel" xml:space="preserve"><value>Niveau de confidentialité</value></data>
-  <data name="Settings_FoldersSection" xml:space="preserve"><value>Dossiers pour l&apos;IA</value></data>
-  <data name="Settings_FoldersDescription" xml:space="preserve"><value>L&apos;IA ne voit que le nom du dossier, jamais son chemin. Les exports et le chargement de familles utilisent ces dossiers.</value></data>
+  <data name="Settings_FoldersSection" xml:space="preserve"><value>Dossiers</value></data>
+  <data name="Settings_FoldersDescription" xml:space="preserve"><value>Exports et familles passent par ces dossiers. L&apos;IA ne voit que leur nom, jamais le chemin.</value></data>
   <data name="Settings_FoldersEmpty" xml:space="preserve"><value>Aucun dossier pour l'instant.</value></data>
   <data name="Settings_FolderAddLabel" xml:space="preserve"><value>Ajouter un dossier…</value></data>
   <data name="Settings_FoldersInvalid" xml:space="preserve"><value>Ce dossier ne peut pas être utilisé. L&apos;écriture est interdite dans une racine de lecteur, Windows, Program Files, ProgramData et le dossier de données de BIMproxy.</value></data>
   <data name="Settings_FolderBrowseTitle" xml:space="preserve"><value>Choisir un dossier</value></data>
   <data name="Settings_FolderBrowseFileName" xml:space="preserve"><value>Sélectionner ce dossier</value></data>
   <data name="Settings_LiveViewLabel" xml:space="preserve"><value>Afficher les actions de l&apos;IA dans la vue</value></data>
-  <data name="Settings_LiveViewDescription" xml:space="preserve"><value>Surligne les éléments que l'IA lit ou modifie.</value></data>
+  <data name="Settings_LiveViewDescription" xml:space="preserve"><value>Surligne dans la vue active les éléments lus ou modifiés.</value></data>
+  <data name="Settings_CentralActionsLabel" xml:space="preserve"><value>Synchroniser avec le fichier central</value></data>
+  <data name="Settings_CentralActionsDescription" xml:space="preserve"><value>Synchroniser, rendre vos éléments empruntés, activer le travail partagé. Votre accord à chaque fois.</value></data>
   <data name="Status_Title" xml:space="preserve"><value>Statut</value></data>
   <data name="Status_ConnectionSection" xml:space="preserve"><value>Connexion</value></data>
   <data name="Status_ConnectionLabel" xml:space="preserve"><value>Session</value></data>
@@ -138,6 +148,26 @@
   <data name="ToolActive_create_roof" xml:space="preserve"><value>Création d&apos;un toit</value></data>
   <data name="ToolPast_create_reference_plane" xml:space="preserve"><value>Plan de référence créé</value></data>
   <data name="ToolActive_create_reference_plane" xml:space="preserve"><value>Création d&apos;un plan de référence</value></data>
+  <data name="ToolPast_create_opening" xml:space="preserve"><value>Ouverture créée</value></data>
+  <data name="ToolActive_create_opening" xml:space="preserve"><value>Création d&apos;une ouverture</value></data>
+  <data name="ToolPast_create_railing" xml:space="preserve"><value>Garde-corps créé</value></data>
+  <data name="ToolActive_create_railing" xml:space="preserve"><value>Création d&apos;un garde-corps</value></data>
+  <data name="ToolPast_edit_slab_shape" xml:space="preserve"><value>Forme de dalle modifiée</value></data>
+  <data name="ToolActive_edit_slab_shape" xml:space="preserve"><value>Modification de la forme d&apos;une dalle</value></data>
+  <data name="ToolPast_manage_parts" xml:space="preserve"><value>Parties gérées</value></data>
+  <data name="ToolActive_manage_parts" xml:space="preserve"><value>Gestion des parties</value></data>
+  <data name="ToolPast_create_from_mass" xml:space="preserve"><value>Éléments créés depuis une masse</value></data>
+  <data name="ToolActive_create_from_mass" xml:space="preserve"><value>Création depuis une masse</value></data>
+  <data name="ToolPast_modify_grid" xml:space="preserve"><value>Quadrillage modifié</value></data>
+  <data name="ToolActive_modify_grid" xml:space="preserve"><value>Modification d&apos;un quadrillage</value></data>
+  <data name="ToolPast_manage_toposolid" xml:space="preserve"><value>Topographie mise à jour</value></data>
+  <data name="ToolActive_manage_toposolid" xml:space="preserve"><value>Mise à jour d&apos;une topographie</value></data>
+  <data name="ToolPast_manage_phase_filters" xml:space="preserve"><value>Filtres de phase gérés</value></data>
+  <data name="ToolActive_manage_phase_filters" xml:space="preserve"><value>Gestion des filtres de phase</value></data>
+  <data name="ToolPast_create_hosted_sweep" xml:space="preserve"><value>Gouttière, bandeau, rive de dalle ou profil de mur créé</value></data>
+  <data name="ToolActive_create_hosted_sweep" xml:space="preserve"><value>Création d&apos;une gouttière, d&apos;un bandeau, d&apos;une rive de dalle ou d&apos;un profil de mur</value></data>
+  <data name="ToolPast_edit_sketch" xml:space="preserve"><value>Esquisse modifiée</value></data>
+  <data name="ToolActive_edit_sketch" xml:space="preserve"><value>Modification d&apos;une esquisse</value></data>
   <data name="ToolPast_create_room" xml:space="preserve"><value>Pièces créées</value></data>
   <data name="ToolActive_create_room" xml:space="preserve"><value>Création de pièces</value></data>
   <data name="ToolPast_create_room_separator" xml:space="preserve"><value>Séparateurs de pièces tracés</value></data>
@@ -152,6 +182,12 @@
   <data name="ToolActive_create_foundation" xml:space="preserve"><value>Création de fondations</value></data>
   <data name="ToolPast_create_rebar" xml:space="preserve"><value>Armatures créées</value></data>
   <data name="ToolActive_create_rebar" xml:space="preserve"><value>Création d&apos;armatures</value></data>
+  <data name="ToolPast_create_reinforcement" xml:space="preserve"><value>Armatures de surface créées</value></data>
+  <data name="ToolActive_create_reinforcement" xml:space="preserve"><value>Création d&apos;armatures de surface</value></data>
+  <data name="ToolPast_create_framing_system" xml:space="preserve"><value>Système de poutres créé</value></data>
+  <data name="ToolActive_create_framing_system" xml:space="preserve"><value>Création d&apos;un système de poutres</value></data>
+  <data name="ToolPast_create_structural_joint" xml:space="preserve"><value>Liaison structurelle créée</value></data>
+  <data name="ToolActive_create_structural_joint" xml:space="preserve"><value>Création d&apos;une liaison structurelle</value></data>
   <data name="ToolPast_list_rebar" xml:space="preserve"><value>Armatures listées</value></data>
   <data name="ToolActive_list_rebar" xml:space="preserve"><value>Lecture des armatures</value></data>
   <data name="ToolPast_list_structural_loads" xml:space="preserve"><value>Charges structurelles listées</value></data>
@@ -176,10 +212,14 @@
   <data name="ToolActive_set_view_range" xml:space="preserve"><value>Réglage de la plage de vue</value></data>
   <data name="ToolPast_set_crop_region" xml:space="preserve"><value>Cadrage de vue réglé</value></data>
   <data name="ToolActive_set_crop_region" xml:space="preserve"><value>Réglage du cadrage de vue</value></data>
+  <data name="ToolPast_place_legend_component" xml:space="preserve"><value>Composant de légende placé</value></data>
+  <data name="ToolActive_place_legend_component" xml:space="preserve"><value>Placement d'un composant de légende</value></data>
   <data name="ToolPast_list_family_files" xml:space="preserve"><value>Fichiers de familles listés</value></data>
   <data name="ToolActive_list_family_files" xml:space="preserve"><value>Lecture des fichiers de familles</value></data>
   <data name="ToolPast_load_family" xml:space="preserve"><value>Famille chargée</value></data>
   <data name="ToolActive_load_family" xml:space="preserve"><value>Chargement d&apos;une famille</value></data>
+  <data name="ToolPast_edit_family" xml:space="preserve"><value>Famille modifiée</value></data>
+  <data name="ToolActive_edit_family" xml:space="preserve"><value>Modification d&apos;une famille</value></data>
   <data name="ToolPast_list_materials" xml:space="preserve"><value>Matériaux listés</value></data>
   <data name="ToolActive_list_materials" xml:space="preserve"><value>Lecture des matériaux</value></data>
   <data name="ToolPast_manage_materials" xml:space="preserve"><value>Matériaux gérés</value></data>
@@ -210,6 +250,8 @@
   <data name="ToolActive_model_statistics" xml:space="preserve"><value>Calcul des statistiques du modèle</value></data>
   <data name="ToolPast_audit_families" xml:space="preserve"><value>Familles auditées</value></data>
   <data name="ToolActive_audit_families" xml:space="preserve"><value>Audit des familles</value></data>
+  <data name="ToolPast_manage_energy_settings" xml:space="preserve"><value>Paramètres énergétiques traités</value></data>
+  <data name="ToolActive_manage_energy_settings" xml:space="preserve"><value>Traitement des paramètres énergétiques</value></data>
   <data name="ToolPast_get_relationships" xml:space="preserve"><value>Relations lues</value></data>
   <data name="ToolActive_get_relationships" xml:space="preserve"><value>Lecture des relations</value></data>
   <data name="ToolPast_preview_change_impact" xml:space="preserve"><value>Impact du changement simulé</value></data>
@@ -226,6 +268,10 @@
   <data name="ToolActive_list_areas" xml:space="preserve"><value>Lecture des surfaces</value></data>
   <data name="ToolPast_manage_areas" xml:space="preserve"><value>Surfaces gérées</value></data>
   <data name="ToolActive_manage_areas" xml:space="preserve"><value>Gestion des surfaces</value></data>
+  <data name="ToolPast_list_color_fill_schemes" xml:space="preserve"><value>Palettes de couleurs listées</value></data>
+  <data name="ToolActive_list_color_fill_schemes" xml:space="preserve"><value>Lecture des palettes de couleurs</value></data>
+  <data name="ToolPast_manage_color_fill" xml:space="preserve"><value>Palette de couleurs gérée</value></data>
+  <data name="ToolActive_manage_color_fill" xml:space="preserve"><value>Gestion d'une palette de couleurs</value></data>
   <data name="ToolPast_list_spaces" xml:space="preserve"><value>Espaces listés</value></data>
   <data name="ToolActive_list_spaces" xml:space="preserve"><value>Lecture des espaces</value></data>
   <data name="ToolPast_manage_spaces" xml:space="preserve"><value>Espaces gérés</value></data>
@@ -236,6 +282,14 @@
   <data name="ToolActive_checkpoint" xml:space="preserve"><value>Traitement d&apos;un point de sauvegarde</value></data>
   <data name="ToolPast_open_document" xml:space="preserve"><value>Document ouvert</value></data>
   <data name="ToolActive_open_document" xml:space="preserve"><value>Ouverture d&apos;un document</value></data>
+  <data name="ToolPast_new_document" xml:space="preserve"><value>Projet créé</value></data>
+  <data name="ToolActive_new_document" xml:space="preserve"><value>Création d&apos;un projet</value></data>
+  <data name="ToolPast_close_document" xml:space="preserve"><value>Document fermé</value></data>
+  <data name="ToolActive_close_document" xml:space="preserve"><value>Fermeture d&apos;un document</value></data>
+  <data name="ToolPast_manage_units" xml:space="preserve"><value>Unités du projet traitées</value></data>
+  <data name="ToolActive_manage_units" xml:space="preserve"><value>Traitement des unités du projet</value></data>
+  <data name="ToolPast_manage_printing" xml:space="preserve"><value>Impression traitée</value></data>
+  <data name="ToolActive_manage_printing" xml:space="preserve"><value>Traitement de l&apos;impression</value></data>
   <data name="ToolPast_list_recent_documents" xml:space="preserve"><value>Documents récents listés</value></data>
   <data name="ToolActive_list_recent_documents" xml:space="preserve"><value>Lecture des documents récents</value></data>
   <data name="ToolPast_set_project_info" xml:space="preserve"><value>Informations du projet modifiées</value></data>
@@ -252,6 +306,10 @@
   <data name="ToolActive_place_mep_family" xml:space="preserve"><value>Placement d&apos;une famille MEP</value></data>
   <data name="ToolPast_set_system_classification" xml:space="preserve"><value>Systèmes MEP modifiés</value></data>
   <data name="ToolActive_set_system_classification" xml:space="preserve"><value>Modification des systèmes MEP</value></data>
+  <data name="ToolPast_modify_mep" xml:space="preserve"><value>Éléments MEP modifiés</value></data>
+  <data name="ToolActive_modify_mep" xml:space="preserve"><value>Modification d&apos;éléments MEP</value></data>
+  <data name="ToolPast_manage_electrical" xml:space="preserve"><value>Circuits électriques modifiés</value></data>
+  <data name="ToolActive_manage_electrical" xml:space="preserve"><value>Modification des circuits électriques</value></data>
   <data name="ToolPast_list_mep_systems" xml:space="preserve"><value>Systèmes MEP listés</value></data>
   <data name="ToolActive_list_mep_systems" xml:space="preserve"><value>Lecture des systèmes MEP</value></data>
   <data name="ToolPast_analyze_mep_network" xml:space="preserve"><value>Réseau MEP analysé</value></data>
@@ -270,6 +328,8 @@
   <data name="ToolActive_create_view_special" xml:space="preserve"><value>Création d'une vue de détail ou de caméra</value></data>
   <data name="ToolPast_show_elements" xml:space="preserve"><value>Éléments affichés dans Revit</value></data>
   <data name="ToolActive_show_elements" xml:space="preserve"><value>Affichage d&apos;éléments dans Revit</value></data>
+  <data name="ToolPast_report_task" xml:space="preserve"><value>Rapport laissé dans Revit</value></data>
+  <data name="ToolActive_report_task" xml:space="preserve"><value>Rédaction d&apos;un rapport dans Revit</value></data>
   <data name="ToolPast_manage_sheets" xml:space="preserve"><value>Feuilles gérées</value></data>
   <data name="ToolActive_manage_sheets" xml:space="preserve"><value>Gestion des feuilles</value></data>
   <data name="ToolPast_analyze_sheet_layout" xml:space="preserve"><value>Mise en page des feuilles analysée</value></data>
@@ -288,6 +348,12 @@
   <data name="ToolActive_set_coordinates" xml:space="preserve"><value>Modification des coordonnées</value></data>
   <data name="ToolPast_assign_worksets" xml:space="preserve"><value>Sous-projets assignés</value></data>
   <data name="ToolActive_assign_worksets" xml:space="preserve"><value>Assignation des sous-projets</value></data>
+  <data name="ToolPast_manage_worksets" xml:space="preserve"><value>Sous-projets modifiés</value></data>
+  <data name="ToolActive_manage_worksets" xml:space="preserve"><value>Modification des sous-projets</value></data>
+  <data name="ToolPast_central_model" xml:space="preserve"><value>Action sur le modèle central</value></data>
+  <data name="ToolActive_central_model" xml:space="preserve"><value>Action sur le modèle central en cours</value></data>
+  <data name="ToolPast_manage_export_setups" xml:space="preserve"><value>Paramètres d'export modifiés</value></data>
+  <data name="ToolActive_manage_export_setups" xml:space="preserve"><value>Modification des paramètres d'export</value></data>
   <data name="ToolPast_create_stairs" xml:space="preserve"><value>Escalier créé</value></data>
   <data name="ToolActive_create_stairs" xml:space="preserve"><value>Création d&apos;un escalier</value></data>
   <data name="ToolPast_tag_elements" xml:space="preserve"><value>Éléments étiquetés</value></data>
@@ -310,8 +376,14 @@
   <data name="ToolActive_list_line_styles" xml:space="preserve"><value>Lecture des styles de ligne</value></data>
   <data name="ToolPast_manage_line_styles" xml:space="preserve"><value>Styles de ligne gérés</value></data>
   <data name="ToolActive_manage_line_styles" xml:space="preserve"><value>Gestion des styles de ligne</value></data>
+  <data name="ToolPast_list_fill_patterns" xml:space="preserve"><value>Motifs de remplissage listés</value></data>
+  <data name="ToolActive_list_fill_patterns" xml:space="preserve"><value>Lecture des motifs de remplissage</value></data>
+  <data name="ToolPast_manage_fill_patterns" xml:space="preserve"><value>Motifs de remplissage gérés</value></data>
+  <data name="ToolActive_manage_fill_patterns" xml:space="preserve"><value>Gestion des motifs de remplissage</value></data>
   <data name="ToolPast_list_keynotes" xml:space="preserve"><value>Notes clés listées</value></data>
   <data name="ToolActive_list_keynotes" xml:space="preserve"><value>Lecture des notes clés</value></data>
+  <data name="ToolPast_reload_keynotes" xml:space="preserve"><value>Notes clés rechargées</value></data>
+  <data name="ToolActive_reload_keynotes" xml:space="preserve"><value>Rechargement des notes clés</value></data>
   <data name="ToolPast_qa_check" xml:space="preserve"><value>Qualité du modèle vérifiée</value></data>
   <data name="ToolActive_qa_check" xml:space="preserve"><value>Vérification de la qualité du modèle</value></data>
   <data name="ToolPast_get_project_rules" xml:space="preserve"><value>Règles du projet lues</value></data>
@@ -338,6 +410,8 @@
   <data name="ToolActive_query_elements" xml:space="preserve"><value>Recherche d&apos;éléments</value></data>
   <data name="ToolPast_get_element_geometry" xml:space="preserve"><value>Géométrie lue</value></data>
   <data name="ToolActive_get_element_geometry" xml:space="preserve"><value>Lecture de la géométrie</value></data>
+  <data name="ToolPast_get_sketch" xml:space="preserve"><value>Esquisse lue</value></data>
+  <data name="ToolActive_get_sketch" xml:space="preserve"><value>Lecture de l'esquisse</value></data>
   <data name="ToolPast_list_documents" xml:space="preserve"><value>Documents listés</value></data>
   <data name="ToolActive_list_documents" xml:space="preserve"><value>Lecture des documents</value></data>
   <data name="ToolPast_get_document_info" xml:space="preserve"><value>Infos du document lues</value></data>
@@ -351,9 +425,8 @@
   <data name="Privacy_Strict" xml:space="preserve"><value>Strict</value></data>
   <data name="Privacy_Open" xml:space="preserve"><value>Ouvert</value></data>
   <data name="Settings_PrivacyLineProtected" xml:space="preserve"><value>Recommandé. Les noms, adresses, fichiers et données personnelles sont remplacés par des alias.</value></data>
-  <data name="Settings_PrivacyLineStrict" xml:space="preserve"><value>Masque aussi les textes libres et refuse les images de feuilles. Les noms de vues, niveaux et types restent visibles.</value></data>
+  <data name="Settings_PrivacyLineStrict" xml:space="preserve"><value>Masque aussi les textes libres, refuse les images de feuilles. Noms de vues, niveaux et types visibles.</value></data>
   <data name="Settings_PrivacyLineOpen" xml:space="preserve"><value>Rien n'est masqué ni remplacé. Les vrais noms, personnes et fichiers vont chez votre fournisseur d'IA.</value></data>
-  <data name="Settings_PrivacyInUse" xml:space="preserve"><value>Niveau actif : {0}.</value></data>
   <data name="Settings_PrivacyPending" xml:space="preserve"><value>{0} à partir du prochain démarrage de Revit.</value></data>
   <data name="Settings_PrivacyOpenTitle" xml:space="preserve"><value>Envoyer les vrais noms à l'IA ?</value></data>
   <data name="Settings_PrivacyOpenBody" xml:space="preserve"><value>Avec Ouvert, rien n'est masqué ni remplacé : les vrais noms du projet, des personnes, des adresses et des fichiers vont tels quels chez votre fournisseur d'IA. Ne le choisissez que si votre client et votre fournisseur l'autorisent.</value></data>
@@ -440,6 +513,10 @@
   <data name="ToolActive_create_wall" xml:space="preserve"><value>Création de murs</value></data>
   <data name="ToolPast_modify_wall" xml:space="preserve"><value>Murs modifiés</value></data>
   <data name="ToolActive_modify_wall" xml:space="preserve"><value>Modification de murs</value></data>
+  <data name="ToolPast_get_curtain_grid" xml:space="preserve"><value>Grille du mur-rideau lue</value></data>
+  <data name="ToolActive_get_curtain_grid" xml:space="preserve"><value>Lecture de la grille du mur-rideau</value></data>
+  <data name="ToolPast_manage_curtain_wall" xml:space="preserve"><value>Mur-rideau modifié</value></data>
+  <data name="ToolActive_manage_curtain_wall" xml:space="preserve"><value>Modification du mur-rideau</value></data>
   <data name="ToolPast_place_hosted_instance" xml:space="preserve"><value>Porte ou fenêtre placée</value></data>
   <data name="ToolActive_place_hosted_instance" xml:space="preserve"><value>Placement d&apos;une porte ou fenêtre</value></data>
   <data name="ToolPast_create_view" xml:space="preserve"><value>Vue créée</value></data>
@@ -480,14 +557,18 @@
   <data name="Approval_ApprovedToast" xml:space="preserve"><value>Autorisé</value></data>
   <data name="Approval_RefusedToast" xml:space="preserve"><value>Refusé</value></data>
   <data name="Settings_ApprovalSection" xml:space="preserve"><value>Votre autorisation</value></data>
-  <data name="Settings_ApprovalEnabledLabel" xml:space="preserve"><value>Demander mon autorisation avant les modifications</value></data>
-  <data name="Settings_ApprovalEnabledDescription" xml:space="preserve"><value>Si activé, chaque modification attend votre autorisation dans BIMproxy. Désactivé par défaut.</value></data>
-  <data name="Settings_ApprovalWriteLabel" xml:space="preserve"><value>Créer et modifier</value></data>
-  <data name="Settings_ApprovalWriteDescription" xml:space="preserve"><value>Éléments, paramètres, niveaux, quadrillages, murs et vues.</value></data>
-  <data name="Settings_ApprovalDestructiveLabel" xml:space="preserve"><value>Suppressions et grosses modifications</value></data>
-  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Supprimer des éléments, ou en modifier plus que les limites de sécurité.</value></data>
+  <data name="Settings_ApprovalEnabledLabel" xml:space="preserve"><value>Approuver dans Revit</value></data>
+  <data name="Settings_ApprovalEnabledDescription" xml:space="preserve"><value>Une carte dans ce panneau attend votre clic avant que l&apos;IA agisse.</value></data>
+  <data name="Settings_ApprovalWriteLabel" xml:space="preserve"><value>Chaque modification</value></data>
+  <data name="Settings_ApprovalWriteDescription" xml:space="preserve"><value>Créer, modifier, déplacer : une carte à chaque action.</value></data>
+  <data name="Settings_ApprovalDestructiveLabel" xml:space="preserve"><value>Suppressions et gros changements</value></data>
+  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Et toujours pour vues, feuilles, niveaux, familles et purge. Hors travail de l&apos;IA.</value></data>
+  <data name="Settings_ApprovalDestructiveDescriptionAll" xml:space="preserve"><value>Chaque suppression et chaque gros changement attend votre clic.</value></data>
+  <data name="Settings_ApprovalScopeLabel" xml:space="preserve"><value>Quand afficher une carte</value></data>
+  <data name="Settings_ApprovalScopeNeedsHuman" xml:space="preserve"><value>Au-delà des limites</value></data>
+  <data name="Settings_ApprovalScopeAll" xml:space="preserve"><value>À chaque suppression</value></data>
   <data name="Settings_ApprovalScriptLabel" xml:space="preserve"><value>Scripts</value></data>
-  <data name="Settings_ApprovalScriptDescription" xml:space="preserve"><value>Scripts écrits par l'IA. Seulement si les scripts sont activés.</value></data>
+  <data name="Settings_ApprovalScriptDescription" xml:space="preserve"><value>Chaque script attend votre clic.</value></data>
   <data name="AiView_RevealButton" xml:space="preserve"><value>Envoyer tel quel, une fois</value></data>
   <data name="AiView_RevealPending" xml:space="preserve"><value>Sera envoyé tel quel, une fois</value></data>
   <data name="AiView_RevealAutomation" xml:space="preserve"><value>Envoyer {0} tel quel dans la prochaine réponse seulement</value></data>
@@ -505,7 +586,7 @@
   <data name="Menu_AboutLine" xml:space="preserve"><value>Version {0}</value></data>
   <data name="Settings_UpdatesSection" xml:space="preserve"><value>Mises à jour</value></data>
   <data name="Settings_UpdatesLabel" xml:space="preserve"><value>Me prévenir des nouvelles versions</value></data>
-  <data name="Settings_UpdatesDescription" xml:space="preserve"><value>Si activé, BIMproxy demande une fois par jour à GitHub le numéro de la dernière version. Rien d'autre n'est envoyé ni installé.</value></data>
+  <data name="Settings_UpdatesDescription" xml:space="preserve"><value>Une fois par jour, demande à GitHub le dernier numéro de version. Rien d&apos;autre n&apos;est envoyé ni installé.</value></data>
   <data name="Settings_UpdatesManaged" xml:space="preserve"><value>Désactivé par votre administrateur.</value></data>
   <data name="Update_Installed" xml:space="preserve"><value>Version installée : {0}</value></data>
   <data name="Update_StatusNotChecked" xml:space="preserve"><value>Pas encore vérifié</value></data>
@@ -630,6 +711,10 @@
   <data name="ToolActive_execute_csharp" xml:space="preserve"><value>Exécution d&apos;un script</value></data>
   <data name="ToolPast_set_dialog_answers" xml:space="preserve"><value>Réponses aux boîtes de dialogue préparées</value></data>
   <data name="ToolActive_set_dialog_answers" xml:space="preserve"><value>Préparation des réponses aux boîtes de dialogue</value></data>
+  <data name="ToolPast_describe_revit_api" xml:space="preserve"><value>API Revit consultée</value></data>
+  <data name="ToolActive_describe_revit_api" xml:space="preserve"><value>Consultation de l'API Revit</value></data>
+  <data name="ToolPast_manage_script_modules" xml:space="preserve"><value>Scripts enregistrés gérés</value></data>
+  <data name="ToolActive_manage_script_modules" xml:space="preserve"><value>Gestion des scripts enregistrés</value></data>
   <data name="ToolPast_dialog_answer" xml:space="preserve"><value>Réponse donnée à une boîte de dialogue Revit</value></data>
   <data name="ToolActive_dialog_answer" xml:space="preserve"><value>Réponse à une boîte de dialogue Revit</value></data>
   <data name="ToolPast_expert_settings" xml:space="preserve"><value>Réglages experts modifiés</value></data>
@@ -638,6 +723,8 @@
   <data name="ToolActive_privacy_level" xml:space="preserve"><value>Modification du niveau de confidentialité</value></data>
   <data name="ScriptApproval_Note_files_and_network" xml:space="preserve"><value>Ce script a un accès complet à vos fichiers et au réseau, et pourrait installer des programmes. Vous l&apos;avez autorisé dans les réglages.</value></data>
   <data name="ScriptApproval_Note_programs" xml:space="preserve"><value>Confiance totale : aucune vérification n'a été faite sur ce script. Il peut faire tout ce que vous pouvez faire sur cet ordinateur, et BIMproxy ne donne aucune garantie.</value></data>
+  <data name="ScriptApproval_ModuleRun" xml:space="preserve"><value>Script enregistré «&#160;{0}&#160;», approuvé le {1}, inchangé.</value></data>
+  <data name="ScriptApproval_ModuleSave" xml:space="preserve"><value>Garder ce script sous le nom «&#160;{0}&#160;»&#160;?</value></data>
   <data name="ScriptApproval_PrivacyWarning" xml:space="preserve"><value>Ce script lit les vrais noms du projet et peut les envoyer à l&apos;IA.</value></data>
   <data name="Overlay_ShowCode" xml:space="preserve"><value>Voir le code</value></data>
   <data name="Overlay_HideCode" xml:space="preserve"><value>Masquer le code</value></data>
@@ -671,5 +758,20 @@
   <data name="Settings_ExpertPermissionsSection" xml:space="preserve"><value>Autorisations des scripts</value></data>
   <data name="Settings_ExpertDialogsSection" xml:space="preserve"><value>Boîtes de dialogue de Revit</value></data>
   <data name="Settings_ExpertRuleAnswerAutomation" xml:space="preserve"><value>Réponse pour cette règle</value></data>
+  <data name="Settings_ModulesTitle" xml:space="preserve"><value>Scripts enregistrés</value></data>
+  <data name="Settings_ModulesHelp" xml:space="preserve"><value>Scripts que vous avez approuvés pour les garder. L&apos;IA peut les relancer, mais chaque exécution passe par la même approbation qu&apos;un nouveau script, avec le code et les données. Un script enregistré ne peut pas être modifié, seulement supprimé.</value></data>
+  <data name="Settings_ModulesEmpty" xml:space="preserve"><value>Aucun script enregistré.</value></data>
+  <data name="Settings_ModuleModeRead" xml:space="preserve"><value>Lecture seule</value></data>
+  <data name="Settings_ModuleModeWrite" xml:space="preserve"><value>Modifie le modèle</value></data>
+  <data name="Settings_ModuleInvalid" xml:space="preserve"><value>Invalide : le fichier a été modifié hors de BIMproxy. Il ne s&apos;exécute jamais.</value></data>
+  <data name="Settings_ModuleShowCode" xml:space="preserve"><value>Afficher le code</value></data>
+  <data name="Settings_ModuleHideCode" xml:space="preserve"><value>Masquer le code</value></data>
+  <data name="Settings_ModuleDelete" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="Settings_ModuleCodeAutomation" xml:space="preserve"><value>Code du script enregistré</value></data>
   <data name="Automation_ScriptCode" xml:space="preserve"><value>Code du script</value></data>
+  <data name="Language_PickerAutomation" xml:space="preserve"><value>Langue</value></data>
+  <data name="Settings_ExpertGroupTitle" xml:space="preserve"><value>Avancé</value></data>
+  <data name="Settings_ApprovalFooter" xml:space="preserve"><value>Sans carte, l&apos;IA vous demande dans la conversation au-delà des limites.</value></data>
+  <data name="Settings_ExpertRowDescription" xml:space="preserve"><value>Scripts écrits par l&apos;IA et réponses aux boîtes de dialogue de Revit.</value></data>
+  <data name="Settings_WorksharingSection" xml:space="preserve"><value>Travail partagé</value></data>
 </root>

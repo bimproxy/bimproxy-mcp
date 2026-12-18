@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Model;
@@ -17,19 +16,12 @@ using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Query;
-using BIMproxy.Core.Units;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Parameters;
-using ContractModelText = BIMproxy.Contracts.Model.ModelText;
-using ContractParameterValue = BIMproxy.Contracts.Model.ParameterValue;
 
 namespace BIMproxy.Revit.Query;
-
-/// <summary>Outcome of executing a validated element query in Revit.</summary>
-public sealed record ElementQueryExecutionResult(
-    QueryElementsResult Result,
-    bool PartialScan);
 
 /// <summary>
 /// Translates a pure <see cref="ValidatedElementQuery"/> into a Revit <see cref="FilteredElementCollector"/> pipeline: quick
@@ -40,8 +32,7 @@ public sealed class ElementQueryExecutor
 {
     private readonly CategoryCatalog _categories;
     private readonly ParameterCatalog _parameters;
-    private readonly ParameterReader _parameterReader;
-    private readonly ModelTextFactory _text;
+    private readonly QueryElementProjector _projector;
     private readonly TimeSpan _budget;
     private readonly SortedIdCache _sortedIds = new();
 
@@ -64,17 +55,29 @@ public sealed class ElementQueryExecutor
     {
         _categories = categories ?? throw new ArgumentNullException(nameof(categories));
         _parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
-        _parameterReader = parameterReader ?? throw new ArgumentNullException(nameof(parameterReader));
-        _text = text ?? throw new ArgumentNullException(nameof(text));
+        _projector = new QueryElementProjector(
+            parameterReader ?? throw new ArgumentNullException(nameof(parameterReader)),
+            text ?? throw new ArgumentNullException(nameof(text)));
         _budget = budget;
     }
 
     /// <summary>Executes <paramref name="query"/> against <paramref name="doc"/> on Revit's main thread.</summary>
+    /// <param name="doc">Document of the call (the host when <paramref name="link"/> is given)</param>
+    /// <param name="query">Validated query</param>
+    /// <param name="cancellationToken">Cancellation</param>
+    /// <param name="modelVersion">Model version (cache key), or null</param>
+    /// <param name="egress">Egress filter of the call: at Protected, part and order text filters compare the aliased texts</param>
+    /// <param name="link">
+    /// Linked model to query instead of <paramref name="doc"/>: level and type filters are read in the link, the view and the
+    /// box in the host, coordinates are returned in the host
+    /// </param>
     public ElementQueryExecutionResult Execute(
         Document doc,
         ValidatedElementQuery query,
         CancellationToken cancellationToken,
-        string? modelVersion = null)
+        string? modelVersion = null,
+        EgressFilter? egress = null,
+        LinkedModel? link = null)
     {
         if (doc is null)
         {
@@ -87,21 +90,33 @@ public sealed class ElementQueryExecutor
         }
 
         var stopwatch = Stopwatch.StartNew();
+        Document source = link?.Document ?? doc;
 
         // Resolve all document-level references and fail fast on invalid/ambiguous names.
         List<BuiltInCategory> resolvedCategories = ResolveCategories(query.Categories);
         List<RevitElementClassMapping> classMappings = query.Classes.Select(c => ElementClassRegistry.Get(c.Name)).ToList();
-        Level? level = ResolveLevel(doc, query.LevelId);
+        Level? level = ResolveLevel(source, query.LevelId);
+        DesignOption? designOption = ResolveDesignOption(source, query.DesignOptionId);
         View? view = ResolveView(doc, query.ViewId);
         XYZ? projectBasePosition = null;
         Outline? searchOutline = null;
+        Outline? hostBox = null;
         if (query.BoundingBox is { } bbox)
         {
             projectBasePosition = BasePoint.GetProjectBasePoint(doc).Position;
             searchOutline = BuildSearchOutline(bbox, projectBasePosition);
+            if (link is not null)
+            {
+                // The box of a rotated link is wider in the link: the collector keeps a superset, the host box decides.
+                hostBox = searchOutline;
+                QueryElementProjector.ComputeTransformedBounds(hostBox.MinimumPoint, hostBox.MaximumPoint, link.ToHost.Inverse, out XYZ linkMin, out XYZ linkMax);
+                searchOutline = new Outline(linkMin, linkMax);
+            }
         }
 
-        var paramCatalog = new DocumentParameterCatalog(doc, _parameters, resolvedCategories);
+        // Part and order text filters compare what the AI sees (aliases), never the hidden text (ADR 0016).
+        EgressFilter? visible = egress is { Level: PrivacyLevel.Protected } && TextOracleGuard.HasKnownValues(egress) ? egress : null;
+        var paramCatalog = new DocumentParameterCatalog(source, _parameters, resolvedCategories);
         var resolvedFilters = new List<ResolvedParameterFilter>(query.ParameterFilters.Count);
         foreach (ValidatedParameterFilter filter in query.ParameterFilters)
         {
@@ -111,7 +126,10 @@ public sealed class ElementQueryExecutor
                 ParameterFilterEvaluator.ValidateForStorageType(filter, knownKind);
             }
 
-            resolvedFilters.Add(new ResolvedParameterFilter(filter, resolvedParam));
+            bool compareVisible = visible is not null
+                && TextOracleGuard.Classify(filter.Op) != TextComparison.Equality
+                && filter.Value.TryAsString(out _);
+            resolvedFilters.Add(new ResolvedParameterFilter(filter, resolvedParam, compareVisible));
         }
 
         var resolvedFieldParams = new List<ResolvedQueryParameter>(query.Fields.ParameterQueries.Count);
@@ -129,7 +147,7 @@ public sealed class ElementQueryExecutor
         HashSet<long>? matchingTypeIds = null;
         if (query.FamilyName is not null || query.TypeName is not null)
         {
-            matchingTypeIds = CollectMatchingTypeIds(doc, query.FamilyName, query.TypeName);
+            matchingTypeIds = CollectMatchingTypeIds(source, query.FamilyName, query.TypeName);
             if (matchingTypeIds.Count == 0)
             {
                 return new ElementQueryExecutionResult(
@@ -138,8 +156,9 @@ public sealed class ElementQueryExecutor
             }
         }
 
-        // The sorted ids of a page-after-page walk are computed once.
-        string? cacheKey = modelVersion is null ? null : SortedIdCache.KeyOf(modelVersion, query);
+        // The sorted ids of a page-after-page walk are computed once. Not for a link: the version of the host does not change
+        // when the link is reloaded.
+        string? cacheKey = modelVersion is null || link is not null ? null : SortedIdCache.KeyOf(modelVersion, query) + (visible is null ? string.Empty : "|visible");
         var inMemoryParamFilters = new List<ResolvedParameterFilter>();
         List<long>? sortedIds = null;
         if (cacheKey is not null && _sortedIds.TryGet(cacheKey, out SortedIdEntry? cachedEntry))
@@ -150,7 +169,7 @@ public sealed class ElementQueryExecutor
 
         if (sortedIds is null)
         {
-            sortedIds = CollectSortedIds(doc, query, resolvedCategories, classMappings, level, view, searchOutline, resolvedFilters, inMemoryParamFilters, cancellationToken);
+            sortedIds = CollectSortedIds(doc, link, query, resolvedCategories, classMappings, level, designOption, view, searchOutline, resolvedFilters, inMemoryParamFilters, cancellationToken);
             if (sortedIds.Count == 0)
             {
                 return new ElementQueryExecutionResult(
@@ -166,7 +185,7 @@ public sealed class ElementQueryExecutor
 
         // Time-sliced keyset scan with lazy field projection.
         bool requiresClassSubtypeCheck = classMappings.Any(m => m.RequiresRuntimeSubtypeCheck);
-        bool hasInMemoryFilter = requiresClassSubtypeCheck || matchingTypeIds is not null || inMemoryParamFilters.Count > 0;
+        bool hasInMemoryFilter = requiresClassSubtypeCheck || matchingTypeIds is not null || inMemoryParamFilters.Count > 0 || hostBox is not null;
         bool needsProjectBase = query.Fields.IncludeBoundingBox || query.Fields.IncludeLocation;
 
         var typeCache = new Dictionary<long, QueryTypeInfo>();
@@ -180,8 +199,13 @@ public sealed class ElementQueryExecutor
             _budget,
             candidateId =>
             {
-                Element? element = doc.GetElement(new ElementId(candidateId));
+                Element? element = source.GetElement(new ElementId(candidateId));
                 if (element is null)
+                {
+                    return null;
+                }
+
+                if (hostBox is not null && !IsInHostBox(element, link, hostBox, query.BoundingBox!.Mode))
                 {
                     return null;
                 }
@@ -202,7 +226,7 @@ public sealed class ElementQueryExecutor
                     }
                 }
 
-                if (inMemoryParamFilters.Count > 0 && !MatchesInMemoryParameters(doc, element, inMemoryParamFilters))
+                if (inMemoryParamFilters.Count > 0 && !QueryParameterFilters.MatchesInMemoryParameters(source, element, inMemoryParamFilters, visible))
                 {
                     return null;
                 }
@@ -212,7 +236,7 @@ public sealed class ElementQueryExecutor
                     projectBasePosition ??= BasePoint.GetProjectBasePoint(doc).Position;
                 }
 
-                return ProjectElement(doc, element, view, projectBasePosition, query, resolvedFieldParams, typeCache, levelCache, categoryCache);
+                return _projector.Project(source, element, link is null ? view : null, projectBasePosition, query, resolvedFieldParams, typeCache, levelCache, categoryCache, link);
             },
             cancellationToken);
 
@@ -229,10 +253,12 @@ public sealed class ElementQueryExecutor
 
     private static List<long> CollectSortedIds(
         Document doc,
+        LinkedModel? link,
         ValidatedElementQuery query,
         List<BuiltInCategory> resolvedCategories,
         List<RevitElementClassMapping> classMappings,
         Level? level,
+        DesignOption? designOption,
         View? view,
         Outline? searchOutline,
         List<ResolvedParameterFilter> resolvedFilters,
@@ -241,13 +267,48 @@ public sealed class ElementQueryExecutor
     {
         var deferredFilters = new List<ResolvedParameterFilter>();
         ICollection<ElementId> candidateIds;
-        using (FilteredElementCollector collector = CreateBaseCollector(doc, view))
+        Document source = link?.Document ?? doc;
+        using (FilteredElementCollector collector = CreateBaseCollector(doc, view, link))
         {
-            bool hasFilter = ApplyQuickFilters(collector, query.IncludeTypes, resolvedCategories, classMappings, level, query.BoundingBox, searchOutline);
+            bool hasFilter = ApplyQuickFilters(collector, query.IncludeTypes, resolvedCategories, classMappings, level, query.BoundingBox, searchOutline, supersetOnly: link is not null);
+            if (designOption is not null)
+            {
+                collector.WherePasses(new ElementDesignOptionFilter(designOption.Id));
+                hasFilter = true;
+            }
+
+            if (query.WorksetId is { } worksetId)
+            {
+                if (!source.IsWorkshared)
+                {
+                    throw new BimproxyException(ErrorCodes.InvalidArguments, "The document is not workshared: 'worksetId' does not apply.", "Omit 'worksetId'.");
+                }
+
+                collector.WherePasses(new ElementWorksetFilter(new WorksetId(worksetId)));
+                hasFilter = true;
+            }
+
+            if (query.PhaseId is { } phaseId)
+            {
+                if (source.GetElement(new ElementId(phaseId)) is not Phase)
+                {
+                    throw new BimproxyException(ErrorCodes.InvalidArguments, "'phaseId' is not a phase of this document.", "Call list_phases for the phase ids.");
+                }
+
+                ElementOnPhaseStatus status = query.PhaseStatus switch
+                {
+                    "existing" => ElementOnPhaseStatus.Existing,
+                    "demolished" => ElementOnPhaseStatus.Demolished,
+                    "temporary" => ElementOnPhaseStatus.Temporary,
+                    _ => ElementOnPhaseStatus.New,
+                };
+                collector.WherePasses(new ElementPhaseStatusFilter(new ElementId(phaseId), status));
+                hasFilter = true;
+            }
 
             foreach (ResolvedParameterFilter rf in resolvedFilters)
             {
-                if (TryBuildRuleDirectly(doc, rf, out FilterRule? rule))
+                if (QueryParameterFilters.TryBuildRuleDirectly(source, rf, out FilterRule? rule))
                 {
                     collector.WherePasses(new ElementParameterFilter(rule!));
                     hasFilter = true;
@@ -278,7 +339,7 @@ public sealed class ElementQueryExecutor
         foreach (ResolvedParameterFilter deferred in deferredFilters)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (TryProbeAndPushDown(doc, ref candidateIds, deferred))
+            if (QueryParameterFilters.TryProbeAndPushDown(source, ref candidateIds, deferred))
             {
                 if (candidateIds.Count == 0)
                 {
@@ -353,6 +414,25 @@ public sealed class ElementQueryExecutor
             "No Level with the supplied 'levelId' exists in the target document.",
             "Call 'list_levels' to obtain a valid Level id and retry.",
             ErrorDetails.Technical(("levelId", levelId.Value.ToString(CultureInfo.InvariantCulture))));
+    }
+
+    private static DesignOption? ResolveDesignOption(Document doc, long? designOptionId)
+    {
+        if (!designOptionId.HasValue)
+        {
+            return null;
+        }
+
+        if (doc.GetElement(new ElementId(designOptionId.Value)) is DesignOption option)
+        {
+            return option;
+        }
+
+        throw new BimproxyException(
+            ErrorCodes.InvalidArguments,
+            "No design option with the supplied 'designOptionId' exists in the target document.",
+            "Call 'list_phases' with 'includeDesignOptions': true to obtain a design option id, or omit 'designOptionId'.",
+            ErrorDetails.Technical(("designOptionId", designOptionId.Value.ToString(CultureInfo.InvariantCulture))));
     }
 
     private static View? ResolveView(Document doc, long? viewId)
@@ -436,16 +516,19 @@ public sealed class ElementQueryExecutor
         return matching;
     }
 
-    private static FilteredElementCollector CreateBaseCollector(Document doc, View? view)
+    private static FilteredElementCollector CreateBaseCollector(Document doc, View? view, LinkedModel? link)
     {
         if (view is null)
         {
-            return new FilteredElementCollector(doc);
+            return new FilteredElementCollector(link?.Document ?? doc);
         }
 
         try
         {
-            return new FilteredElementCollector(doc, view.Id);
+            // The elements of a link that the host view shows (Revit 2024 and later).
+            return link is null
+                ? new FilteredElementCollector(doc, view.Id)
+                : new FilteredElementCollector(doc, view.Id, link.Instance.Id);
         }
         catch (Autodesk.Revit.Exceptions.ArgumentException)
         {
@@ -464,7 +547,8 @@ public sealed class ElementQueryExecutor
         List<RevitElementClassMapping> classMappings,
         Level? level,
         ValidatedBoundingBox? bbox,
-        Outline? searchOutline)
+        Outline? searchOutline,
+        bool supersetOnly)
     {
         bool hasFilter = false;
 
@@ -508,7 +592,7 @@ public sealed class ElementQueryExecutor
 
         if (bbox is not null && searchOutline is not null)
         {
-            ElementFilter boxFilter = bbox.Mode == QueryBoundingBoxMode.Inside
+            ElementFilter boxFilter = bbox.Mode == QueryBoundingBoxMode.Inside && !supersetOnly
                 ? new BoundingBoxIsInsideFilter(searchOutline)
                 : new BoundingBoxIntersectsFilter(searchOutline);
             collector.WherePasses(boxFilter);
@@ -518,329 +602,17 @@ public sealed class ElementQueryExecutor
         return hasFilter;
     }
 
-    private static bool TryBuildRuleDirectly(Document doc, ResolvedParameterFilter rf, out FilterRule? rule)
+    private static bool IsInHostBox(Element element, LinkedModel? link, Outline hostBox, QueryBoundingBoxMode mode)
     {
-        rule = null;
-        ValidatedParameterFilter filter = rf.Filter;
-        ResolvedQueryParameter param = rf.Parameter;
-
-        if (filter.Op == QueryOperator.HasValue)
-        {
-            rule = ParameterFilterRuleFactory.CreateHasValueParameterRule(param.ParameterId);
-            return true;
-        }
-
-        if (filter.Op == QueryOperator.HasNoValue)
-        {
-            rule = ParameterFilterRuleFactory.CreateHasNoValueParameterRule(param.ParameterId);
-            return true;
-        }
-
-        if (param.KnownStorageKind is not { } kind)
+        if (!QueryElementProjector.TryGetHostBounds(element, null, link, out XYZ min, out XYZ max))
         {
             return false;
         }
 
-        switch (kind)
-        {
-            case ParameterStorageKind.Text:
-                return filter.Value.TryAsString(out string text)
-                    && TryCreateStringRule(param.ParameterId, filter.Op, text, out rule);
-
-            case ParameterStorageKind.WholeNumber:
-                return filter.Value.TryAsInt32(out int intVal)
-                    && TryCreateIntegerRule(param.ParameterId, filter.Op, intVal, out rule);
-
-            case ParameterStorageKind.ElementId:
-                return filter.Value.TryAsInt64(out long elemId)
-                    && TryCreateElementIdRule(param.ParameterId, filter.Op, new ElementId(elemId), out rule);
-
-            case ParameterStorageKind.RealNumber:
-                if (param.KnownDataType is not null && filter.Value.TryAsDouble(out double siValue))
-                {
-                    (double internalValue, double internalTolerance) = ConvertSiToInternal(doc, param.KnownDataType, siValue);
-                    return TryCreateDoubleRule(param.ParameterId, filter.Op, internalValue, internalTolerance, out rule);
-                }
-
-                return false;
-
-            default:
-                return false;
-        }
-    }
-
-    private static bool TryProbeAndPushDown(
-        Document doc,
-        ref ICollection<ElementId> candidateIds,
-        ResolvedParameterFilter rf)
-    {
-        Parameter? sample = ProbeSampleParameter(doc, candidateIds, rf.Parameter);
-        if (sample is null)
-        {
-            // No candidate has this parameter: validate if storage kind was unknown, and leave for in-memory evaluation.
-            return false;
-        }
-
-        ParameterStorageKind storageKind = DocumentParameterCatalog.MapStorageType(sample.StorageType);
-        ParameterFilterEvaluator.ValidateForStorageType(rf.Filter, storageKind);
-
-        FilterRule? rule = null;
-        bool built = storageKind switch
-        {
-            ParameterStorageKind.Text when rf.Filter.Value.TryAsString(out string text) =>
-                TryCreateStringRule(rf.Parameter.ParameterId, rf.Filter.Op, text, out rule),
-            ParameterStorageKind.WholeNumber when rf.Filter.Value.TryAsInt32(out int intVal) =>
-                TryCreateIntegerRule(rf.Parameter.ParameterId, rf.Filter.Op, intVal, out rule),
-            ParameterStorageKind.ElementId when rf.Filter.Value.TryAsInt64(out long elemId) =>
-                TryCreateElementIdRule(rf.Parameter.ParameterId, rf.Filter.Op, new ElementId(elemId), out rule),
-            ParameterStorageKind.RealNumber when rf.Filter.Value.TryAsDouble(out double siValue) =>
-                TryCreateDoubleRuleFromSample(doc, sample, rf.Parameter.ParameterId, rf.Filter.Op, siValue, out rule),
-            _ => false,
-        };
-
-        if (!built || rule is null)
-        {
-            return false;
-        }
-
-        using var narrowing = new FilteredElementCollector(doc, candidateIds);
-        narrowing.WherePasses(new ElementParameterFilter(rule));
-        candidateIds = narrowing.ToElementIds();
-        return true;
-    }
-
-    private static Parameter? ProbeSampleParameter(
-        Document doc,
-        ICollection<ElementId> candidateIds,
-        ResolvedQueryParameter parameter)
-    {
-        using (var probeCollector = new FilteredElementCollector(doc, candidateIds))
-        {
-            probeCollector.WherePasses(new ElementParameterFilter(
-                ParameterFilterRuleFactory.CreateHasValueParameterRule(parameter.ParameterId)));
-            Element? firstWithValue = probeCollector.FirstElement();
-            if (firstWithValue is not null)
-            {
-                ElementType? firstType = GetElementType(doc, firstWithValue);
-                Parameter? found = parameter.FindOn(firstWithValue, firstType, out _);
-                if (found is not null)
-                {
-                    return found;
-                }
-            }
-        }
-
-        // Fallback: inspect up to 16 candidates directly.
-        int inspected = 0;
-        foreach (ElementId id in candidateIds)
-        {
-            Element? element = doc.GetElement(id);
-            if (element is not null)
-            {
-                ElementType? elementType = GetElementType(doc, element);
-                Parameter? found = parameter.FindOn(element, elementType, out _);
-                if (found is not null)
-                {
-                    return found;
-                }
-            }
-
-            inspected++;
-            if (inspected >= 16)
-            {
-                break;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool TryCreateStringRule(ElementId paramId, QueryOperator op, string value, out FilterRule? rule)
-    {
-        rule = op switch
-        {
-            QueryOperator.Eq => ParameterFilterRuleFactory.CreateEqualsRule(paramId, value),
-            QueryOperator.Ne => ParameterFilterRuleFactory.CreateNotEqualsRule(paramId, value),
-            QueryOperator.Lt => ParameterFilterRuleFactory.CreateLessRule(paramId, value),
-            QueryOperator.Le => ParameterFilterRuleFactory.CreateLessOrEqualRule(paramId, value),
-            QueryOperator.Gt => ParameterFilterRuleFactory.CreateGreaterRule(paramId, value),
-            QueryOperator.Ge => ParameterFilterRuleFactory.CreateGreaterOrEqualRule(paramId, value),
-            QueryOperator.Contains => ParameterFilterRuleFactory.CreateContainsRule(paramId, value),
-            QueryOperator.StartsWith => ParameterFilterRuleFactory.CreateBeginsWithRule(paramId, value),
-            _ => null,
-        };
-        return rule is not null;
-    }
-
-    private static bool TryCreateIntegerRule(ElementId paramId, QueryOperator op, int value, out FilterRule? rule)
-    {
-        rule = op switch
-        {
-            QueryOperator.Eq => ParameterFilterRuleFactory.CreateEqualsRule(paramId, value),
-            QueryOperator.Ne => ParameterFilterRuleFactory.CreateNotEqualsRule(paramId, value),
-            QueryOperator.Lt => ParameterFilterRuleFactory.CreateLessRule(paramId, value),
-            QueryOperator.Le => ParameterFilterRuleFactory.CreateLessOrEqualRule(paramId, value),
-            QueryOperator.Gt => ParameterFilterRuleFactory.CreateGreaterRule(paramId, value),
-            QueryOperator.Ge => ParameterFilterRuleFactory.CreateGreaterOrEqualRule(paramId, value),
-            _ => null,
-        };
-        return rule is not null;
-    }
-
-    private static bool TryCreateElementIdRule(ElementId paramId, QueryOperator op, ElementId value, out FilterRule? rule)
-    {
-        rule = op switch
-        {
-            QueryOperator.Eq => ParameterFilterRuleFactory.CreateEqualsRule(paramId, value),
-            QueryOperator.Ne => ParameterFilterRuleFactory.CreateNotEqualsRule(paramId, value),
-            _ => null,
-        };
-        return rule is not null;
-    }
-
-    private static bool TryCreateDoubleRuleFromSample(
-        Document doc,
-        Parameter sample,
-        ElementId paramId,
-        QueryOperator op,
-        double siValue,
-        out FilterRule? rule)
-    {
-        ForgeTypeId? targetUnit = ResolveSiUnit(doc, sample);
-        (double internalValue, double internalTolerance) = ConvertValueWithUnit(siValue, targetUnit);
-        return TryCreateDoubleRule(paramId, op, internalValue, internalTolerance, out rule);
-    }
-
-    private static bool TryCreateDoubleRule(
-        ElementId paramId,
-        QueryOperator op,
-        double internalValue,
-        double internalTolerance,
-        out FilterRule? rule)
-    {
-        rule = op switch
-        {
-            QueryOperator.Eq => ParameterFilterRuleFactory.CreateEqualsRule(paramId, internalValue, internalTolerance),
-            QueryOperator.Ne => ParameterFilterRuleFactory.CreateNotEqualsRule(paramId, internalValue, internalTolerance),
-            QueryOperator.Lt => ParameterFilterRuleFactory.CreateLessRule(paramId, internalValue, internalTolerance),
-            QueryOperator.Le => ParameterFilterRuleFactory.CreateLessOrEqualRule(paramId, internalValue, internalTolerance),
-            QueryOperator.Gt => ParameterFilterRuleFactory.CreateGreaterRule(paramId, internalValue, internalTolerance),
-            QueryOperator.Ge => ParameterFilterRuleFactory.CreateGreaterOrEqualRule(paramId, internalValue, internalTolerance),
-            _ => null,
-        };
-        return rule is not null;
-    }
-
-    private static (double InternalValue, double InternalTolerance) ConvertSiToInternal(
-        Document doc,
-        ForgeTypeId dataType,
-        double siValue)
-    {
-        ForgeTypeId? unit = ResolveUnitForDataType(doc, dataType);
-        return ConvertValueWithUnit(siValue, unit);
-    }
-
-    private static (double InternalValue, double InternalTolerance) ConvertValueWithUnit(double siValue, ForgeTypeId? unit)
-    {
-        if (unit is not null && !unit.Empty() && UnitUtils.IsUnit(unit))
-        {
-            double internalValue = UnitUtils.ConvertToInternalUnits(siValue, unit);
-            double internalTolerance = Math.Abs(UnitUtils.ConvertToInternalUnits(ParameterFilterEvaluator.DoubleTolerance, unit)
-                - UnitUtils.ConvertToInternalUnits(0.0, unit));
-            if (internalTolerance <= 0 || double.IsNaN(internalTolerance) || double.IsInfinity(internalTolerance))
-            {
-                internalTolerance = ParameterFilterEvaluator.DoubleTolerance;
-            }
-
-            return (internalValue, internalTolerance);
-        }
-
-        return (siValue, ParameterFilterEvaluator.DoubleTolerance);
-    }
-
-    private static ForgeTypeId? ResolveSiUnit(Document doc, Parameter parameter)
-    {
-        ForgeTypeId? dataType = parameter.Definition?.GetDataType();
-        if (dataType is not null && !dataType.Empty() && UnitUtils.IsMeasurableSpec(dataType))
-        {
-            ForgeTypeId? canonical = ResolveCanonicalSiUnit(dataType);
-            if (canonical is not null)
-            {
-                return canonical;
-            }
-
-            ForgeTypeId? parameterUnit = TryGetParameterUnitTypeId(parameter);
-            if (parameterUnit is not null && !parameterUnit.Empty())
-            {
-                return parameterUnit;
-            }
-
-            return ResolveUnitForDataType(doc, dataType);
-        }
-
-        return TryGetParameterUnitTypeId(parameter);
-    }
-
-    private static ForgeTypeId? ResolveUnitForDataType(Document doc, ForgeTypeId dataType)
-    {
-        if (!UnitUtils.IsMeasurableSpec(dataType))
-        {
-            return null;
-        }
-
-        ForgeTypeId? canonical = ResolveCanonicalSiUnit(dataType);
-        if (canonical is not null)
-        {
-            return canonical;
-        }
-
-        try
-        {
-            return doc.GetUnits().GetFormatOptions(dataType).GetUnitTypeId();
-        }
-        catch (Autodesk.Revit.Exceptions.ArgumentException)
-        {
-            // Some measurable specs have no document-level FormatOptions entry.
-            return null;
-        }
-    }
-
-    private static ForgeTypeId? ResolveCanonicalSiUnit(ForgeTypeId dataType)
-    {
-        if (dataType == SpecTypeId.Length && UnitUtils.IsValidUnit(dataType, UnitTypeId.Meters))
-        {
-            return UnitTypeId.Meters;
-        }
-
-        if (dataType == SpecTypeId.Area && UnitUtils.IsValidUnit(dataType, UnitTypeId.SquareMeters))
-        {
-            return UnitTypeId.SquareMeters;
-        }
-
-        if (dataType == SpecTypeId.Volume && UnitUtils.IsValidUnit(dataType, UnitTypeId.CubicMeters))
-        {
-            return UnitTypeId.CubicMeters;
-        }
-
-        if (dataType == SpecTypeId.Angle && UnitUtils.IsValidUnit(dataType, UnitTypeId.Degrees))
-        {
-            return UnitTypeId.Degrees;
-        }
-
-        return null;
-    }
-
-    private static ForgeTypeId? TryGetParameterUnitTypeId(Parameter parameter)
-    {
-        try
-        {
-            return parameter.GetUnitTypeId();
-        }
-        catch (Autodesk.Revit.Exceptions.InvalidOperationException)
-        {
-            // Revit throws InvalidOperationException when the parameter is not quantified by a unit.
-            return null;
-        }
+        var bounds = new Outline(min, max);
+        return mode == QueryBoundingBoxMode.Inside
+            ? hostBox.ContainsOtherOutline(bounds, 0)
+            : hostBox.Intersects(bounds, 0);
     }
 
     private static bool MatchesAnyClass(Element element, List<RevitElementClassMapping> mappings)
@@ -855,421 +627,4 @@ public sealed class ElementQueryExecutor
 
         return false;
     }
-
-    private static bool MatchesInMemoryParameters(
-        Document doc,
-        Element element,
-        List<ResolvedParameterFilter> filters)
-    {
-        ElementType? elementType = null;
-        bool typeLoaded = false;
-
-        for (int i = 0; i < filters.Count; i++)
-        {
-            ResolvedParameterFilter rf = filters[i];
-            if (!typeLoaded)
-            {
-                elementType = GetElementType(doc, element);
-                typeLoaded = true;
-            }
-
-            Parameter? param = rf.Parameter.FindOn(element, elementType, out _);
-            if (param is null)
-            {
-                return false;
-            }
-
-            if (!EvaluateParameterInMemory(doc, param, rf.Filter))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool EvaluateParameterInMemory(Document doc, Parameter parameter, ValidatedParameterFilter filter)
-    {
-        ParameterStorageKind storageKind = DocumentParameterCatalog.MapStorageType(parameter.StorageType);
-        ParameterFilterEvaluator.ValidateForStorageType(filter, storageKind);
-
-        switch (storageKind)
-        {
-            case ParameterStorageKind.Text:
-                string? rawText = parameter.HasValue ? parameter.AsString() : null;
-                return filter.Op is QueryOperator.HasValue or QueryOperator.HasNoValue
-                    ? ParameterFilterEvaluator.EvaluatePresence(filter.Op, parameterExists: true, !string.IsNullOrEmpty(rawText))
-                    : filter.Value.TryAsString(out string expectedText)
-                        && ParameterFilterEvaluator.EvaluateString(rawText, filter.Op, expectedText);
-
-            case ParameterStorageKind.WholeNumber:
-                int? actualInt = parameter.HasValue ? parameter.AsInteger() : null;
-                return filter.Op is QueryOperator.HasValue or QueryOperator.HasNoValue
-                    ? ParameterFilterEvaluator.EvaluatePresence(filter.Op, parameterExists: true, actualInt.HasValue)
-                    : filter.Value.TryAsInt32(out int expectedInt)
-                        && ParameterFilterEvaluator.EvaluateInteger(actualInt, filter.Op, expectedInt);
-
-            case ParameterStorageKind.RealNumber:
-                double? actualDouble = null;
-                if (parameter.HasValue)
-                {
-                    double raw = parameter.AsDouble();
-                    if (!double.IsNaN(raw) && !double.IsInfinity(raw))
-                    {
-                        ForgeTypeId? unit = ResolveSiUnit(doc, parameter);
-                        actualDouble = unit is not null && !unit.Empty() && UnitUtils.IsUnit(unit)
-                            ? UnitUtils.ConvertFromInternalUnits(raw, unit)
-                            : raw;
-                    }
-                }
-
-                return filter.Op is QueryOperator.HasValue or QueryOperator.HasNoValue
-                    ? ParameterFilterEvaluator.EvaluatePresence(filter.Op, parameterExists: true, actualDouble.HasValue)
-                    : filter.Value.TryAsDouble(out double expectedDouble)
-                        && ParameterFilterEvaluator.EvaluateDouble(actualDouble, filter.Op, expectedDouble);
-
-            case ParameterStorageKind.ElementId:
-                long? actualId = parameter.HasValue && parameter.AsElementId() is { } eid
-                    ? RevitElements.ToInt64(eid)
-                    : null;
-                return filter.Op is QueryOperator.HasValue or QueryOperator.HasNoValue
-                    ? ParameterFilterEvaluator.EvaluateElementId(actualId, filter.Op, 0)
-                    : filter.Value.TryAsInt64(out long expectedId)
-                        && ParameterFilterEvaluator.EvaluateElementId(actualId, filter.Op, expectedId);
-
-            default:
-                return filter.Op is QueryOperator.HasValue or QueryOperator.HasNoValue
-                    && ParameterFilterEvaluator.EvaluatePresence(filter.Op, parameterExists: true, parameter.HasValue);
-        }
-    }
-
-    private QueryElementItem ProjectElement(
-        Document doc,
-        Element element,
-        View? view,
-        XYZ? projectBasePosition,
-        ValidatedElementQuery query,
-        List<ResolvedQueryParameter> resolvedFieldParams,
-        Dictionary<long, QueryTypeInfo> typeCache,
-        Dictionary<long, QueryLevelInfo> levelCache,
-        Dictionary<long, CategoryRef> categoryCache)
-    {
-        ValidatedFieldSelection fields = query.Fields;
-
-        ContractModelText? name = fields.IncludeName
-            ? _text.Create(element.Name, DataClass.Technical)
-            : null;
-
-        long? categoryId = null;
-        if (fields.IncludeCategory && element.Category is { } cat)
-        {
-            categoryId = RevitElements.ToInt64(cat.Id);
-            if (!categoryCache.ContainsKey(categoryId.Value))
-            {
-                categoryCache[categoryId.Value] = CategoryCatalog.ToRef(cat, _text);
-            }
-        }
-
-        ElementType? elementType = null;
-        bool typeLoaded = false;
-
-        long? typeId = null;
-        if (fields.IncludeType)
-        {
-            elementType = GetElementType(doc, element);
-            typeLoaded = true;
-            if (elementType is not null)
-            {
-                string? familyName = elementType.FamilyName;
-                typeId = RevitElements.ToInt64(elementType.Id);
-                if (!typeCache.ContainsKey(typeId.Value))
-                {
-                    typeCache[typeId.Value] = new QueryTypeInfo(
-                        _text.Create(elementType.Name, DataClass.Technical),
-                        string.IsNullOrEmpty(familyName) ? null : _text.Create(familyName, DataClass.Technical));
-                }
-            }
-        }
-
-        long? levelId = null;
-        if (fields.IncludeLevel && ResolveElementLevel(doc, element) is { } levelEntry)
-        {
-            levelId = RevitElements.ToInt64(levelEntry.Id);
-            if (!levelCache.ContainsKey(levelId.Value))
-            {
-                levelCache[levelId.Value] = new QueryLevelInfo(_text.Create(levelEntry.Name, DataClass.Technical));
-            }
-        }
-
-        bool? isElementType = query.IncludeTypes ? element is ElementType : null;
-
-        ElementBoundingBox? boundingBox = fields.IncludeBoundingBox && projectBasePosition is not null
-            ? ReadBoundingBox(element, view, projectBasePosition)
-            : null;
-
-        ElementLocation? location = fields.IncludeLocation && projectBasePosition is not null
-            ? ReadLocation(element, projectBasePosition)
-            : null;
-
-        IReadOnlyList<ContractParameterValue>? parameters = null;
-        if (resolvedFieldParams.Count > 0)
-        {
-            if (!typeLoaded)
-            {
-                elementType = GetElementType(doc, element);
-            }
-
-            var list = new List<ContractParameterValue>(resolvedFieldParams.Count);
-            for (int i = 0; i < resolvedFieldParams.Count; i++)
-            {
-                Parameter? param = resolvedFieldParams[i].FindOn(element, elementType, out bool isInstance);
-                if (param is not null)
-                {
-                    list.Add(_parameterReader.Read(doc, param, isInstance));
-                }
-            }
-
-            parameters = list;
-        }
-
-        return new QueryElementItem(
-            new CompactElementRef(RevitElements.ToInt64(element.Id), fields.IncludeUniqueId ? element.UniqueId : null),
-            name,
-            categoryId,
-            typeId,
-            levelId,
-            isElementType,
-            boundingBox,
-            location,
-            parameters);
-    }
-
-    private static ElementType? GetElementType(Document doc, Element element)
-    {
-        ElementId typeId = element.GetTypeId();
-        return typeId is not null && typeId != ElementId.InvalidElementId
-            ? doc.GetElement(typeId) as ElementType
-            : null;
-    }
-
-    private static Level? ResolveElementLevel(Document doc, Element element)
-    {
-        ElementId levelId = element.LevelId;
-        if (levelId is not null && levelId != ElementId.InvalidElementId && doc.GetElement(levelId) is Level level)
-        {
-            return level;
-        }
-
-        if (element is View { GenLevel: { } genLevel })
-        {
-            return genLevel;
-        }
-
-        return null;
-    }
-
-    private static ElementBoundingBox? ReadBoundingBox(Element element, View? view, XYZ projectBasePosition)
-    {
-        BoundingBoxXYZ? bb = element.get_BoundingBox(view);
-        if (bb is null)
-        {
-            return null;
-        }
-
-        XYZ min;
-        XYZ max;
-        if (bb.Transform is null || bb.Transform.IsIdentity)
-        {
-            min = bb.Min;
-            max = bb.Max;
-        }
-        else
-        {
-            ComputeTransformedBounds(bb.Min, bb.Max, bb.Transform, out min, out max);
-        }
-
-        return new ElementBoundingBox(
-            ToProjectMetres(min, projectBasePosition),
-            ToProjectMetres(max, projectBasePosition));
-    }
-
-    private static void ComputeTransformedBounds(XYZ localMin, XYZ localMax, Transform transform, out XYZ min, out XYZ max)
-    {
-        double minX = double.PositiveInfinity;
-        double minY = double.PositiveInfinity;
-        double minZ = double.PositiveInfinity;
-        double maxX = double.NegativeInfinity;
-        double maxY = double.NegativeInfinity;
-        double maxZ = double.NegativeInfinity;
-
-        double[] xs = [localMin.X, localMax.X];
-        double[] ys = [localMin.Y, localMax.Y];
-        double[] zs = [localMin.Z, localMax.Z];
-
-        for (int ix = 0; ix < 2; ix++)
-        {
-            for (int iy = 0; iy < 2; iy++)
-            {
-                for (int iz = 0; iz < 2; iz++)
-                {
-                    XYZ pt = transform.OfPoint(new XYZ(xs[ix], ys[iy], zs[iz]));
-                    if (pt.X < minX) { minX = pt.X; }
-                    if (pt.Y < minY) { minY = pt.Y; }
-                    if (pt.Z < minZ) { minZ = pt.Z; }
-                    if (pt.X > maxX) { maxX = pt.X; }
-                    if (pt.Y > maxY) { maxY = pt.Y; }
-                    if (pt.Z > maxZ) { maxZ = pt.Z; }
-                }
-            }
-        }
-
-        min = new XYZ(minX, minY, minZ);
-        max = new XYZ(maxX, maxY, maxZ);
-    }
-
-    private static ElementLocation? ReadLocation(Element element, XYZ projectBasePosition)
-    {
-        Location? location = element.Location;
-        if (location is LocationPoint lp && lp.Point is not null)
-        {
-            double? rotation = null;
-            try
-            {
-                double rawRotation = lp.Rotation;
-                if (!double.IsNaN(rawRotation) && !double.IsInfinity(rawRotation))
-                {
-                    rotation = Quantities.RoundAngle(rawRotation * (180.0 / Math.PI));
-                }
-            }
-            catch (Autodesk.Revit.Exceptions.InvalidOperationException)
-            {
-                // Some Revit elements with a LocationPoint do not define a rotation angle.
-            }
-
-            return new ElementLocation(
-                ElementLocationKinds.Point,
-                Point: ToProjectMetres(lp.Point, projectBasePosition),
-                Rotation: rotation);
-        }
-
-        if (location is LocationCurve lc && lc.Curve is { } curve)
-        {
-            double length = Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(curve.Length, UnitTypeId.Meters));
-            IReadOnlyList<double>? start = curve.IsBound ? ToProjectMetres(curve.GetEndPoint(0), projectBasePosition) : null;
-            IReadOnlyList<double>? end = curve.IsBound ? ToProjectMetres(curve.GetEndPoint(1), projectBasePosition) : null;
-            return new ElementLocation(
-                ElementLocationKinds.Curve,
-                Start: start,
-                End: end,
-                Length: length);
-        }
-
-        return null;
-    }
-
-    private static double[] ToProjectMetres(XYZ internalPoint, XYZ projectBasePosition) =>
-    [
-        Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(internalPoint.X - projectBasePosition.X, UnitTypeId.Meters)),
-        Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(internalPoint.Y - projectBasePosition.Y, UnitTypeId.Meters)),
-        Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(internalPoint.Z - projectBasePosition.Z, UnitTypeId.Meters)),
-    ];
-
-    /// <summary>Sorted candidate ids of one query at one model version.</summary>
-    private sealed record SortedIdEntry(string Version, List<long> Ids, List<ResolvedParameterFilter> InMemoryFilters);
-
-    /// <summary>Small bounded cache of sorted candidate ids.</summary>
-    private sealed class SortedIdCache
-    {
-        private const int MaxEntries = 4;
-        private const int MaxIdsPerEntry = 400_000;
-
-        private readonly object _gate = new();
-        private readonly List<(string Key, SortedIdEntry Entry)> _entries = [];
-
-        /// <summary>Builds the cache key of a query at a model version; paging and projected fields are not part of it.</summary>
-        public static string KeyOf(string modelVersion, ValidatedElementQuery query)
-        {
-            var key = new StringBuilder(modelVersion);
-            _ = key.Append('|').Append(string.Join(",", query.Categories));
-            _ = key.Append('|').Append(string.Join(",", query.Classes.Select(c => c.Name)));
-            _ = key.Append('|').Append(query.FamilyName).Append('|').Append(query.TypeName);
-            _ = key.Append('|').Append(query.LevelId).Append('|').Append(query.ViewId).Append('|').Append(query.IncludeTypes);
-            if (query.BoundingBox is { } box)
-            {
-                _ = key.Append("|box:").Append(box.MinX.ToString("R", CultureInfo.InvariantCulture));
-                foreach (double value in new[] { box.MinY, box.MinZ, box.MaxX, box.MaxY, box.MaxZ })
-                {
-                    _ = key.Append(',').Append(value.ToString("R", CultureInfo.InvariantCulture));
-                }
-
-                _ = key.Append(',').Append((int)box.Mode);
-            }
-
-            foreach (ValidatedParameterFilter filter in query.ParameterFilters)
-            {
-                _ = key.Append("|f:").Append(filter.RawParameter.Length).Append(':').Append(filter.RawParameter).Append(':').Append((int)filter.Op).Append(':').Append((int)filter.Value.Kind).Append(':');
-                if (filter.Value.TryAsString(out string text))
-                {
-                    _ = key.Append(text.Length).Append(':').Append(text);
-                }
-                else if (filter.Value.TryAsInt64(out long whole))
-                {
-                    _ = key.Append(whole.ToString(CultureInfo.InvariantCulture));
-                }
-                else if (filter.Value.TryAsDouble(out double real))
-                {
-                    _ = key.Append(real.ToString("R", CultureInfo.InvariantCulture));
-                }
-                else
-                {
-                    _ = key.Append(filter.Value.TryAsInt32(out int flag) ? flag.ToString(CultureInfo.InvariantCulture) : "-");
-                }
-            }
-
-            return key.ToString();
-        }
-
-        /// <summary>Looks an entry up.</summary>
-        public bool TryGet(string key, out SortedIdEntry entry)
-        {
-            lock (_gate)
-            {
-                foreach ((string entryKey, SortedIdEntry candidate) in _entries)
-                {
-                    if (string.Equals(entryKey, key, StringComparison.Ordinal))
-                    {
-                        entry = candidate;
-                        return true;
-                    }
-                }
-            }
-
-            entry = null!;
-            return false;
-        }
-
-        /// <summary>Adds an entry, dropping the oldest ones; lists that are too large are not kept.</summary>
-        public void Add(string key, SortedIdEntry entry)
-        {
-            if (entry.Ids.Count > MaxIdsPerEntry)
-            {
-                return;
-            }
-
-            // Entries of another model version can never be used again.
-            lock (_gate)
-            {
-                _ = _entries.RemoveAll(e => !string.Equals(e.Entry.Version, entry.Version, StringComparison.Ordinal) || string.Equals(e.Key, key, StringComparison.Ordinal));
-                _entries.Add((key, entry));
-                while (_entries.Count > MaxEntries)
-                {
-                    _entries.RemoveAt(0);
-                }
-            }
-        }
-    }
-
-    private sealed record ResolvedParameterFilter(
-        ValidatedParameterFilter Filter,
-        ResolvedQueryParameter Parameter);
 }

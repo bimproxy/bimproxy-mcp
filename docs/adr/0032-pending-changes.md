@@ -9,8 +9,8 @@ ADR 0008). That works for one action. A real request is several writes: twelve w
 the user who does not like the result must undo each action in the right order, from the history, or press Ctrl+Z
 the right number of times without undoing their own work in between.
 
-Decision D-1 of 2026-12-07 makes "proven trust" the strong point of the product: every modification is verified,
-**undoable**, confidential and measured. Decision D-4 fixes the form: the changes of the AI are **pending** until the
+The decision of 2026-12-07 makes "proven trust" the strong point of the product: every modification is verified,
+**undoable**, confidential and measured. The form is fixed as follows: the changes of the AI are **pending** until the
 user keeps them, with two actions, **Keep** and **Undo all**. No Revit design option, no copy of the model.
 
 Revit cannot leave a transaction open between two calls: the model must be usable, saved and synchronized by the
@@ -81,7 +81,7 @@ One pill, at the existing top-right anchor, with three states and no setting (th
    would be refused.
 The "done" pill with its own Undo disappears: the pending state replaces it. Approval cards are unchanged.
 
-The interface between the two lots is fixed here so that they can be coded at the same time. In `BIMproxy.Core`:
+The interface between the two parts is fixed here so that they can be coded at the same time. In `BIMproxy.Core`:
 - `PendingChangesState`: document id, number of actions, number of distinct elements touched, the unique ids of
   these elements (at most 200, for the highlight), `CanUndoAll`, and a `BlockedReason` (`None`, `ContainsDeletions`,
   `NotUndoable`);
@@ -92,7 +92,7 @@ The interface between the two lots is fixed here so that they can be coded at th
 runs when Undo all is asked; a refusal at that moment puts the pill in the Attention state with the reason.
 
 ### 6. What this ADR does not do
-- No open transaction, no design option, no temporary copy (D-4).
+- No open transaction, no design option, no temporary copy.
 - No choice per element or per action in the pill.
 - No timer that keeps or undoes by itself. No setting.
 - No restoration of deleted elements: ADR 0008 stands. A set that holds a deletion is kept or undone with Ctrl+Z.
@@ -160,7 +160,7 @@ Where the code differs from the draft:
 - The "show the pill" preference is removed: a pending set must never be hidden.
 
 ## Alternatives considered
-- **A Revit design option per request.** The user would accept by making the option primary. Rejected by D-4: design
+- **A Revit design option per request.** The user would accept by making the option primary. Rejected: design
   options change how every view, schedule and tag behaves, many element kinds cannot live in one, and a firm that
   already uses options would see ours mixed with theirs.
 - **A transaction left open until the user decides.** Not possible: Revit refuses a transaction that outlives the

@@ -14,15 +14,17 @@ using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Views;
 using BIMproxy.Core.Content;
+using BIMproxy.Core.Coordination;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>Handler for <c>set_view_properties</c> (views, Write): scale, detail level, style, phase.</summary>
+/// <summary>Handler for <c>set_view_properties</c> (views, Write): scale, detail level, style, phase, visibility.</summary>
 public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewPropertiesRequest, SetViewPropertiesResult>
 {
     private const int MaxViews = 100;
@@ -164,6 +166,30 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
             changed.Add("category:" + category.BuiltInCategory);
         }
 
+        foreach (WorksetVisibilityChange change in prepared.Worksets)
+        {
+            var worksetId = new WorksetId(change.WorksetId);
+            WorksetVisibility visibility = ToRevit(change.Visibility);
+            if (view.GetWorksetVisibility(worksetId) == visibility)
+            {
+                continue;
+            }
+
+            ViewGraphicsSupport.RecordWorkset(context, view, worksetId);
+            Guard(() => view.SetWorksetVisibility(worksetId, visibility), "worksetVisibility");
+            changed.Add("workset:" + change.WorksetId.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (request.LinkDisplays is { Count: > 0 } links)
+        {
+            ViewAppearanceSupport.ApplyLinks(context, view, links, changed);
+        }
+
+        if (request.Shadows is not null || request.SunPath is not null || request.Sun is not null)
+        {
+            ViewAppearanceSupport.ApplySun(context, view, request, changed);
+        }
+
         if (view is View3D { IsTemplate: false } view3D)
         {
             bool changeOrientation = prepared.Orientation is not null;
@@ -175,6 +201,11 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
 
             if (changeOrientation)
             {
+                if (request.UnlockOrientation == true && view3D.IsLocked)
+                {
+                    view3D.Unlock();
+                }
+
                 Guard(() => view3D.SetOrientation(prepared.Orientation!), "orientation");
                 changed.Add("orientation");
             }
@@ -188,6 +219,13 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
 
         return changed;
     }
+
+    private static WorksetVisibility ToRevit(string visibility) => visibility switch
+    {
+        WorksetVisibilities.Visible => WorksetVisibility.Visible,
+        WorksetVisibilities.Hidden => WorksetVisibility.Hidden,
+        _ => WorksetVisibility.UseGlobalSetting,
+    };
 
     private static void SetElementParameter(View view, BuiltInParameter parameterId, long elementId, string name)
     {
@@ -263,14 +301,18 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
 
         bool anySetting = request.Scale is not null || request.DetailLevel is not null || request.VisualStyle is not null
             || request.Discipline is not null || request.PhaseId is not null || request.PhaseFilterId is not null
-            || request.CategoryVisibility is { Count: > 0 } || request.Orientation is not null || request.SectionBox is not null;
+            || request.CategoryVisibility is { Count: > 0 } || request.WorksetVisibility is { Count: > 0 }
+            || request.Orientation is not null || request.SectionBox is not null
+            || request.LinkDisplays is { Count: > 0 } || request.Shadows is not null || request.SunPath is not null || request.Sun is not null;
         if (!anySetting)
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
                 "Nothing to change.",
-                "Pass at least one of scale, detailLevel, visualStyle, discipline, phaseId, phaseFilterId, categoryVisibility, orientation or sectionBox.");
+                "Pass at least one of scale, detailLevel, visualStyle, discipline, phaseId, phaseFilterId, categoryVisibility, worksetVisibility, orientation, sectionBox, linkDisplays, shadows, sunPath or sun.");
         }
+
+        ViewAppearanceSupport.Validate(document, request);
 
         ViewWriteHelpers.ValidateOptionalScale(request.Scale);
         if (request.DetailLevel is not null)
@@ -295,10 +337,11 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
 
         if (request.PhaseFilterId is { } filterId && document.GetElement(new ElementId(filterId)) is not PhaseFilter)
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "'phaseFilterId' is not a phase filter of this model.", "Use the id of a phase filter of the model, for example from get_parameters on a view.");
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'phaseFilterId' is not a phase filter of this model.", "Call list_phases with 'includePhaseFilters': true to find phase filter ids.");
         }
 
         List<(Category Category, bool Visible)> categories = ResolveCategories(document, request.CategoryVisibility);
+        IReadOnlyList<WorksetVisibilityChange> worksets = ResolveWorksets(document, request.WorksetVisibility);
         ViewOrientation3D? orientation = ResolveOrientation(document, request.Orientation);
 
         var views = new List<View>(ids.Count);
@@ -306,10 +349,16 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
         {
             View view = ViewWriteHelpers.ResolveView(document, id, allowTemplates: true);
             ValidateForView(document, view, request, categories, orientation is not null);
+            ViewAppearanceSupport.ValidateForView(view, request);
+            if (worksets.Count > 0)
+            {
+                ViewGraphicsSupport.EnsureNotControlledByTemplate(document, view, BuiltInParameter.VIS_GRAPHICS_WORKSETS, "workset visibility");
+            }
+
             views.Add(view);
         }
 
-        return new Prepared(views, categories, orientation);
+        return new Prepared(views, categories, worksets, orientation);
     }
 
     private static void ValidateForView(Document document, View view, SetViewPropertiesRequest request, List<(Category Category, bool Visible)> categories, bool orientation)
@@ -377,12 +426,12 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
                     "Pass the id of a 3D view, or leave these settings out.");
             }
 
-            if (orientation && view3D.IsLocked)
+            if (orientation && view3D.IsLocked && request.UnlockOrientation != true)
             {
                 throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
                     "This 3D view has a locked orientation.",
-                    "Unlock it in Revit (View Cube, Unlock orientation), or create another 3D view.");
+                    "Pass 'unlockOrientation': true with 'orientation' (eye and target, or a preset) to unlock and orient it, or create another 3D view.");
             }
         }
     }
@@ -428,6 +477,34 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
         return result;
     }
 
+    private static IReadOnlyList<WorksetVisibilityChange> ResolveWorksets(Document document, IReadOnlyList<WorksetVisibilityChange>? input)
+    {
+        IReadOnlyList<WorksetVisibilityChange> changes = WorksetRules.CheckVisibility(input);
+        if (changes.Count == 0)
+        {
+            return changes;
+        }
+
+        if (!document.IsWorkshared)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "The model is not workshared: it has no worksets.", "Leave 'worksetVisibility' out.");
+        }
+
+        foreach (WorksetVisibilityChange change in changes)
+        {
+            if (WorksetReader.FindUserWorkset(document, change.WorksetId) is null)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "A workset of 'worksetVisibility' is not a user workset of this model.",
+                    "Call list_worksets and use the 'id' of a user workset.",
+                    ErrorDetails.Technical(("worksetId", change.WorksetId.ToString(CultureInfo.InvariantCulture))));
+            }
+        }
+
+        return changes;
+    }
+
     private static ViewOrientation3D? ResolveOrientation(Document document, ViewOrientationInput? input)
     {
         if (input is null)
@@ -454,5 +531,9 @@ public sealed class SetViewPropertiesHandler : RevitWriteHandler<SetViewProperti
             ViewSetupSupport.ToInternalPoint(document, input.Target, "orientation.target"));
     }
 
-    private sealed record Prepared(List<View> Views, List<(Category Category, bool Visible)> Categories, ViewOrientation3D? Orientation);
+    private sealed record Prepared(
+        List<View> Views,
+        List<(Category Category, bool Visible)> Categories,
+        IReadOnlyList<WorksetVisibilityChange> Worksets,
+        ViewOrientation3D? Orientation);
 }

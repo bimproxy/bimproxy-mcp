@@ -20,10 +20,10 @@ internal enum ScriptForm
 }
 
 /// <summary>The syntax trees of one script and what is needed to report its diagnostics against the AI's own text.</summary>
-/// <param name="LineOffset">Lines the wrapper adds before the AI's first line (subtracted from reported line numbers)</param>
 /// <param name="Prelude">The generated tree: global usings and <c>ScriptContext</c></param>
 /// <param name="User">The tree made of the code of the AI</param>
 /// <param name="Form">The form of the script</param>
+/// <param name="LineOffset">Lines the wrapper adds before the AI's first line (subtracted from reported line numbers)</param>
 /// <param name="AssemblyName">Unique assembly name</param>
 internal sealed record ScriptSource(SyntaxTree Prelude, SyntaxTree User, ScriptForm Form, int LineOffset, string AssemblyName);
 
@@ -62,6 +62,7 @@ internal static class ScriptSourceBuilder
         public sealed class ScriptContext
         {
             private const int MaxLogLines = 1000;
+            private const double MetresPerFoot = 0.3048;
             private static Dictionary<string, string> _aliases;
             private readonly List<string> _logs = new List<string>();
 
@@ -127,11 +128,101 @@ internal static class ScriptSourceBuilder
 
             /// <summary>Throws when the time limit is reached or the call was cancelled.</summary>
             public void ThrowIfCancelled() => Cancellation.ThrowIfCancellationRequested();
+
+            /// <summary>Metres to the feet the Revit API works in.</summary>
+            public double Metres(double metres) => metres / MetresPerFoot;
+
+            /// <summary>Feet of the Revit API to metres.</summary>
+            public double ToMetres(double feet) => feet * MetresPerFoot;
+
+            /// <summary>Degrees to the radians the Revit API works in.</summary>
+            public double Degrees(double degrees) => degrees * System.Math.PI / 180.0;
+
+            /// <summary>Radians of the Revit API to degrees.</summary>
+            public double ToDegrees(double radians) => radians * 180.0 / System.Math.PI;
+        //INPUT
         }
         """;
 
+    // Only when the references hold System.Text.Json: a Revit that does not give it to scripts still compiles every script.
+    private const string InputMembers = """
+
+            private string _inputJson;
+            private bool _inputRead;
+            private System.Text.Json.JsonElement _input;
+
+            /// <summary>The JSON object given as input (JSON null when none). Aliases in its strings are already restored.</summary>
+            public System.Text.Json.JsonElement Input
+            {
+                get
+                {
+                    if (!_inputRead)
+                    {
+                        _input = ReadInput(_inputJson);
+                        _inputRead = true;
+                    }
+
+                    return _input;
+                }
+            }
+
+            private static System.Text.Json.JsonElement ReadInput(string json)
+            {
+                using (System.Text.Json.JsonDocument source = System.Text.Json.JsonDocument.Parse(string.IsNullOrEmpty(json) ? "null" : json))
+                using (var buffer = new System.IO.MemoryStream())
+                {
+                    using (var writer = new System.Text.Json.Utf8JsonWriter(buffer))
+                    {
+                        WriteRestored(source.RootElement, writer);
+                    }
+
+                    using (System.Text.Json.JsonDocument restored = System.Text.Json.JsonDocument.Parse(buffer.ToArray()))
+                    {
+                        return restored.RootElement.Clone();
+                    }
+                }
+            }
+
+            private static void WriteRestored(System.Text.Json.JsonElement element, System.Text.Json.Utf8JsonWriter writer)
+            {
+                switch (element.ValueKind)
+                {
+                    case System.Text.Json.JsonValueKind.String:
+                        writer.WriteStringValue(Restore(element.GetString()));
+                        break;
+                    case System.Text.Json.JsonValueKind.Object:
+                        writer.WriteStartObject();
+                        foreach (System.Text.Json.JsonProperty property in element.EnumerateObject())
+                        {
+                            writer.WritePropertyName(property.Name);
+                            WriteRestored(property.Value, writer);
+                        }
+
+                        writer.WriteEndObject();
+                        break;
+                    case System.Text.Json.JsonValueKind.Array:
+                        writer.WriteStartArray();
+                        foreach (System.Text.Json.JsonElement item in element.EnumerateArray())
+                        {
+                            WriteRestored(item, writer);
+                        }
+
+                        writer.WriteEndArray();
+                        break;
+                    default:
+                        element.WriteTo(writer);
+                        break;
+                }
+            }
+        """;
+
+    /// <summary>Name of the field the add-in fills with the JSON text of the input.</summary>
+    public const string InputFieldName = "_inputJson";
+
     /// <summary>Builds the trees of a script.</summary>
-    public static ScriptSource Build(string code)
+    /// <param name="code">The code of the AI, after the rewriting of its literals</param>
+    /// <param name="withInput">Whether the context gets <c>Input</c> (the references hold System.Text.Json)</param>
+    public static ScriptSource Build(string code, bool withInput = true)
     {
         if (code is null)
         {
@@ -139,7 +230,7 @@ internal static class ScriptSourceBuilder
         }
 
         var options = new CSharpParseOptions(LanguageVersion.CSharp12, DocumentationMode.None, SourceCodeKind.Regular);
-        SyntaxTree prelude = CSharpSyntaxTree.ParseText(Prelude, options, PreludePath);
+        SyntaxTree prelude = CSharpSyntaxTree.ParseText(Prelude.Replace("//INPUT", withInput ? InputMembers : string.Empty, StringComparison.Ordinal), options, PreludePath);
         string assemblyName = "Script_" + Guid.NewGuid().ToString("N");
 
         SyntaxTree probe = CSharpSyntaxTree.ParseText(code, options, UserPath);

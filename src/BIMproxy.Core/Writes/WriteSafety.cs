@@ -200,7 +200,12 @@ public sealed class CumulativeWriteTracker
     }
 
     /// <summary>Records the elements a committed write modified and deleted.</summary>
-    public void Record(string documentId, int modified, int deleted)
+    /// <param name="documentId">Document id.</param>
+    /// <param name="modified">Elements modified.</param>
+    /// <param name="deleted">Elements deleted.</param>
+    /// <param name="ownModified">Part of <paramref name="modified"/> that the session created itself.</param>
+    /// <param name="ownDeleted">Part of <paramref name="deleted"/> that the session created itself.</param>
+    public void Record(string documentId, int modified, int deleted, int ownModified = 0, int ownDeleted = 0)
     {
         if (string.IsNullOrEmpty(documentId) || (modified <= 0 && deleted <= 0))
         {
@@ -222,7 +227,9 @@ public sealed class CumulativeWriteTracker
                 entries.RemoveAt(0);
             }
 
-            entries.Add(new Entry(now, Math.Max(0, modified), Math.Max(0, deleted)));
+            int m = Math.Max(0, modified);
+            int d = Math.Max(0, deleted);
+            entries.Add(new Entry(now, m, d, Math.Min(m, Math.Max(0, ownModified)), Math.Min(d, Math.Max(0, ownDeleted))));
         }
     }
 
@@ -252,6 +259,36 @@ public sealed class CumulativeWriteTracker
         }
     }
 
+    /// <summary>Returns the modifications and deletions within the window, and the part of them that were the session's own.</summary>
+    public RecentWrites GetRecentWrites(string documentId, TimeSpan window)
+    {
+        lock (_gate)
+        {
+            if (!_byDocument.TryGetValue(documentId, out List<Entry>? entries))
+            {
+                return default;
+            }
+
+            DateTimeOffset now = _utcNow();
+            long modified = 0;
+            long deleted = 0;
+            long ownModified = 0;
+            long ownDeleted = 0;
+            foreach (Entry entry in entries)
+            {
+                if (now - entry.AtUtc <= window)
+                {
+                    modified += entry.Modified;
+                    deleted += entry.Deleted;
+                    ownModified += entry.OwnModified;
+                    ownDeleted += entry.OwnDeleted;
+                }
+            }
+
+            return new RecentWrites(Clamp(modified), Clamp(deleted), Clamp(ownModified), Clamp(ownDeleted));
+        }
+    }
+
     /// <summary>Forgets the history of every document (development and test hook).</summary>
     public void ClearAll()
     {
@@ -270,8 +307,17 @@ public sealed class CumulativeWriteTracker
         }
     }
 
-    private sealed record Entry(DateTimeOffset AtUtc, int Modified, int Deleted);
+    private static int Clamp(long value) => (int)Math.Min(int.MaxValue, value);
+
+    private sealed record Entry(DateTimeOffset AtUtc, int Modified, int Deleted, int OwnModified, int OwnDeleted);
 }
+
+/// <summary>What the cumulative window holds for a document.</summary>
+/// <param name="Modified">Modifications within the window.</param>
+/// <param name="Deleted">Deletions within the window.</param>
+/// <param name="OwnModified">Part of <paramref name="Modified"/> on elements the session created.</param>
+/// <param name="OwnDeleted">Part of <paramref name="Deleted"/> on elements the session created.</param>
+public readonly record struct RecentWrites(int Modified, int Deleted, int OwnModified, int OwnDeleted);
 
 /// <summary>Per-process state of the write pipeline that spans calls: the plan the user confirmed and the cumulative window.</summary>
 public sealed class WriteSafetyState
@@ -281,6 +327,9 @@ public sealed class WriteSafetyState
 
     /// <summary>Gets the rolling window of modifications and deletions.</summary>
     public CumulativeWriteTracker Cumulative { get; } = new();
+
+    /// <summary>Gets the elements the sessions created, which the thresholds do not count.</summary>
+    public OwnElements Own { get; } = new();
 
     /// <summary>Gets the report of the last write of the session (failures and warnings Revit raised).</summary>
     public LastWriteLog LastWrite { get; } = new();

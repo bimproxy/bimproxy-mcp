@@ -21,6 +21,9 @@ namespace BIMproxy.Revit.Privacy;
 /// <summary>Registers, as sensitive values of the project's alias table, everything that identifies the client.</summary>
 public sealed partial class SensitiveValueHarvester : IDisposable
 {
+    // Separates the document id and the link id in the keys of the harvested links.
+    private const string LinkSeparator = ">";
+
     // Template placeholders (English and French Autodesk templates): not sensitive.
     private static readonly HashSet<string> Placeholders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -37,6 +40,24 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         BuiltInParameter.SHEET_CHECKED_BY,
         BuiltInParameter.SHEET_DESIGNED_BY,
         BuiltInParameter.SHEET_APPROVED_BY,
+    ];
+
+    // Built-in parameters whose values are harvested (they always come out as aliases).
+    private static readonly HashSet<BuiltInParameter> HarvestedParameters =
+    [
+        BuiltInParameter.CLIENT_NAME,
+        BuiltInParameter.PROJECT_NAME,
+        BuiltInParameter.PROJECT_NUMBER,
+        BuiltInParameter.PROJECT_ADDRESS,
+        BuiltInParameter.PROJECT_BUILDING_NAME,
+        BuiltInParameter.PROJECT_AUTHOR,
+        BuiltInParameter.PROJECT_ORGANIZATION_NAME,
+        BuiltInParameter.PROJECT_ORGANIZATION_DESCRIPTION,
+        BuiltInParameter.PROJECT_ISSUE_DATE,
+        BuiltInParameter.PROJECT_STATUS,
+        BuiltInParameter.PROJECT_REVISION_REVISION_ISSUED_BY,
+        BuiltInParameter.PROJECT_REVISION_REVISION_ISSUED_TO,
+        .. SheetPeopleFields,
     ];
 
     // The classes whose changes matter: what is harvested, plus families and their types.
@@ -81,7 +102,10 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         return document.CreationGUID.ToString("N");
     }
 
-    /// <summary>Registers the sensitive values of the document once per session (main thread).</summary>
+    /// <summary>
+    /// Registers the sensitive values of the document, and of every loaded Revit link, once per session (main thread). A link
+    /// can be read through the document, so its values go to the table of the document's project.
+    /// </summary>
     public void EnsureHarvested(ResolvedDocument resolved)
     {
         if (resolved is null)
@@ -91,20 +115,15 @@ public sealed partial class SensitiveValueHarvester : IDisposable
 
         string key = ProjectKeyOf(resolved.Document);
         _active.Set(key);
-        lock (_gate)
-        {
-            if (_harvested.Contains(resolved.Id))
-            {
-                return;
-            }
-        }
+        HarvestOnce(resolved.Id, () => Harvest(resolved.Document, key));
 
-        // Marked only after a complete harvest: a failure is tried again by the next call.
-        if (Harvest(resolved.Document, key))
+        // Every link loaded in the session, not only those of this document: over-protecting is harmless, a link read
+        // before its values are known is not.
+        foreach (Document document in resolved.Document.Application.Documents)
         {
-            lock (_gate)
+            if (document.IsLinked)
             {
-                _ = _harvested.Add(resolved.Id);
+                HarvestOnce(resolved.Id + LinkSeparator + DocumentResolver.GetId(document), () => HarvestModel(_tables.GetTable(key), document, key));
             }
         }
     }
@@ -116,15 +135,29 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         _application.DocumentClosing -= OnDocumentClosing;
     }
 
+    // Marked only after a complete harvest: a failure is tried again by the next call.
+    private void HarvestOnce(string harvestKey, Func<bool> harvest)
+    {
+        lock (_gate)
+        {
+            if (_harvested.Contains(harvestKey))
+            {
+                return;
+            }
+        }
+
+        if (harvest())
+        {
+            lock (_gate)
+            {
+                _ = _harvested.Add(harvestKey);
+            }
+        }
+    }
+
     private bool Harvest(Document document, string key)
     {
-        var clock = Stopwatch.StartNew();
-        bool complete = true;
         AliasTable table = _tables.GetTable(key);
-        int before = table.Count;
-
-        complete &= Try(() => HarvestProjectInformation(table, document));
-
         Add(table, document.Application.Username, Aliases.Person);
         Add(table, Environment.UserName, Aliases.Person);
         Add(table, Environment.MachineName, Aliases.Text);
@@ -134,6 +167,16 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         {
             Add(table, term.Value, term.Category);
         }
+
+        return HarvestModel(table, document, key);
+    }
+
+    // What a model itself holds: Project Information, people, files and worksharing.
+    private bool HarvestModel(AliasTable table, Document document, string key)
+    {
+        var clock = Stopwatch.StartNew();
+        int before = table.Count;
+        bool complete = Try(() => HarvestProjectInformation(table, document));
 
         // People and files written elsewhere in the model: one pass per element class.
         complete &= Try(() =>
@@ -177,6 +220,11 @@ public sealed partial class SensitiveValueHarvester : IDisposable
     }
 
     // One bad element (a broken link, an unreadable parameter) must not stop the rest.
+    /// <summary>Returns whether the values of a built-in parameter are harvested as sensitive values.</summary>
+    /// <param name="parameter">Built-in parameter</param>
+    /// <returns>True for Project Information identity fields, sheet people and revision parties</returns>
+    public static bool IsHarvestedParameter(BuiltInParameter parameter) => HarvestedParameters.Contains(parameter);
+
     private bool TryHarvest(AliasTable table, Element element) => Try(() => HarvestElement(table, element));
 
     private bool Try(Action action)
@@ -376,7 +424,7 @@ public sealed partial class SensitiveValueHarvester : IDisposable
         }
 
         // Main thread, inside Revit's event: harvest the touched elements only (new values; the table never forgets). Only the
-        // classes we look at are listed by Revit.
+        // classes of interest are listed by Revit.
         AliasTable? table = null;
         foreach (ElementId id in e.GetAddedElementIds(ChangeFilter).Concat(e.GetModifiedElementIds(ChangeFilter)))
         {
@@ -412,10 +460,11 @@ public sealed partial class SensitiveValueHarvester : IDisposable
     private void OnDocumentClosing(object? sender, DocumentClosingEventArgs e)
     {
         FamilyTextCache.Evict(e.Document.CreationGUID);
+        // A closed document, the host or a link, is harvested again the next time it is open.
         string id = DocumentResolver.GetId(e.Document);
         lock (_gate)
         {
-            _ = _harvested.Remove(id);
+            _ = _harvested.RemoveWhere(k => k == id || k.StartsWith(id + LinkSeparator, StringComparison.Ordinal) || k.EndsWith(LinkSeparator + id, StringComparison.Ordinal));
         }
     }
 

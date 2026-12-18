@@ -70,7 +70,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    // ---- 1. user-only confirmation -------------------------------------------------------------------------------
+    // ---- user-only confirmation ----------------------------------------------------------------------------------
 
     [Fact]
     public async Task Elicitation_client_cannot_confirm_for_the_user_the_ai_confirm_is_removed_and_added_back_after_accept()
@@ -179,7 +179,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         ConfirmationFlow.StripAiConfirm("delete_elements", untouched).GetRawText().Should().Be(untouched.GetRawText());
     }
 
-    // ---- 2. gateways ---------------------------------------------------------------------------------------------
+    // ---- gateways ------------------------------------------------------------------------------------------------
 
     [Fact]
     public void Run_tool_is_a_pure_read_gateway_and_view_tools_with_side_effects_go_through_run_write_tool()
@@ -219,7 +219,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         doc.RootElement.GetProperty("data").GetProperty("callWith").GetString().Should().Be(GatewayTools.RunWriteToolName);
     }
 
-    // ---- 3. approve in Revit regardless of risk ------------------------------------------------------------------
+    // ---- approve in Revit regardless of risk ---------------------------------------------------------------------
 
     [Fact]
     public async Task Export_overwrite_with_approve_in_revit_shows_the_approval_and_the_retry_carries_the_grant()
@@ -265,7 +265,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         calls[1].Arguments.GetProperty("confirm").GetBoolean().Should().BeTrue();
     }
 
-    // ---- 4. timeouts ---------------------------------------------------------------------------------------------
+    // ---- timeouts ------------------------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_long_running_tool_gets_the_long_timeout_and_a_default_tool_does_not()
@@ -330,7 +330,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         result.IsError.Should().NotBe(true, "7.5 s of work with a progress every 2.5 s fits a 6 s silence limit");
     }
 
-    // ---- 10. timeout of a write ----------------------------------------------------------------------------------
+    // ---- timeout of a write --------------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_write_that_times_out_says_the_change_may_have_been_applied_and_to_retry_with_the_same_key()
@@ -351,7 +351,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         Hint(read).Should().NotContain("may have been applied");
     }
 
-    // ---- 5. gateway connection errors ----------------------------------------------------------------------------
+    // ---- gateway connection errors -------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_rejected_handshake_becomes_revit_unavailable_with_a_hint_and_never_an_exception()
@@ -378,31 +378,42 @@ public sealed class AuditHardeningTests : IAsyncLifetime
             .Should().NotThrowAsync();
     }
 
-    // ---- 6. active document change before a write ----------------------------------------------------------------
+    // ---- active document change before a write -------------------------------------------------------------------
 
     [Fact]
     public async Task A_write_without_document_id_is_refused_once_when_the_active_document_changed_since_the_last_call()
     {
+        // The add-in compares the id the server sends with its active document; this fake does the same.
         string active = "fakedoc";
-        await using Harness h = Harness.Create(_sessions, call => call.Tool switch
+        await using Harness h = Harness.Create(_sessions, call =>
         {
-            ListDocumentsTool.Name => Ok("{\"data\":{\"items\":[{\"documentId\":\"" + active + "\",\"isActive\":true}],\"total\":1,\"nextCursor\":null}}"),
-            _ => FakeRevitHost.CannedResult(),
+            if (call.Tool == ListLevelsTool.Name)
+            {
+                return Ok("{\"document\":{\"documentId\":\"" + active + "\",\"isActive\":true},\"data\":{}}");
+            }
+
+            return call.ExpectedActiveDocumentId is { } expected && expected != active
+                ? EgressFilter.ForServer().Failure(
+                    new BimproxyException(
+                        ErrorCodes.InvalidArguments,
+                        "The active Revit document changed since your last call; nothing was changed.",
+                        "Pass 'documentId' (the active one is now '" + active + "').",
+                        ErrorDetails.Technical(("tool", call.Tool), ("activeDocumentId", active), ("previousDocumentId", expected))),
+                    call.CallId)
+                : FakeRevitHost.CannedResult();
         });
 
         (await h.CallAsync(ListLevelsTool.Name, new { })).IsError.Should().NotBe(true);
         h.Session.ActiveDocument.LastActiveDocumentId.Should().Be("fakedoc");
 
-        // The user did not switch yet: the write goes through, after one check.
+        // The user did not switch yet: the write goes through.
         (await h.CallAsync(DeleteElementsTool.Name, new { ids = new[] { 1L } })).IsError.Should().NotBe(true);
-        h.Revit.Calls.Count(c => c.Tool == DeleteElementsTool.Name).Should().Be(1);
 
         active = "otherdoc";
-        int before = h.Revit.Calls.Count(c => c.Tool == DeleteElementsTool.Name);
         CallToolResult refused = await h.CallAsync(DeleteElementsTool.Name, new { ids = new[] { 2L } });
         ErrorCode(refused).Should().Be(ErrorCodes.InvalidArguments);
         Hint(refused).Should().Contain("documentId").And.Contain("otherdoc");
-        h.Revit.Calls.Count(c => c.Tool == DeleteElementsTool.Name).Should().Be(before, "the write never reached the model");
+        h.Session.ActiveDocument.LastActiveDocumentId.Should().Be("otherdoc", "the refusal is the new baseline of the session");
 
         // Once told, the retry targets the new active document; naming the document needs no check at all.
         (await h.CallAsync(DeleteElementsTool.Name, new { ids = new[] { 2L } })).IsError.Should().NotBe(true);
@@ -422,24 +433,27 @@ public sealed class AuditHardeningTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_active_document_check_before_a_write_is_marked_internal_and_the_users_calls_are_not()
+    public async Task The_active_document_check_before_a_write_makes_no_call_of_its_own()
     {
         await using Harness h = Harness.Create(_sessions, call => call.Tool switch
         {
-            ListDocumentsTool.Name => Ok("{\"data\":{\"items\":[{\"documentId\":\"fakedoc\",\"isActive\":true}],\"total\":1,\"nextCursor\":null}}"),
+            ListLevelsTool.Name => Ok("{\"document\":{\"documentId\":\"fakedoc\",\"isActive\":true},\"data\":{}}"),
             _ => FakeRevitHost.CannedResult(),
         });
 
         (await h.CallAsync(ListLevelsTool.Name, new { })).IsError.Should().NotBe(true);
-        (await h.CallAsync(DeleteElementsTool.Name, new { ids = new[] { 1L } })).IsError.Should().NotBe(true);
+        for (int i = 1; i <= 5; i++)
+        {
+            (await h.CallAsync(DeleteElementsTool.Name, new { ids = new[] { (long)i } })).IsError.Should().NotBe(true);
+        }
 
-        // The check the user never asked for is the only internal call: the add-in keeps it in the journal but never shows it.
-        ToolCallParams[] probes = h.Revit.Calls.Where(c => c.Tool == ListDocumentsTool.Name).ToArray();
-        probes.Should().ContainSingle().Which.Internal.Should().BeTrue();
-        h.Revit.Calls.Where(c => c.Tool != ListDocumentsTool.Name).Should().OnlyContain(c => !c.Internal);
+        // One read and five writes: nothing else reaches Revit, and the id travels with each write.
+        h.Revit.Calls.Select(c => c.Tool).Should().Equal([ListLevelsTool.Name, .. Enumerable.Repeat(DeleteElementsTool.Name, 5)]);
+        h.Revit.Calls.Should().OnlyContain(c => !c.Internal);
+        h.Revit.Calls.Where(c => c.Tool == DeleteElementsTool.Name).Should().OnlyContain(c => c.ExpectedActiveDocumentId == "fakedoc");
     }
 
-    // ---- 7. response cap -----------------------------------------------------------------------------------------
+    // ---- response cap --------------------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_response_above_the_cap_becomes_limit_exceeded_with_a_pagination_hint()
@@ -467,7 +481,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         BimproxyLimits.Default.ResponseBudgetChars.Should().Be(50_000);
     }
 
-    // ---- 9. cursors ----------------------------------------------------------------------------------------------
+    // ---- cursors -------------------------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_cursor_is_short_bound_to_its_call_and_unwrapped_for_revit()
@@ -524,7 +538,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         unwrapped.GetProperty("cursor").GetString().Should().Be("RAW");
     }
 
-    // ---- 11. describe_capabilities -------------------------------------------------------------------------------
+    // ---- describe_capabilities -----------------------------------------------------------------------------------
 
     [Fact]
     public async Task Describe_capabilities_is_compact_without_annotations_and_can_be_limited_to_one_toolset()
@@ -545,7 +559,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         int before = allText.Length + annotationBytes;
         int after = allText.Length;
         after.Should().BeLessThan(before * 6 / 10, "dropping the per-tool annotations saves at least 40% (measured 26357 -> 13432 characters) ({0} -> {1})", before, after);
-        after.Should().BeLessThan(16_000, "budget of the complete list ({0} characters)", after);
+        after.Should().BeLessThan(17_500, "budget of the complete list ({0} characters)", after);
 
         CallToolResult one = await h.CallAsync(DescribeCapabilitiesTool.Name, new { toolset = Toolsets.Sheets });
         using JsonDocument doc = JsonDocument.Parse(Text(one));
@@ -658,7 +672,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         Text(result).Should().Contain("$.modelVersion").And.Contain("[MASKED:FreeText:12]").And.NotContain("Villa Secret");
     }
 
-    // ---- 13. resources -------------------------------------------------------------------------------------------
+    // ---- resources -----------------------------------------------------------------------------------------------
 
     [Fact]
     public void A_failed_resource_read_becomes_an_mcp_error_carrying_the_message_and_hint()
@@ -692,7 +706,7 @@ public sealed class AuditHardeningTests : IAsyncLifetime
         (await read.Should().ThrowAsync<McpException>()).Which.Message.Should().NotBeNullOrWhiteSpace();
     }
 
-    // ---- 14. argument depth --------------------------------------------------------------------------------------
+    // ---- argument depth ------------------------------------------------------------------------------------------
 
     [Fact]
     public async Task Arguments_nested_deeper_than_the_limit_are_invalid_arguments_with_a_hint()

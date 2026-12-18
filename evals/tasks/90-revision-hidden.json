@@ -1,0 +1,37 @@
+{
+  "id": "90-revision-hidden",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une révision 'Indice C - coordination' et masque ses nuages et ses étiquettes dans tout le projet. Ne l'ajoute à aucune feuille.",
+  "checks": [
+    {
+      "description": "The revision exists",
+      "tool": "list_revisions",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "description",
+        "equals": "Indice C - coordination"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One more revision is hidden (clouds and tags)",
+      "tool": "list_revisions",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "visibility",
+        "equals": "hidden"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

@@ -32,8 +32,8 @@ public static class RuleAnswers
         TryFind(button, out string known) ? known : Default;
 
     /// <summary>Returns the answer a rule has after the user picked one in the list.</summary>
-    /// <param name="chosen">Name picked in the list; null when the list has no selection</param>
     /// <param name="current">Answer of the rule before the choice</param>
+    /// <param name="chosen">Name picked in the list; null when the list has no selection</param>
     public static string Select(string current, string? chosen) =>
         TryFind(chosen, out string known) ? known : Normalize(current);
 

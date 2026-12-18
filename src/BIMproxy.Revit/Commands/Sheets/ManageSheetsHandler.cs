@@ -85,6 +85,12 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
                     return new WritePlan(0, moves.Count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Align {0} viewport(s).", moves.Count));
                 }
 
+            case SheetOperations.AssignGuideGrid:
+                {
+                    int count = PrepareGuideGrid(document, request).Sheets.Count;
+                    return new WritePlan(0, count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Change the guide grid of {0} sheet(s).", count));
+                }
+
             default:
                 throw UnknownOperation();
         }
@@ -101,12 +107,13 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
             SheetOperations.Placeholder => ApplyPlaceholders(context, document, request),
             SheetOperations.SetTitleBlockParameters => ApplyValues(context, document, request),
             SheetOperations.AlignViewports => ApplyAlignment(context, document, request),
+            SheetOperations.AssignGuideGrid => ApplyGuideGrid(context, document, request),
             _ => throw UnknownOperation(),
         };
     }
 
     private static BimproxyException UnknownOperation() =>
-        new(ErrorCodes.InvalidArguments, "'operation' is not supported.", "Use duplicate, placeholder, set_titleblock_parameters or align_viewports.");
+        new(ErrorCodes.InvalidArguments, "'operation' is not supported.", "Use duplicate, placeholder, set_titleblock_parameters, align_viewports or assign_guide_grid.");
 
     private ManageSheetsResult ApplyDuplicate(WriteContext<ManageSheetsRequest> context, Document document, ManageSheetsRequest request)
     {
@@ -218,6 +225,65 @@ public sealed class ManageSheetsHandler : RevitWriteHandler<ManageSheetsRequest,
         });
 
         return new ManageSheetsResult(request.Operation, [SheetWriteHelpers.ToSheetInfo(sheet, _text)], applied, []);
+    }
+
+    private static IEnumerable<Element> GuideGrids(Document document)
+    {
+        using var collector = new FilteredElementCollector(document);
+        return [.. collector.OfCategory(BuiltInCategory.OST_GuideGrid).WhereElementIsNotElementType()];
+    }
+
+    private static (List<ViewSheet> Sheets, Element? Grid) PrepareGuideGrid(Document document, ManageSheetsRequest request)
+    {
+        if (request.SheetIds is not { Count: > 0 and <= MaxItems } ids)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'sheetIds' must hold 1 to 50 sheets.", "Call list_sheets and pass the ids of the sheets.");
+        }
+
+        List<ViewSheet> sheets = [.. ids.Distinct().Select(id => SheetWriteHelpers.ResolveSheet(document, id))];
+        Element? grid = null;
+        if (request.GuideGridId is { } gridId)
+        {
+            List<Element> all = [.. GuideGrids(document)];
+            grid = all.FirstOrDefault(g => RevitElements.ToInt64(g.Id) == gridId)
+                ?? throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "'guideGridId' is not a guide grid of this model.",
+                    all.Count == 0 ? "The model has no guide grid: create one in Revit (View > Guide Grid)." : "Use one of the guide grids in 'details.guideGrids'.",
+                    ErrorDetails.Technical(("guideGrids", string.Join(", ", all.Select(g => RevitElements.ToInt64(g.Id).ToString(CultureInfo.InvariantCulture) + " " + g.Name)))));
+        }
+
+        if (sheets.Any(s => s.get_Parameter(BuiltInParameter.SHEET_GUIDE_GRID) is not { IsReadOnly: false }))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A sheet takes no guide grid (placeholder sheet).", "Pass sheets with a title block.");
+        }
+
+        return (sheets, grid);
+    }
+
+    private ManageSheetsResult ApplyGuideGrid(WriteContext<ManageSheetsRequest> context, Document document, ManageSheetsRequest request)
+    {
+        (List<ViewSheet> sheets, Element? grid) = PrepareGuideGrid(document, request);
+        ElementId target = grid?.Id ?? ElementId.InvalidElementId;
+        int changed = 0;
+        context.Transaction("BIMproxy: guide grid", () =>
+        {
+            foreach (ViewSheet sheet in sheets)
+            {
+                Parameter parameter = sheet.get_Parameter(BuiltInParameter.SHEET_GUIDE_GRID)!;
+                if (parameter.AsElementId() == target)
+                {
+                    continue;
+                }
+
+                context.RecordUndoParameter(sheet, parameter, nameof(BuiltInParameter.SHEET_GUIDE_GRID), isTypeParameter: false);
+                _ = parameter.Set(target);
+                context.RecordModified(sheet);
+                changed++;
+            }
+        });
+
+        return new ManageSheetsResult(request.Operation, [.. sheets.Select(s => SheetWriteHelpers.ToSheetInfo(s, _text))], changed, []);
     }
 
     private ManageSheetsResult ApplyAlignment(WriteContext<ManageSheetsRequest> context, Document document, ManageSheetsRequest request)

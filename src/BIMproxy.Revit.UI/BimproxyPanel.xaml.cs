@@ -7,7 +7,7 @@ using System.Windows.Input;
 
 namespace BIMproxy.Revit.UI;
 
-/// <summary>Compact BIMproxy dockable panel (docs/ui-design.md §5). Pure view: keyboard zone cycling only.</summary>
+/// <summary>Compact BIMproxy dockable panel (docs/contributing/ui-design.md §5). Pure view: keyboard zone cycling only.</summary>
 public partial class BimproxyPanel : UserControl
 {
     private int _zoneIndex;

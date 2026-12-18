@@ -20,6 +20,7 @@ using BIMproxy.Core.Geometry;
 using BIMproxy.Core.Paging;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Revit.Commands.Annotation;
+using BIMproxy.Revit.Commands.Documents;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Tools;
@@ -39,6 +40,35 @@ internal static class AreaSupport
         SpatialSupport.SquareMetres(area.Area),
         SpatialSupport.PerimeterMetres(area),
         area.Area > 0);
+
+    /// <summary>Reads the area and volume computation settings.</summary>
+    public static AreaComputationInfo ReadComputation(Document document)
+    {
+        AreaVolumeSettings settings = AreaVolumeSettings.GetAreaVolumeSettings(document);
+        return new AreaComputationInfo(
+            settings.ComputeVolumes,
+            BoundaryName(settings.GetSpatialElementBoundaryLocation(SpatialElementType.Room)),
+            BoundaryName(settings.GetSpatialElementBoundaryLocation(SpatialElementType.Area)));
+    }
+
+    /// <summary>Gets the name of a boundary location in the tool contract.</summary>
+    public static string BoundaryName(SpatialElementBoundaryLocation location) => location switch
+    {
+        SpatialElementBoundaryLocation.Center => RoomBoundaryLocations.Center,
+        SpatialElementBoundaryLocation.CoreCenter => RoomBoundaryLocations.CoreCenter,
+        SpatialElementBoundaryLocation.CoreBoundary => RoomBoundaryLocations.CoreBoundary,
+        _ => RoomBoundaryLocations.Finish,
+    };
+
+    /// <summary>Gets the boundary location of a name of the tool contract, or null when unknown.</summary>
+    public static SpatialElementBoundaryLocation? ParseBoundary(string? name) => name switch
+    {
+        RoomBoundaryLocations.Finish => SpatialElementBoundaryLocation.Finish,
+        RoomBoundaryLocations.Center => SpatialElementBoundaryLocation.Center,
+        RoomBoundaryLocations.CoreCenter => SpatialElementBoundaryLocation.CoreCenter,
+        RoomBoundaryLocations.CoreBoundary => SpatialElementBoundaryLocation.CoreBoundary,
+        _ => null,
+    };
 
     /// <summary>Returns the area plan view with this id, or refuses.</summary>
     public static ViewPlan RequireAreaPlan(Document document, long? viewId)
@@ -125,7 +155,7 @@ public sealed class ListAreasHandler : RevitToolHandler<ListAreasRequest, ListAr
         }
 
         Page<AreaInfo> page = Paginator.Paginate(areas, window, a => AreaSupport.ToInfo(a, _text));
-        return new ListAreasResult(schemes, plans, page.Items, page.TotalCount, page.NextCursor);
+        return new ListAreasResult(schemes, plans, page.Items, page.TotalCount, page.NextCursor, AreaSupport.ReadComputation(document));
     }
 }
 
@@ -184,6 +214,9 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
                 count = TagTargets(document, request).ToTag.Count;
                 summary = string.Format(CultureInfo.InvariantCulture, "Tag {0} area(s).", count);
                 break;
+            case AreaOperations.SetComputation:
+                CheckComputation(request);
+                return new WritePlan(0, 1, 0, DeletedElementKinds.None, "Change the area and volume computation settings.");
             default:
                 throw UnknownOperation();
         }
@@ -206,6 +239,8 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
                 return CreateBoundary(context, document, request);
             case AreaOperations.Tag:
                 return Tag(context, document, request);
+            case AreaOperations.SetComputation:
+                return SetComputation(context, document, request);
             default:
                 throw UnknownOperation();
         }
@@ -213,8 +248,51 @@ public sealed class ManageAreasHandler : RevitWriteHandler<ManageAreasRequest, M
 
     private static BimproxyException UnknownOperation() => new(
         ErrorCodes.InvalidArguments,
-        "'operation' must be 'create_area_plan', 'create_area', 'create_boundary' or 'tag'.",
-        "Pass one of the four operations.");
+        "'operation' must be 'create_area_plan', 'create_area', 'create_boundary', 'tag' or 'set_computation'.",
+        "Pass one of the five operations.");
+
+    private static void CheckComputation(ManageAreasRequest request)
+    {
+        if (request.ComputeVolumes is null && request.RoomBoundary is null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "set_computation changes nothing.", "Pass 'computeVolumes' or 'roomBoundary'.");
+        }
+
+        if (request.RoomBoundary is not null && AreaSupport.ParseBoundary(request.RoomBoundary) is null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown 'roomBoundary'.", "Use finish, center, coreCenter or coreBoundary.");
+        }
+    }
+
+    private ManageAreasResult SetComputation(WriteContext<ManageAreasRequest> context, Document document, ManageAreasRequest request)
+    {
+        CheckComputation(request);
+        ProjectInfo info = document.ProjectInformation
+            ?? throw new BimproxyException(ErrorCodes.WrongDocumentKind, "The document has no project information.", "Use a project document.");
+        context.EnsureEditable(info);
+        AreaComputationInfo before = AreaSupport.ReadComputation(document);
+        context.RecordUndoOperation(DocumentSettingsSupport.CaptureAreaVolume(document, info));
+        context.Transaction("BIMproxy: area and volume computation", () =>
+        {
+            AreaVolumeSettings settings = AreaVolumeSettings.GetAreaVolumeSettings(document);
+            if (request.ComputeVolumes is { } compute)
+            {
+                settings.ComputeVolumes = compute;
+            }
+
+            if (AreaSupport.ParseBoundary(request.RoomBoundary) is { } boundary)
+            {
+                settings.SetSpatialElementBoundaryLocation(boundary, SpatialElementType.Room);
+            }
+        });
+        AreaComputationInfo after = AreaSupport.ReadComputation(document);
+        context.RecordChange(info.Id, "areaVolume", Text(before), Text(after));
+        context.RecordModified(info);
+        return new ManageAreasResult(request.Operation, null, [], [], after);
+    }
+
+    private ParameterData Text(AreaComputationInfo state) =>
+        ParameterData.FromText(_text.Create(string.Format(CultureInfo.InvariantCulture, "volumes {0}, rooms {1}", state.ComputeVolumes, state.RoomBoundary), DataClass.Technical));
 
     private static AreaScheme ResolveScheme(Document document, ManageAreasRequest request)
     {

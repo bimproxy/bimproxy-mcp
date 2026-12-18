@@ -26,8 +26,8 @@ public static class Heading
         (int)(element ?? throw new ArgumentNullException(nameof(element))).GetValue(LevelProperty);
 
     /// <summary>Sets the heading level of an element.</summary>
-    /// <param name="value">0 (not a heading) or 1 to 9</param>
     /// <param name="element">Element</param>
+    /// <param name="value">0 (not a heading) or 1 to 9</param>
     public static void SetLevel(DependencyObject element, int value) =>
         (element ?? throw new ArgumentNullException(nameof(element))).SetValue(LevelProperty, value);
 

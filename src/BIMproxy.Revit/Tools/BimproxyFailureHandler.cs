@@ -13,28 +13,27 @@ namespace BIMproxy.Revit.Tools;
 /// <summary><c>IFailuresPreprocessor</c> installed on every BIMproxy write transaction.</summary>
 public sealed class BimproxyFailureHandler : IFailuresPreprocessor
 {
-    private static readonly FailureClassifier DefaultClassifier = new(BuildAllowList());
-
-    private readonly FailureClassifier _classifier;
+    private readonly FailurePolicy _policy;
     private readonly List<RevitFailureRecord> _handledWarnings = new();
     private readonly List<RevitFailureRecord> _blockingFailures = new();
+    private readonly HashSet<string> _keptKeys = new(StringComparer.Ordinal);
 
-    /// <summary>Initializes a new instance using the documented default allow-list (<c>docs/write-failures.md</c>).</summary>
+    /// <summary>Initializes a new instance that keeps every warning (ADR 0037 section 1).</summary>
     public BimproxyFailureHandler()
-        : this(DefaultClassifier)
+        : this(FailurePolicy.KeepAll)
     {
     }
 
-    /// <summary>Initializes a new instance with an explicit classifier.</summary>
-    public BimproxyFailureHandler(FailureClassifier classifier)
+    /// <summary>Initializes a new instance with the warning policy of the call.</summary>
+    public BimproxyFailureHandler(FailurePolicy policy)
     {
-        _classifier = classifier ?? throw new ArgumentNullException(nameof(classifier));
+        _policy = policy ?? throw new ArgumentNullException(nameof(policy));
     }
 
-    /// <summary>Gets the allow-listed warnings that were deleted and should be returned to the AI.</summary>
+    /// <summary>Gets the warnings that stayed in the model and the failures that were resolved, to return to the AI.</summary>
     public IReadOnlyList<RevitFailureRecord> HandledWarnings => _handledWarnings;
 
-    /// <summary>Gets the blocking errors or non-allow-listed warnings that caused rollback.</summary>
+    /// <summary>Gets the errors, or the warnings the policy does not keep, that caused rollback.</summary>
     public IReadOnlyList<RevitFailureRecord> BlockingFailures => _blockingFailures;
 
     /// <summary>Attaches this preprocessor to a started Revit transaction with rollback cleanup enabled.</summary>
@@ -47,7 +46,8 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
 
         FailureHandlingOptions options = transaction.GetFailureHandlingOptions()
             .SetFailuresPreprocessor(this)
-            .SetClearAfterRollback(true);
+            .SetClearAfterRollback(true)
+            .SetForcedModalHandling(false);
         transaction.SetFailureHandlingOptions(options);
     }
 
@@ -74,12 +74,19 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
             bool isWarning = severity == FailureSeverity.Warning;
             long[] elementIds = CollectElementIds(message);
             string description = message.GetDescriptionText() ?? string.Empty;
-            var record = new RevitFailureRecord(failureId, severity.ToString(), description, elementIds);
+            string? failureName = RevitFailureNames.Current.NameOf(failureId);
+            var record = new RevitFailureRecord(failureId, severity.ToString(), description, elementIds, failureName);
 
-            if (_classifier.Classify(failureId, isWarning) == FailureAction.DeleteAndWarn)
+            if (FailureClassifier.Classify(isWarning, failureName, _policy) == FailureAction.KeepWarning)
             {
+                // Recorded, then deleted: a left-over warning opens Revit's modal warning dialog and blocks the next call.
+                // Revit may call this preprocessor again for the same warning.
+                if (_keptKeys.Add(failureId.ToString("N") + ":" + string.Join(",", elementIds)))
+                {
+                    _handledWarnings.Add(record with { Kept = true });
+                }
+
                 failuresAccessor.DeleteWarning(message);
-                _handledWarnings.Add(record);
             }
             else if (!isWarning && message.HasResolutionOfType(FailureResolutionType.DetachElements))
             {
@@ -126,37 +133,4 @@ public sealed class BimproxyFailureHandler : IFailuresPreprocessor
 
         return ids.ToArray();
     }
-
-    /// <summary>Returns the exact allow-list documented in <c>docs/write-failures.md</c>.</summary>
-    private static IReadOnlyList<Guid> BuildAllowList() =>
-    [
-        // Duplicate instances in the same place
-        BuiltInFailures.OverlapFailures.DuplicateInstances.Guid,
-
-        // Wall joins and overlapping walls
-        BuiltInFailures.OverlapFailures.WallsOverlap.Guid,
-        BuiltInFailures.JoinElementsFailures.CannotJoinElementsWarn.Guid,
-        BuiltInFailures.JoinElementsFailures.JoiningDisjointWarn.Guid,
-
-        // Room separation line overlaps
-        BuiltInFailures.OverlapFailures.RoomSeparationLinesOverlap.Guid,
-        BuiltInFailures.OverlapFailures.WallRoomSeparationOverlap.Guid,
-
-        // Duplicate values such as two doors with the same Mark (Revit only warns; qa_check finds them)
-        BuiltInFailures.GeneralFailures.DuplicateValue.Guid,
-
-        // Room no longer enclosed (a wall stops bounding it, or is moved/removed): the room stays.
-        BuiltInFailures.RoomFailures.RoomNotEnclosed.Guid,
-
-        // Elements slightly off axis
-        BuiltInFailures.InaccurateFailures.InaccurateWall.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateLine.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateSketchLine.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateGrid.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateLevel.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateRoomSeparation.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateRefPlane.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateCurveBasedFamily.Guid,
-        BuiltInFailures.InaccurateFailures.InaccurateBeamOrBrace.Guid,
-    ];
 }

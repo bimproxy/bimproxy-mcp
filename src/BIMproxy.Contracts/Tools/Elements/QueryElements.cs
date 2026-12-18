@@ -7,6 +7,7 @@ using System.Text.Json;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
+using BIMproxy.Contracts.Tools.Links;
 
 namespace BIMproxy.Contracts.Tools.Elements;
 
@@ -52,6 +53,9 @@ public static class QueryOperators
 
     /// <summary>Parameter exists on the element and has no value (or empty string / invalid element id).</summary>
     public const string HasNoValue = "hasNoValue";
+
+    /// <summary>Value is one of a list of ids (ElementId parameters only).</summary>
+    public const string In = "in";
 }
 
 /// <summary>Built-in field names selectable via <see cref="QueryElementsRequest.Fields"/>.</summary>
@@ -81,6 +85,9 @@ public static class QueryFields
 
     /// <summary>The element <c>uniqueId</c> (stable across sessions) on each item; omitted unless requested.</summary>
     public const string UniqueId = "uniqueId";
+
+    /// <summary>Design option id (<c>designOptionId</c>), omitted for an element of the main model.</summary>
+    public const string DesignOption = "designOption";
 }
 
 /// <summary>Stable location kind values for <see cref="ElementLocation.Kind"/>.</summary>
@@ -130,7 +137,8 @@ public sealed record ParameterFilterSpec
         QueryOperators.Contains,
         QueryOperators.StartsWith,
         QueryOperators.HasValue,
-        QueryOperators.HasNoValue)]
+        QueryOperators.HasNoValue,
+        QueryOperators.In)]
     public required string Op { get; init; }
 
     /// <summary>Gets the typed comparison value; omit or null for <c>hasValue</c> and <c>hasNoValue</c>.</summary>
@@ -162,6 +170,27 @@ public sealed record QueryElementsRequest : PagedDocumentRequest
     [Description("Level id.")]
     public long? LevelId { get; init; }
 
+    /// <summary>Gets an optional design option filter (elements of that option only).</summary>
+    [Description("Design option id (list_phases); field 'designOption'.")]
+    [DescribeOnly]
+    public long? DesignOptionId { get; init; }
+
+    /// <summary>Gets an optional workset filter.</summary>
+    [Description("Workset id (list_worksets); worksharing only.")]
+    [DescribeOnly]
+    public int? WorksetId { get; init; }
+
+    /// <summary>Gets an optional phase filter.</summary>
+    [Description("Phase id (list_phases): elements in that phase with 'phaseStatus'.")]
+    [DescribeOnly]
+    public long? PhaseId { get; init; }
+
+    /// <summary>Gets the status of the elements in the phase.</summary>
+    [Description("With phaseId: new, existing, demolished or temporary. Default new.")]
+    [AllowedStringValues("new", "existing", "demolished", "temporary")]
+    [DescribeOnly]
+    public string? PhaseStatus { get; init; }
+
     /// <summary>Gets an optional 64-bit View ElementId filter (elements visible in the view).</summary>
     [Description("Visible in this view; not with includeTypes.")]
     public long? ViewId { get; init; }
@@ -183,6 +212,11 @@ public sealed record QueryElementsRequest : PagedDocumentRequest
     /// <summary>Gets the optional list of fields and/or parameter identifiers to return on each element.</summary>
     [Description("name, category, type, level, uniqueId, boundingBox, location, parameter ids. Default: first four; [] ids only.")]
     public IReadOnlyList<string>? Fields { get; init; }
+
+    /// <summary>Gets the optional Revit link instance whose model is queried instead of the host model.</summary>
+    [Description(LinkedElements.ArgumentDescription)]
+    [DescribeOnly]
+    public long? LinkInstanceId { get; init; }
 }
 
 /// <summary>Type entry of the <c>types</c> dictionary of <c>query_elements</c>, keyed by 64-bit type id.</summary>
@@ -231,6 +265,8 @@ public sealed record ElementLocation(
 /// <param name="LevelId">64-bit ElementId of the associated level</param>
 /// <param name="IsElementType">Whether the element is itself an ElementType</param>
 /// <param name="Parameters">Requested parameter values</param>
+/// <param name="LinkInstanceId">Revit link instance the element belongs to; null for an element of the host model</param>
+/// <param name="DesignOptionId">64-bit ElementId of the design option of the element; null in the main model</param>
 [Description("One matching Revit element with the requested fields.")]
 public sealed record QueryElementItem(
     CompactElementRef Element,
@@ -241,7 +277,9 @@ public sealed record QueryElementItem(
     bool? IsElementType = null,
     ElementBoundingBox? BoundingBox = null,
     ElementLocation? Location = null,
-    IReadOnlyList<ParameterValue>? Parameters = null);
+    IReadOnlyList<ParameterValue>? Parameters = null,
+    long? LinkInstanceId = null,
+    long? DesignOptionId = null);
 
 /// <summary>Result of <c>query_elements</c>.</summary>
 /// <param name="TotalCount">Total number of matching elements when cheaply known; omitted</param>

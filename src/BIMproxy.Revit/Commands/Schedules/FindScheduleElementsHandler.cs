@@ -61,6 +61,15 @@ public sealed class FindScheduleElementsHandler : RevitToolHandler<FindScheduleE
         ViewSchedule schedule = ScheduleDefinitionSupport.GetSchedule(document, request.ScheduleId);
 
         string? rowText = string.IsNullOrWhiteSpace(request.RowText) ? null : request.RowText!.Trim();
+        EgressFilter egress = toolCall.Egress;
+        if (rowText is not null)
+        {
+            // Cells are free text: masked at Strict, so a part search on them is an oracle (ADR 0016).
+            TextOracleGuard.Ensure(TextComparison.Substring, egress.Level, valuesAliased: false);
+
+            // At Protected the search runs on the cells as the AI sees them (aliases), never on hidden text.
+            rowText = TextOracleGuard.VisibleText(egress, rowText);
+        }
         if ((request.Field is null) != (request.Value is null))
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'field' and 'value' go together.", "Pass both, or neither.");
@@ -113,8 +122,8 @@ public sealed class FindScheduleElementsHandler : RevitToolHandler<FindScheduleE
                 }
 
                 if (rowText is not null
-                    && !(matchedValue is not null && ScheduleDefinitionSupport.ContainsText(matchedValue, rowText))
-                    && !readers.Any(f => ScheduleDefinitionSupport.ContainsText(f.Read(document, element, types), rowText)))
+                    && !(matchedValue is not null && ScheduleDefinitionSupport.ContainsText(TextOracleGuard.VisibleText(egress, matchedValue), rowText))
+                    && !readers.Any(f => ScheduleDefinitionSupport.ContainsText(TextOracleGuard.VisibleText(egress, f.Read(document, element, types)), rowText)))
                 {
                     continue;
                 }

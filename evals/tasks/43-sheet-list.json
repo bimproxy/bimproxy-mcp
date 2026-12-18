@@ -1,0 +1,19 @@
+{
+  "id": "43-sheet-list",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une liste des feuilles avec le numéro et le nom de chaque feuille, triée par numéro.",
+  "checks": [
+    {
+      "description": "A schedule was added. That it is a sheet list (category Sheets, number and name fields) is checked by hand with get_schedule_definition",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "Schedule",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

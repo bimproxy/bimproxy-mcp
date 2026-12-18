@@ -64,7 +64,11 @@ public sealed class LoaderApplication : IExternalApplication
     {
         try
         {
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "logs");
+            // Same data folder as BimproxyPaths.DataRoot, which the dependency-free loader cannot reference.
+            string? root = Environment.GetEnvironmentVariable("BIMPROXY_DATA_DIR");
+            string folder = Path.Combine(
+                string.IsNullOrWhiteSpace(root) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy") : root!.Trim(),
+                "logs");
             Directory.CreateDirectory(folder);
             string logPath = Path.Combine(folder, "loader.log");
             if (File.Exists(logPath) && new FileInfo(logPath).Length > MaxLogBytes)
@@ -83,13 +87,9 @@ public sealed class LoaderApplication : IExternalApplication
                 logPath,
                 string.Format(CultureInfo.InvariantCulture, "{0:O} BIMproxy failed to load: {1}{2}", DateTimeOffset.Now, exception, Environment.NewLine));
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Nothing else can be done: Revit reports the failed add-in to the user.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Same as above.
         }
     }
 }

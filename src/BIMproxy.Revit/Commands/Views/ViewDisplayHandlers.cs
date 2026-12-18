@@ -19,6 +19,7 @@ using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Commands.Structural;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
@@ -351,13 +352,14 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
     {
         Document document = context.Document.Document;
         SetCropRegionRequest request = context.Request;
-        (View view, (XYZ Min, XYZ Max)? rectangle) = Prepare(document, request);
+        Prepared prepared = Prepare(document, request);
+        View view = prepared.View;
         context.Transaction("BIMproxy: set crop region", () =>
         {
             ViewGraphicsSupport.RecordCrop(context, view);
             try
             {
-                if (rectangle is { } rect)
+                if (prepared.Rectangle is { } rect)
                 {
                     BoundingBoxXYZ box = view.CropBox;
                     box.Min = new XYZ(rect.Min.X, rect.Min.Y, box.Min.Z);
@@ -365,7 +367,8 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
                     view.CropBox = box;
                 }
 
-                if ((request.Active ?? (rectangle is null ? (bool?)null : true)) is { } active)
+                bool shaped = prepared.Shape is not null;
+                if ((request.Active ?? (prepared.Rectangle is null && !shaped ? (bool?)null : true)) is { } active)
                 {
                     view.CropBoxActive = active;
                 }
@@ -374,38 +377,54 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
                 {
                     view.CropBoxVisible = visible;
                 }
+
+                ViewCropRegionShapeManager shapes = view.GetCropRegionShapeManager();
+                if (prepared.Shape is { } shape)
+                {
+                    shapes.SetCropShape(shape);
+                }
+                else if (request.RemoveShape == true && shapes.ShapeSet)
+                {
+                    shapes.RemoveCropRegionShape();
+                }
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException ex)
             {
-                throw new BimproxyException(ErrorCodes.InvalidArguments, "Revit refused this crop region.", "Pass a larger rectangle, or check that the view can be cropped.", ex);
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Revit refused this crop region. " + RevitMessage.Of(ex), "Pass a larger rectangle or a simple polygon (no crossing sides), or check that the view can be cropped.", ex);
             }
             catch (Autodesk.Revit.Exceptions.InvalidOperationException ex)
             {
-                throw new BimproxyException(ErrorCodes.InvalidArguments, "This view cannot be cropped.", "Use a plan, section, elevation or 3D view.", ex);
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "This view cannot be cropped that way. " + RevitMessage.Of(ex), "Use a plan, section, elevation or 3D view; 3D views take no polygon.", ex);
             }
         });
 
         context.RecordModified(view);
-        PlanPoint? min = null;
-        PlanPoint? max = null;
+        BoundingBoxXYZ cropBox = view.CropBox;
+        PlanPoint min;
+        PlanPoint max;
         if (view is ViewPlan)
         {
-            BoundingBoxXYZ box = view.CropBox;
             var corners = new[]
             {
-                box.Transform.OfPoint(box.Min),
-                box.Transform.OfPoint(new XYZ(box.Max.X, box.Min.Y, box.Min.Z)),
-                box.Transform.OfPoint(new XYZ(box.Min.X, box.Max.Y, box.Min.Z)),
-                box.Transform.OfPoint(new XYZ(box.Max.X, box.Max.Y, box.Min.Z)),
+                cropBox.Transform.OfPoint(cropBox.Min),
+                cropBox.Transform.OfPoint(new XYZ(cropBox.Max.X, cropBox.Min.Y, cropBox.Min.Z)),
+                cropBox.Transform.OfPoint(new XYZ(cropBox.Min.X, cropBox.Max.Y, cropBox.Min.Z)),
+                cropBox.Transform.OfPoint(new XYZ(cropBox.Max.X, cropBox.Max.Y, cropBox.Min.Z)),
             }.Select(p => StructureSupport.ToProject(document, p)).ToList();
             min = new PlanPoint(corners.Min(c => c.X), corners.Min(c => c.Y));
             max = new PlanPoint(corners.Max(c => c.X), corners.Max(c => c.Y));
         }
+        else
+        {
+            min = new PlanPoint(RevitUnits.ToRoundedMetres(cropBox.Min.X), RevitUnits.ToRoundedMetres(cropBox.Min.Y));
+            max = new PlanPoint(RevitUnits.ToRoundedMetres(cropBox.Max.X), RevitUnits.ToRoundedMetres(cropBox.Max.Y));
+        }
 
-        return new SetCropRegionResult(RevitElements.ToRef(view), view.CropBoxActive, view.CropBoxVisible, min, max);
+        bool hasShape = ViewAppearanceSupport.HasCropShape(view);
+        return new SetCropRegionResult(RevitElements.ToRef(view), view.CropBoxActive, view.CropBoxVisible, min, max, hasShape);
     }
 
-    private static (View View, (XYZ Min, XYZ Max)? Rectangle) Prepare(Document document, SetCropRegionRequest request)
+    private static Prepared Prepare(Document document, SetCropRegionRequest request)
     {
         View view = ViewWriteHelpers.ResolveView(document, request.ViewId, allowTemplates: false);
         if (view.get_Parameter(BuiltInParameter.VIEWER_CROP_REGION) is null)
@@ -415,32 +434,49 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
 
         bool hasCorners = request.Min is not null || request.Max is not null;
         bool hasElements = request.ElementIds is { Count: > 0 };
-        if (hasCorners && hasElements)
+        bool hasShape = request.Shape is { Count: > 0 };
+        if ((hasCorners ? 1 : 0) + (hasElements ? 1 : 0) + (hasShape ? 1 : 0) > 1)
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass either 'min'/'max' or 'elementIds', not both.", "Choose one way to give the rectangle.");
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass only one of 'min'/'max', 'elementIds' and 'shape'.", "Choose one way to give the crop.");
         }
 
-        if (!hasCorners && !hasElements && request.Active is null && request.Visible is null)
+        if (hasShape && request.RemoveShape == true)
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "Nothing to change.", "Pass a rectangle, 'active' or 'visible'.");
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'shape' and 'removeShape' cancel each other.", "Pass one of them.");
         }
 
-        if (!hasCorners && !hasElements)
+        if (!hasCorners && !hasElements && !hasShape && request.RemoveShape is null && request.Active is null && request.Visible is null)
         {
-            return (view, null);
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Nothing to change.", "Pass a rectangle, a shape, 'removeShape', 'active' or 'visible'.");
         }
 
-        if (view is not ViewPlan)
+        if (request.RemoveShape == true && view is View3D)
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "A crop rectangle can only be given for a plan.", "For other views pass only 'active' or 'visible'.");
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "This view cannot have a non-rectangular crop.", "Leave out 'removeShape'.");
         }
 
-        List<XYZ> points;
+        if (!hasCorners && !hasElements && !hasShape)
+        {
+            return new Prepared(view, null, null);
+        }
+
+        bool plan = view is ViewPlan;
+        Transform toView = view.CropBox.Transform.Inverse;
+        XYZ ToLocal(double x, double y) => plan
+            ? toView.OfPoint(StructureSupport.ToInternal(document, x, y, 0))
+            : new XYZ(WallSupport.MetresToFeet(x), WallSupport.MetresToFeet(y), 0);
+
+        if (hasShape)
+        {
+            return new Prepared(view, null, BuildShape(view, request.Shape!, ToLocal));
+        }
+
+        List<XYZ> local;
         if (hasCorners)
         {
             if (request.Min is not { } lo || request.Max is not { } hi)
             {
-                throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass both 'min' and 'max'.", "For example min {x: 0, y: 0} and max {x: 20, y: 15}.");
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass both 'min' and 'max'.", "For example min [0, 0] and max [20, 15].");
             }
 
             if (hi.X - lo.X < 0.1 || hi.Y - lo.Y < 0.1)
@@ -448,13 +484,7 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "'max' must be at least 0.1 m above and to the right of 'min'.", "Pass the lower-left corner in 'min' and the upper-right one in 'max'.");
             }
 
-            points =
-            [
-                StructureSupport.ToInternal(document, lo.X, lo.Y, 0),
-                StructureSupport.ToInternal(document, hi.X, lo.Y, 0),
-                StructureSupport.ToInternal(document, lo.X, hi.Y, 0),
-                StructureSupport.ToInternal(document, hi.X, hi.Y, 0),
-            ];
+            local = [ToLocal(lo.X, lo.Y), ToLocal(hi.X, lo.Y), ToLocal(lo.X, hi.Y), ToLocal(hi.X, hi.Y)];
         }
         else
         {
@@ -464,7 +494,7 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "'margin' must be between 0 and 50 m.", "Pass for example 1.");
             }
 
-            points = [];
+            var points = new List<XYZ>();
             double m = WallSupport.MetresToFeet(margin);
             foreach (Element element in ViewGraphicsSupport.ResolveElements(document, request.ElementIds, "elementIds"))
             {
@@ -473,22 +503,75 @@ public sealed class SetCropRegionHandler : RevitWriteHandler<SetCropRegionReques
                     continue;
                 }
 
-                points.Add(new XYZ(bounds.Min.X - m, bounds.Min.Y - m, 0));
-                points.Add(new XYZ(bounds.Max.X + m, bounds.Min.Y - m, 0));
-                points.Add(new XYZ(bounds.Min.X - m, bounds.Max.Y + m, 0));
-                points.Add(new XYZ(bounds.Max.X + m, bounds.Max.Y + m, 0));
+                if (plan)
+                {
+                    points.Add(new XYZ(bounds.Min.X - m, bounds.Min.Y - m, 0));
+                    points.Add(new XYZ(bounds.Max.X + m, bounds.Min.Y - m, 0));
+                    points.Add(new XYZ(bounds.Min.X - m, bounds.Max.Y + m, 0));
+                    points.Add(new XYZ(bounds.Max.X + m, bounds.Max.Y + m, 0));
+                    continue;
+                }
+
+                foreach (double x in new[] { bounds.Min.X, bounds.Max.X })
+                {
+                    foreach (double y in new[] { bounds.Min.Y, bounds.Max.Y })
+                    {
+                        foreach (double z in new[] { bounds.Min.Z, bounds.Max.Z })
+                        {
+                            points.Add(new XYZ(x, y, z));
+                        }
+                    }
+                }
             }
 
             if (points.Count == 0)
             {
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "None of 'elementIds' has a geometry to fit.", "Pass model elements such as walls or rooms.");
             }
+
+            local = points.Select(p => toView.OfPoint(p)).ToList();
+            if (!plan)
+            {
+                local = [new XYZ(local.Min(p => p.X) - m, local.Min(p => p.Y) - m, 0), new XYZ(local.Max(p => p.X) + m, local.Max(p => p.Y) + m, 0)];
+            }
         }
 
-        Transform toView = view.CropBox.Transform.Inverse;
-        List<XYZ> local = points.Select(p => toView.OfPoint(p)).ToList();
-        return (view, (
-            new XYZ(local.Min(p => p.X), local.Min(p => p.Y), 0),
-            new XYZ(local.Max(p => p.X), local.Max(p => p.Y), 0)));
+        return new Prepared(
+            view,
+            (new XYZ(local.Min(p => p.X), local.Min(p => p.Y), 0), new XYZ(local.Max(p => p.X), local.Max(p => p.Y), 0)),
+            null);
     }
+
+    private static CurveLoop BuildShape(View view, IReadOnlyList<PlanPoint> corners, Func<double, double, XYZ> toLocal)
+    {
+        ViewCropRegionShapeManager shapes = view.GetCropRegionShapeManager();
+        if (view is View3D)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "This view cannot have a non-rectangular crop.", "3D views take a rectangle only ('min' and 'max').");
+        }
+
+        Transform fromLocal = view.CropBox.Transform;
+        List<XYZ> points = [.. corners.Select(c => fromLocal.OfPoint(toLocal(c.X, c.Y)))];
+        var loop = new CurveLoop();
+        for (int i = 0; i < points.Count; i++)
+        {
+            XYZ from = points[i];
+            XYZ to = points[(i + 1) % points.Count];
+            if (from.DistanceTo(to) < 0.01)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Two consecutive corners of 'shape' are the same point.", "Give distinct corners in order around the outline.");
+            }
+
+            loop.Append(Line.CreateBound(from, to));
+        }
+
+        if (!shapes.IsCropRegionShapeValid(loop))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'shape' is not a closed outline without crossing sides.", "Give the corners in order around the outline, without repeating the first one.");
+        }
+
+        return loop;
+    }
+
+    private sealed record Prepared(View View, (XYZ Min, XYZ Max)? Rectangle, CurveLoop? Shape);
 }

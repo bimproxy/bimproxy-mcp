@@ -8,7 +8,7 @@ translator: it lists tools from the catalog and forwards calls; **all tool logic
 MCP content are produced by the add-in** and passed through unchanged, so what the journal records is exactly what
 the AI received.
 
-Projects and allowed references: see the project table of `docs/architecture.md`. Enforced by `RepositoryRulesTests`.
+Projects and allowed references: see the project table of `docs/contributing/architecture.md`. Enforced by `RepositoryRulesTests`.
 
 Cross-host abstractions (future `BIMproxy.AutoCAD`): Contracts (catalog, envelopes, IPC), Core (limits, untrusted text,
 paging, audit, activity), Transport (pipe host and client) and Server (catalog-driven bridge, session discovery with

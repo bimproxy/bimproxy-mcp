@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core.Activity;
 
 namespace BIMproxy.Core.Presentation;
@@ -87,12 +88,6 @@ public sealed class OverlayScheduler
     /// <summary>Maximum number of approval cards shown at once; the others are counted ("+N").</summary>
     public const int MaxVisibleApprovals = 3;
 
-    /// <summary>Name of the tool that undoes an action, or the whole pending set.</summary>
-    public const string UndoActionTool = "undo_action";
-
-    /// <summary>Name of the tool that runs a whole batch of writes.</summary>
-    public const string BatchTool = "execute_batch";
-
     private readonly Func<DateTimeOffset> _clock;
     private readonly Dictionary<string, ActiveCall> _active = new(StringComparer.Ordinal);
     private long _order;
@@ -148,7 +143,7 @@ public sealed class OverlayScheduler
 
             if (_undoingAll)
             {
-                return new OverlayPill(OverlayPillKind.Working, string.Empty, UndoActionTool, null, null, null, false) { IsUndoingAll = true };
+                return new OverlayPill(OverlayPillKind.Working, string.Empty, UndoActionTool.Name, null, null, null, false) { IsUndoingAll = true };
             }
 
             if (FindWorking(now) is { } working)
@@ -353,7 +348,7 @@ public sealed class OverlayScheduler
             Reason = reason,
         };
 
-    private static bool IsBatchTool(string tool) => string.Equals(tool, BatchTool, StringComparison.Ordinal);
+    private static bool IsBatchTool(string tool) => string.Equals(tool, ExecuteBatchTool.Name, StringComparison.Ordinal);
 
     private sealed class ActiveCall
     {

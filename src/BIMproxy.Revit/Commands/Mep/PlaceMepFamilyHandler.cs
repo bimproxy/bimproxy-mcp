@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization.Metadata;
 using Autodesk.Revit.DB;
@@ -20,6 +19,7 @@ using BIMproxy.Revit.Commands.Analysis;
 using BIMproxy.Revit.Commands.Structural;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Mep;
@@ -207,7 +207,7 @@ public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequ
             return null;
         }
 
-        foreach (Solid solid in Solids(geometry))
+        foreach (Solid solid in RevitSolids.WithFaces(geometry))
         {
             foreach (Face face in solid.Faces)
             {
@@ -226,24 +226,6 @@ public sealed class PlaceMepFamilyHandler : RevitWriteHandler<PlaceMepFamilyRequ
         }
 
         return best;
-    }
-
-    private static IEnumerable<Solid> Solids(GeometryElement geometry)
-    {
-        foreach (GeometryObject geometryObject in geometry)
-        {
-            if (geometryObject is Solid { Faces.Size: > 0 } solid)
-            {
-                yield return solid;
-            }
-            else if (geometryObject is GeometryInstance instance)
-            {
-                foreach (Solid inner in Solids(instance.GetInstanceGeometry()))
-                {
-                    yield return inner;
-                }
-            }
-        }
     }
 
     private sealed record Validated(

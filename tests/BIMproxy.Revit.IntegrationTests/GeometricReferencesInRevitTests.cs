@@ -17,7 +17,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// Revit 2027 integration tests of the geometric references, on <c>BIMproxy-Test-Plateau.rvt</c> and on
 /// <c>BIMproxy-Test-Plateau-Rotated.rvt</c> (every coordinate rotated by 17.3 degrees): the same body runs on whichever is open.
 /// Grid B is at x = 7.2 m and grids 2 and 4 are at y = 5.4 and 16.2 m (before rotation); the rotation is read from the answer.
-/// Written without Revit in the run that coded the lot: not run yet.
+/// Not run against Revit yet.
 /// </summary>
 public sealed class GeometricReferencesInRevitTests
 {

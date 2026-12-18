@@ -1,0 +1,80 @@
+{
+  "id": "100-profile-wall-batch",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Au niveau PM L3, ferme une travée ouverte avec deux murs pignons de type « PM Exterior », en une seule opération groupée : le premier va du point (0 ; 28) au point (6 ; 28), le second du point (10 ; 28) au point (16 ; 28), en coordonnées du projet. Chaque pignon est un vrai mur dont le contour monte à 3 m à l'égout (les deux extrémités) et à 4,5 m au faîtage, au milieu de sa longueur. Ne crée pas de forme importée ni de volume générique.",
+  "checks": [
+    {
+      "description": "Two more walls in the gable zone on level PM L3",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            -1,
+            27,
+            6.9
+          ],
+          "max": [
+            17,
+            29,
+            12
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    },
+    {
+      "description": "A box above the eaves height (3 m above PM L3) holds both gables: the outline rises to the ridge",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            -1,
+            27,
+            10.05
+          ],
+          "max": [
+            17,
+            29,
+            12
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 2
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

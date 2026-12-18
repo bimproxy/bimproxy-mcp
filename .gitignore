@@ -11,7 +11,7 @@ BenchmarkDotNet.Artifacts/
 *.trx
 *.log
 *_wpftmp.csproj
-*.resx.bak
+logs/
 
 # --- Test models: working copies are made from the originals in tests/models/
 tests/models/.work/
@@ -26,13 +26,7 @@ evals/results/
 
 # --- Local working folders and notes
 .local/
-_brief/
-resume.txt
 .worktrees/
-
-# --- AI coding assistant: local settings and worktrees
-.claude/settings.local.json
-.claude/worktrees/
 
 # --- IDE
 .vs/
@@ -41,6 +35,16 @@ resume.txt
 *.user
 *.suo
 *.DotSettings.user
+
+# --- Temporary and editor files
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*~
+~$*
 
 # --- OS
 Thumbs.db

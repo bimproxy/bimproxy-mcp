@@ -21,6 +21,7 @@ public static class AnnotationRules
 
     private const string KeynoteTags = "OST_KeynoteTags";
     private const string MultiCategoryTags = "OST_MultiCategoryTags";
+    private const string MaterialTags = "OST_MaterialTags";
 
     /// <summary>
     /// Tells whether a tag type of <paramref name="tagCategory"/> can tag elements of <paramref
@@ -40,6 +41,7 @@ public static class AnnotationRules
 
         return string.Equals(tagCategory, KeynoteTags, StringComparison.Ordinal)
             || string.Equals(tagCategory, MultiCategoryTags, StringComparison.Ordinal)
+            || string.Equals(tagCategory, MaterialTags, StringComparison.Ordinal)
             || string.Equals(tagCategory, elementCategory + "Tags", StringComparison.Ordinal)
             || string.Equals(tagCategory, Singular(elementCategory) + "Tags", StringComparison.Ordinal);
     }
@@ -71,13 +73,13 @@ public static class AnnotationRules
         for (int i = 0; i < points.Count; i++)
         {
             IReadOnlyList<double>? point = points[i];
-            if (point is null || point.Count != 2 || !IsFinite(point[0]) || !IsFinite(point[1]))
+            if (point is null || point.Count != 2 || !PlanarMath.IsFinite(point[0]) || !PlanarMath.IsFinite(point[1]))
             {
                 throw Invalid(parameterName, "has a point that is not [x, y] with two finite numbers", "Each point is [x, y] in metres.", i);
             }
 
             var next = new Point2D(point[0], point[1]);
-            if (result.Count > 0 && Distance(result[result.Count - 1], next) < minSegmentMetres)
+            if (result.Count > 0 && PlanarMath.Distance(result[result.Count - 1], next) < minSegmentMetres)
             {
                 throw Invalid(parameterName, "has two consecutive points too close to each other", "Remove duplicate points; every segment must be longer than a few millimetres.", i);
             }
@@ -111,10 +113,6 @@ public static class AnnotationRules
 
     private static string Singular(string category) =>
         category.EndsWith("s", StringComparison.Ordinal) ? category.Substring(0, category.Length - 1) : category;
-
-    private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
-
-    private static double Distance(Point2D a, Point2D b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
 
     private static BimproxyException Invalid(string parameterName, string problem, string hint, int? index = null) =>
         new(

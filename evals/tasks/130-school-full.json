@@ -1,0 +1,1158 @@
+{
+  "id": "130-school-full",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": false,
+  "maxNewIssues": 0,
+  "runChecks": {
+    "noInternalError": true,
+    "noConfirmationRequired": true,
+    "minVerifiedSteps": 6,
+    "verifyParts": [
+      {
+        "name": "rotunda",
+        "writes": [
+          {
+            "tool": "create_wall",
+            "match": [
+              "46(\\.0+)?\\s*,\\s*6(\\.0+)?\\b"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "low wall",
+        "writes": [
+          {
+            "tool": "create_wall",
+            "match": [
+              "30(\\.0+)?\\s*,\\s*16(\\.0+)?\\b",
+              "34(\\.0+)?\\s*,\\s*20(\\.0+)?\\b"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "slats",
+        "writes": [
+          {
+            "tool": "create_wall",
+            "match": [
+              "24(\\.0+)?\\s*,\\s*12(\\.0+)?\\b",
+              "40(\\.0+)?\\s*,\\s*12(\\.0+)?\\b"
+            ]
+          },
+          {
+            "tool": "modify_wall"
+          }
+        ]
+      },
+      {
+        "name": "roof and gutter",
+        "writes": [
+          {
+            "tool": "create_roof"
+          },
+          {
+            "tool": "create_hosted_sweep"
+          }
+        ]
+      },
+      {
+        "name": "slab",
+        "writes": [
+          {
+            "tool": "create_floor"
+          },
+          {
+            "tool": "modify_elements",
+            "match": [
+              "\"operation\"\\s*:\\s*\"cut\""
+            ]
+          }
+        ]
+      },
+      {
+        "name": "sub-regions",
+        "writes": [
+          {
+            "tool": "manage_toposolid"
+          }
+        ]
+      }
+    ]
+  },
+  "prompt": "Tu es l'architecte de l'extension de l'école, à l'est de l'aile existante, sur le niveau SC L1. Construis-la en éléments natifs (jamais de forme importée, de volume générique ni de famille in situ), en six parties, et vérifie chaque partie avant de passer à la suivante (géométrie de l'élément créé ou capture de la vue). 1. Rotonde vitrée : un mur-rideau « SC Curtain Wall » sur le demi-cercle de centre (40, 6) et de rayon 6 m, de (40, 0) à (40, 12) en passant par (46, 6), de 3 m de haut ; lignes verticales de la grille espacées de 1,5 m au plus, une ligne horizontale à 2,1 m, meneaux métalliques « SC Mullion Metal » sur toutes les lignes. 2. Muret : les deux murs droits « SC Low Wall » du terrain sont les extrémités d'un muret ; relie-les par un mur courbe du même type, un vrai arc tangent aux deux murs en leurs extrémités libres, de 1 m de haut, du niveau SC L1. 3. Claustra en bois : un mur-rideau « SC Curtain Wall » de (24, 12) à (40, 12), lignes verticales tous les 0,2 m, tous les panneaux vides (« SC Panel Empty »), un meneau « SC Mullion Slat » sur chaque ligne ; le haut de ce mur doit être attaché au toit, qu'il rejoint par en dessous sans le traverser. 4. Toit papillon et gouttière : un seul toit « SC Roof » sur le rectangle de (24, 0) à (40, 12), égouts sur y = 0 et y = 12 à 4,5 m au-dessus de SC L1, versants de 8 degrés vers une noue de (24, 6) à (40, 6) ; le long de toute la noue, une gouttière « SC Gutter » en un seul morceau. 5. Dalle : une seule dalle « SC Floor », face supérieure à 0 m, de contour le rectangle de (24, 0) à (40, 12) prolongé à l'est par un demi-cercle de centre (40, 6) et de rayon 6 m (un vrai arc) ; le terrain en pente ne doit pas rester dans la dalle : excave-le dessous, sans modifier son contour ni déplacer la dalle. 6. Sous-régions du terrain, sans chevauchement : un parvis « SC Paving », rectangle de (24, -8) à (48, -2), surface 5 cm au-dessus du terrain, et une bande « SC Planting », rectangle de (48, -8) à (54, 20), surface 15 cm au-dessus du terrain. Ne supprime rien d'existant et ne laisse aucun avertissement Revit sur ce que tu crées.",
+  "checks": [
+    {
+      "description": "One curtain wall on the arc: the fact length (18.85 m, 1 cm) and height (3 m); its box leaves no room for the other half circle through the same ends",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 18.84
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 18.86
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "ge",
+            "value": 2.99
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "le",
+            "value": 3.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            39.9,
+            -0.7,
+            -1.5
+          ],
+          "max": [
+            46.7,
+            12.7,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the start of the arc, (40, 0)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 18.84
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 18.86
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            39.9,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            0.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the end of the arc, (40, 12)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 18.84
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 18.86
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            39.9,
+            11.9,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            12.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Panels of the rotunda: 26 within one, plus the few panels of the slat wall that end in the same box",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallPanels"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            39.5,
+            -1.0,
+            -1.5
+          ],
+          "max": [
+            46.5,
+            13.0,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 25,
+        "max": 32
+      }
+    },
+    {
+      "description": "Mullions of the asked metal type on the grid lines",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallMullions"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Mullion Metal",
+        "boundingBox": {
+          "min": [
+            39.5,
+            -1.0,
+            -1.5
+          ],
+          "max": [
+            46.5,
+            13.0,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 24
+      }
+    },
+    {
+      "description": "One more SC Low Wall in the low wall zone",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "boundingBox": {
+          "min": [
+            23,
+            15,
+            -1.5
+          ],
+          "max": [
+            35,
+            25,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One arc wall of the fact length (6.283 m, 1 cm) and height (1 m), the quarter circle of centre (30, 20) and radius 4: its box leaves no room for the other quarter circle through the same ends, which would stick out by half the thickness on the west and north sides",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.273
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.293
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "ge",
+            "value": 0.99
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "le",
+            "value": 1.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            29.95,
+            15.5,
+            -1.5
+          ],
+          "max": [
+            34.5,
+            20.05,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the free end of the first straight wall, (30, 16)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.273
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.293
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            29.9,
+            15.9,
+            -1.5
+          ],
+          "max": [
+            30.1,
+            16.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the free end of the second straight wall, (34, 20)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Low Wall",
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 6.273
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 6.293
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            33.9,
+            19.9,
+            -1.5
+          ],
+          "max": [
+            34.1,
+            20.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One curtain wall of the fact length (16 m) along the north side of the extension, its top attached to the roof (it no longer stops at 3 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 15.99
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 16.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            12.5,
+            5.0
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The top of the slat wall is attached under the roof: its box reaches above 4.05 m (the underside of the 0.4 m roof at its eave is at 4.1 m; a wall left at 4 m stays below)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 15.99
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 16.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            11.5,
+            4.05
+          ],
+          "max": [
+            40.1,
+            12.5,
+            4.7
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "At least one slat per interior vertical line (fact: 79); the fact count of 81 adds the two ends, which the type's border mullions give",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallMullions"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Mullion Slat",
+        "boundingBox": {
+          "min": [
+            23.5,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.5,
+            12.5,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": "fact:slats.interiorLines"
+      }
+    },
+    {
+      "description": "Every panel is empty: 16 m every 0.2 m is 80 columns",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallPanels"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Panel Empty",
+        "boundingBox": {
+          "min": [
+            23.5,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.5,
+            12.5,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 80
+      }
+    },
+    {
+      "description": "One more roof",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One roof whose sloped area is that of two planes of 16 m by 6 m of plan at the 8 degrees of the fact (193.89 m2, 0.5 degree)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 193.65
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 194.13
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That roof stays inside the footprint of the extension and its top is not above the eaves of the fact (4.5 m, 2 cm)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 193.65
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 194.13
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            12.1,
+            4.52
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the eaves of the fact (4.5 m, 2 cm): with the area, the slope and so the valley follow",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 193.65
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 194.13
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            -0.1,
+            4.48
+          ],
+          "max": [
+            40.1,
+            12.1,
+            5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One gutter more",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One piece of the length of the fact (16 m, 2 cm): the gutter stays inside the span of the valley, from x = 23.98 to 40.02",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            23.98,
+            4,
+            2
+          ],
+          "max": [
+            40.02,
+            8,
+            6
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the west end of the valley, (24, 6), within 2 cm",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            23.9,
+            4,
+            2
+          ],
+          "max": [
+            24.02,
+            8,
+            6
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the east end of the valley, (40, 6), within 2 cm",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Gutter"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            39.98,
+            4,
+            2
+          ],
+          "max": [
+            40.1,
+            8,
+            6
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One more floor",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One floor whose area is the slab of the fact (rectangle 192 m2 plus the half disc of radius 6: 248.549 m2, 0.5 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 247.3
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 249.8
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That floor stays inside the rectangle extended by the radius of the fact (east end at x = 46): the arc is not larger",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 247.3
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 249.8
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            46.1,
+            12.1,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the apex of the arc, (46, 6): the arc has the radius of the fact",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 247.3
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 249.8
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            45.9,
+            5.9,
+            -1.5
+          ],
+          "max": [
+            46.1,
+            6.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The terrain volume dropped by the soil above the underside of the slab (5 percent around 177.956 m3)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Toposolid"
+        ],
+        "limit": 1,
+        "fields": [
+          "HOST_VOLUME_COMPUTED"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 2000
+          }
+        ]
+      },
+      "value": "data.items.parameters.value",
+      "expect": {
+        "deltaMin": -186.854,
+        "deltaMax": -169.058
+      }
+    },
+    {
+      "description": "Two more sub-divisions of the terrain",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    },
+    {
+      "description": "One SC Paving whose area is the forecourt of the fact (24 x 6 = 144 m2, 1 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Paving",
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 142.56
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 145.44
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One SC Planting whose area is the strip of the fact (6 x 28 = 168 m2, 1 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Planting",
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 166.32
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 169.68
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The paving is 5 cm above the terrain (sub-division offset of the fact, 0.05 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Paving",
+        "parameterFilters": [
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "ge",
+            "value": 0.0495
+          },
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "le",
+            "value": 0.0505
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "The planting is 15 cm above the terrain (offset of the fact, 0.15 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Subdivision"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Planting",
+        "parameterFilters": [
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "ge",
+            "value": 0.1495
+          },
+          {
+            "parameter": "TOPOSOLID_SUBDIVIDE_HEIGHT",
+            "op": "le",
+            "value": 0.1505
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No DirectShape more than at the start",
+      "tool": "query_elements",
+      "arguments": {
+        "classes": [
+          "DirectShape"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No generic model (in-place family or DirectShape) more than at the start",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning in the box of the extension",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1,
+        "box": {
+          "min": [
+            23,
+            -9,
+            -5
+          ],
+          "max": [
+            55,
+            25,
+            10
+          ]
+        }
+      },
+      "value": "data.count",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "No clash between walls and roofs more than the one the roof edge makes with the 14 cm gable wall it touches at x = 24",
+      "tool": "find_clashes",
+      "arguments": {
+        "a": {
+          "categories": [
+            "OST_Walls"
+          ]
+        },
+        "b": {
+          "categories": [
+            "OST_Roofs"
+          ]
+        },
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaMin": 0,
+        "deltaMax": 1
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

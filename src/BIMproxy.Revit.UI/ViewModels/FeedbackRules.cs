@@ -21,8 +21,8 @@ public enum PillAction
 }
 
 /// <summary>Plain description of a pill: resource keys and tone, no WPF type.</summary>
-/// <param name="IconKey">Icon resource key, or null while working (a progress line replaces the icon)</param>
 /// <param name="LabelKey">Resource key of the generic label</param>
+/// <param name="IconKey">Icon resource key, or null while working (a progress line replaces the icon)</param>
 /// <param name="Tone">Tone of the icon</param>
 /// <param name="Action">What the single button does</param>
 public sealed record PillPlan(string LabelKey, string? IconKey, UiTone Tone, PillAction Action);

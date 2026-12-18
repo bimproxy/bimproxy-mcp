@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Core.Audit;
 using BIMproxy.Core.Idempotency;
@@ -309,6 +310,36 @@ public sealed class SqliteAuditJournalTests : IDisposable
     }
 
     [Fact]
+    public void A_wall_state_operation_persists_with_its_points_and_text()
+    {
+        string dbPath = DbPath("wall-state.db");
+        using (var journal = new SqliteAuditJournal(dbPath))
+        {
+            journal.Save(new UndoRecord
+            {
+                CallId = "w-2",
+                Tool = "modify_wall",
+                DocumentId = "doc-1",
+                PostModelVersion = "doc-1:e1:4",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+                Operations =
+                [
+                    new UndoOperation(7, "uid-7", UndoOperationKind.RestoreWallState, ParameterKey: "curve", StringValue: "1.5;2;0", PointA: [0, 0, 0], PointB: [3, 0, 0]),
+                    new UndoOperation(7, "uid-7", UndoOperationKind.RestoreWallState, ParameterKey: "attachTop", StringValue: "11,12"),
+                ],
+            });
+        }
+
+        using var reopened = new SqliteAuditJournal(dbPath);
+        UndoRecord loaded = reopened.TryGet("w-2")!;
+        loaded.CanUndo.Should().BeTrue();
+        loaded.Operations.Select(o => o.Kind).Should().OnlyContain(k => k == UndoOperationKind.RestoreWallState);
+        loaded.Operations[0].PointB.Should().Equal(3, 0, 0);
+        loaded.Operations[0].StringValue.Should().Be("1.5;2;0");
+        loaded.Operations[1].StringValue.Should().Be("11,12");
+    }
+
+    [Fact]
     public void Idempotency_records_persist_across_reopen_and_expired_records_are_purged_on_start()
     {
         string dbPath = DbPath("idempotency.db");
@@ -369,6 +400,28 @@ public sealed class SqliteAuditJournalTests : IDisposable
         DateTimeOffset now = DateTimeOffset.UtcNow;
         migrated.Put(new IdempotencyRecord("k-after-migrate", "delete_elements", "h", "{}", now, now.AddHours(24)));
         migrated.TryGet("k-after-migrate", now).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Two_journals_on_one_file_chain_their_appends_after_each_other()
+    {
+        string dbPath = DbPath("shared.db");
+
+        using (var first = new SqliteAuditJournal(dbPath))
+        using (var second = new SqliteAuditJournal(dbPath))
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                first.Append(CreateEntry("a" + i)).Sequence.Should().Be((2 * i) + 1);
+                second.Append(CreateEntry("b" + i)).Sequence.Should().Be((2 * i) + 2);
+            }
+
+            first.VerifyAll().Should().BeNull();
+        }
+
+        using var reopened = new SqliteAuditJournal(dbPath);
+        reopened.VerifyAll().Should().BeNull();
+        reopened.GetRecent(1).Single().Sequence.Should().Be(10);
     }
 
     [Fact]
@@ -715,16 +768,8 @@ public sealed class SqliteAuditJournalTests : IDisposable
     }
 
     [Fact]
-    public void DefaultPath_points_to_local_appdata_bimproxy_audit()
-    {
-        string expected = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "BIMproxy",
-            "audit",
-            "audit.db");
-
-        SqliteAuditJournal.DefaultPath.Should().Be(expected);
-    }
+    public void DefaultPath_is_in_the_audit_folder_of_the_data_root() =>
+        SqliteAuditJournal.DefaultPath.Should().Be(Path.Combine(BimproxyPaths.DataRoot, "audit", "audit.db"));
 
     [Fact]
     public void Disposed_journal_rejects_operations_and_allows_repeated_dispose()

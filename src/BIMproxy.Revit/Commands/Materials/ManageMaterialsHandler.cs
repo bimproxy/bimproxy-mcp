@@ -166,7 +166,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
     private static BimproxyException Refused(string operation, Exception ex) =>
         new(
             ErrorCodes.InvalidArguments,
-            "Revit refused to " + operation.Replace('_', ' ') + " the material.",
+            "Revit refused to " + operation.Replace('_', ' ') + " the material: " + RevitMessage.Of(ex),
             "Check the values: a pattern must be a valid fill pattern (a drafting pattern for cuts), names must be unique, and an asset may not accept the value.",
             ex);
 
@@ -279,12 +279,12 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
 
             if (plan.ThermalValues.Count > 0)
             {
-                changed += EditAsset(context, document, plan.Material, MaterialAspect.Thermal, plan.Thermal, plan.ThermalShared, plan.ThermalValues);
+                changed += EditAsset(context, document, plan.Material, MaterialAspect.Thermal, plan.Thermal, plan.ThermalValues, plan.StructuralClass);
             }
 
             if (plan.StructuralValues.Count > 0)
             {
-                changed += EditAsset(context, document, plan.Material, MaterialAspect.Structural, plan.Structural, plan.StructuralShared, plan.StructuralValues);
+                changed += EditAsset(context, document, plan.Material, MaterialAspect.Structural, plan.Structural, plan.StructuralValues, plan.StructuralClass);
             }
         });
 
@@ -299,7 +299,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
             MaterialAppearanceEditor.Apply(context, document, plan, folders, _text));
 
         // The new state, with the asset values, read after the commit.
-        var reader = new MaterialAssetReader(document, _text, folders);
+        var reader = new MaterialAssetReader(document, _text, folders, appearanceProperties: true);
         return new ManageMaterialsResult(
             MaterialOperations.SetAppearance,
             [MaterialSupport.ToInfo(document, plan.Material, _text, reader)],
@@ -519,7 +519,8 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
             || request.SpecificHeat is not null
             || request.ThermalDensity is not null
             || request.Emissivity is not null
-            || request.StructuralDensity is not null;
+            || request.StructuralDensity is not null
+            || request.AssetValues is { Count: > 0 };
 
         Material? source = null;
         var aspects = new List<string>();
@@ -562,6 +563,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         AddValue(thermalValues, MaterialSupport.KeyEmissivity, request.Emissivity, static v => v, "emissivity", 1);
         var structuralValues = new List<AssetValue>();
         AddValue(structuralValues, MaterialSupport.KeyStructuralDensity, request.StructuralDensity, MaterialAssetUnits.DensityToInternal, "structuralDensity", double.MaxValue);
+        AddNamedValues(request.AssetValues, thermalValues, structuralValues);
 
         bool duplicate = request.DuplicateAsset == true;
         int created = 0;
@@ -572,28 +574,23 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
             thermal = document.GetElement(material.ThermalAssetId) as PropertySetElement;
             thermalShared = thermal is not null && IsShared(document, material, thermal, MaterialAspect.Thermal);
             RefuseShared(thermalShared, duplicate, "thermal");
-            created += thermal is null || thermalShared ? 1 : 0;
+            created++;
         }
 
         PropertySetElement? structural = null;
+        StructuralAssetClass structuralClass = StructuralAssetClass.Generic;
         bool structuralShared = false;
         if (structuralValues.Count > 0)
         {
             structural = document.GetElement(material.StructuralAssetId) as PropertySetElement;
-            if (structural is null)
-            {
-                throw new BimproxyException(
-                    ErrorCodes.InvalidArguments,
-                    "The material has no structural asset to edit.",
-                    "Copy a structural asset from another material first (set_assets with 'fromMaterialId' and aspects ['structural']).");
-            }
-
-            structuralShared = IsShared(document, material, structural, MaterialAspect.Structural);
+            structuralClass = structural is null ? ParseStructuralClass(request.StructuralClass) : structural.GetStructuralAsset().StructuralAssetClass;
+            CheckStructuralValues(structural?.GetStructuralAsset(), structuralClass, structuralValues);
+            structuralShared = structural is not null && IsShared(document, material, structural, MaterialAspect.Structural);
             RefuseShared(structuralShared, duplicate, "structural");
-            created += structuralShared ? 1 : 0;
+            created++;
         }
 
-        return new AssetPlan(material, source, aspects, thermal, thermalShared, thermalValues, structural, structuralShared, structuralValues, created);
+        return new AssetPlan(material, source, aspects, thermal, thermalShared, thermalValues, structural, structuralShared, structuralValues, created, structuralClass);
     }
 
     private static void AddValue(List<AssetValue> list, string key, double? value, Func<double, double> toInternal, string argument, double max)
@@ -608,10 +605,101 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
                 "'" + argument + "' is out of range.",
-                max < double.MaxValue ? "Pass a number between 0 and 1." : "Pass a non-negative number in the unit given in the argument description.");
+                max < double.MaxValue ? "Pass a number between 0 and " + max.ToString(CultureInfo.InvariantCulture) + "." : "Pass a non-negative number in the unit given in the argument description.");
         }
 
-        list.Add(new AssetValue(key, toInternal(v)));
+        list.Add(new AssetValue(key, toInternal(v), argument));
+    }
+
+    private static void AddNamedValues(IReadOnlyList<AssetValueEdit>? edits, List<AssetValue> thermal, List<AssetValue> structural)
+    {
+        foreach (AssetValueEdit edit in edits ?? [])
+        {
+            if (thermal.Concat(structural).Any(v => v.Name == edit.Name))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "A value is given twice.", "Give each asset value once.");
+            }
+
+            switch (edit.Name)
+            {
+                case "transmitsLight":
+                    if (edit.Value.ValueKind is not (System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False))
+                    {
+                        throw new BimproxyException(ErrorCodes.InvalidArguments, "'transmitsLight' must be true or false.", "Pass a boolean.");
+                    }
+
+                    thermal.Add(new AssetValue(MaterialSupport.KeyTransmitsLight, edit.Value.GetBoolean() ? 1 : 0, edit.Name));
+                    break;
+                case "reflectivity":
+                    AddValue(thermal, MaterialSupport.KeyReflectivity, Number(edit), static v => v, edit.Name, 1);
+                    break;
+                case "porosity":
+                    AddValue(thermal, MaterialSupport.KeyPorosity, Number(edit), static v => v, edit.Name, 1);
+                    break;
+                case "youngModulus":
+                    AddValue(structural, MaterialSupport.KeyYoung, Number(edit), MaterialAssetUnits.StressToInternal, edit.Name, double.MaxValue);
+                    break;
+                case "shearModulus":
+                    AddValue(structural, MaterialSupport.KeyShear, Number(edit), MaterialAssetUnits.StressToInternal, edit.Name, double.MaxValue);
+                    break;
+                case "poissonRatio":
+                    AddValue(structural, MaterialSupport.KeyPoisson, Number(edit), static v => v, edit.Name, 0.5);
+                    break;
+                case "thermalExpansion":
+                    AddValue(structural, MaterialSupport.KeyExpansion, Number(edit), static v => v, edit.Name, double.MaxValue);
+                    break;
+                case "minimumYieldStress":
+                    AddValue(structural, MaterialSupport.KeyYield, Number(edit), MaterialAssetUnits.StressToInternal, edit.Name, double.MaxValue);
+                    break;
+                case "minimumTensileStrength":
+                    AddValue(structural, MaterialSupport.KeyTensile, Number(edit), MaterialAssetUnits.StressToInternal, edit.Name, double.MaxValue);
+                    break;
+                case "concreteCompression":
+                    AddValue(structural, MaterialSupport.KeyConcrete, Number(edit), MaterialAssetUnits.StressToInternal, edit.Name, double.MaxValue);
+                    break;
+                default:
+                    throw new BimproxyException(
+                        ErrorCodes.InvalidArguments,
+                        "Unknown asset value '" + edit.Name + "'.",
+                        "Use reflectivity, porosity, transmitsLight, youngModulus, shearModulus, poissonRatio, thermalExpansion, minimumYieldStress, minimumTensileStrength or concreteCompression.");
+            }
+        }
+    }
+
+    private static double? Number(AssetValueEdit edit) =>
+        edit.Value.ValueKind == System.Text.Json.JsonValueKind.Number && edit.Value.TryGetDouble(out double number)
+            ? number
+            : throw new BimproxyException(ErrorCodes.InvalidArguments, "'" + edit.Name + "' must be a number.", "Pass a number in the unit given in the argument description.");
+
+    private static StructuralAssetClass ParseStructuralClass(string? name) => name switch
+    {
+        "metal" => StructuralAssetClass.Metal,
+        "concrete" => StructuralAssetClass.Concrete,
+        "basic" => StructuralAssetClass.Basic,
+        _ => StructuralAssetClass.Generic,
+    };
+
+    private static void CheckStructuralValues(StructuralAsset? existing, StructuralAssetClass assetClass, IReadOnlyList<AssetValue> values)
+    {
+        foreach (AssetValue value in values)
+        {
+            bool metalOrGeneric = assetClass is StructuralAssetClass.Metal or StructuralAssetClass.Generic;
+            if (value.Key is MaterialSupport.KeyYield or MaterialSupport.KeyTensile && !metalOrGeneric)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Yield stress and tensile strength belong to metal and generic structural assets.", "Use this value on a metal or generic asset, or change the asset first.");
+            }
+
+            if (value.Key == MaterialSupport.KeyConcrete && assetClass != StructuralAssetClass.Concrete)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "The compressive strength belongs to concrete structural assets.", "Use it on a concrete asset ('structuralClass' 'concrete' when the material has none).");
+            }
+
+            if (value.Key is MaterialSupport.KeyYoung or MaterialSupport.KeyPoisson or MaterialSupport.KeyShear or MaterialSupport.KeyExpansion
+                && existing is not null && existing.Behavior != StructuralBehavior.Isotropic)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "This structural asset is not isotropic: one value cannot set its three directions.", "Edit the directions in Revit, or copy an isotropic asset from another material.");
+            }
+        }
     }
 
     private static void RefuseShared(bool shared, bool duplicate, string aspect)
@@ -688,120 +776,76 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         return 1;
     }
 
+    // A new asset is made for every edit: an existing one is never written back (a set asset keeps its name, and Revit
+    // wants the name of an asset to be unique). The material points to the new one; undo points it back.
     private int EditAsset(
         WriteContext<ManageMaterialsRequest> context,
         Document document,
         Material material,
         MaterialAspect aspect,
         PropertySetElement? current,
-        bool shared,
-        IReadOnlyList<AssetValue> values)
+        IReadOnlyList<AssetValue> values,
+        StructuralAssetClass structuralClass)
     {
         bool thermal = aspect == MaterialAspect.Thermal;
-        string aspectKey = thermal ? MaterialSupport.KeyThermalAsset : MaterialSupport.KeyStructuralAsset;
-        PropertySetElement propertySet;
-        bool fresh = current is null || shared;
-        if (current is null)
-        {
-            propertySet = PropertySetElement.Create(document, new ThermalAsset(UniqueAssetName(document, material.Name, "thermal"), ThermalMaterialType.Solid));
-        }
-        else if (shared)
-        {
-            propertySet = current.Duplicate(document, UniqueAssetName(document, material.Name, thermal ? "thermal" : "structural"));
-        }
-        else
-        {
-            propertySet = current;
-        }
-
-        if (fresh)
-        {
-            context.RecordCreated(propertySet);
-            long before = current is null ? -1 : RevitElements.ToInt64(current.Id);
-            Track(context, material, aspectKey, recordUndo: true, idBefore: before, textBefore: Text(before), textAfter: Text(RevitElements.ToInt64(propertySet.Id)));
-            material.SetMaterialAspectByPropertySet(aspect, propertySet.Id);
-        }
-
-        int changed = 0;
+        string name = UniqueAssetName(document, material.Name, thermal ? "thermal" : "structural");
+        ThermalAsset? thermalAsset = null;
+        StructuralAsset? structuralAsset = null;
         if (thermal)
         {
-            ThermalAsset asset = propertySet.GetThermalAsset();
-            foreach (AssetValue value in values)
-            {
-                double before = value.Key switch
-                {
-                    MaterialSupport.KeyConductivity => asset.ThermalConductivity,
-                    MaterialSupport.KeySpecificHeat => asset.SpecificHeat,
-                    MaterialSupport.KeyThermalDensity => asset.Density,
-                    _ => asset.Emissivity,
-                };
-                if (!fresh && Math.Abs(before - value.Internal) < 1e-12)
-                {
-                    continue;
-                }
-
-                TrackValue(context, propertySet, value, before, fresh);
-                switch (value.Key)
-                {
-                    case MaterialSupport.KeyConductivity:
-                        asset.ThermalConductivity = value.Internal;
-                        break;
-                    case MaterialSupport.KeySpecificHeat:
-                        asset.SpecificHeat = value.Internal;
-                        break;
-                    case MaterialSupport.KeyThermalDensity:
-                        asset.Density = value.Internal;
-                        break;
-                    default:
-                        asset.Emissivity = value.Internal;
-                        break;
-                }
-
-                changed++;
-            }
-
-            propertySet.SetThermalAsset(asset);
+            thermalAsset = current?.GetThermalAsset() ?? new ThermalAsset(name, ThermalMaterialType.Solid);
+            thermalAsset.Name = name;
         }
         else
         {
-            StructuralAsset asset = propertySet.GetStructuralAsset();
-            foreach (AssetValue value in values)
-            {
-                double before = asset.Density;
-                if (!fresh && Math.Abs(before - value.Internal) < 1e-12)
-                {
-                    continue;
-                }
+            structuralAsset = current?.GetStructuralAsset() ?? new StructuralAsset(name, structuralClass);
+            structuralAsset.Name = name;
+        }
 
-                TrackValue(context, propertySet, value, before, fresh);
-                asset.Density = value.Internal;
-                changed++;
+        var changes = new List<(AssetValue Value, double Before)>();
+        foreach (AssetValue value in values)
+        {
+            double before = thermalAsset is not null ? MaterialSupport.ReadThermal(thermalAsset, value.Key) : MaterialSupport.ReadStructural(structuralAsset!, value.Key);
+            if (current is not null && Math.Abs(before - value.Internal) < 1e-12)
+            {
+                continue;
             }
 
-            propertySet.SetStructuralAsset(asset);
+            if (thermalAsset is not null)
+            {
+                MaterialSupport.WriteThermal(thermalAsset, value.Key, value.Internal);
+            }
+            else
+            {
+                MaterialSupport.WriteStructural(structuralAsset!, value.Key, value.Internal);
+            }
+
+            changes.Add((value, before));
         }
 
-        return changed + (fresh ? 1 : 0);
-    }
-
-    private static void TrackValue(WriteContext<ManageMaterialsRequest> context, PropertySetElement propertySet, AssetValue value, double before, bool fresh)
-    {
-        if (!fresh)
+        if (current is not null && changes.Count == 0)
         {
-            context.RecordUndoOperation(new UndoOperation(
-                RevitElements.ToInt64(propertySet.Id),
-                propertySet.UniqueId,
-                UndoOperationKind.RestoreMaterial,
-                ParameterKey: value.Key,
-                DoubleValue: before));
-            context.RecordModified(propertySet);
+            return 0;
         }
 
-        context.RecordChange(
-            propertySet.Id,
-            value.Key,
-            ParameterData.FromDouble(MaterialSupport.ToSi(value.Key, before)),
-            ParameterData.FromDouble(MaterialSupport.ToSi(value.Key, value.Internal)));
+        PropertySetElement propertySet = thermalAsset is not null
+            ? PropertySetElement.Create(document, thermalAsset)
+            : PropertySetElement.Create(document, structuralAsset!);
+        context.RecordCreated(propertySet);
+        long beforeId = current is null ? -1 : RevitElements.ToInt64(current.Id);
+        string aspectKey = thermal ? MaterialSupport.KeyThermalAsset : MaterialSupport.KeyStructuralAsset;
+        Track(context, material, aspectKey, recordUndo: true, idBefore: beforeId, textBefore: Text(beforeId), textAfter: Text(RevitElements.ToInt64(propertySet.Id)));
+        material.SetMaterialAspectByPropertySet(aspect, propertySet.Id);
+        foreach ((AssetValue value, double before) in changes)
+        {
+            context.RecordChange(
+                propertySet.Id,
+                value.Key,
+                ParameterData.FromDouble(MaterialSupport.ToSi(value.Key, before)),
+                ParameterData.FromDouble(MaterialSupport.ToSi(value.Key, value.Internal)));
+        }
+
+        return changes.Count + 1;
     }
 
     private static string UniqueAssetName(Document document, string materialName, string kind)
@@ -851,7 +895,7 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
 
     private sealed record ResolvedValue(ParameterSlot Slot, ConvertedParameterValue Converted);
 
-    private sealed record AssetValue(string Key, double Internal);
+    private sealed record AssetValue(string Key, double Internal, string Name);
 
     private sealed record AssetPlan(
         Material Material,
@@ -863,7 +907,8 @@ public sealed class ManageMaterialsHandler : RevitWriteHandler<ManageMaterialsRe
         PropertySetElement? Structural,
         bool StructuralShared,
         IReadOnlyList<AssetValue> StructuralValues,
-        int CreatedAssets);
+        int CreatedAssets,
+        StructuralAssetClass StructuralClass);
 
     private sealed record DeletePlan(IReadOnlyList<Material> Materials, int UsedCount);
 }
