@@ -10,7 +10,7 @@ namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
 /// "Now" card showing the active AI call: spinning ring (static under reduced motion), state label, target,
-/// elapsed time, and optional determinate progress bar ("n / total") (docs/ui-design.md §3).
+/// elapsed time, and optional determinate progress bar ("n / total") (docs/contributing/ui-design.md §3).
 /// </summary>
 public partial class CurrentActionCard : UserControl
 {

@@ -53,6 +53,7 @@ public static class ParameterFilterEvaluator
         switch (storageKind)
         {
             case ParameterStorageKind.Text:
+                RejectIn(filter);
                 if (!filter.Value.TryAsString(out _))
                 {
                     throw new BimproxyException(
@@ -64,6 +65,7 @@ public static class ParameterFilterEvaluator
                 break;
 
             case ParameterStorageKind.WholeNumber:
+                RejectIn(filter);
                 if (filter.Op is QueryOperator.Contains or QueryOperator.StartsWith)
                 {
                     throw new BimproxyException(
@@ -83,6 +85,7 @@ public static class ParameterFilterEvaluator
                 break;
 
             case ParameterStorageKind.RealNumber:
+                RejectIn(filter);
                 if (filter.Op is QueryOperator.Contains or QueryOperator.StartsWith)
                 {
                     throw new BimproxyException(
@@ -102,12 +105,17 @@ public static class ParameterFilterEvaluator
                 break;
 
             case ParameterStorageKind.ElementId:
-                if (filter.Op is not (QueryOperator.Eq or QueryOperator.Ne))
+                if (filter.Op is not (QueryOperator.Eq or QueryOperator.Ne or QueryOperator.In))
                 {
                     throw new BimproxyException(
                         ErrorCodes.InvalidArguments,
-                        "ElementId parameters only support 'eq', 'ne', 'hasValue', and 'hasNoValue'.",
-                        "Use 'eq' or 'ne' with a 64-bit integer ElementId, or 'hasValue'/'hasNoValue'.");
+                        "ElementId parameters only support 'eq', 'ne', 'in', 'hasValue', and 'hasNoValue'.",
+                        "Use 'eq' or 'ne' with a 64-bit integer ElementId, 'in' with an array of ids, or 'hasValue'/'hasNoValue'.");
+                }
+
+                if (filter.Op == QueryOperator.In)
+                {
+                    break;
                 }
 
                 if (!filter.Value.TryAsInt64(out _))
@@ -126,6 +134,17 @@ public static class ParameterFilterEvaluator
                     ErrorCodes.InvalidArguments,
                     "This parameter has storage type 'none' and only supports 'hasValue' and 'hasNoValue'.",
                     "Use 'hasValue' or 'hasNoValue', or choose a typed parameter.");
+        }
+    }
+
+    private static void RejectIn(ValidatedParameterFilter filter)
+    {
+        if (filter.Op == QueryOperator.In)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Operator 'in' only applies to ElementId parameters.",
+                "Use 'eq' with one value, or an ElementId parameter with 'in'.");
         }
     }
 
@@ -241,7 +260,16 @@ public static class ParameterFilterEvaluator
     /// <param name="op">Comparison operator</param>
     /// <param name="expectedElementId">Target 64-bit ElementId</param>
     /// <returns>True when the predicate matches</returns>
-    public static bool EvaluateElementId(long? actualElementId, QueryOperator op, long expectedElementId)
+    public static bool EvaluateElementId(long? actualElementId, QueryOperator op, long expectedElementId) =>
+        EvaluateElementId(actualElementId, op, expectedElementId, null);
+
+    /// <summary>Evaluates an ElementId predicate, including <c>in</c> against <paramref name="expectedIds"/>.</summary>
+    /// <param name="actualElementId">Actual 64-bit ElementId (null when unset)</param>
+    /// <param name="op">Comparison operator</param>
+    /// <param name="expectedElementId">Target id (eq, ne)</param>
+    /// <param name="expectedIds">Target ids (in)</param>
+    /// <returns>True when the predicate matches</returns>
+    public static bool EvaluateElementId(long? actualElementId, QueryOperator op, long expectedElementId, IReadOnlyList<long>? expectedIds)
     {
         bool hasValidId = actualElementId.HasValue && actualElementId.Value != -1;
         if (op is QueryOperator.HasValue or QueryOperator.HasNoValue)
@@ -258,6 +286,7 @@ public static class ParameterFilterEvaluator
         {
             QueryOperator.Eq => actualElementId.Value == expectedElementId,
             QueryOperator.Ne => actualElementId.Value != expectedElementId,
+            QueryOperator.In => expectedIds is not null && System.Linq.Enumerable.Contains(expectedIds, actualElementId.Value),
             _ => false,
         };
     }

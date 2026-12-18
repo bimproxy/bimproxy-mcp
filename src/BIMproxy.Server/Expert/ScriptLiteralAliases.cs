@@ -34,6 +34,43 @@ internal static class ScriptLiteralAliases
             .ToArray();
     }
 
+    /// <summary>Finds the alias-shaped tokens written inside the string values of a JSON text (the input of a script).</summary>
+    public static IReadOnlyList<string> FindTokensInJson(string json)
+    {
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(json);
+        Collect(document.RootElement, tokens);
+        return [.. tokens];
+    }
+
+    private static void Collect(System.Text.Json.JsonElement element, HashSet<string> tokens)
+    {
+        switch (element.ValueKind)
+        {
+            case System.Text.Json.JsonValueKind.String:
+                foreach (System.Text.RegularExpressions.Match match in Aliases.AliasPattern.Matches(element.GetString()!))
+                {
+                    _ = tokens.Add(match.Value);
+                }
+
+                break;
+            case System.Text.Json.JsonValueKind.Object:
+                foreach (System.Text.Json.JsonProperty property in element.EnumerateObject())
+                {
+                    Collect(property.Value, tokens);
+                }
+
+                break;
+            case System.Text.Json.JsonValueKind.Array:
+                foreach (System.Text.Json.JsonElement item in element.EnumerateArray())
+                {
+                    Collect(item, tokens);
+                }
+
+                break;
+        }
+    }
+
     /// <summary>Rewrites the string literals that contain alias-shaped tokens.</summary>
     public static string Rewrite(string code, out bool constantsSkipped)
     {

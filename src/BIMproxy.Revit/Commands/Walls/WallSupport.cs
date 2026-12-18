@@ -12,7 +12,9 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Walls;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Geometry;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Core.Units;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Geometry;
 using ModelText = BIMproxy.Contracts.Model.ModelText;
@@ -245,6 +247,7 @@ internal static class WallSupport
         string locationLine = FromRevitLocationLine((WallLocationLine)locationLineRaw);
 
         CurveSummary locationCurve = ExtractLocationCurve(wall, projectFrame);
+        Arc2D? arc = WallCurveReader.ReadArc(wall, projectFrame);
 
         return new WallSummary(
             Element: RevitElements.ToRef(wall),
@@ -259,8 +262,27 @@ internal static class WallSupport
             Structural: structural,
             LocationLine: locationLine,
             Flipped: wall.Flipped,
-            LocationCurve: locationCurve);
+            LocationCurve: locationCurve,
+            Center: arc is null ? null : locationCurve.Center,
+            Radius: arc is null ? null : locationCurve.Radius,
+            StartAngle: arc is { } s ? RoundedStartAngle(s) : null,
+            EndAngle: arc is { } e ? RoundedStartAngle(e) + RoundDegrees(e.SweepDegrees) : null,
+            Length: arc is { } l ? Quantities.RoundLength(l.LengthMetres) : null,
+            AttachedTop: IdsOrNull(wall, top: true),
+            AttachedBase: IdsOrNull(wall, top: false),
+            ZMax: WallPlacementSupport.ZMaxMetres(wall, projectFrame));
     }
+
+    private static IReadOnlyList<long>? IdsOrNull(Wall wall, bool top)
+    {
+        IReadOnlyList<long> ids = WallAttachmentCompatibility.GetIds(wall, top);
+        return ids.Count == 0 ? null : ids;
+    }
+
+    // Rounded first, then brought back to (-180, 180]: -179.99999 must not read -180.
+    private static double RoundedStartAngle(Arc2D arc) => ArcMath.NormalizeDegrees(RoundDegrees(arc.StartAngleDegrees));
+
+    private static double RoundDegrees(double degrees) => Math.Round(degrees, 4) + 0.0;
 
     /// <summary>Converts internal feet to rounded metres.</summary>
     public static double FeetToRoundedMetres(double feet) =>

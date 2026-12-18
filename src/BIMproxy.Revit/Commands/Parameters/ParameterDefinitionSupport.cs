@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Tools.Parameters;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
@@ -716,11 +717,7 @@ internal static class ParameterDefinitionSupport
             catch (Autodesk.Revit.Exceptions.ArgumentException)
             {
                 // Revit refuses an empty previous value (the user had no shared parameter file).
-                string placeholder = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "BIMproxy",
-                    "tmp",
-                    "no-shared-parameters.txt");
+                string placeholder = BimproxyPaths.Combine("tmp", "no-shared-parameters.txt");
                 _ = System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(placeholder)!);
                 if (!System.IO.File.Exists(placeholder))
                 {

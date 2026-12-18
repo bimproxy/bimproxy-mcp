@@ -5,7 +5,9 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Documents;
 using BIMproxy.Contracts.Tools.Elements;
@@ -34,6 +36,18 @@ public sealed class DocumentSessionRulesTests
 
     private static void Refused(Action action, string code = ErrorCodes.InvalidArguments) =>
         action.Should().Throw<BimproxyException>().Which.Code.Should().Be(code);
+
+    [Fact]
+    public void Worksharing_is_enabled_only_on_a_local_writable_model_that_is_not_workshared_yet()
+    {
+        DocumentSessionRules.EnsureCanEnableWorksharing(Local(), canEnable: true);
+
+        Action Enable(DocumentSaveFacts facts, bool can = true) => () => DocumentSessionRules.EnsureCanEnableWorksharing(facts, can);
+        Enable(new DocumentSaveFacts(false, false, true, true, false)).Should().Throw<BimproxyException>().Which.Message.Should().Contain("already");
+        Enable(new DocumentSaveFacts(true, false, true, false, false)).Should().Throw<BimproxyException>().Which.Message.Should().Contain("cloud");
+        Enable(Local(readOnly: true)).Should().Throw<BimproxyException>().Which.Code.Should().Be(ErrorCodes.DocumentReadOnly);
+        Enable(Local(), can: false).Should().Throw<BimproxyException>().Which.Message.Should().Contain("does not allow");
+    }
 
     [Fact]
     public void A_plain_local_document_can_be_saved()
@@ -147,14 +161,61 @@ public sealed class DocumentSessionRulesTests
     }
 
     [Theory]
-    [InlineData(".rfa")]
     [InlineData(".rte")]
+    [InlineData(".rft")]
     [InlineData(".txt")]
     [InlineData("")]
-    public void Only_rvt_files_open(string extension)
+    public void Only_rvt_and_rfa_files_open(string extension)
     {
         Refused(() => DocumentSessionRules.PlanOpen(Open(extension: extension)));
         DocumentSessionRules.PlanOpen(Open(extension: ".RVT")).Detach.Should().BeFalse();
+        DocumentSessionRules.PlanOpen(Open(extension: ".RFA")).Detach.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_family_file_is_never_detached()
+    {
+        DocumentSessionRules.PlanOpen(Open(extension: ".rfa", workshared: true, detach: false)).Detach.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(".rte", true)]
+    [InlineData(".RTE", true)]
+    [InlineData(".rvt", false)]
+    [InlineData(".rft", false)]
+    [InlineData("", false)]
+    public void Only_rte_files_start_a_project(string extension, bool accepted)
+    {
+        if (accepted)
+        {
+            DocumentSessionRules.EnsureTemplateFileExtension(extension);
+        }
+        else
+        {
+            Refused(() => DocumentSessionRules.EnsureTemplateFileExtension(extension));
+        }
+    }
+
+    [Fact]
+    public void Closing_refuses_unsaved_changes_unless_they_are_discarded()
+    {
+        Refused(() => DocumentSessionRules.PlanClose(new CloseFacts(false, false, true, false, true, 1)));
+        DocumentSessionRules.PlanClose(new CloseFacts(false, false, true, true, true, 1)).Should().BeFalse();
+        DocumentSessionRules.PlanClose(new CloseFacts(false, false, false, false, true, 1)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Closing_the_shown_document_switches_to_another_one_first()
+    {
+        DocumentSessionRules.PlanClose(new CloseFacts(false, true, false, false, true, 1)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_last_or_unswitchable_document_and_links_are_never_closed()
+    {
+        Refused(() => DocumentSessionRules.PlanClose(new CloseFacts(false, true, false, false, false, 0)));
+        Refused(() => DocumentSessionRules.PlanClose(new CloseFacts(false, true, false, false, false, 2)));
+        Refused(() => DocumentSessionRules.PlanClose(new CloseFacts(true, false, false, false, true, 1)));
     }
 
     [Fact]
@@ -222,6 +283,25 @@ public sealed class DocumentSessionRulesTests
     public void Unsafe_model_file_names_are_refused(string? input)
     {
         Refused(() => DocumentSessionRules.NormalizeModelFileName(input));
+    }
+
+    [Theory]
+    [InlineData("Door", "Door.rfa")]
+    [InlineData("Door.RFA", "Door.rfa")]
+    [InlineData("Door 1.2", "Door 1.2.rfa")]
+    public void A_family_file_name_gets_the_rfa_extension(string input, string expected)
+    {
+        DocumentSessionRules.NormalizeFamilyFileName(input).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("model.rvt")]
+    [InlineData("template.rft")]
+    [InlineData("a/b")]
+    [InlineData("")]
+    public void Unsafe_family_file_names_are_refused(string input)
+    {
+        Refused(() => DocumentSessionRules.NormalizeFamilyFileName(input));
     }
 
     [Fact]
@@ -298,7 +378,7 @@ public sealed class DocumentSessionRulesTests
 
     private static readonly string[] DocumentTools =
     [
-        "save_document", "checkpoint", "open_document", "list_recent_documents", "set_project_info", "manage_selections", "list_revit_instances",
+        "save_document", "checkpoint", "open_document", "new_document", "close_document", "manage_units", "manage_energy_settings", "list_recent_documents", "set_project_info", "manage_selections", "list_revit_instances",
     ];
 
     [Fact]
@@ -331,15 +411,23 @@ public sealed class DocumentSessionRulesTests
         save.Annotations.OpenWorld.Should().BeFalse();
     }
 
+
+    [Fact]
+    public void Save_document_parses_without_mode()
+    {
+        SaveDocumentRequest request = JsonSerializer.Deserialize("{\"confirm\":true}", ContractsJsonContext.Default.SaveDocumentRequest)!;
+        request.Mode.Should().BeNull("the handler saves by default");
+        request.Confirm.Should().BeTrue();
+    }
     [Fact]
     public void The_save_modes_and_folder_arguments_match_the_vocabulary()
     {
-        Values(typeof(SaveDocumentRequest), nameof(SaveDocumentRequest.Mode)).Should().Equal(SaveModes.Save, SaveModes.SaveAs);
+        Values(typeof(SaveDocumentRequest), nameof(SaveDocumentRequest.Mode)).Should().Equal(SaveModes.Save, SaveModes.SaveAs, SaveModes.EnableWorksharing);
         Values(typeof(CheckpointRequest), nameof(CheckpointRequest.Operation)).Should().Equal(CheckpointOperations.Create, CheckpointOperations.List);
         Values(typeof(ManageSelectionsRequest), nameof(ManageSelectionsRequest.Operation)).Should().Equal(
             SelectionOperations.List, SelectionOperations.Save, SelectionOperations.Load, SelectionOperations.Delete);
         Values(typeof(ManageGroupsRequest), nameof(ManageGroupsRequest.Operation)).Should().Equal(
-            GroupOperations.List, GroupOperations.Members, GroupOperations.Create, GroupOperations.Ungroup);
+            GroupOperations.List, GroupOperations.Members, GroupOperations.Create, GroupOperations.Ungroup, GroupOperations.Place, GroupOperations.AssemblyViews);
     }
 
     [Fact]

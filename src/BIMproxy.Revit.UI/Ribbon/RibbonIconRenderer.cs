@@ -11,7 +11,7 @@ namespace BIMproxy.Revit.UI.Ribbon;
 
 /// <summary>
 /// Renders the BIMproxy Revit ribbon button icon as a <see cref="DrawingImage"/> using active theme tokens,
-/// with a 12 px state badge at the bottom right (docs/ui-design.md §4).
+/// with a 12 px state badge at the bottom right (docs/contributing/ui-design.md §4).
 /// </summary>
 public static class RibbonIconRenderer
 {
@@ -24,7 +24,7 @@ public static class RibbonIconRenderer
     /// <summary>Share of the canvas taken by the mark (its longer side).</summary>
     private const double MarkBoxRatio = 0.875;
 
-    /// <summary>Badge diameter at 32 × 32 DIP (docs/ui-design.md §4).</summary>
+    /// <summary>Badge diameter at 32 × 32 DIP (docs/contributing/ui-design.md §4).</summary>
     public const double LargeBadgeDiameter = 12.0;
 
     /// <summary>Renders the BIMproxy mark and optional state badge as a frozen <see cref="DrawingImage"/>.</summary>

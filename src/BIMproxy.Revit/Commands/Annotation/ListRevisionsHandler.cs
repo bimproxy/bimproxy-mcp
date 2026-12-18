@@ -76,7 +76,14 @@ public sealed class ListRevisionsHandler : RevitToolHandler<ListRevisionsRequest
             revision.Issued,
             _text.Create(revision.IssuedBy, DataClass.Person),
             _text.Create(revision.IssuedTo, DataClass.Person),
-            sheetsByRevision.TryGetValue(RevitElements.ToInt64(revision.Id), out List<long>? sheets) ? sheets : []));
+            sheetsByRevision.TryGetValue(RevitElements.ToInt64(revision.Id), out List<long>? sheets) ? sheets : [],
+            revision.Visibility switch
+            {
+                RevisionVisibility.Hidden => "hidden",
+                RevisionVisibility.TagVisible => "tag",
+                _ => "cloudAndTag",
+            },
+            revision.RevisionNumberingSequenceId is { } sequence && sequence != ElementId.InvalidElementId ? RevitElements.ToInt64(sequence) : null));
     }
 
     private static string NumberOf(Revision revision)

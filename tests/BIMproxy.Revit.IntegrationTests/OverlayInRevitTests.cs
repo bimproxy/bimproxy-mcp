@@ -8,9 +8,9 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -22,9 +22,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class OverlayInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string OverlayMethod = IpcProtocol.DevMethodPrefix + "overlay";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string PendingMethod = IpcProtocol.DevMethodPrefix + "pending";
     private const string UndoLastMethod = IpcProtocol.DevMethodPrefix + "undoLast";
     private const string TestClient = "BIMproxy.IntegrationTests";
@@ -107,7 +105,7 @@ public sealed class OverlayInRevitTests
             .GetProperty("documentId").GetString()!;
         _ = await session.Connection.SendRequestAsync(
             PendingMethod,
-            ParseJson("{\"documentId\":\"" + documentId + "\",\"action\":\"keep\"}"),
+            Json("{\"documentId\":\"" + documentId + "\",\"action\":\"keep\"}"),
             TestContext.Current.CancellationToken);
     }
 
@@ -146,7 +144,7 @@ public sealed class OverlayInRevitTests
 
     private static async Task<ToolCallResult> CallAsync(ClientSession session, string tool, string client, Dictionary<string, object?> arguments)
     {
-        JsonElement args = ParseJson(JsonSerializer.Serialize(arguments));
+        JsonElement args = Json(JsonSerializer.Serialize(arguments));
         JsonElement callParams = JsonSerializer.SerializeToElement(
             new ToolCallParams(tool, args, "overlay-" + Guid.NewGuid().ToString("N"), client),
             ContractsJsonContext.Default.ToolCallParams);
@@ -155,32 +153,24 @@ public sealed class OverlayInRevitTests
     }
 
     private static Task<JsonElement> OverlayAsync(ClientSession session, string action) =>
-        session.Connection.SendRequestAsync(OverlayMethod, ParseJson("{\"action\":\"" + action + "\"}"), TestContext.Current.CancellationToken);
+        session.Connection.SendRequestAsync(OverlayMethod, Json("{\"action\":\"" + action + "\"}"), TestContext.Current.CancellationToken);
 
     private static async Task UndoAsync(ClientSession session) =>
-        _ = await session.Connection.SendRequestAsync(UndoLastMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        _ = await session.Connection.SendRequestAsync(UndoLastMethod, Json("{}"), TestContext.Current.CancellationToken);
 
     private static async Task SaveAsync(ClientSession session) =>
-        _ = await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
+        _ = await session.Connection.SendRequestAsync(MutateLevelMethod, Json("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
 
     private static async Task<ClientSession> ConnectAsync()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
         return await PipeClient.ConnectAsync(
-            sessions[0],
+            TestInstance.Session(),
             TestClient,
             "0",
             MaxMessageBytes,
             TimeSpan.FromSeconds(10),
             NullLogger.Instance,
             TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
     }
 }

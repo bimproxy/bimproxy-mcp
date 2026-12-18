@@ -214,8 +214,8 @@ internal static class BimproxyPrompts
         })];
 
     /// <summary>Builds the prompt for prompts/get.</summary>
-    /// <param name="arguments">Arguments given by the client, or null</param>
     /// <param name="name">Prompt name</param>
+    /// <param name="arguments">Arguments given by the client, or null</param>
     public static GetPromptResult Get(string? name, IDictionary<string, JsonElement>? arguments)
     {
         PromptDefinition definition = All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal))

@@ -17,6 +17,7 @@ namespace BIMproxy.Core.Tests;
 public sealed class PackagingTests : IDisposable
 {
     private static readonly string Root = FindRoot();
+    private static readonly string NoClientsRoot = Path.Combine(Path.GetTempPath(), "bimproxy-pkg-no-clients-" + Guid.NewGuid().ToString("N"));
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "bimproxy-pkg-" + Guid.NewGuid().ToString("N"));
 
     public PackagingTests()
@@ -308,7 +309,7 @@ public sealed class PackagingTests : IDisposable
             UninstallKeyExists().Should().BeTrue("Inno writes an uninstall entry even in test mode");
             using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(TestUninstallKey))
             {
-                // "Uninstall" in Windows opens our one window, without Inno's extra confirmation box.
+                // "Uninstall" in Windows opens the single uninstaller window, without Inno's extra confirmation box.
                 key!.GetValue("UninstallString").Should().BeOfType<string>().Which.Should().EndWith("\" /VERYSILENT /BIMPROXYUI");
                 key.GetValue("Publisher").Should().Be("BIMproxy");
             }
@@ -520,8 +521,8 @@ public sealed class PackagingTests : IDisposable
         (int exit, string output) = RunScript(Path.Combine(package, "install.ps1"), $"-AddinsRoot '{Path.Combine(_temp, "Addins")}' -DataRoot '{Path.Combine(_temp, "data", "BIMproxy")}' -NoClaudeCode -SkipProcessCheck -ClaudeConfigPaths '{config}' -Years 2027");
 
         exit.Should().Be(0, output);
-        output.Should().Contain("In Claude, ask: \"List the levels of my model\"")
-            .And.Contain("Dans Claude, demandez : \"Liste les niveaux de ma maquette\"")
+        output.Should().Contain("In your AI assistant, ask: \"List the levels of my model\"")
+            .And.Contain("Dans votre assistant IA, demandez : \"Liste les niveaux de ma maquette\"")
             .And.Contain("Nothing happens?").And.Contain("install.log");
     }
 
@@ -808,7 +809,6 @@ public sealed class PackagingTests : IDisposable
         string package = BuildFakePackage();
         File.Copy(Path.Combine(Root, "LICENSE"), Path.Combine(package, "LICENSE"));
         File.Copy(Path.Combine(Root, "NOTICE"), Path.Combine(package, "NOTICE"));
-        File.Copy(Path.Combine(Root, "THIRD-PARTY-NOTICES.txt"), Path.Combine(package, "THIRD-PARTY-NOTICES.txt"));
         string output = Path.Combine(_temp, "setup-out");
         string zip = Path.Combine(_temp, "payload.zip");
         System.IO.Compression.ZipFile.CreateFromDirectory(package, zip);
@@ -830,6 +830,148 @@ public sealed class PackagingTests : IDisposable
         string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
         process.WaitForExit();
         return (process.ExitCode, output);
+    }
+
+    [Fact]
+    public void Install_removes_the_internet_mark_from_the_installed_files()
+    {
+        string package = BuildFakePackage();
+        string addins = Path.Combine(_temp, "Addins");
+        string data = Path.Combine(_temp, "data", "BIMproxy");
+        string[] marked =
+        [
+            Path.Combine(package, "server", "BIMproxy.Server.exe"),
+            Path.Combine(package, "revit", "2027", "BIMproxy.Revit.Loader.dll"),
+            Path.Combine(package, "revit", "BIMproxy.addin"),
+        ];
+        (int markExit, string markOutput) = RunLib(string.Join("\r\n", marked.Select(f => $"Set-Content -LiteralPath '{f}' -Stream 'Zone.Identifier' -Value '[ZoneTransfer]','ZoneId=3'")));
+        markExit.Should().Be(0, markOutput);
+
+        (int exit, string output) = RunScript(Path.Combine(package, "install.ps1"), $"-AddinsRoot '{addins}' -DataRoot '{data}' -NoClaudeCode -NoClaudeDesktop -SkipProcessCheck -Years 2027");
+
+        exit.Should().Be(0, output);
+        output.Should().Contain("Removed the Internet mark from 3 files");
+        string[] installed =
+        [
+            Path.Combine(data, "server", "BIMproxy.Server.exe"),
+            Path.Combine(addins, "2027", "BIMproxy", "BIMproxy.Revit.Loader.dll"),
+            Path.Combine(addins, "2027", "BIMproxy.addin"),
+        ];
+        (int checkExit, string checkOutput) = RunLib(string.Join("\r\n", installed.Select(f => $"if (Get-Item -LiteralPath '{f}' -Stream 'Zone.Identifier' -ErrorAction SilentlyContinue) {{ Write-Output 'MARKED {f}' }}")));
+        checkExit.Should().Be(0, checkOutput);
+        checkOutput.Should().NotContain("MARKED");
+    }
+
+    [Fact]
+    public void Get_checks_the_hash_extracts_and_installs_then_deletes_its_temp_folder()
+    {
+        string release = BuildFakeRelease("9.9.9", tamper: false);
+        string addins = Path.Combine(_temp, "Addins");
+        string data = Path.Combine(_temp, "data", "BIMproxy");
+        int tempBefore = GetTempFolders().Length;
+
+        (int exit, string output) = RunScript(Path.Combine(Root, "packaging", "get.ps1"), $"-Version 9.9.9 -BaseUrl '{release}' -Client none -InstallArguments '{SandboxInstallArguments(addins, data)}'");
+
+        exit.Should().Be(0, output);
+        output.Should().Contain("SHA-256 checked").And.Contain("BIMproxy is installed");
+        File.Exists(Path.Combine(addins, "2027", "BIMproxy", "BIMproxy.Revit.Loader.dll")).Should().BeTrue();
+        File.Exists(Path.Combine(data, "server", "BIMproxy.Server.exe")).Should().BeTrue();
+        File.Exists(Path.Combine(data, "updates.json")).Should().BeFalse("the update notice stays off unless asked");
+        GetTempFolders().Length.Should().Be(tempBefore, "the temp folder is deleted");
+    }
+
+    [Fact]
+    public void Get_stops_with_exit_7_and_installs_nothing_when_the_hash_differs()
+    {
+        string release = BuildFakeRelease("9.9.9", tamper: true);
+        string addins = Path.Combine(_temp, "Addins");
+        string data = Path.Combine(_temp, "data", "BIMproxy");
+        int tempBefore = GetTempFolders().Length;
+
+        (int exit, string output) = RunScript(Path.Combine(Root, "packaging", "get.ps1"), $"-Version 9.9.9 -BaseUrl '{release}' -Client none -InstallArguments '{SandboxInstallArguments(addins, data)}'");
+
+        exit.Should().Be(7, output);
+        output.Should().Contain("does not match its published SHA-256").And.Contain("Nothing was installed");
+        Directory.Exists(addins).Should().BeFalse();
+        Directory.Exists(data).Should().BeFalse();
+        GetTempFolders().Length.Should().Be(tempBefore, "the temp folder is deleted");
+    }
+
+    [Theory]
+    [InlineData("-SimulatePackaged", 4)]
+    [InlineData("-SmartAppControlState on", 6)]
+    public void Get_refuses_like_install_before_downloading_anything(string switches, int expected)
+    {
+        (int exit, string output) = RunScript(Path.Combine(Root, "packaging", "get.ps1"), $"-Version 9.9.9 -BaseUrl '{Path.Combine(_temp, "missing")}' {switches}");
+
+        exit.Should().Be(expected, output);
+        output.Should().NotContain("Downloading");
+        string install = File.ReadAllText(Path.Combine(Root, "packaging", "install.ps1"));
+        string message = output.Trim();
+        install.Should().Contain(message.Replace("'", "''", StringComparison.Ordinal), "get.ps1 says exactly what install.ps1 says");
+    }
+
+    [Fact]
+    public void Get_run_as_a_script_block_returns_without_closing_the_window_and_sets_the_exit_code()
+    {
+        string get = Path.Combine(Root, "packaging", "get.ps1");
+        string driver = Path.Combine(_temp, "iex-driver.ps1");
+        File.WriteAllText(driver, $"& ([scriptblock]::Create((Get-Content -Raw -LiteralPath '{get}'))) -SimulatePackaged\r\nWrite-Output \"after: $LASTEXITCODE\"\r\nexit 0\r\n", new UTF8Encoding(false));
+
+        (int exit, string output) = RunScript(driver, string.Empty);
+
+        exit.Should().Be(0, output);
+        output.Should().Contain("after: 4");
+    }
+
+    [Fact]
+    public void Install_and_get_go_on_with_a_warning_when_asked_to_continue_with_Smart_App_Control_on()
+    {
+        string package = BuildFakePackage();
+        string addins = Path.Combine(_temp, "Addins");
+        string data = Path.Combine(_temp, "data", "BIMproxy");
+
+        (int installExit, string installOutput) = RunScript(Path.Combine(package, "install.ps1"), $"-AddinsRoot '{addins}' -DataRoot '{data}' -NoClaudeCode -NoClaudeDesktop -SkipProcessCheck -Years 2027 -SmartAppControlState on -ContinueWithSmartAppControl");
+
+        installExit.Should().Be(0, installOutput);
+        installOutput.Should().Contain("Installing anyway, as asked").And.Contain("BIMproxy is installed");
+        File.Exists(Path.Combine(data, "server", "BIMproxy.Server.exe")).Should().BeTrue();
+
+        string release = BuildFakeRelease("9.9.9", tamper: false);
+        string otherAddins = Path.Combine(_temp, "other", "Addins");
+        string otherData = Path.Combine(_temp, "other", "BIMproxy");
+        string sandbox = SandboxInstallArguments(otherAddins, otherData).Replace("-SmartAppControlState absent", "-SmartAppControlState on", StringComparison.Ordinal);
+
+        (int getExit, string getOutput) = RunScript(Path.Combine(Root, "packaging", "get.ps1"), $"-Version 9.9.9 -BaseUrl '{release}' -Client none -SmartAppControlState on -ContinueWithSmartAppControl -InstallArguments '{sandbox}'");
+
+        getExit.Should().Be(0, getOutput);
+        getOutput.Should().Contain("Installing anyway, as asked").And.Contain("BIMproxy is installed");
+        getOutput.Split("Installing anyway, as asked").Length.Should().Be(2, "the warning is shown once, by install.ps1");
+        File.Exists(Path.Combine(otherData, "server", "BIMproxy.Server.exe")).Should().BeTrue();
+    }
+
+    private static string SandboxInstallArguments(string addins, string data) =>
+        $"-AddinsRoot {addins} -DataRoot {data} -SkipProcessCheck -Years 2027 -SmartAppControlState absent -ClientConfigRoot {NoClientsRoot}";
+
+    private static string[] GetTempFolders() => Directory.GetDirectories(Path.GetTempPath(), "bimproxy-get-*");
+
+    private string BuildFakeRelease(string version, bool tamper)
+    {
+        string existing = Path.Combine(_temp, "package");
+        string package = Directory.Exists(existing) ? existing : BuildFakePackage();
+        string release = Path.Combine(_temp, "release");
+        Directory.CreateDirectory(release);
+        string zipName = $"bimproxy-{version}-win-x64.zip";
+        string zip = Path.Combine(release, zipName);
+        System.IO.Compression.ZipFile.CreateFromDirectory(package, zip);
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(zip))).ToLowerInvariant();
+        if (tamper)
+        {
+            hash = new string('0', 64);
+        }
+
+        File.WriteAllText(Path.Combine(release, "SHA256SUMS.txt"), $"{hash}  {zipName}\n", new UTF8Encoding(false));
+        return release;
     }
 
     private string BuildFakePackage()
@@ -863,10 +1005,18 @@ public sealed class PackagingTests : IDisposable
     private static (int ExitCode, string Output) RunScript(string script, string arguments)
     {
         string quoted = arguments.Replace('\'', '"');
-        if (string.Equals(Path.GetFileName(script), "install.ps1", StringComparison.OrdinalIgnoreCase) && !quoted.Contains("-SmartAppControlState", StringComparison.Ordinal))
+        if ((string.Equals(Path.GetFileName(script), "install.ps1", StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetFileName(script), "get.ps1", StringComparison.OrdinalIgnoreCase))
+            && !quoted.Contains("-SmartAppControlState", StringComparison.Ordinal))
         {
             // The real registry value of the machine running the tests must never decide a test.
             quoted += " -SmartAppControlState absent";
+        }
+
+        if ((string.Equals(Path.GetFileName(script), "install.ps1", StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetFileName(script), "uninstall.ps1", StringComparison.OrdinalIgnoreCase))
+            && !quoted.Contains("-ClientConfigRoot", StringComparison.Ordinal))
+        {
+            // The AI clients of the machine running the tests (their real config files) must never be read or changed.
+            quoted += $" -ClientConfigRoot \"{NoClientsRoot}\"";
         }
 
         ProcessStartInfo info = new("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" {quoted}")

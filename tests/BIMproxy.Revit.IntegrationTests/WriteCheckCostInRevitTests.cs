@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Transport.Hosting;
 using ModelContextProtocol.Client;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 using static BIMproxy.Revit.IntegrationTests.VerificationSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
@@ -19,7 +20,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// The cost of the check. Time of one write tool (<c>set_parameters</c> on 1, 10 and 200 walls of
 /// <c>BIMproxy-Test-Large.rvt</c>) with and without the check, three times each, switched by the Debug test hook
 /// (<c>checkMode</c>, not a setting); and the size in characters of the check for 0, 3 and 25 issues on
-/// <c>BIMproxy-Test-Building.rvt</c>. Tables go to the test output and to <c>%TEMP%\bimproxy-p13-*.md</c>; every write is undone.
+/// <c>BIMproxy-Test-Building.rvt</c>. Tables go to the test log and to <c>bimproxy-write-check-*.md</c> of the test output folder (<see cref="TestInstance.OutputFolder"/>); every write is undone.
 /// </summary>
 public sealed class WriteCheckCostInRevitTests
 {
@@ -68,7 +69,7 @@ public sealed class WriteCheckCostInRevitTests
             _ = await DevAsync(dev, "{\"action\":\"checkMode\",\"mode\":\"on\"}");
         }
 
-        string path = Path.Combine(Path.GetTempPath(), "bimproxy-p13-timing.md");
+        string path = Path.Combine(TestInstance.OutputFolder, "bimproxy-write-check-timing.md");
         File.WriteAllText(path, table.ToString());
         Log(table.ToString());
         Log("written to " + path);
@@ -99,7 +100,7 @@ public sealed class WriteCheckCostInRevitTests
                 ["typeId"] = typeId,
                 ["baseLevelId"] = level,
                 ["height"] = 3.0,
-                ["idempotencyKey"] = NewKey("p13-size-healthy"),
+                ["idempotencyKey"] = NewKey("write-check-size-healthy"),
             });
             cleanup.AddRange(Created(healthy));
             Row(table, "closed rectangle, 4 walls", healthy);
@@ -122,11 +123,12 @@ public sealed class WriteCheckCostInRevitTests
                 {
                     ["operations"] = steps,
                     ["confirm"] = true,
-                    ["idempotencyKey"] = NewKey("p13-size-" + count.ToString(CultureInfo.InvariantCulture)),
+                    ["idempotencyKey"] = NewKey("write-check-size-" + count.ToString(CultureInfo.InvariantCulture)),
                 });
                 cleanup.AddRange(Created(batch));
                 Row(table, count.ToString(CultureInfo.InvariantCulture) + " walls 2 cm short (execute_batch)", batch);
-                JsonElement issue = batch.GetProperty("data").GetProperty("check").GetProperty("issues").EnumerateArray().Single();
+                JsonElement issue = batch.GetProperty("data").GetProperty("check").GetProperty("issues").EnumerateArray()
+                    .Single(i => i.GetProperty("code").GetString() == "wall_end_near_miss");
                 issue.GetProperty("count").GetInt32().Should().Be(count);
                 issue.GetProperty("items").GetArrayLength().Should().Be(System.Math.Min(count, 20), "at most 20 items per report");
             }
@@ -136,7 +138,7 @@ public sealed class WriteCheckCostInRevitTests
             await DeleteAsync(client, cleanup);
         }
 
-        string path = Path.Combine(Path.GetTempPath(), "bimproxy-p13-size.md");
+        string path = Path.Combine(TestInstance.OutputFolder, "bimproxy-write-check-size.md");
         File.WriteAllText(path, table.ToString());
         Log(table.ToString());
         Log("written to " + path);
@@ -158,9 +160,9 @@ public sealed class WriteCheckCostInRevitTests
         var stopwatch = Stopwatch.StartNew();
         JsonElement write = await CallSuccessAsync(client, "set_parameters", new Dictionary<string, object?>
         {
-            ["changes"] = ids.Select(id => new Dictionary<string, object?> { ["id"] = id, ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = "P13 timing " + System.Guid.NewGuid().ToString("N")[..6] }).ToArray(),
+            ["changes"] = ids.Select(id => new Dictionary<string, object?> { ["id"] = id, ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = "Write check timing " + System.Guid.NewGuid().ToString("N")[..6] }).ToArray(),
             ["confirm"] = true,
-            ["idempotencyKey"] = NewKey("p13-timing"),
+            ["idempotencyKey"] = NewKey("write-check-timing"),
         });
         stopwatch.Stop();
         string? check = write.GetProperty("data").TryGetProperty("check", out JsonElement c) ? c.GetRawText() : null;
@@ -168,7 +170,7 @@ public sealed class WriteCheckCostInRevitTests
         {
             ["callId"] = write.GetProperty("data").GetProperty("undo").GetProperty("callId").GetString(),
             ["confirm"] = true,
-            ["idempotencyKey"] = NewKey("p13-timing-undo"),
+            ["idempotencyKey"] = NewKey("write-check-timing-undo"),
         });
         return (stopwatch.Elapsed.TotalMilliseconds, check);
     }

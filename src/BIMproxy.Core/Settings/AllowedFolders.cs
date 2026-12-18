@@ -82,7 +82,7 @@ public sealed class AllowedFolders
         string relative = (relativePath ?? string.Empty).Trim();
         if (relative.Length == 0)
         {
-            return root;
+            return RefuseDataRoot(root);
         }
 
         if (relative.StartsWith("/", StringComparison.Ordinal)
@@ -111,7 +111,7 @@ public sealed class AllowedFolders
         }
 
         RefuseReparsePoints(root, full);
-        return full;
+        return RefuseDataRoot(full);
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ public sealed class AllowedFolders
     /// Refuses a path when a folder or the file below the allowed root (the root itself is the user's choice) is a
     /// junction or a symbolic link: it could lead out of the allowed folder after the check.
     /// </summary>
-    private static void RefuseReparsePoints(string root, string full)
+    internal static void RefuseReparsePoints(string root, string full)
     {
         string trimmedRoot = root.TrimEnd(Path.DirectorySeparatorChar);
         if (full.Length <= trimmedRoot.Length)
@@ -196,26 +196,35 @@ public sealed class AllowedFolders
         foreach (string segment in full.Substring(trimmedRoot.Length + 1).Split(Path.DirectorySeparatorChar))
         {
             current = Path.Combine(current, segment);
+            FileAttributes attributes;
             try
             {
-                if (!Directory.Exists(current) && !File.Exists(current))
-                {
-                    return;
-                }
-
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                {
-                    throw Refused(
-                        "The path goes through a link or junction.",
-                        "Use a real folder or file inside the allowed folder: links and junctions are refused because they can lead out of it.");
-                }
+                // GetAttributes does not follow a link: a dangling link is seen, not taken as missing.
+                attributes = File.GetAttributes(current);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 throw Refused("The path cannot be checked.", "Use a folder and file name that the user can read.");
             }
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw Refused(
+                    "The path goes through a link or junction.",
+                    "Use a real folder or file inside the allowed folder: links and junctions are refused because they can lead out of it.");
+            }
         }
     }
+
+    // A folder above BIMproxy's data folder (the user profile) must not give access to its modules, reports and settings.
+    private static string RefuseDataRoot(string full) =>
+        FilesSettings.IsInDataRoot(full)
+            ? throw Refused("This path is inside BIMproxy's own data folder.", "Use a folder of your own below the allowed folder.")
+            : full;
 
     private AllowedFolder? ByAlias(string? alias) =>
         _settings.Folders.FirstOrDefault(f => string.Equals(f.Alias, alias, StringComparison.OrdinalIgnoreCase));

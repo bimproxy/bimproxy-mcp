@@ -1,6 +1,7 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -26,6 +27,10 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
     private const string Linear = "linear";
     private const string Radial = "radial";
     private const string Diameter = "diameter";
+    private const string Angular = "angular";
+    private const string ArcLength = "arc_length";
+    private const string SpotElevation = "spot_elevation";
+    private const string SpotCoordinate = "spot_coordinate";
     private const string Edges = "edges";
     private const string Centre = "centre";
 
@@ -58,29 +63,112 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
         Document document = context.Document.Document;
         Prepared prepared = Validate(document, context.Request);
 
-        Element created = prepared.ArcReference is not null
-            ? CreateRadial(context, document, prepared)
-            : CreateLinear(context, document, prepared);
+        Element created = prepared.Kind switch
+        {
+            Angular => CreateAngular(context, document, prepared),
+            ArcLength => CreateArcLength(context, document, prepared),
+            SpotElevation or SpotCoordinate => CreateSpot(context, document, prepared),
+            _ => prepared.ArcReference is not null ? CreateRadial(context, document, prepared) : CreateLinear(context, document, prepared),
+        };
 
         context.RecordCreated(created);
         var values = new List<double>();
-        if (created is Dimension dimension)
+        if (created is SpotDimension spot)
+        {
+            XYZ at = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.OfPoint(spot.Origin);
+            if (prepared.Kind == SpotCoordinate)
+            {
+                values.Add(Metres(at.X));
+                values.Add(Metres(at.Y));
+            }
+
+            values.Add(Metres(at.Z));
+        }
+        else if (created is Dimension dimension)
         {
             if (dimension.NumberOfSegments == 0)
             {
-                values.Add(Metres(dimension.Value ?? 0));
+                values.Add(Measured(prepared, dimension.Value ?? 0));
             }
             else
             {
                 foreach (DimensionSegment segment in dimension.Segments)
                 {
-                    values.Add(Metres(segment.Value ?? 0));
+                    values.Add(Measured(prepared, segment.Value ?? 0));
                 }
             }
         }
 
         return new CreateDimensionResult(RevitElements.ToRef(created), values, prepared.OrderedIds);
     }
+
+    private static double Measured(Prepared prepared, double value) =>
+        prepared.Kind == Angular ? Math.Round(value * 180 / Math.PI, 4) : Metres(value);
+
+    private static AngularDimension CreateAngular(WriteContext<CreateDimensionRequest> context, Document document, Prepared prepared) =>
+        context.Transaction("BIMproxy: create dimension", () =>
+        {
+            AngularPlan plan = prepared.AngularPlan!;
+            try
+            {
+                ElementId typeId = document.GetDefaultElementTypeId(ElementTypeGroup.AngularDimensionType);
+                DimensionType? type = document.GetElement(typeId) as DimensionType
+                    ?? new FilteredElementCollector(document).OfClass(typeof(DimensionType)).Cast<DimensionType>().FirstOrDefault(t => t.StyleType == DimensionStyleType.Angular)
+                    ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "The document has no angular dimension type.", "Create one in Revit (Annotate > Dimension types).");
+                return AngularDimension.Create(document, prepared.View, plan.Arc, [plan.First.Reference, plan.Second.Reference], type)
+                    ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not create the dimension.", "Check that the two elements are visible in the view.");
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException ex)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Revit refused the angular dimension (the elements are not visible in the view, or not usable as the two sides of the angle).",
+                    "Pass two non-parallel walls, grids or lines visible in the plan, and a 'through' point inside the angle.",
+                    ex);
+            }
+        });
+
+    private static Element CreateArcLength(WriteContext<CreateDimensionRequest> context, Document document, Prepared prepared) =>
+        context.Transaction("BIMproxy: create dimension", () =>
+        {
+            ArcLengthPlan plan = prepared.ArcLengthPlan!;
+            try
+            {
+                return DimensionCompatibility.CreateArcLength(document, prepared.View, plan.Arc, plan.Target.Reference, [plan.Target.Start!, plan.Target.End!])
+                    ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not create the dimension.", "Check that the arc is visible in the view.");
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException ex)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Revit refused the arc length dimension (the arc is not visible in this view).",
+                    "Pass a curved wall, curved grid or arc that is visible in the view.",
+                    ex);
+            }
+        });
+
+    private static SpotDimension CreateSpot(WriteContext<CreateDimensionRequest> context, Document document, Prepared prepared) =>
+        context.Transaction("BIMproxy: create dimension", () =>
+        {
+            SpotPlan plan = prepared.SpotPlan!;
+            XYZ end = plan.Target.Point + plan.LabelOffset;
+            XYZ bend = plan.Target.Point + (plan.LabelOffset * 0.5);
+            try
+            {
+                return (prepared.Kind == SpotElevation
+                    ? document.Create.NewSpotElevation(prepared.View, plan.Target.Reference, plan.Target.Point, bend, end, plan.Target.Point, plan.Leader)
+                    : document.Create.NewSpotCoordinate(prepared.View, plan.Target.Reference, plan.Target.Point, bend, end, plan.Target.Point, plan.Leader))
+                    ?? throw new BimproxyException(ErrorCodes.RevitFailure, "Revit did not create the spot dimension.", "Check that the element is visible in the view.");
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException ex)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Revit refused the spot dimension (the element is not visible in the view, or the point is not on its face).",
+                    "Pass a point of a floor, roof, ceiling or other face visible in the view.",
+                    ex);
+            }
+        });
 
     private static Element CreateRadial(WriteContext<CreateDimensionRequest> context, Document document, Prepared prepared) =>
         context.Transaction("BIMproxy: create dimension", () =>
@@ -160,14 +248,32 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
         }
 
         string kind = request.Kind ?? Linear;
-        if (kind is not (Linear or Radial or Diameter))
+        if (kind is not (Linear or Radial or Diameter or Angular or ArcLength or SpotElevation or SpotCoordinate))
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "'kind' is not supported.", "Use linear, radial or diameter.");
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'kind' is not supported.",
+                "Use linear, radial, diameter, angular, arc_length, spot_elevation or spot_coordinate.");
         }
 
         if (request.Ids is null)
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass the ids of the elements to dimension.", "For example {\"ids\": [wall1, wall2], \"through\": {\"x\": 5, \"y\": 6}}.");
+        }
+
+        if (kind is Angular)
+        {
+            return PrepareAngular(document, view, request);
+        }
+
+        if (kind is ArcLength)
+        {
+            return PrepareArcLength(document, view, request);
+        }
+
+        if (kind is SpotElevation or SpotCoordinate)
+        {
+            return PrepareSpot(document, view, request, kind);
         }
 
         if (kind is Radial or Diameter)
@@ -180,7 +286,7 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
             DimensionCompatibility.EnsureRadialSupported();
             long arcId = request.Ids[0];
             Element? arcElement = arcId > 0 ? document.GetElement(new ElementId(arcId)) : null;
-            return new Prepared(view, [], DimensionTargets.ArcReference(view, arcElement, arcId), kind == Diameter) { OrderedIds = [arcId] };
+            return new Prepared(view, [], DimensionTargets.ArcReference(view, arcElement, arcId), kind == Diameter) { OrderedIds = [arcId], Kind = kind };
         }
 
         if (request.Ids.Count < (request.Anchor == Edges ? 1 : 2) || request.Ids.Count > 20)
@@ -234,15 +340,151 @@ public sealed class CreateDimensionHandler : RevitWriteHandler<CreateDimensionRe
         // The chain follows the positions along the dimension line, not the order of the ids.
         XYZ along = view is ViewPlan ? targets[0].Measure : view.RightDirection;
         List<DimensionTarget> ordered = DimensionChainOrder.ByPosition(targets, t => t.Anchor.DotProduct(along));
-        return new Prepared(view, ordered, null, false) { OrderedIds = ordered.Select(t => t.Id).ToList() };
+        return new Prepared(view, ordered, null, false) { OrderedIds = ordered.Select(t => t.Id).ToList(), Kind = Linear };
     }
+
+    private static void RequireIds(CreateDimensionRequest request, int count, string kind)
+    {
+        if (request.Ids is null || request.Ids.Count != count)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                string.Format(CultureInfo.InvariantCulture, "A {0} dimension takes exactly {1} id(s).", kind, count),
+                "Pass the ids of the element(s) to dimension.");
+        }
+    }
+
+    private static XYZ InternalPoint(Document document, PlanPoint point, string argument)
+    {
+        if (point is null || double.IsNaN(point.X) || double.IsInfinity(point.X) || double.IsNaN(point.Y) || double.IsInfinity(point.Y))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'" + argument + "' must be a finite point [x, y] in metres.", "For example [5.0, 3.0].");
+        }
+
+        Transform projectToInternal = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse;
+        return projectToInternal.OfPoint(new XYZ(Feet(point.X), Feet(point.Y), 0));
+    }
+
+    private static Prepared PrepareAngular(Document document, View view, CreateDimensionRequest request)
+    {
+        RequireIds(request, 2, Angular);
+        if (view is not ViewPlan plan)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "An angular dimension is drawn in a plan view.", "Pass the id of a floor plan or ceiling plan.");
+        }
+
+        if (request.Through is null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "An angular dimension needs a 'through' point.", "Pass a point of the dimension arc, inside the angle, for example [2, 2].");
+        }
+
+        long[] ids = [.. request.Ids];
+        LineTarget first = DimensionTargets.PlanLine(document.GetElement(new ElementId(ids[0])), ids[0]);
+        LineTarget second = DimensionTargets.PlanLine(document.GetElement(new ElementId(ids[1])), ids[1]);
+        double z = plan.GenLevel?.Elevation ?? first.Point.Z;
+        XYZ through = InternalPoint(document, request.Through, "through");
+
+        // Planar math: where the two lines meet, and the two rays that frame the point 'through'.
+        double cross = Cross(first.Direction, second.Direction);
+        if (Math.Abs(cross) < 1e-3)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "The two elements are parallel.", "An angle needs two elements that cross.");
+        }
+
+        double along = Cross(second.Point - first.Point, second.Direction) / cross;
+        var centre = new XYZ(first.Point.X + (first.Direction.X * along), first.Point.Y + (first.Direction.Y * along), z);
+        XYZ toPoint = new(through.X - centre.X, through.Y - centre.Y, 0);
+        double a = Cross(toPoint, second.Direction) / cross;
+        double b = Cross(first.Direction, toPoint) / cross;
+        double radius = toPoint.GetLength();
+        if (radius < Feet(0.05) || Math.Abs(a) < 1e-6 || Math.Abs(b) < 1e-6)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'through' is too close to the corner or lies on one of the two elements.",
+                "Pass a point inside the angle, a few centimetres or more from the corner.");
+        }
+
+        double start = Math.Atan2(Math.Sign(a) * first.Direction.Y, Math.Sign(a) * first.Direction.X);
+        double delta = Math.Atan2(Math.Sign(b) * second.Direction.Y, Math.Sign(b) * second.Direction.X) - start;
+        delta = Math.Atan2(Math.Sin(delta), Math.Cos(delta));
+        double from = delta >= 0 ? start : start + delta;
+        Arc arc = Arc.Create(centre, radius, from, from + Math.Abs(delta), XYZ.BasisX, XYZ.BasisY);
+        return new Prepared(view, [], null, false) { OrderedIds = ids, Kind = Angular, AngularPlan = new AngularPlan(first, second, arc) };
+    }
+
+    private static Prepared PrepareArcLength(Document document, View view, CreateDimensionRequest request)
+    {
+        RequireIds(request, 1, ArcLength);
+        DimensionCompatibility.EnsureArcLengthSupported();
+        double gap = request.Distance ?? 0.5;
+        if (double.IsNaN(gap) || double.IsInfinity(gap) || gap <= 0 || gap > 50)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'distance' must be between 0 and 50 metres.", "Pass for example 0.5.");
+        }
+
+        long id = request.Ids[0];
+        ArcTarget target = DimensionTargets.ArcWithEnds(view, id > 0 ? document.GetElement(new ElementId(id)) : null, id);
+        Arc measured = target.Arc;
+        XYZ centre = measured.Center;
+        XYZ x = (measured.GetEndPoint(0) - centre).Normalize();
+        XYZ y = measured.Normal.CrossProduct(x);
+        double sweep = measured.Length / measured.Radius;
+
+        // The arc runs counter-clockwise about its normal; flip the axis when this one does not.
+        XYZ middle = centre + (measured.Radius * ((Math.Cos(sweep / 2) * x) + (Math.Sin(sweep / 2) * y)));
+        if (middle.DistanceTo(measured.Evaluate(0.5, normalized: true)) > Feet(0.001))
+        {
+            y = -y;
+        }
+
+        Arc annotation = Arc.Create(centre, measured.Radius + Feet(gap), 0, sweep, x, y);
+        return new Prepared(view, [], null, false) { OrderedIds = [id], Kind = ArcLength, ArcLengthPlan = new ArcLengthPlan(target, annotation) };
+    }
+
+    private static Prepared PrepareSpot(Document document, View view, CreateDimensionRequest request, string kind)
+    {
+        RequireIds(request, 1, kind);
+        if (request.Through is null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A spot dimension needs a 'through' point.", "Pass the point [x, y] of the element to measure.");
+        }
+
+        long id = request.Ids[0];
+        XYZ at = InternalPoint(document, request.Through, "through");
+        SpotTarget target = DimensionTargets.SpotReference(view, id > 0 ? document.GetElement(new ElementId(id)) : null, id, at.X, at.Y);
+        PlanPoint offset = request.Offset ?? new PlanPoint(0.5, 0.5);
+        if (double.IsNaN(offset.X) || double.IsInfinity(offset.X) || double.IsNaN(offset.Y) || double.IsInfinity(offset.Y))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'offset' must be a finite [dx, dy] in metres.", "For example [0.5, 0.5].");
+        }
+
+        XYZ label = (view.RightDirection * Feet(offset.X)) + (view.UpDirection * Feet(offset.Y));
+        return new Prepared(view, [], null, false) { OrderedIds = [id], Kind = kind, SpotPlan = new SpotPlan(target, label, request.Leader ?? false) };
+    }
+
+    private static double Cross(XYZ a, XYZ b) => (a.X * b.Y) - (a.Y * b.X);
 
     private static double Feet(double metres) => RevitUnits.ToFeet(metres);
 
     private static double Metres(double feet) => RevitUnits.ToRoundedMetres(feet);
 
+    private sealed record AngularPlan(LineTarget First, LineTarget Second, Arc Arc);
+
+    private sealed record ArcLengthPlan(ArcTarget Target, Arc Arc);
+
+    private sealed record SpotPlan(SpotTarget Target, XYZ LabelOffset, bool Leader);
+
     private sealed record Prepared(View View, List<DimensionTarget> Targets, Reference? ArcReference, bool IsDiameter)
     {
         public IReadOnlyList<long> OrderedIds { get; init; } = [];
+
+        public string Kind { get; init; } = Linear;
+
+        public AngularPlan? AngularPlan { get; init; }
+
+        public ArcLengthPlan? ArcLengthPlan { get; init; }
+
+        public SpotPlan? SpotPlan { get; init; }
     }
 }

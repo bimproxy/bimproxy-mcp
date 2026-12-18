@@ -10,11 +10,10 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -27,9 +26,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class ExportsInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string FilesMethod = IpcProtocol.DevMethodPrefix + "files";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
 
     [Fact]
     public async Task Exports_write_files_to_the_allowed_folder_refuse_overwrite_and_leave_the_model_untouched()
@@ -45,7 +42,7 @@ public sealed class ExportsInRevitTests
         long sheetId = sheet.GetProperty("element").GetProperty("id").GetInt64();
         JsonElement schedule = views.GetProperty("data").GetProperty("items").EnumerateArray().FirstOrDefault(v => v.GetProperty("viewType").GetString() == "Schedule");
 
-        string root = Path.Combine(Path.GetTempPath(), "bimproxy-export-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(TestInstance.OutputFolder, "bimproxy-export-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(root);
         JsonElement previous = await dev.Connection.SendRequestAsync(FilesMethod, Json("{}"), Ct);
         string previousFolders = previous.GetProperty("folders").GetRawText();
@@ -68,7 +65,7 @@ public sealed class ExportsInRevitTests
             // The settings: allowed folders by alias, formats, IFC versions and the NWC exporter.
             JsonElement settings = await CallAsync(client, "run_tool", Gateway("list_export_settings", new()));
             JsonElement settingsData = settings.GetProperty("data");
-            settingsData.GetProperty("formats").GetArrayLength().Should().Be(14);
+            settingsData.GetProperty("formats").GetArrayLength().Should().Be(15);
             settingsData.GetProperty("folders").EnumerateArray().Any(f => f.GetProperty("alias").GetString() == "export" && f.GetProperty("write").GetBoolean()).Should().BeTrue();
             settingsData.GetProperty("ifcVersions").GetArrayLength().Should().BeGreaterThan(0);
             settings.GetRawText().Should().NotContain(root.Replace("\\", "\\\\", StringComparison.Ordinal), "full paths never leave BIMproxy");
@@ -140,6 +137,24 @@ public sealed class ExportsInRevitTests
             // IFC of the model: a transaction that is rolled back, so the document stays unmodified.
             _ = await ExportAsync(client, new() { ["format"] = "ifc", ["folder"] = "export", ["fileName"] = "model" });
             NonEmptyFiles(root, "model.ifc").Should().ContainSingle();
+
+            // IFC with options: base quantities, common property sets, space boundaries; a mapping file below the folder.
+            _ = await ExportAsync(client, new() { ["format"] = "ifc", ["folder"] = "export", ["fileName"] = "model-options", ["ifcBaseQuantities"] = true, ["ifcPropertySets"] = new[] { "common" }, ["ifcSpaceBoundaries"] = 1 });
+            NonEmptyFiles(root, "model-options.ifc").Should().ContainSingle();
+            CallToolResult noMapping = await ExportRawAsync(client, new() { ["format"] = "ifc", ["folder"] = "export", ["fileName"] = "model-map", ["ifcMappingFile"] = "missing.txt" });
+            noMapping.IsError.Should().BeTrue();
+            File.Exists(Path.Combine(root, "model-map.ifc")).Should().BeFalse();
+
+            // SAT: 3D views only.
+            CallToolResult badSat = await ExportRawAsync(client, new() { ["format"] = "sat", ["folder"] = "export", ["viewIds"] = new[] { planId } });
+            badSat.IsError.Should().BeTrue();
+            Text(badSat).Should().Contain("3D");
+            JsonElement view3d = views.GetProperty("data").GetProperty("items").EnumerateArray().FirstOrDefault(v => v.GetProperty("viewType").GetString() == "ThreeD");
+            if (view3d.ValueKind == JsonValueKind.Object)
+            {
+                _ = await ExportAsync(client, new() { ["format"] = "sat", ["folder"] = "export", ["subfolder"] = "sat", ["viewIds"] = new[] { view3d.GetProperty("element").GetProperty("id").GetInt64() } });
+                NonEmptyFiles(Path.Combine(root, "sat"), "*.sat").Should().NotBeEmpty();
+            }
             (await IsModifiedAsync(dev)).Should().BeFalse("exports leave the model untouched");
 
             // NWC: exported when the exporter is installed, refused with a reason when it is not.
@@ -168,12 +183,63 @@ public sealed class ExportsInRevitTests
         }
     }
 
+    [Fact]
+    public async Task Export_setups_are_created_changed_renamed_and_used_by_an_export()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        JsonElement views = await CallAsync(client, "list_views", new() { ["limit"] = 500 });
+        JsonElement plan = views.GetProperty("data").GetProperty("items").EnumerateArray().FirstOrDefault(v => v.GetProperty("name").GetString() == "B L01");
+        Assert.SkipUnless(plan.ValueKind == JsonValueKind.Object, "Requires BIMproxy-Test-Building.rvt (plan B L01).");
+        long planId = plan.GetProperty("element").GetProperty("id").GetInt64();
+        string name = "BIMproxy test " + Guid.NewGuid().ToString("N")[..6];
+        string renamed = name + " final";
+        string root = Path.Combine(TestInstance.OutputFolder, "bimproxy-setup-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(root);
+        JsonElement previous = await dev.Connection.SendRequestAsync(FilesMethod, Json("{}"), Ct);
+        string previousFolders = previous.GetProperty("folders").GetRawText();
+
+        try
+        {
+            _ = await dev.Connection.SendRequestAsync(FilesMethod, Json("{\"folders\":[{\"alias\":\"export\",\"path\":" + JsonSerializer.Serialize(root) + ",\"write\":true}]}"), Ct);
+
+            CallToolResult dry = await RawAsync(client, "manage_export_setups", new() { ["operation"] = "create", ["kind"] = "dwg", ["name"] = name, ["hideScopeBoxes"] = true, ["dryRun"] = true });
+            dry.IsError.Should().NotBe(true, Text(dry));
+
+            CallToolResult created = await RawAsync(client, "manage_export_setups", new() { ["operation"] = "create", ["kind"] = "dwg", ["name"] = name, ["hideScopeBoxes"] = true, ["colors"] = "index", ["idempotencyKey"] = "setup-" + Guid.NewGuid().ToString("N"), ["confirm"] = true });
+            created.IsError.Should().NotBe(true, Text(created));
+
+            CallToolResult duplicate = await RawAsync(client, "manage_export_setups", new() { ["operation"] = "create", ["kind"] = "dwg", ["name"] = name, ["idempotencyKey"] = "setup-" + Guid.NewGuid().ToString("N") });
+            duplicate.IsError.Should().BeTrue();
+            Text(duplicate).Should().Contain("already exists");
+
+            CallToolResult modified = await RawAsync(client, "manage_export_setups", new() { ["operation"] = "modify", ["kind"] = "dwg", ["name"] = name, ["newName"] = renamed, ["unit"] = "meter", ["sharedCoordinates"] = true, ["exportViewsAsExternalReferences"] = false, ["idempotencyKey"] = "setup-" + Guid.NewGuid().ToString("N"), ["confirm"] = true });
+            modified.IsError.Should().NotBe(true, Text(modified));
+
+            JsonElement settings = await CallAsync(client, "run_tool", Gateway("list_export_settings", new()));
+            settings.GetProperty("data").GetProperty("dwgDxfSetups").EnumerateArray().Select(e => e.GetString()).Should().Contain(renamed).And.NotContain(name);
+
+            _ = await ExportAsync(client, new() { ["format"] = "dwg", ["folder"] = "export", ["viewIds"] = new[] { planId }, ["setupName"] = renamed, ["fileName"] = "with-setup" });
+            NonEmptyFiles(root, "*.dwg").Should().NotBeEmpty();
+
+            CallToolResult missing = await RawAsync(client, "manage_export_setups", new() { ["operation"] = "modify", ["kind"] = "dgn", ["name"] = name, ["hideScopeBoxes"] = true, ["idempotencyKey"] = "setup-" + Guid.NewGuid().ToString("N") });
+            missing.IsError.Should().BeTrue();
+            Text(missing).Should().Contain("does not exist");
+        }
+        finally
+        {
+            _ = await dev.Connection.SendRequestAsync(FilesMethod, Json("{\"folders\":" + previousFolders + "}"), Ct);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    private static ValueTask<CallToolResult> RawAsync(McpClient client, string tool, Dictionary<string, object?> arguments) =>
+        client.CallToolRoutedAsync(tool, arguments, cancellationToken: Ct);
+
     private static System.Threading.CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
-
-    private static string Text(CallToolResult result) => result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static List<string> NonEmptyFiles(string folder, string pattern) =>
         Directory.Exists(folder)
@@ -204,29 +270,4 @@ public sealed class ExportsInRevitTests
 
     private static async Task SaveAsync(ClientSession dev) =>
         _ = await dev.Connection.SendRequestAsync(MutateLevelMethod, Json("{\"action\":\"save\"}"), Ct);
-
-    private static JsonElement Json(string text)
-    {
-        using JsonDocument document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(sessions[0], "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, Ct);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: Ct);
-    }
 }

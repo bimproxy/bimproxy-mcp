@@ -47,7 +47,7 @@ public sealed class ExpertRepositoryRulesTests
             Path.Combine("src", "BIMproxy.Revit.UI", "PanelViewModel.Expert.cs"),
             Path.Combine("src", "BIMproxy.Revit", "BimproxyApplication.cs"),
             Path.Combine("src", "BIMproxy.Revit", "Expert", "ExecuteCsharpHandler.cs"),
-            Path.Combine("src", "BIMproxy.Revit", "Dev", "DevRequestHandler.cs"),
+            Path.Combine("src", "BIMproxy.Revit", "Dev", "DevSettingsMethods.cs"),
         ];
 
         string[] offenders = SourceFiles()
@@ -59,9 +59,77 @@ public sealed class ExpertRepositoryRulesTests
     }
 
     [Fact]
+    public void Only_the_handler_after_an_approval_and_the_panel_delete_write_the_module_store()
+    {
+        // The equivalent of the rule on the expert settings: every other file that touches the store may only read it.
+        string[] allowed =
+        [
+            Path.Combine("src", "BIMproxy.Core", "Expert", "ScriptModuleStore.cs"),
+            Path.Combine("src", "BIMproxy.Revit", "Expert", "ManageScriptModulesHandler.cs"),
+            Path.Combine("src", "BIMproxy.Revit.UI", "ViewModels", "ScriptModulesModel.cs"),
+        ];
+
+        string[] offenders = SourceFiles()
+            .Where(f => File.ReadAllText(f).Contains("ScriptModuleStore", StringComparison.Ordinal))
+            .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"\.(Save|Delete)\s*\("))
+            .Where(f => !allowed.Any(a => f.EndsWith(a, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+
+        offenders.Should().BeEmpty("a module is stored only after the user's click (the handler), and deleted by the user (the panel)");
+    }
+
+    [Fact]
+    public void The_handler_stores_a_module_only_after_it_consumed_the_grant_of_the_users_click()
+    {
+        string handler = File.ReadAllText(Path.Combine(Root, "src", "BIMproxy.Revit", "Expert", "ManageScriptModulesHandler.cs"));
+
+        int seal = handler.IndexOf("VerifyModule", StringComparison.Ordinal);
+        int grant = handler.IndexOf("TryConsumeGrant", seal, StringComparison.Ordinal);
+        int save = handler.IndexOf("_store.Save(", StringComparison.Ordinal);
+
+        seal.Should().BePositive();
+        grant.Should().BeGreaterThan(seal);
+        save.Should().BeGreaterThan(grant);
+        handler.Split("_store.Save(").Length.Should().Be(2, "one single place stores a module");
+        handler.Should().NotContain("ExpertMode.TrustUntilRevitCloses", "trust mode never skips the approval of a save");
+        handler.Should().NotContain("IsTrusted");
+    }
+
+    [Fact]
+    public void The_server_and_the_run_path_only_read_the_module_store()
+    {
+        string server = File.ReadAllText(Path.Combine(Root, "src", "BIMproxy.Server", "Expert", "ExpertScriptService.cs"));
+        string run = File.ReadAllText(Path.Combine(Root, "src", "BIMproxy.Revit", "Expert", "ExecuteCsharpHandler.cs"));
+
+        server.Should().NotMatchRegex(@"_modules\.(Save|Delete)\(");
+        run.Should().NotMatchRegex(@"_modules\.(Save|Delete)\(");
+        run.Should().Contain("VerifyModule(request)");
+    }
+
+    [Fact]
+    public void Modules_add_nothing_to_the_tool_lists_and_the_catalog_has_one_tool_for_them()
+    {
+        // A module is never a tool: no descriptor, no description and no schema carries a module name or a list of them.
+        ToolCatalog.All.Count(d => d.Name.Contains("module", StringComparison.OrdinalIgnoreCase)).Should().Be(1);
+        ToolCatalog.All.Single(d => d.Name == ManageScriptModulesTool.Name).Toolset.Should().Be(Toolsets.Expert);
+        string[] source = SourceFiles()
+            .Where(f => File.ReadAllText(f).Contains("ScriptModuleStore", StringComparison.Ordinal))
+            .Where(f => f.Contains(Path.Combine("src", "BIMproxy.Server", "Tools"), StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        source.Should().BeEmpty("tools/list and describe_capabilities are built without the store");
+    }
+
+    [Fact]
+    public void The_arguments_of_the_ai_cannot_carry_a_seal_for_a_module()
+    {
+        typeof(ManageScriptModulesRequest).GetProperties().Select(p => p.Name).Should().NotContain(["Seal", "AllowFilesAndNetwork", "AllowPrograms", "Notes"]);
+        typeof(ExecuteCsharpRequest).GetProperties().Select(p => p.Name).Should().NotContain(["ModuleSha256", "Seal"]);
+    }
+
+    [Fact]
     public void The_debug_handler_that_changes_the_settings_does_not_exist_in_release_builds()
     {
-        string handler = File.ReadAllText(Path.Combine(Root, "src", "BIMproxy.Revit", "Dev", "DevRequestHandler.cs"));
+        string handler = File.ReadAllText(Path.Combine(Root, "src", "BIMproxy.Revit", "Dev", "DevSettingsMethods.cs"));
 
         handler.Should().Contain("UpdateExpert");
         handler.Split('\n').First(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal)).Trim().Should().Be("#if DEBUG");
@@ -73,7 +141,8 @@ public sealed class ExpertRepositoryRulesTests
         ToolCatalog.All.Single(d => d.Name == ExecuteCsharpTool.Name).Toolset.Should().Be(Toolsets.Expert);
         ToolCatalog.All.Single(d => d.Name == ExecuteCsharpTool.Name).Risk.Should().Be(RiskLevel.Script);
         ToolCatalog.All.Single(d => d.Name == SetDialogAnswersTool.Name).Toolset.Should().Be(Toolsets.Expert);
-        ToolCatalog.All.Where(d => d.Risk == RiskLevel.Script).Select(d => d.Name).Should().Equal(ExecuteCsharpTool.Name);
+        ToolCatalog.All.Single(d => d.Name == ManageScriptModulesTool.Name).Toolset.Should().Be(Toolsets.Expert);
+        ToolCatalog.All.Where(d => d.Risk == RiskLevel.Script).Select(d => d.Name).Should().BeEquivalentTo(ExecuteCsharpTool.Name, ManageScriptModulesTool.Name);
     }
 
     [Fact]

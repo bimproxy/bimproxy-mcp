@@ -3,16 +3,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -22,9 +19,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class StructureInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
-
     [Fact]
     public async Task Building_model_places_columns_on_grids_a_beam_and_a_free_instance_then_undoes()
     {
@@ -41,7 +35,7 @@ public sealed class StructureInRevitTests
             .GetProperty("data").GetProperty("items")[0].GetProperty("element").GetProperty("id").GetInt64();
         long doorType = (await CallSuccessAsync(client, "list_types", new Dictionary<string, object?> { ["category"] = "OST_Doors" }))
             .GetProperty("data").GetProperty("items")[0].GetProperty("element").GetProperty("id").GetInt64();
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         var undoCallIds = new List<string>();
 
         try
@@ -123,7 +117,7 @@ public sealed class StructureInRevitTests
                 ["idempotencyKey"] = NewKey("door"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             door.IsError.Should().BeTrue();
-            GetText(door).Should().Contain("place_hosted_instance");
+            Text(door).Should().Contain("place_hosted_instance");
 
             CallToolResult hosted = await client.CallToolRoutedAsync("run_write_tool", Gateway("place_instance", new()
             {
@@ -134,7 +128,7 @@ public sealed class StructureInRevitTests
                 ["idempotencyKey"] = NewKey("hosted"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             hosted.IsError.Should().BeTrue();
-            GetText(hosted).Should().Contain("face-based");
+            Text(hosted).Should().Contain("face-based");
 
             // 5. Undo everything: no structural column left.
             for (int i = undoCallIds.Count - 1; i >= 0; i--)
@@ -160,17 +154,11 @@ public sealed class StructureInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
-
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");
-
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static void AssertNoCanaryLeak(string rawJson) =>
         rawJson.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
@@ -178,44 +166,9 @@ public sealed class StructureInRevitTests
     private static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
-    }
-
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

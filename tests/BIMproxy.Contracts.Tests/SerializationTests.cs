@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Model;
@@ -71,8 +72,8 @@ public sealed class SerializationTests
     [Fact]
     public void List_phases_response_has_the_documented_shape()
     {
-        var response = new ToolResponse<Page<PhaseInfo>>(
-            new Page<PhaseInfo>([new PhaseInfo(new ElementRef(501, "u-501"), new ModelText("New Construction", false, DataClass.Technical), 1)], 1, null),
+        var response = new ToolResponse<ListPhasesResult>(
+            new ListPhasesResult([new PhaseInfo(new ElementRef(501, "u-501"), new ModelText("New Construction", false, DataClass.Technical), 1)], 1, null),
             new DocumentRef("abc", new ModelText("Model", false, DataClass.FilePath), true),
             "abc.e.3",
             null,
@@ -80,7 +81,7 @@ public sealed class SerializationTests
             []);
 
         using IDisposable egress = ModelTextEgress.Enter(new ClearRenderer());
-        string json = JsonSerializer.Serialize(response, ContractsJsonContext.Default.ToolResponsePagePhaseInfo);
+        string json = JsonSerializer.Serialize(response, ContractsJsonContext.Default.ToolResponseListPhasesResult);
 
         json.Should().Be(
             "{\"data\":{\"items\":[{\"element\":{\"id\":501,\"uniqueId\":\"u-501\"},\"name\":\"New Construction\",\"sequence\":1}],\"totalCount\":1}," +
@@ -107,7 +108,7 @@ public sealed class SerializationTests
         string json = JsonSerializer.Serialize(response, ContractsJsonContext.Default.ToolResponsePageWorksetInfo);
 
         json.Should().Be(
-            "{\"data\":{\"items\":[{\"id\":0,\"uniqueId\":\"11111111-1111-1111-1111-111111111111\",\"name\":\"Workset1\",\"isOpen\":true,\"isEditable\":false,\"isDefault\":true,\"owner\":\"Alice\"}],\"totalCount\":1}," +
+            "{\"data\":{\"items\":[{\"id\":0,\"uniqueId\":\"11111111-1111-1111-1111-111111111111\",\"name\":\"Workset1\",\"isOpen\":true,\"isEditable\":false,\"isDefault\":true,\"owner\":\"Alice\",\"kind\":\"user\"}],\"totalCount\":1}," +
             "\"document\":{\"documentId\":\"abc\",\"title\":\"Model\",\"isActive\":true}," +
             "\"modelVersion\":\"abc.e.3\"," +
             "\"untrustedFields\":[\"document.title\",\"data.items[].name\",\"data.items[].owner\"],\"warnings\":[]}");
@@ -427,6 +428,32 @@ public sealed class SerializationTests
     }
 
     [Fact]
+    public void Get_element_in_a_workshared_model_has_the_workset_and_the_ownership()
+    {
+        var info = new ElementInfo(
+            new ElementRef(1001, "u-1001"),
+            null,
+            new ModelText("W-01", false, DataClass.Technical),
+            null,
+            null,
+            IsElementType: false,
+            WorksetId: 3,
+            Worksharing: new ElementWorksharing(CheckoutStates.OwnedByOtherUser, new ModelText("Alice", false, DataClass.Person), CentralStates.Current));
+        var result = new GetElementResult(
+            [info],
+            [],
+            Worksets: new Dictionary<string, ElementWorksetInfo> { ["3"] = new(new ModelText("Shell", false, DataClass.Technical)) });
+
+        using IDisposable egress = ModelTextEgress.Enter(new ClearRenderer());
+        string json = JsonSerializer.Serialize(result, ContractsJsonContext.Default.GetElementResult);
+
+        json.Should().Be(
+            "{\"elements\":[{\"element\":{\"id\":1001,\"uniqueId\":\"u-1001\"},\"name\":\"W-01\",\"isElementType\":false,\"worksetId\":3," +
+            "\"worksharing\":{\"checkout\":\"owned_by_other_user\",\"owner\":\"Alice\",\"central\":\"current\"}}]," +
+            "\"notFound\":[],\"worksets\":{\"3\":{\"name\":\"Shell\"}}}");
+    }
+
+    [Fact]
     public void List_types_response_sends_each_category_once_and_no_unique_id()
     {
         var category = new CategoryRef("OST_Walls", new ModelText("Walls", false, DataClass.Technical));
@@ -705,6 +732,63 @@ public sealed class SerializationTests
             "\"modelVersion\":\"abc.e.3\",\"units\":{\"length\":\"m\",\"coordinates\":\"project\"}," +
             "\"untrustedFields\":[\"document.title\"]," +
             "\"warnings\":[{\"code\":\"geometry_truncated\",\"message\":\"1 element(s) exceeded maxCurvesPerElement (2) and had their curves truncated.\"}]}");
+    }
+
+    [Fact]
+    public void Get_element_geometry_request_accepts_faces_detail_and_a_face_limit()
+    {
+        GetElementGeometryRequest? request = JsonSerializer.Deserialize(
+            "{\"ids\":[101],\"detail\":\"faces\",\"maxFacesPerElement\":400}",
+            ContractsJsonContext.Default.GetElementGeometryRequest);
+
+        request!.Detail.Should().Be(GeometryDetailLevels.Faces);
+        request.MaxFacesPerElement.Should().Be(400);
+
+        JsonSerializer.Deserialize("{\"ids\":[101]}", ContractsJsonContext.Default.GetElementGeometryRequest)!
+            .MaxFacesPerElement.Should().BeNull();
+    }
+
+    [Fact]
+    public void Get_element_geometry_faces_are_compact_and_keep_a_default_element_under_6_kb()
+    {
+        var plane = new FaceSummary(
+            FaceKinds.Plane, 123.457, -1.235, 12.346,
+            Origin: [-12.346, -12.346, -12.346],
+            Normal: [-0.7071, -0.7071, 0.0001],
+            SlopeDegrees: 89.9999);
+        var cylinder = new FaceSummary(
+            FaceKinds.Cylinder, 12.346, 0, 3,
+            AxisOrigin: [-12.346, -12.346, -12.346],
+            AxisDirection: [0, 0, 1],
+            Radius: 12.346);
+        FaceSummary[] faces = Enumerable.Range(0, 40).Select(i => i % 2 == 0 ? plane : cylinder).ToArray();
+        var element = new ElementGeometryItem(
+            new ElementRef(1001, "00000000-0000-0000-0000-000000000000-0000ffff"),
+            new ElementGeometrySummary(
+                Box: new BoundingBox3D(new Point3D(-123.4567, -123.4567, -12.3456), new Point3D(123.4567, 123.4567, 12.3456)),
+                Solids: 12,
+                Volume: 1234.5678,
+                ZMin: -12.3456,
+                ZMax: 12.3456,
+                Faces: faces,
+                FaceCount: 4000,
+                SmallFacesSkipped: 30,
+                Truncated: true));
+
+        string json = JsonSerializer.Serialize(element, ContractsJsonContext.Default.ElementGeometryItem);
+
+        json.Length.Should().BeLessThan(6 * 1024);
+        json.Should().Contain("\"origin\":[-12.346,-12.346,-12.346]").And.Contain("\"slopeDegrees\":89.9999").And.Contain("\"radius\":12.346");
+    }
+
+    [Fact]
+    public void Get_element_geometry_summary_without_faces_serializes_as_in_0_3()
+    {
+        var summary = new ElementGeometrySummary(Box: new BoundingBox3D(new Point3D(0, 0, 0), new Point3D(1, 1, 1)));
+
+        string json = JsonSerializer.Serialize(summary, ContractsJsonContext.Default.ElementGeometrySummary);
+
+        json.Should().Be("{\"box\":{\"min\":{\"x\":0,\"y\":0,\"z\":0},\"max\":{\"x\":1,\"y\":1,\"z\":1}}}");
     }
 
     [Fact]

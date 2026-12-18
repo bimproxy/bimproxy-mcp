@@ -56,7 +56,7 @@ public sealed class MaterialAssetsInRevitTests
         string sourceColor = sourceAppearance.GetProperty("color").GetString()!;
 
         string suffix = Guid.NewGuid().ToString("N")[..6];
-        string folder = Path.Combine(Path.GetTempPath(), "bimproxy-test-" + suffix);
+        string folder = Path.Combine(TestInstance.OutputFolder, "bimproxy-test-" + suffix);
         _ = Directory.CreateDirectory(folder);
         await File.WriteAllBytesAsync(Path.Combine(folder, "tex.png"), TinyPng, Ct);
         string previousFolders = await SetFoldersAsync(dev, "[{\"alias\":\"" + FolderAlias + "\",\"path\":" + JsonSerializer.Serialize(folder) + ",\"write\":true}]");

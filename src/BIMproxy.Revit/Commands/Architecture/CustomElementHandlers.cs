@@ -42,7 +42,7 @@ public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRe
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.CreateLineBased;
+    public override ToolDescriptor Descriptor => StructuralElementTools.CreateLineBased;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<CreateLineBasedRequest> RequestTypeInfo => ContractsJsonContext.Default.CreateLineBasedRequest;
@@ -150,7 +150,7 @@ public sealed class CreateLineBasedHandler : RevitWriteHandler<CreateLineBasedRe
         var lines = new List<Line>(points.Count - 1);
         for (int i = 0; i < points.Count - 1; i++)
         {
-            lines.Add(Structure2Support.BoundLine(document, points[i], points[i + 1], "segment"));
+            lines.Add(StructuralElementSupport.BoundLine(document, points[i], points[i + 1], "segment"));
         }
 
         return new Validated(symbol, level, structuralType, lines);
@@ -176,7 +176,7 @@ public sealed class CreateDirectShapeHandler : RevitWriteHandler<CreateDirectSha
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.CreateDirectShape;
+    public override ToolDescriptor Descriptor => StructuralElementTools.CreateDirectShape;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<CreateDirectShapeRequest> RequestTypeInfo => ContractsJsonContext.Default.CreateDirectShapeRequest;

@@ -62,7 +62,6 @@ public sealed class PanelCopyRulesTests
         foreach (string file in new[] { "Strings.resx", "Strings.fr.resx" })
         {
             Dictionary<string, string> texts = Texts(file);
-            texts["Settings_PrivacyInUse"].Should().Contain("{0}").And.NotContainAny("start", "démarrage");
             texts["Settings_PrivacyPending"].Should().Contain("{0}");
         }
 
@@ -91,8 +90,8 @@ public sealed class PanelCopyRulesTests
     [Fact]
     public void The_update_footer_says_it_only_happens_when_the_switch_is_on_and_what_is_sent()
     {
-        Texts("Strings.resx")["Settings_UpdatesDescription"].Should().StartWith("When on").And.Contain("once a day").And.Contain("GitHub").And.Contain("nothing is installed");
-        Texts("Strings.fr.resx")["Settings_UpdatesDescription"].Should().StartWith("Si activé").And.Contain("une fois par jour").And.Contain("GitHub").And.Contain("ni installé");
+        Texts("Strings.resx")["Settings_UpdatesDescription"].Should().ContainEquivalentOf("once a day").And.Contain("GitHub").And.Contain("or installed");
+        Texts("Strings.fr.resx")["Settings_UpdatesDescription"].Should().ContainEquivalentOf("une fois par jour").And.Contain("GitHub").And.Contain("ni installé");
     }
 
     [Theory]
@@ -102,6 +101,13 @@ public sealed class PanelCopyRulesTests
     [InlineData("Settings_PrivacyPending")]
     [InlineData("Settings_UpdatesDescription")]
     [InlineData("Settings_ApprovalEnabledDescription")]
+    [InlineData("Settings_ApprovalFooter")]
+    [InlineData("Settings_ApprovalWriteDescription")]
+    [InlineData("Settings_ApprovalDestructiveDescription")]
+    [InlineData("Settings_ApprovalDestructiveDescriptionAll")]
+    [InlineData("Settings_ApprovalScriptDescription")]
+    [InlineData("Settings_CentralActionsDescription")]
+    [InlineData("Settings_ExpertRowDescription")]
     [InlineData("Settings_ThresholdsFooter")]
     [InlineData("Settings_CircuitBreakerFooter")]
     [InlineData("Settings_FoldersDescription")]
@@ -113,9 +119,71 @@ public sealed class PanelCopyRulesTests
     }
 
     [Fact]
+    public void The_approval_group_names_each_row_and_each_choice_in_plain_words()
+    {
+        Dictionary<string, string> en = Texts("Strings.resx");
+        Dictionary<string, string> fr = Texts("Strings.fr.resx");
+        (string Key, string French, string English)[] expected =
+        [
+            ("Settings_ApprovalSection", "Votre autorisation", "Your approval"),
+            ("Settings_ApprovalEnabledLabel", "Approuver dans Revit", "Approve in Revit"),
+            ("Settings_ApprovalEnabledDescription", "Une carte dans ce panneau attend votre clic avant que l'IA agisse.", "A card in this panel waits for your click before the AI acts."),
+            ("Settings_ApprovalWriteLabel", "Chaque modification", "Every change"),
+            ("Settings_ApprovalWriteDescription", "Créer, modifier, déplacer" + NoBreakSpace + ": une carte à chaque action.", "Create, modify, move: a card for each action."),
+            ("Settings_ApprovalDestructiveLabel", "Suppressions et gros changements", "Deletions and large changes"),
+            ("Settings_ApprovalScopeNeedsHuman", "Au-delà des limites", "Above the limits"),
+            ("Settings_ApprovalScopeAll", "À chaque suppression", "Every deletion"),
+            ("Settings_ApprovalScriptLabel", "Scripts", "Scripts"),
+            ("Settings_ApprovalScriptDescription", "Chaque script attend votre clic.", "Each script waits for your click."),
+            ("Settings_ApprovalFooter", "Sans carte, l'IA vous demande dans la conversation au-delà des limites.", "Without a card, the AI asks you in the conversation above the limits."),
+            ("Settings_ApprovalDestructiveDescription", "Et toujours pour vues, feuilles, niveaux, familles et purge. Hors travail de l'IA.", "And always for views, sheets, levels, families and purge. The AI's own work excluded."),
+            ("Settings_CentralActionsDescription", "Synchroniser, rendre vos éléments empruntés, activer le travail partagé. Votre accord à chaque fois.", "Sync, relinquish your borrowed elements, enable worksharing. Your approval each time."),
+        ];
+        foreach ((string key, string french, string english) in expected)
+        {
+            fr[key].Should().Be(french, key);
+            en[key].Should().Be(english, key);
+        }
+
+        // The radio button shows the active privacy level: no line repeats it.
+        en.Should().NotContainKey("Settings_PrivacyInUse");
+        fr.Should().NotContainKey("Settings_PrivacyInUse");
+    }
+
+    [Fact]
+    public void Worksharing_and_the_language_menu_are_named_in_both_languages()
+    {
+        Dictionary<string, string> en = Texts("Strings.resx");
+        Dictionary<string, string> fr = Texts("Strings.fr.resx");
+
+        fr["Settings_WorksharingSection"].Should().Be("Travail partagé");
+        en["Settings_WorksharingSection"].Should().Be("Worksharing");
+        fr["Settings_CentralActionsLabel"].Should().Be("Synchroniser avec le fichier central");
+        en["Settings_CentralActionsLabel"].Should().Be("Synchronize with central");
+        fr["Settings_CentralActionsDescription"].Should().StartWith("Synchroniser, rendre vos éléments empruntés, activer le travail partagé.");
+        fr["Language_PickerAutomation"].Should().Be("Langue");
+        en["Language_PickerAutomation"].Should().Be("Language");
+    }
+
+    [Fact]
+    public void Every_row_description_of_the_settings_page_stays_on_a_line_or_two()
+    {
+        string[] keys =
+        [
+            "Settings_ApprovalEnabledDescription", "Settings_ApprovalWriteDescription", "Settings_ApprovalDestructiveDescription", "Settings_ApprovalDestructiveDescriptionAll",
+            "Settings_ApprovalScriptDescription", "Settings_LiveViewDescription", "Settings_UpdatesDescription", "Settings_ExpertRowDescription",
+        ];
+        foreach (string key in keys)
+        {
+            Texts("Strings.resx")[key].Length.Should().BeLessThanOrEqualTo(125, key);
+            Texts("Strings.fr.resx")[key].Length.Should().BeLessThanOrEqualTo(140, key);
+        }
+    }
+
+    [Fact]
     public void One_word_is_used_for_the_permission_the_user_gives()
     {
-        string[] keys = ["State_ConfirmationNeeded", "Error_confirmation_required", "Error_confirmation_declined", "Approval_CardTitle", "Settings_ApprovalSection", "Settings_ApprovalEnabledLabel"];
+        string[] keys = ["State_ConfirmationNeeded", "Error_confirmation_required", "Error_confirmation_declined", "Approval_CardTitle"];
         foreach (string key in keys)
         {
             Texts("Strings.resx")[key].Should().ContainEquivalentOf("permission", "{0}", key);

@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit.v3;
@@ -36,8 +35,7 @@ internal sealed class ResetWriteWindowBeforeEachTestAttribute : BeforeAfterTestA
             return;
         }
 
-        var sessions = new SessionStore().ListLive();
-        if (sessions.Count == 0)
+        if (TestInstance.FindSession() is not { } target)
         {
             return;
         }
@@ -45,7 +43,7 @@ internal sealed class ResetWriteWindowBeforeEachTestAttribute : BeforeAfterTestA
         try
         {
             using ClientSession dev = await PipeClient.ConnectAsync(
-                sessions[0], "BIMproxy.IntegrationTests", "0", 1024 * 1024, TimeSpan.FromSeconds(10), NullLogger.Instance, TestContext.Current.CancellationToken);
+                target, "BIMproxy.IntegrationTests", "0", 1024 * 1024, TimeSpan.FromSeconds(10), NullLogger.Instance, TestContext.Current.CancellationToken);
             _ = await dev.Connection.SendRequestAsync(ResetWriteWindowMethod, JsonDocument.Parse("{}").RootElement.Clone(), TestContext.Current.CancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

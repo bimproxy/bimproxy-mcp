@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
 using BIMproxy.Transport.Security;
@@ -14,8 +15,8 @@ using BIMproxy.Transport.Security;
 namespace BIMproxy.Transport.Discovery;
 
 /// <summary>
-/// Per-user folder of session files (<c>%LOCALAPPDATA%\BIMproxy\sessions</c>), readable by the current user
-/// only. Hosts publish one file per process; servers list them to discover instances. Stale files (dead
+/// Per-user folder of session files (<c>sessions</c> in the <see cref="BimproxyPaths"/> data folder), readable by the
+/// current user only. Hosts publish one file per process; servers list them to discover instances. Stale files (dead
 /// process, reused PID) are ignored and removed.
 /// </summary>
 public sealed class SessionStore
@@ -32,10 +33,8 @@ public sealed class SessionStore
     /// <param name="directory">Sessions folder; null for the default (or the override variable)</param>
     public SessionStore(string? directory = null)
     {
-        string? overridden = directory ?? Environment.GetEnvironmentVariable(DirectoryOverrideVariable);
-        _isDefaultDirectory = overridden is null;
-        Directory = overridden
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "sessions");
+        _isDefaultDirectory = directory is null && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(DirectoryOverrideVariable));
+        Directory = directory ?? BimproxyPaths.Resolve(DirectoryOverrideVariable, "sessions");
     }
 
     /// <summary>Gets the sessions folder.</summary>

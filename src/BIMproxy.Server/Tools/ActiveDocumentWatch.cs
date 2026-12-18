@@ -74,12 +74,15 @@ internal sealed class ActiveDocumentWatch
         return AddWarning(responseJson, activeId);
     }
 
-    /// <summary>Reads the active document id from a <c>list_documents</c> result, or null when it cannot be told.</summary>
-    /// <returns>The id of the active document, or null</returns>
-    internal static string? TryReadActiveDocumentFromList(Contracts.Ipc.ToolCallResult result)
+    /// <summary>
+    /// Reads the id of the active document from the refusal the add-in gives to a write sent while another document is
+    /// active, or null for any other result.
+    /// </summary>
+    /// <returns>The id of the document that is now active, or null</returns>
+    internal static string? TryReadRefusal(Contracts.Ipc.ToolCallResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        if (result.IsError || result.Content.Count == 0 || string.IsNullOrWhiteSpace(result.Content[0].Text))
+        if (!result.IsError || result.Content.Count == 0 || string.IsNullOrWhiteSpace(result.Content[0].Text))
         {
             return null;
         }
@@ -88,29 +91,22 @@ internal sealed class ActiveDocumentWatch
         {
             using JsonDocument document = JsonDocument.Parse(result.Content[0].Text!);
             if (document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("data", out JsonElement data)
-                && data.ValueKind == JsonValueKind.Object
-                && data.TryGetProperty("items", out JsonElement items)
-                && items.ValueKind == JsonValueKind.Array)
+                && document.RootElement.TryGetProperty("error", out JsonElement error)
+                && error.ValueKind == JsonValueKind.Object
+                && error.TryGetProperty("details", out JsonElement details)
+                && details.ValueKind == JsonValueKind.Object
+                && details.TryGetProperty("previousDocumentId", out _)
+                && details.TryGetProperty("activeDocumentId", out JsonElement id)
+                && id.ValueKind == JsonValueKind.String
+                && id.GetString() is { } value
+                && SafeDocumentId.IsMatch(value))
             {
-                foreach (JsonElement item in items.EnumerateArray())
-                {
-                    if (item.ValueKind == JsonValueKind.Object
-                        && item.TryGetProperty("isActive", out JsonElement isActive)
-                        && isActive.ValueKind == JsonValueKind.True
-                        && item.TryGetProperty("documentId", out JsonElement id)
-                        && id.ValueKind == JsonValueKind.String
-                        && id.GetString() is { } value
-                        && SafeDocumentId.IsMatch(value))
-                    {
-                        return value;
-                    }
-                }
+                return value;
             }
         }
         catch (JsonException)
         {
-            // Not a JSON envelope: the check cannot tell, the write goes on.
+            // Not a JSON envelope: nothing to observe.
         }
 
         return null;

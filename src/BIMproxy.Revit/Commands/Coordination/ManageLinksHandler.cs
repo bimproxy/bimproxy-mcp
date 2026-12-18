@@ -26,7 +26,7 @@ using BIMproxy.Revit.Tools;
 namespace BIMproxy.Revit.Commands.Coordination;
 
 /// <summary><c>manage_links</c> (coordination, Write)</summary>
-public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, ManageLinksResult>
+public sealed partial class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, ManageLinksResult>
 {
     private readonly ModelTextFactory _text;
 
@@ -48,8 +48,13 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         ContractsJsonContext.Default.ToolResponseWriteResultManageLinksResult;
 
     /// <inheritdoc />
-    protected override bool UsesTransactionGroup(WriteContext<ManageLinksRequest> context) =>
-        !CoordinationRules.CheckManageLinks(context.Request).RunsOutsideTransactionGroup;
+    protected override bool UsesTransactionGroup(WriteContext<ManageLinksRequest> context)
+    {
+        ManageLinksPlan plan = CoordinationRules.CheckManageLinks(context.Request);
+
+        // Opening the IFC as a document needs no open transaction: only the link itself is a transaction.
+        return !plan.RunsOutsideTransactionGroup && (context.IsDryRun || plan.Operation != ManageLinkOperations.LinkIfc);
+    }
 
     /// <inheritdoc />
     protected override UndoAvailability BuildUndoHook(WriteContext<ManageLinksRequest> context, WriteChangeSnapshot changes)
@@ -64,6 +69,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             ManageLinkOperations.Reload or ManageLinkOperations.ReloadFrom or ManageLinkOperations.Unload =>
                 UndoAvailability.Unavailable("Revit clears its undo list when a link is reloaded or unloaded: load or unload the link again"),
             ManageLinkOperations.Remove => UndoAvailability.Unavailable("a removed link is restored with Ctrl+Z in Revit, or by linking the file again"),
+            ManageLinkOperations.LinkIfc => UndoAvailability.Unavailable("a cache file was written next to the IFC: undo never changes files; remove the link with manage_links"),
             _ => base.BuildUndoHook(context, changes),
         };
     }
@@ -81,6 +87,14 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
                 return new WritePlan(2, 0, 0, DeletedElementKinds.None, "Link a CAD file.");
             case ManageLinkOperations.ImportCad:
                 return new WritePlan(2, 0, 0, DeletedElementKinds.None, "Import a CAD file.");
+            case ManageLinkOperations.LinkIfc:
+                return new WritePlan(2, 0, 0, DeletedElementKinds.None, "Link an IFC file (a '.ifc.rvt' cache is written next to it).");
+            case ManageLinkOperations.Import3d:
+                return new WritePlan(2, 0, 0, DeletedElementKinds.None, "Import a 3D file.");
+            case ManageLinkOperations.ImportImage:
+                return new WritePlan(2, 0, 0, DeletedElementKinds.None, "Place an image or a PDF page in a view.");
+            case ManageLinkOperations.LinkPointCloud:
+                return new WritePlan(2, 0, 0, DeletedElementKinds.None, "Link a point cloud.");
             case ManageLinkOperations.Reload:
                 return new WritePlan(0, 1, 0, DeletedElementKinds.None, "Reload a Revit link.");
             case ManageLinkOperations.ReloadFrom:
@@ -117,6 +131,10 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         {
             ManageLinkOperations.LinkRevit => LinkRevit(context, prepared),
             ManageLinkOperations.LinkCad or ManageLinkOperations.ImportCad => LinkCad(context, prepared),
+            ManageLinkOperations.Import3d => Import3d(context, prepared),
+            ManageLinkOperations.LinkIfc => LinkIfc(context, prepared),
+            ManageLinkOperations.ImportImage => ImportImage(context, prepared),
+            ManageLinkOperations.LinkPointCloud => LinkPointCloud(context, prepared),
             ManageLinkOperations.Reload => Reload(context, prepared, fromFile: false),
             ManageLinkOperations.ReloadFrom => Reload(context, prepared, fromFile: true),
             ManageLinkOperations.Unload => Unload(context, prepared),
@@ -126,9 +144,9 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
 
     private static string StatusOf(string operation) => operation switch
     {
-        ManageLinkOperations.LinkRevit or ManageLinkOperations.Reload or ManageLinkOperations.ReloadFrom => "loaded",
-        ManageLinkOperations.LinkCad => "linked",
-        ManageLinkOperations.ImportCad => "imported",
+        ManageLinkOperations.LinkRevit or ManageLinkOperations.LinkIfc or ManageLinkOperations.Reload or ManageLinkOperations.ReloadFrom => "loaded",
+        ManageLinkOperations.LinkCad or ManageLinkOperations.LinkPointCloud => "linked",
+        ManageLinkOperations.ImportCad or ManageLinkOperations.Import3d or ManageLinkOperations.ImportImage => "imported",
         ManageLinkOperations.Unload => "unloaded",
         _ => "removed",
     };
@@ -187,7 +205,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         new(
             prepared.Args.Operation,
             prepared.RevitType is null ? null : RevitElements.ToRef(prepared.RevitType),
-            prepared.Target is { } target && (target is RevitLinkInstance || target is ImportInstance) ? RevitElements.ToRef(target) : null,
+            prepared.Target is { } target && target is not ElementType ? RevitElements.ToRef(target) : null,
             prepared.FullPath is null ? null : _text.Create(FileName(prepared.FullPath), DataClass.FilePath, Aliases.File),
             StatusOf(prepared.Args.Operation),
             prepared.Removed);
@@ -219,28 +237,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
 
             context.RecordCreated(type);
             typeRef = RevitElements.ToRef(type);
-            RevitLinkInstance instance;
-            try
-            {
-                instance = RevitLinkInstance.Create(
-                    document,
-                    type.Id,
-                    prepared.Args.Placement == LinkPlacements.Shared ? ImportPlacement.Shared : ImportPlacement.Origin);
-            }
-            catch (Exception ex) when (RevitRefusal.Is(ex))
-            {
-                throw Refused(
-                    ex,
-                    "Revit refused to place the link.",
-                    "Shared placement needs the host and the linked model to share a coordinate system: use 'origin' or acquire coordinates first.");
-            }
-
-            context.RecordCreated(instance);
-            if (prepared.Args.Placement == LinkPlacements.ProjectBasePoint)
-            {
-                AlignProjectBasePoints(context, document, instance);
-            }
-
+            RevitLinkInstance instance = PlaceRevitLink(context, document, type, prepared.Args.Placement);
             instanceRef = RevitElements.ToRef(instance);
         });
 
@@ -251,6 +248,33 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             _text.Create(FileName(prepared.FullPath!), DataClass.FilePath, Aliases.File),
             "loaded",
             []);
+    }
+
+    private static RevitLinkInstance PlaceRevitLink(WriteContext<ManageLinksRequest> context, Document document, RevitLinkType type, string placement)
+    {
+        RevitLinkInstance instance;
+        try
+        {
+            instance = RevitLinkInstance.Create(
+                document,
+                type.Id,
+                placement == LinkPlacements.Shared ? ImportPlacement.Shared : ImportPlacement.Origin);
+        }
+        catch (Exception ex) when (RevitRefusal.Is(ex))
+        {
+            throw Refused(
+                ex,
+                "Revit refused to place the link.",
+                "Shared placement needs the host and the linked model to share a coordinate system: use 'origin' or acquire coordinates first.");
+        }
+
+        context.RecordCreated(instance);
+        if (placement == LinkPlacements.ProjectBasePoint)
+        {
+            AlignProjectBasePoints(context, document, instance);
+        }
+
+        return instance;
     }
 
     private static void AlignProjectBasePoints(WriteContext<ManageLinksRequest> context, Document host, RevitLinkInstance instance)
@@ -274,13 +298,9 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         Document document = context.Document.Document;
         ManageLinksPlan args = prepared.Args;
         bool link = args.Operation == ManageLinkOperations.LinkCad;
-        var options = new DWGImportOptions
-        {
-            Placement = ToImportPlacement(args.Placement),
-            Unit = ToImportUnit(args.Units),
-            ThisViewOnly = args.ThisViewOnly,
-            OrientToView = false,
-        };
+        bool dgn = string.Equals(CoordinationRules.ExtensionOf(prepared.FullPath!), CoordinationRules.DgnExtension, StringComparison.Ordinal);
+        BaseImportOptions options = dgn ? new DGNImportOptions() : new DWGImportOptions();
+        ConfigureImport(options, args);
 
         ElementRef? typeRef = null;
         ElementRef? instanceRef = null;
@@ -290,16 +310,26 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             bool done;
             try
             {
-                done = link
-                    ? document.Link(prepared.FullPath!, options, prepared.View, out id)
-                    : document.Import(prepared.FullPath!, options, prepared.View, out id);
+                if (options is DGNImportOptions dgnOptions)
+                {
+                    done = link
+                        ? document.Link(prepared.FullPath!, dgnOptions, prepared.View, out id)
+                        : document.Import(prepared.FullPath!, dgnOptions, prepared.View, out id);
+                }
+                else
+                {
+                    var dwgOptions = (DWGImportOptions)options;
+                    done = link
+                        ? document.Link(prepared.FullPath!, dwgOptions, prepared.View, out id)
+                        : document.Import(prepared.FullPath!, dwgOptions, prepared.View, out id);
+                }
             }
             catch (Exception ex) when (RevitRefusal.Is(ex))
             {
                 throw Refused(
                     ex,
                     "Revit refused this CAD file.",
-                    "Check that it is a valid .dwg or .dxf, that the view suits the options, and that 'thisViewOnly' is not used in a 3D view.");
+                    "Check that it is a valid .dwg, .dxf or .dgn, that the view suits the options, and that 'thisViewOnly' is not used in a 3D view.");
             }
 
             if (!done || document.GetElement(id) is not Element instance)
@@ -428,6 +458,11 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         {
             var folders = new AllowedFolders(Services.Settings.Current.EffectiveFiles);
             fullPath = ResolveFile(folders, args, context.Egress);
+            if (args.Operation == ManageLinkOperations.ImportImage)
+            {
+                CoordinationRules.CheckPageFor(args, fullPath);
+            }
+
             if (!File.Exists(fullPath))
             {
                 throw new BimproxyException(
@@ -480,9 +515,13 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         }
 
         View? view = null;
-        if (args.Operation is ManageLinkOperations.LinkCad or ManageLinkOperations.ImportCad)
+        if (args.Operation is ManageLinkOperations.LinkCad or ManageLinkOperations.ImportCad or ManageLinkOperations.Import3d)
         {
             view = GuideView(document, args);
+        }
+        else if (args.Operation == ManageLinkOperations.ImportImage)
+        {
+            view = ImageView(document, args);
         }
 
         return new Prepared(args, fullPath, revitType, target, view, removed, dependents);
@@ -536,10 +575,8 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
         if (relative is null)
         {
             // No path given: the folder itself must hold exactly one file of the right type.
-            string root = folders.Resolve(args.Folder, null, requireWrite: false, egress);
-            string[] extensions = args.Operation is ManageLinkOperations.LinkCad or ManageLinkOperations.ImportCad
-                ? [CoordinationRules.DwgExtension, CoordinationRules.DxfExtension]
-                : [CoordinationRules.RevitExtension];
+            string root = folders.Resolve(args.Folder, null, requireWrite: args.Operation == ManageLinkOperations.LinkIfc, egress);
+            IReadOnlyList<string> extensions = CoordinationRules.ExtensionsOf(args.Operation);
             var found = new List<string>();
             try
             {
@@ -572,7 +609,7 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
             relative = found[0];
         }
 
-        return folders.Resolve(args.Folder, relative, requireWrite: false, egress);
+        return folders.Resolve(args.Folder, relative, requireWrite: args.Operation == ManageLinkOperations.LinkIfc, egress);
     }
 
     private static View? GuideView(Document document, ManageLinksPlan args)
@@ -617,28 +654,28 @@ public sealed class ManageLinksHandler : RevitWriteHandler<ManageLinksRequest, M
     private static Element RequireLinkType(Document document, long id)
     {
         Element? element = document.GetElement(new ElementId(id));
-        if (element is RevitLinkType || element is CADLinkType)
+        if (element is RevitLinkType || element is CADLinkType || element is ImageType || element is PointCloudType)
         {
             return element;
         }
 
-        throw new BimproxyException(ErrorCodes.InvalidArguments, "'linkTypeId' is not a link type.", "Use the link type id from list_links: 'type' of a Revit link.");
+        throw new BimproxyException(ErrorCodes.InvalidArguments, "'linkTypeId' is not a link, image or point cloud type.", "Use the 'type' id from list_links.");
     }
 
     private static Element RequireLinkInstance(Document document, long id)
     {
         Element? element = document.GetElement(new ElementId(id));
-        if (element is RevitLinkInstance || element is ImportInstance)
+        if (element is RevitLinkInstance || element is ImportInstance || element is ImageInstance || element is PointCloudInstance)
         {
             return element;
         }
 
-        throw new BimproxyException(ErrorCodes.InvalidArguments, "'instanceId' is not a link or CAD instance.", "Use the 'instance' id from list_links.");
+        throw new BimproxyException(ErrorCodes.InvalidArguments, "'instanceId' is not a link, CAD, image or point cloud instance.", "Use the 'instance' id from list_links.");
     }
 
     private static IEnumerable<Element> InstancesOf(Document document, ElementId typeId)
     {
-        foreach (Type kind in new[] { typeof(RevitLinkInstance), typeof(ImportInstance) })
+        foreach (Type kind in new[] { typeof(RevitLinkInstance), typeof(ImportInstance), typeof(ImageInstance), typeof(PointCloudInstance) })
         {
             using var collector = new FilteredElementCollector(document);
             foreach (Element element in collector.OfClass(kind).WhereElementIsNotElementType())

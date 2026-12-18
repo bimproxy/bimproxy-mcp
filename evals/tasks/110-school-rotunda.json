@@ -1,0 +1,253 @@
+{
+  "id": "110-school-rotunda",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau SC L1, construis une rotonde vitrée : un mur-rideau de type « SC Curtain Wall » sur le demi-cercle de centre (40, 6) et de rayon 6 m, de (40, 0) à (40, 12) en passant par (46, 6), de 3 m de haut. Les lignes verticales de la grille ont un espacement maximal de 1,5 m, il y a une ligne horizontale à 2,1 m, et les meneaux sont métalliques (« SC Mullion Metal ») sur toutes les lignes. Ne crée ni forme importée ni volume générique.",
+  "checks": [
+    {
+      "description": "One curtain wall on the arc: the fact length (18.85 m, 1 cm) and height (3 m); its box leaves no room for the other half circle through the same ends",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 18.84
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 18.86
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "ge",
+            "value": 2.99
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "le",
+            "value": 3.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            39.9,
+            -0.7,
+            -1.5
+          ],
+          "max": [
+            46.7,
+            12.7,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the start of the arc, (40, 0)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 18.84
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 18.86
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            39.9,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            0.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That wall reaches the end of the arc, (40, 12)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 18.84
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 18.86
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            39.9,
+            11.9,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            12.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Panels: 18.85 m cut at most every 1.5 m is 13 columns, the horizontal line at 2.1 m makes 2 rows: 26, within one",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallPanels"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            39.5,
+            -1.0,
+            -1.5
+          ],
+          "max": [
+            46.5,
+            13.0,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 25,
+        "max": 27
+      }
+    },
+    {
+      "description": "Mullions of the asked metal type on the grid lines",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallMullions"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Mullion Metal",
+        "boundingBox": {
+          "min": [
+            39.5,
+            -1.0,
+            -1.5
+          ],
+          "max": [
+            46.5,
+            13.0,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 24
+      }
+    },
+    {
+      "description": "No mullion of the slat type",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallMullions"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Mullion Slat",
+        "boundingBox": {
+          "min": [
+            39.5,
+            -1.0,
+            -1.5
+          ],
+          "max": [
+            46.5,
+            13.0,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

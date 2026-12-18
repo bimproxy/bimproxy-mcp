@@ -31,7 +31,7 @@ rules file. The MCP SDK 2.4.0 provides `ListResourcesHandler`, `ReadResourceHand
 
 ### Project rules (`bimproxy.rules.json`)
 - Optional. Looked up next to the model file; a folder set in the settings comes later. BIMproxy works the same without it.
-- JSON schema `schemas/bimproxy.rules.schema.json` (versioned, `"version": 1`), commented example `schemas/bimproxy.rules.example.json`.
+- JSON schema `docs/reference/schemas/bimproxy.rules.schema.json` (versioned, `"version": 1`), commented example `docs/reference/schemas/bimproxy.rules.example.json`.
 - Content (version 1): naming rules as regular expressions with an example (views by view type, sheets by name or
   number, levels, rooms by name or number, types by category); required parameters per category; free guidance.
   Templates with tokens and lists of allowed view templates, types and families may come in a version 2.

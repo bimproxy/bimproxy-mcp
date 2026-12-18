@@ -4,6 +4,7 @@
 using BIMproxy.Core.Expert;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Settings;
+using BIMproxy.Server.Expert.Api;
 using BIMproxy.Server.Revit;
 
 namespace BIMproxy.Server.Expert;
@@ -16,13 +17,17 @@ internal static class ExpertServerComposition
         BimproxySettings.Load(BimproxySettings.DefaultPath, out _).EffectiveExpert;
 
     /// <summary>Creates the script service.</summary>
-    public static ExpertScriptService Create(RevitGateway gateway, EgressFilter egress)
+    public static ExpertScriptService Create(RevitGateway gateway, EgressFilter egress, RevitRuntimeLocator locator)
     {
-        var locator = new RevitRuntimeLocator();
         return new ExpertScriptService(
             ReadSettings,
             gateway.GetTargetSessionAsync,
             (session, year) => locator.Locate(session.ProcessId, year, out _) is { } references ? new ScriptCompiler(references) : null,
-            egress);
+            egress,
+            new ScriptModuleStore(BimproxySettings.DefaultPath));
     }
+
+    /// <summary>Creates the Revit API look-up (one index per Revit year, kept for the session).</summary>
+    public static RevitApiLookup CreateApiLookup(RevitGateway gateway, RevitRuntimeLocator locator) =>
+        new(gateway.GetTargetSessionAsync, (session, year) => locator.Locate(session.ProcessId, year, out _));
 }

@@ -101,7 +101,7 @@ public sealed record CreateWallRequest : WriteRequest
     /// Gets the optional top offset from <see cref="TopLevelId"/> in metres (valid only when <see cref="TopLevelId"/>
     /// is set; default 0).
     /// </summary>
-    [Description("Top offset (m), with topLevelId.")]
+    [Description("Top offset (m).")]
     [DescribeOnly]
     public double? TopOffset { get; init; }
 
@@ -111,7 +111,7 @@ public sealed record CreateWallRequest : WriteRequest
     public bool Structural { get; init; }
 
     /// <summary>Gets the wall location line reference (default <c>wall_centerline</c>).</summary>
-    [Description("Location line (default wall_centerline).")]
+    [Description("Default wall_centerline.")]
     [AllowedStringValues(
         WallLocationLines.WallCenterline,
         WallLocationLines.CoreCenterline,
@@ -123,29 +123,45 @@ public sealed record CreateWallRequest : WriteRequest
     public string? LocationLine { get; init; }
 
     /// <summary>Gets the optional closed elevation profile of a profile-edited wall.</summary>
-    [Description("Profile wall: closed outline, 3-200 [along, up] points (m); 'points' has 2 points, no height.")]
+    [Description("Profile: outline of 3-200 [along, up] (m); 2 'points', no height.")]
     [DescribeOnly]
     public IReadOnlyList<PlanPoint>? Profile { get; init; }
 
     /// <summary>Gets the optional spacing between the vertical grid lines of a curtain wall.</summary>
-    [Description("Curtain: vertical grid spacing (m).")]
+    [Description("Curtain: vertical spacing (m).")]
     [DescribeOnly]
     public double? VerticalGridSpacing { get; init; }
 
     /// <summary>Gets the optional spacing between the horizontal grid lines of a curtain wall.</summary>
-    [Description("Curtain: horizontal grid spacing (m).")]
+    [Description("Curtain: horizontal spacing (m).")]
     [DescribeOnly]
     public double? HorizontalGridSpacing { get; init; }
 
     /// <summary>Gets the optional 64-bit ElementId of the mullion type of a curtain wall.</summary>
-    [Description("Curtain: MullionType id (list_types).")]
+    [Description("Curtain: mullion id (list_types).")]
     [DescribeOnly]
     public long? MullionTypeId { get; init; }
+
+    /// <summary>Gets the optional arcs: segments of the path that are arcs instead of straight lines.</summary>
+    [Description("Arcs: segment n (1 = first to second point) through [x, y] (m).")]
+    [ItemCount(1, CreateWallTool.MaxArcs)]
+    [DescribeOnly]
+    public IReadOnlyList<WallArcInput>? Arcs { get; init; }
 
     /// <summary>Gets a value indicating whether to flip the exterior side of a profile wall.</summary>
     [Description("Profile wall: flip.")]
     [DescribeOnly]
     public bool Flip { get; init; }
+}
+
+/// <summary>One segment of the path of <c>create_wall</c> drawn as an arc.</summary>
+public sealed record WallArcInput
+{
+    /// <summary>Gets the segment number, 1 being the one from the first point to the second.</summary>
+    public required int Segment { get; init; }
+
+    /// <summary>Gets a point the arc passes through between the two ends of the segment.</summary>
+    public required PlanPoint Through { get; init; }
 }
 
 /// <summary>
@@ -164,6 +180,14 @@ public sealed record CreateWallRequest : WriteRequest
 /// <param name="Structural">True when the wall is structural</param>
 /// <param name="LocationLine">Canonical wall location line identifier</param>
 /// <param name="Flipped">True when the wall orientation is flipped</param>
+/// <param name="Center">Arc walls only: centre of the location arc, in project coordinates (metres)</param>
+/// <param name="Radius">Arc walls only: radius of the location arc in metres</param>
+/// <param name="StartAngle">Arc walls only: angle of the start point about the centre in degrees, in (-180, 180]</param>
+/// <param name="EndAngle">Arc walls only: angle of the end point in degrees; end minus start is the signed sweep (negative: clockwise)</param>
+/// <param name="Length">Arc walls only: length of the location arc in metres</param>
+/// <param name="AttachedTop">Ids of the elements the wall top is attached to, or null when none</param>
+/// <param name="AttachedBase">Ids of the elements the wall base is attached to, or null when none</param>
+/// <param name="ZMax">Highest point of the wall geometry in metres (project frame)</param>
 [Description("Summary of a wall including its type, level constraints, offsets, and location line in project coordinates.")]
 public sealed record WallSummary(
     ElementRef Element,
@@ -178,13 +202,30 @@ public sealed record WallSummary(
     bool Structural,
     string LocationLine,
     bool Flipped,
-    CurveSummary LocationCurve);
+    CurveSummary LocationCurve,
+    Point3D? Center = null,
+    double? Radius = null,
+    double? StartAngle = null,
+    double? EndAngle = null,
+    double? Length = null,
+    IReadOnlyList<long>? AttachedTop = null,
+    IReadOnlyList<long>? AttachedBase = null,
+    double? ZMax = null);
+
+/// <summary>Junction of an arc wall with its neighbour along the path of <c>create_wall</c>.</summary>
+/// <param name="From">Number of the segment that ends at the junction (1 = first)</param>
+/// <param name="To">Number of the segment that starts at the junction</param>
+/// <param name="Tangent">True when the two directions of travel differ by 0.1 degree or less</param>
+/// <param name="Deflection">Angle between the two directions of travel in degrees (0 = aligned)</param>
+[Description("Junction of an arc with its neighbour: segment numbers, tangent, deflection in degrees.")]
+public sealed record WallJunction(int From, int To, bool Tangent, double Deflection);
 
 /// <summary>Tool-specific payload returned by <c>create_wall</c>.</summary>
-[Description("Created walls with their location lines in project coordinates.")]
+[Description("Created walls with their location lines in project coordinates; for arcs, the junctions and whether they are tangent.")]
 public sealed record CreateWallResult(
     string Frame,
-    IReadOnlyList<WallSummary> Walls);
+    IReadOnlyList<WallSummary> Walls,
+    IReadOnlyList<WallJunction>? Junctions = null);
 
 /// <summary>Descriptor of <c>create_wall</c>.</summary>
 public static class CreateWallTool
@@ -200,6 +241,9 @@ public static class CreateWallTool
 
     /// <summary>Maximum number of points accepted in one call.</summary>
     public const int MaxPoints = 200;
+
+    /// <summary>Maximum number of arcs accepted in one call.</summary>
+    public const int MaxArcs = 100;
 
     /// <summary>Gets the descriptor.</summary>
     public static ToolDescriptor Descriptor { get; } = new(

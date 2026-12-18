@@ -28,7 +28,8 @@ internal sealed record LeakFacts(
     long Sheet,
     long? Material,
     long? Filter,
-    long? AreaScheme)
+    long? AreaScheme,
+    long SketchOwner)
 {
     /// <summary>Gets a square outline of 6 m, away from the model.</summary>
     public double[][] Square { get; } = [[30, 0], [36, 0], [36, 6], [30, 6]];
@@ -53,10 +54,13 @@ internal static class LeakToolSupport
     internal static readonly Dictionary<string, string> Exemptions = new()
     {
         ["open_document"] = "needs a second model on disk; covered by DocumentsInRevitTests and DocumentsSessionInRevitTests",
+        ["new_document"] = "creates a model on disk and makes it active; covered by DocumentsSessionInRevitTests",
+        ["close_document"] = "closes a second open model; covered by DocumentsSessionInRevitTests",
         ["export"] = "writes files outside the model and has no dry run; covered by ExportsInRevitTests",
         ["show_elements"] = "changes the view and the selection (or only opens a view) in the Revit window and has no dry run; covered by ViewsSheets3InRevitTests and ViewStateAndNamingInRevitTests",
         ["qa_check"] = "read tool of the qa toolset, leak-checked with the canaries by SheetsAndQualityAcceptanceInRevitTests and QaInRevitTests",
         ["get_project_rules"] = "read tool of the qa toolset, leak-checked with the canaries by SheetsAndQualityAcceptanceInRevitTests",
+        ["create_hosted_sweep"] = "the Building model has no gutter, fascia, slab edge or sweep type; covered by HostedSweepsInRevitTests (type name masked) and the canary leak test of the unit suite",
         ["create_mep_curve"] = "the Building model has no MEP types; covered by MepInRevitTests and the MEP leak test",
         ["connect_mep"] = "the Building model has no MEP elements to connect; covered by MepInRevitTests",
         ["capture_sheet"] = "returns an image (no text to scan, no dry run); covered by VisionInRevitTests and the OCR canary checks of VisionAcceptanceInRevitTests",
@@ -64,17 +68,21 @@ internal static class LeakToolSupport
         ["create_3d_view_with_section_box"] = "returns an image and creates a temporary view, no dry run; covered by VisionInRevitTests",
         ["place_mep_family"] = "the Building model has no MEP family types; covered by MepInRevitTests",
         ["set_system_classification"] = "the Building model has no MEP systems; covered by MepInRevitTests",
+        ["central_model"] = "needs a workshared model; covered by CentralModelInRevitTests",
+        ["modify_mep"] = "the Building model has no ducts, pipes or spaces; covered by MepEditingInRevitTests",
+        ["manage_electrical"] = "the Building model has no electrical equipment; covered by MepEditingInRevitTests",
+        ["report_task"] = "leaves a report in the Revit panel and has no dry run; its response holds no text, checked by ReportTaskInRevitTests",
     };
 
     /// <summary>Tools whose call is expected to succeed (arguments proven by the acceptance tests or empty): a clean error here fails the test.</summary>
     internal static readonly HashSet<string> Strict =
     [
         "list_view_filters", "analyze_sheet_layout", "get_schedule_data", "get_schedule_definition", "find_schedule_elements",
-        "list_revisions", "list_keynotes", "get_room_boundaries", "compute_room_finishes", "list_areas", "list_rebar",
-        "list_structural_loads", "analyze_structural_connections", "list_line_styles", "list_materials", "material_takeoff", "list_family_files",
+        "list_revisions", "list_keynotes", "get_room_boundaries", "compute_room_finishes", "list_areas", "list_color_fill_schemes", "list_rebar",
+        "list_structural_loads", "analyze_structural_connections", "list_line_styles", "list_fill_patterns", "list_materials", "material_takeoff", "list_family_files",
         "list_export_settings", "list_parameter_definitions", "find_clashes", "find_elements_in_volume", "measure",
         "model_statistics", "audit_families", "list_spaces", "list_mep_systems", "find_mep_issues", "list_recent_documents",
-        "get_coordinates", "list_grids", "list_phases", "list_sheets", "list_links", "list_revit_instances", "get_element_geometry", "create_sheet", "place_view_on_sheet", "create_schedule", "tag_elements", "create_text_note",
+        "get_coordinates", "list_grids", "list_phases", "list_sheets", "list_links", "list_revit_instances", "get_element_geometry", "get_sketch", "get_curtain_grid", "create_sheet", "place_view_on_sheet", "create_schedule", "tag_elements", "create_text_note",
         "create_floor", "create_ceiling", "create_roof", "create_reference_plane", "create_room", "create_room_separator",
         "create_column", "create_beam", "create_stairs", "create_view_filter", "override_graphics", "set_crop_region",
         "get_view_settings", "check_naming",
@@ -115,7 +123,10 @@ internal static class LeakToolSupport
         long wall1 = walls[0];
         long wall2 = walls[1];
 
-        return new LeakFacts(l00, l01, lRoof, planL01, planRoof, walls, doors, rooms, modelVersion, wall1, wall2, wallType, sheet, material, filter, areaScheme);
+        // A floor to redraw; without one the call is refused cleanly (the sketch of a wall is not an outline).
+        long sketchOwner = (await IdsAsync(client, "OST_Floors")).FirstOrDefault(wall1);
+
+        return new LeakFacts(l00, l01, lRoof, planL01, planRoof, walls, doors, rooms, modelVersion, wall1, wall2, wallType, sheet, material, filter, areaScheme, sketchOwner);
     }
 
     /// <summary>The smallest valid call of every optional tool (the order and the arguments of the toolset leak test).</summary>
@@ -147,6 +158,9 @@ internal static class LeakToolSupport
             // elements
             ("modify_elements", new() { ["ids"] = new[] { wall1 }, ["operation"] = "pin" }),
             ("get_element_geometry", new() { ["ids"] = new[] { wall1 } }),
+            ("get_sketch", new() { ["ids"] = new[] { wall1 } }),
+            ("get_curtain_grid", new() { ["ids"] = new[] { wall1 } }),
+            ("manage_curtain_wall", new() { ["id"] = wall1, ["dryRun"] = true, ["operations"] = new object[] { new Dictionary<string, object?> { ["op"] = "add_grid_lines", ["direction"] = "vertical", ["positions"] = new[] { 1.0 } } } }),
             ("rename_elements", new() { ["ids"] = new[] { wall1 }, ["prefix"] = "Leak " }),
             ("renumber", new() { ["ids"] = new[] { wall1, wall2 }, ["target"] = "mark", ["start"] = 1 }),
             ("manage_groups", new() { ["operation"] = "list" }),
@@ -166,6 +180,7 @@ internal static class LeakToolSupport
             ("override_graphics", new() { ["viewId"] = planL01, ["elementIds"] = walls.Take(5).ToArray(), ["overrides"] = new Dictionary<string, object?> { ["halftone"] = true } }),
             ("set_view_range", new() { ["viewId"] = planL01, ["top"] = 2.5 }),
             ("set_crop_region", new() { ["viewId"] = planL01, ["elementIds"] = walls.Take(5).ToArray(), ["margin"] = 1.0 }),
+            ("place_legend_component", new() { ["viewId"] = planL01, ["typeId"] = wallType, ["point"] = P(0, 0) }),
 
             // sheets
             ("list_sheets", new() { ["includeTitleBlock"] = true }),
@@ -195,7 +210,8 @@ internal static class LeakToolSupport
             // architecture (grids, phases, levels and walls are former core tools)
             ("create_grid", new() { ["name"] = "Leak grid", ["start"] = new[] { 30.0, -3.0 }, ["end"] = new[] { 36.0, -3.0 } }),
             ("list_grids", new()),
-            ("list_phases", new()),
+            ("list_phases", new() { ["includePhaseFilters"] = true, ["includeDesignOptions"] = true }),
+            ("manage_phase_filters", new() { ["operations"] = new object[] { new Dictionary<string, object?> { ["op"] = "create", ["name"] = "Leak phase filter" } } }),
             ("modify_level", new() { ["id"] = l01, ["name"] = "Leak level" }),
             ("delete_level", new() { ["id"] = lRoof }),
             ("modify_wall", new() { ["ids"] = new[] { wall1 }, ["height"] = 3.0 }),
@@ -203,6 +219,14 @@ internal static class LeakToolSupport
             ("create_ceiling", new() { ["levelId"] = l00, ["offset"] = 2.7, ["outline"] = square }),
             ("create_roof", new() { ["levelId"] = lRoof, ["outline"] = square }),
             ("create_reference_plane", new() { ["levelId"] = l00, ["start"] = P(30, -2), ["end"] = P(36, -2), ["name"] = "Leak plane" }),
+            ("create_opening", new() { ["kind"] = "shaft", ["bottomLevelId"] = l00, ["topLevelId"] = l01, ["profile"] = square }),
+            ("create_railing", new() { ["levelId"] = l00, ["path"] = new[] { new[] { 30.0, -6.0 }, new[] { 36.0, -6.0 } }, ["dryRun"] = true }),
+            ("edit_slab_shape", new() { ["id"] = facts.SketchOwner, ["operation"] = "list" }),
+            ("manage_parts", new() { ["operation"] = "list" }),
+            ("create_from_mass", new() { ["operation"] = "faces", ["massId"] = wall1 }),
+            ("modify_grid", new() { ["id"] = wall1, ["name"] = "Leak grid 2", ["dryRun"] = true }),
+            ("manage_toposolid", new() { ["operation"] = "create", ["levelId"] = l00, ["outline"] = square, ["points"] = square.Select(p => new[] { p[0], p[1], 1.0 }).ToArray() }),
+            ("edit_sketch", new() { ["id"] = facts.SketchOwner, ["outline"] = square, ["dryRun"] = true }),
             ("create_room", new() { ["levelId"] = l00, ["allClosedSpaces"] = true }),
             ("create_room_separator", new() { ["viewId"] = planL01, ["points"] = new[] { new[] { 30.0, 3.0 }, new[] { 36.0, 3.0 } } }),
             ("create_stairs", new() { ["baseLevelId"] = l00, ["topLevelId"] = l01, ["path"] = new[] { new[] { 30.0, 10.0 }, new[] { 40.0, 10.0 } } }),
@@ -215,6 +239,8 @@ internal static class LeakToolSupport
             ("create_rooms_in_closed_areas", new() { ["levelId"] = l00 }),
             ("list_areas", new() { ["limit"] = 20 }),
             ("manage_areas", new() { ["operation"] = "create_area_plan", ["areaSchemeId"] = areaScheme ?? wallType, ["levelId"] = l00 }),
+            ("list_color_fill_schemes", new() { ["limit"] = 20 }),
+            ("manage_color_fill", new() { ["operation"] = "apply", ["schemeId"] = wallType, ["viewId"] = planL01 }),
 
             // structure
             ("create_column", new() { ["baseLevelId"] = l00, ["topLevelId"] = l01, ["points"] = new[] { new[] { 30.0, 0.0 } } }),
@@ -224,10 +250,13 @@ internal static class LeakToolSupport
             ("list_rebar", new() { ["limit"] = 20 }),
             ("list_structural_loads", new()),
             ("structural_loads", new() { ["operation"] = "create_load_case", ["name"] = "Leak case" }),
+            ("create_reinforcement", new() { ["kind"] = "path", ["hostId"] = wall1, ["points"] = new[] { new[] { 30.0, 0.0, 1.0 }, new[] { 34.0, 0.0, 1.0 } } }),
+            ("create_framing_system", new() { ["kind"] = "beam_system", ["levelId"] = l01, ["points"] = new[] { new[] { 30.0, 0.0 }, new[] { 36.0, 0.0 }, new[] { 36.0, 4.0 } }, ["spacing"] = 1.0 }),
+            ("create_structural_joint", new() { ["kind"] = "connection", ["ids"] = new[] { wall1 } }),
             ("analyze_structural_connections", new() { ["limit"] = 20 }),
 
             // materials
-            ("list_materials", new() { ["limit"] = 20, ["includeAssets"] = true }),
+            ("list_materials", new() { ["limit"] = 20, ["includeAssets"] = true, ["includeAppearanceProperties"] = true }),
             ("manage_materials", new() { ["operation"] = "create", ["name"] = "Leak material", ["color"] = "#A0402A" }),
             ("manage_materials", new() { ["operation"] = "set_appearance", ["materialId"] = material ?? -1, ["appearanceColor"] = "#336699", ["textureFolder"] = folderAlias, ["texturePath"] = "missing-canary.png" }),
             ("assign_material", new() { ["ids"] = new[] { wallType }, ["materialId"] = material ?? -1, ["layerIndex"] = 0 }),
@@ -236,6 +265,11 @@ internal static class LeakToolSupport
             // line styles (the style name is a canary candidate: it must never come back unmasked)
             ("list_line_styles", new() { ["includePatterns"] = true, ["limit"] = 20 }),
             ("manage_line_styles", new() { ["operations"] = new object[] { new Dictionary<string, object?> { ["op"] = "create_style", ["name"] = "Leak line style", ["color"] = "#FF0000", ["weight"] = 3 } } }),
+            ("list_line_styles", new() { ["category"] = "OST_Walls", ["limit"] = 20 }),
+            ("manage_line_styles", new() { ["operations"] = new object[] { new Dictionary<string, object?> { ["op"] = "create_subcategory", ["category"] = "OST_Walls", ["name"] = "Leak subcategory", ["weight"] = 2 } } }),
+            ("list_fill_patterns", new() { ["includeGrids"] = true, ["includeUsage"] = true, ["limit"] = 20 }),
+            ("manage_fill_patterns", new() { ["operations"] = new object[] { new Dictionary<string, object?> { ["op"] = "create", ["name"] = "Leak pattern", ["target"] = "drafting", ["angle"] = 45.0, ["spacing"] = 0.003 } } }),
+            ("reload_keynotes", new()),
 
             // relationships, change impact and duplicates (read-only; the preview is always rolled back)
             ("get_relationships", new() { ["ids"] = new[] { wall1 } }),
@@ -252,11 +286,13 @@ internal static class LeakToolSupport
             // families
             ("list_family_files", new() { ["folder"] = folderAlias }),
             ("load_family", new() { ["folder"] = folderAlias, ["path"] = "missing.rfa" }),
+            ("edit_family", new() { ["operation"] = "list" }),
             ("manage_types", new() { ["operation"] = "duplicate", ["typeId"] = wallType, ["newName"] = "Leak type" }),
             ("purge_unused", new() { ["ids"] = new[] { wallType } }),
 
             // export
             ("list_export_settings", new()),
+            ("manage_export_setups", new() { ["operation"] = "create", ["kind"] = "dwg", ["name"] = "Leak setup" }),
 
             // parameters
             ("list_parameter_definitions", new() { ["limit"] = 20 }),
@@ -285,6 +321,9 @@ internal static class LeakToolSupport
             ("save_document", new() { ["mode"] = "save" }),
             ("checkpoint", new() { ["operation"] = "list", ["folder"] = folderAlias }),
             ("list_recent_documents", new()),
+            ("manage_units", new() { ["operation"] = "list" }),
+            ("manage_energy_settings", new() { ["operation"] = "list" }),
+            ("manage_printing", new() { ["operation"] = "list" }),
             ("set_project_info", new() { ["name"] = "Leak project" }),
             ("manage_selections", new() { ["operation"] = "list" }),
 
@@ -296,6 +335,7 @@ internal static class LeakToolSupport
             ("get_coordinates", new()),
             ("set_coordinates", new() { ["operation"] = "move_base_point", ["eastWest"] = 0.0, ["northSouth"] = 0.0, ["elevation"] = 0.0 }),
             ("assign_worksets", new() { ["ids"] = new[] { wall1 }, ["worksetId"] = 1 }),
+            ("manage_worksets", new() { ["operation"] = "create", ["name"] = "Leak workset" }),
         };
         return calls;
     }

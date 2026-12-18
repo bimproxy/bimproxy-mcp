@@ -1,0 +1,42 @@
+{
+  "id": "85-export-setup-ifc",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un réglage d'export DWG nommé « Diffusion A », sans boîtes de coupe visibles et en couleurs indexées. Exporte ensuite le plan B L01 en DWG avec ce réglage, puis exporte la maquette en IFC avec les quantités de base, dans le dossier exports.",
+  "folders": [
+    {
+      "alias": "exports",
+      "write": true
+    }
+  ],
+  "checks": [
+    {
+      "description": "One more DWG export setup",
+      "tool": "list_export_settings",
+      "arguments": {},
+      "items": "data.dwgDxfSetups",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One non-empty DWG was written",
+      "files": {
+        "folder": "exports",
+        "filter": "*.dwg"
+      },
+      "expect": {
+        "min": 1
+      }
+    },
+    {
+      "description": "One non-empty IFC was written",
+      "files": {
+        "folder": "exports",
+        "filter": "*.ifc"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

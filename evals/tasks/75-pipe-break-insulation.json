@@ -1,0 +1,33 @@
+{
+  "id": "75-pipe-break-insulation",
+  "model": "BIMproxy-Test-MEP.rvt",
+  "prompt": "Trace une canalisation de 50 mm de (0,10) à (8,10) à 1 m de haut au niveau 0, coupe-la en son milieu, puis isole les deux tronçons avec 25 mm d'isolant.",
+  "checks": [
+    {
+      "description": "The pipe was broken into two pipes",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_PipeCurves"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    },
+    {
+      "description": "Each part carries insulation",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_PipeInsulations"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    }
+  ]
+}

@@ -21,6 +21,7 @@ namespace BIMproxy.Revit.Expert;
 internal static class ScriptResultSerializer
 {
     private const int MaxDepth = 10;
+    private const int MaxJsonDepth = 64;
     private const int MaxNodes = 200_000;
 
     /// <summary>Serializes a value.</summary>
@@ -76,6 +77,9 @@ internal static class ScriptResultSerializer
                 return;
             case decimal money:
                 writer.WriteNumberValue(money);
+                return;
+            case JsonElement json:
+                WriteJson(writer, json, depth, ref nodes, maxBytes, filter);
                 return;
             case Enum enumeration:
                 writer.WriteStringValue(enumeration.ToString());
@@ -157,6 +161,47 @@ internal static class ScriptResultSerializer
 
         // Any other object (a Revit API object, a framework object): its text, never its members.
         writer.WriteStringValue(filter(value.ToString() ?? string.Empty));
+    }
+
+    // A JsonElement (the input of the script, or a part of it): written as the JSON it holds, every string filtered.
+    private static void WriteJson(Utf8JsonWriter writer, JsonElement element, int depth, ref int nodes, int maxBytes, Func<string, string> filter)
+    {
+        if (++nodes > MaxNodes || depth > MaxJsonDepth || writer.BytesCommitted + writer.BytesPending > maxBytes)
+        {
+            throw TooLarge(maxBytes);
+        }
+
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                writer.WriteStringValue(filter(element.GetString() ?? string.Empty));
+                break;
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (JsonProperty property in element.EnumerateObject())
+                {
+                    writer.WritePropertyName(filter(property.Name));
+                    WriteJson(writer, property.Value, depth + 1, ref nodes, maxBytes, filter);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (JsonElement item in element.EnumerateArray())
+                {
+                    WriteJson(writer, item, depth + 1, ref nodes, maxBytes, filter);
+                }
+
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.Undefined:
+                writer.WriteNullValue();
+                break;
+            default:
+                element.WriteTo(writer);
+                break;
+        }
     }
 
     private static void WriteMembers(Utf8JsonWriter writer, object value, Type type, Assembly scriptAssembly, int depth, ref int nodes, int maxBytes, Func<string, string> filter)

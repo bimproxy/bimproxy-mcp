@@ -8,10 +8,12 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
+using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Expert;
 using BIMproxy.Transport.Hosting;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 using static BIMproxy.Revit.IntegrationTests.VerificationSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
@@ -268,7 +270,7 @@ public sealed class WriteCheckInRevitTests
         {
             ["kind"] = "floorPlan",
             ["levelId"] = level,
-            ["name"] = "BIMproxy P13 " + suffix,
+            ["name"] = "BIMproxy Write Check " + suffix,
             ["idempotencyKey"] = NewKey("view"),
         });
         long viewId = created.GetProperty("data").GetProperty("data").GetProperty("view").GetProperty("element").GetProperty("id").GetInt64();
@@ -278,7 +280,7 @@ public sealed class WriteCheckInRevitTests
             JsonElement renamed = await CallSuccessAsync(client, "rename_view", new Dictionary<string, object?>
             {
                 ["viewId"] = viewId,
-                ["name"] = "BIMproxy P13 renamed " + suffix,
+                ["name"] = "BIMproxy Write Check renamed " + suffix,
                 ["idempotencyKey"] = NewKey("rename"),
             });
             Log("rename: " + renamed.GetProperty("data").GetRawText());
@@ -299,7 +301,7 @@ public sealed class WriteCheckInRevitTests
     }
 
     [Fact]
-    public async Task A_batch_step_of_more_than_100_elements_is_cut_with_its_total_and_a_later_step_still_references_the_110th()
+    public async Task A_batch_step_of_many_elements_is_cut_with_its_total_and_a_later_step_still_references_the_110th()
     {
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
@@ -318,7 +320,7 @@ public sealed class WriteCheckInRevitTests
                     {
                         ["changes"] = new object[]
                         {
-                            new Dictionary<string, object?> { ["id"] = "$1.created[110].id", ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = "P13 beyond 100" },
+                            new Dictionary<string, object?> { ["id"] = "$1.created[110].id", ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = "Write check beyond 100" },
                         },
                     },
                 },
@@ -330,7 +332,7 @@ public sealed class WriteCheckInRevitTests
         try
         {
             JsonElement[] steps = [.. data.GetProperty("data").GetProperty("steps").EnumerateArray()];
-            steps[0].GetProperty("created").GetArrayLength().Should().Be(100);
+            steps[0].GetProperty("created").GetArrayLength().Should().Be(WriteResult.MaxListedPerStep);
             steps[0].GetProperty("createdTotal").GetInt32().Should().BeGreaterThanOrEqualTo(120);
             steps[0].TryGetProperty("modifiedTotal", out _).Should().BeFalse();
             HashSet<long> listed = [.. steps[0].GetProperty("created").EnumerateArray().Select(e => e.GetProperty("id").GetInt64())];
@@ -392,7 +394,7 @@ public sealed class WriteCheckInRevitTests
             ["height"] = 3.0,
             ["closed"] = closed,
             ["dryRun"] = dryRun,
-            ["idempotencyKey"] = NewKey("p13-wall"),
+            ["idempotencyKey"] = NewKey("write-check-wall"),
         });
 
     private static Dictionary<string, object?> WallStep(long typeId, long level, double[][] points) => new()
@@ -412,7 +414,7 @@ public sealed class WriteCheckInRevitTests
         {
             ["callId"] = callId,
             ["confirm"] = true,
-            ["idempotencyKey"] = NewKey("p13-undo"),
+            ["idempotencyKey"] = NewKey("write-check-undo"),
         });
 
     /// <summary>The single item of the one issue of a code in the check of a write response.</summary>
@@ -442,7 +444,7 @@ public sealed class WriteCheckInRevitTests
                 ["code"] = code,
                 ["purpose"] = "Write check test.",
                 ["mode"] = mode,
-                ["idempotencyKey"] = NewKey("p13-script"),
+                ["idempotencyKey"] = NewKey("write-check-script"),
             },
             cancellationToken: TestContext.Current.CancellationToken);
         string text = result.Content.OfType<TextContentBlock>().Single().Text;

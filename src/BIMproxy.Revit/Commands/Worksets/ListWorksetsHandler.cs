@@ -52,7 +52,7 @@ public sealed class ListWorksetsHandler : RevitToolHandler<ListWorksetsRequest, 
             return new Page<WorksetInfo>([], 0, null);
         }
 
-        List<Workset> worksets = WorksetReader.ReadSortedUserWorksets(doc);
+        List<Workset> worksets = WorksetReader.ReadSortedWorksets(doc, toolCall.Request.AllKinds);
 
         return Paginator.Paginate(worksets, window, workset => new WorksetInfo(
             workset.Id.IntegerValue,
@@ -61,6 +61,8 @@ public sealed class ListWorksetsHandler : RevitToolHandler<ListWorksetsRequest, 
             workset.IsOpen,
             workset.IsEditable,
             workset.IsDefaultWorkset,
-            _text.Create(workset.Owner, DataClass.Person)));
+            _text.Create(workset.Owner, DataClass.Person),
+            WorksetReader.KindName(workset.Kind),
+            workset.Kind == WorksetKind.UserWorkset ? workset.IsVisibleByDefault : null));
     }
 }

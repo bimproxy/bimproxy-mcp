@@ -58,12 +58,17 @@ public static class DialogAnswerPolicy
     /// <param name="aiAnswers">Answers the AI registered for the current request</param>
     /// <param name="dialogId">Revit dialog id, may be empty</param>
     /// <param name="message">Dialog message, may be null</param>
+    /// <param name="messageAsAiSees">
+    /// The message as the AI sees it (known values as aliases), matched by the AI's answers so that a part pattern never
+    /// tests a hidden value; null to use <paramref name="message"/>
+    /// </param>
     /// <returns>The answer, or null: the dialog is then left to the safe default</returns>
     public static DialogAnswer? Decide(
         ExpertSettings settings,
         IReadOnlyList<DialogRule>? aiAnswers,
         string? dialogId,
-        string? message)
+        string? message,
+        string? messageAsAiSees = null)
     {
         if (settings is null)
         {
@@ -77,7 +82,7 @@ public static class DialogAnswerPolicy
 
         if (settings.DialogAnswers == DialogAnswerMode.AsTheAiDecides && aiAnswers is not null)
         {
-            DialogAnswer? fromAi = FirstMatch(aiAnswers, dialogId, message, AiAnswerSource);
+            DialogAnswer? fromAi = FirstMatch(aiAnswers, dialogId, messageAsAiSees ?? message, AiAnswerSource);
             if (fromAi is not null)
             {
                 return fromAi;

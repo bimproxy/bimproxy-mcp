@@ -1,0 +1,49 @@
+{
+  "id": "106-warnings-in-zone",
+  "model": "BIMproxy-Test-Plateau-Rotated-Warnings.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L1, la travée comprise entre les files E et F et entre les files 4 et 5 contient deux défauts que Revit signale. Trouve ce que Revit signale dans cette travée uniquement, et répare-le. Ne touche pas aux autres travées.",
+  "checks": [
+    {
+      "description": "No Revit warning left in the box of the bay E-F x 4-5",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1,
+        "box": {
+          "min": [20.3, 23.8, -1],
+          "max": [29.6, 31.95, 10]
+        }
+      },
+      "value": "data.count",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "Two warnings less in the model: the ones outside the bay are still there",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": -2
+      }
+    },
+    {
+      "description": "At least one warning remains outside the bay",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "min": 1
+      }
+    }
+  ]
+}

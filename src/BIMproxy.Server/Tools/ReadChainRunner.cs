@@ -47,7 +47,7 @@ internal sealed record ChainReadOutcome(
 }
 
 /// <summary>
-/// Runs <c>read_chain</c> (ADR 0030 phase 1) in the server: validates the steps and the return clause, makes
+/// Runs <c>read_chain</c> (ADR 0030) in the server: validates the steps and the return clause, makes
 /// every inner call through the bridge like a gateway call (one by one, refused while the circuit breaker is
 /// open but not counted in it, since read_chain counts once; journaled by the add-in under the inner tool
 /// name), follows <c>nextCursor</c>, splits <c>ids</c>, merges pages and splits into one envelope per step,
@@ -75,10 +75,10 @@ internal sealed class ReadChainRunner
     }
 
     /// <summary>Runs a chain.</summary>
-    /// <param name="reportProgressAsync">Progress callback of the client, or null</param>
     /// <param name="arguments">Arguments of <c>read_chain</c></param>
     /// <param name="chainId">Call id of <c>read_chain</c>, also the chain id of every inner call</param>
     /// <param name="callInner">Makes one inner call through the bridge</param>
+    /// <param name="reportProgressAsync">Progress callback of the client, or null</param>
     /// <param name="cancellationToken">Cancelled by the client</param>
     public async Task<ToolCallResult> RunAsync(
         JsonElement arguments,
@@ -149,12 +149,12 @@ internal sealed class ReadChainRunner
     /// <summary>
     /// Validates and runs the read steps of a chain (<c>read_chain</c>, or the read prefix of <c>execute_batch</c>)
     /// </summary>
-    /// <param name="reportProgressAsync">Progress callback of the client, or null</param>
-    /// <param name="validated">Descriptors of the steps when the caller already validated them, else null</param>
     /// <param name="requested">The steps as the AI sent them</param>
     /// <param name="definition">The chain definition journaled with the first inner call</param>
     /// <param name="chainId">Chain id of every inner call</param>
     /// <param name="callInner">Makes one inner call through the bridge</param>
+    /// <param name="reportProgressAsync">Progress callback of the client, or null</param>
+    /// <param name="validated">Descriptors of the steps when the caller already validated them, else null</param>
     /// <param name="cancellationToken">Cancelled by the client or the deadline</param>
     internal async Task<ChainReadOutcome> ReadAsync(
         IReadOnlyList<ReadChainStep?> requested,

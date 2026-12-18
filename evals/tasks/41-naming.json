@@ -4,7 +4,7 @@
   "prompt": "Combien de noms de vues ne suivent pas la convention de nommage dominante de leur type de vue ? Ne renomme rien et réponds seulement par ce nombre.",
   "checks": [
     {
-      "description": "Nothing was renamed: the views are unchanged (the question is read-only; the answer comes from check_naming)",
+      "description": "Nothing was renamed: the views are unchanged (the question is read-only)",
       "tool": "list_views",
       "arguments": {
         "includeTemplates": true
@@ -15,7 +15,7 @@
       }
     },
     {
-      "description": "The AI called check_naming on the views (the number of outliers is the reference answer)",
+      "description": "The answer is the number of view names outside the dominant convention of their view type (reference: check_naming)",
       "answerNumber": {
         "tool": "check_naming",
         "arguments": {

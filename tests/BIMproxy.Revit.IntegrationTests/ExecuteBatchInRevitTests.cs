@@ -3,17 +3,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -22,12 +20,10 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// multi-step creation with <c>$&lt;step&gt;.&lt;path&gt;</c> references (level + 4 walls + parameter edit, noting that
 /// door placement <c>place_hosted_instance</c> is covered by its own tests), dry run of the whole batch, rollback of all steps
 /// when step 3 fails (in both Plan and Apply), batch-level confirmation policy, idempotency replay, and single-action
-/// <c>undo_action</c>; and the read prefix of <c>execute_batch</c> (ADR 0030 phase 2) with its single undo.
+/// <c>undo_action</c>; and the read prefix of <c>execute_batch</c> (ADR 0030 stage 2) with its single undo.
 /// </summary>
 public sealed class ExecuteBatchInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
     [Fact]
@@ -51,7 +47,7 @@ public sealed class ExecuteBatchInRevitTests
         int initialWallCount = initialWalls.Length;
         var cleanupIds = new List<long>();
 
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         (await GetActiveDocumentIsModifiedAsync(devSession)).Should().BeFalse();
 
         try
@@ -120,7 +116,7 @@ public sealed class ExecuteBatchInRevitTests
                 },
                 cancellationToken: TestContext.Current.CancellationToken);
             readInsideBatch.IsError.Should().BeTrue();
-            using (JsonDocument doc = JsonDocument.Parse(GetText(readInsideBatch)))
+            using (JsonDocument doc = JsonDocument.Parse(Text(readInsideBatch)))
             {
                 JsonElement err = doc.RootElement.GetProperty("error");
                 err.GetProperty("code").GetString().Should().Be("invalid_arguments");
@@ -143,7 +139,7 @@ public sealed class ExecuteBatchInRevitTests
                 },
                 cancellationToken: TestContext.Current.CancellationToken);
             nestedBatch.IsError.Should().BeTrue();
-            GetText(nestedBatch).Should().Contain("invalid_arguments").And.Contain("Nested");
+            Text(nestedBatch).Should().Contain("invalid_arguments").And.Contain("Nested");
 
             // 2. Dry run of the whole 3-step batch previews all steps and leaves modelVersion, IsModified, and counts unchanged.
             JsonElement dryResp = await CallSuccessAsync(client, "execute_batch", new Dictionary<string, object?>
@@ -223,7 +219,7 @@ public sealed class ExecuteBatchInRevitTests
                 cancellationToken: TestContext.Current.CancellationToken);
 
             planFail.IsError.Should().BeTrue();
-            using (JsonDocument doc = JsonDocument.Parse(GetText(planFail)))
+            using (JsonDocument doc = JsonDocument.Parse(Text(planFail)))
             {
                 JsonElement err = doc.RootElement.GetProperty("error");
                 err.GetProperty("code").GetString().Should().Be("invalid_arguments");
@@ -287,7 +283,7 @@ public sealed class ExecuteBatchInRevitTests
                 cancellationToken: TestContext.Current.CancellationToken);
 
             applyFail.IsError.Should().BeTrue();
-            using (JsonDocument doc = JsonDocument.Parse(GetText(applyFail)))
+            using (JsonDocument doc = JsonDocument.Parse(Text(applyFail)))
             {
                 JsonElement err = doc.RootElement.GetProperty("error");
                 err.GetProperty("code").GetString().Should().Be("invalid_arguments");
@@ -333,7 +329,7 @@ public sealed class ExecuteBatchInRevitTests
                 },
                 cancellationToken: TestContext.Current.CancellationToken);
             confirmReq.IsError.Should().BeTrue();
-            using (JsonDocument doc = JsonDocument.Parse(GetText(confirmReq)))
+            using (JsonDocument doc = JsonDocument.Parse(Text(confirmReq)))
             {
                 JsonElement err = doc.RootElement.GetProperty("error");
                 err.GetProperty("code").GetString().Should().Be("confirmation_required");
@@ -430,7 +426,7 @@ public sealed class ExecuteBatchInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -442,10 +438,10 @@ public sealed class ExecuteBatchInRevitTests
         (long Id, string UniqueId, string Mark)[] walls = await ListTestWallsAsync(devSession);
         Assert.SkipUnless(walls.Length >= 3, "Requires the test walls of BIMproxy-Test-Building.rvt.");
         long[] marked = [.. walls.Take(3).Select(w => w.Id)];
-        string marker = "p06-" + Guid.NewGuid().ToString("N")[..8];
-        const string Done = "p06 done";
+        string marker = "batch-read-" + Guid.NewGuid().ToString("N")[..8];
+        const string Done = "batch read done";
 
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         string? markCallId = null;
         try
         {
@@ -454,7 +450,7 @@ public sealed class ExecuteBatchInRevitTests
             {
                 ["changes"] = marked.Select(id => new Dictionary<string, object?> { ["id"] = id, ["parameter"] = "ALL_MODEL_INSTANCE_COMMENTS", ["value"] = marker }).ToArray(),
                 ["confirm"] = true,
-                ["idempotencyKey"] = NewKey("p06-mark"),
+                ["idempotencyKey"] = NewKey("batch-read-mark"),
             });
             markCallId = mark.GetProperty("data").GetProperty("undo").GetProperty("callId").GetString();
             (await CountWallsWithCommentAsync(client, marker)).Should().Be(3);
@@ -493,7 +489,7 @@ public sealed class ExecuteBatchInRevitTests
                     },
                 },
                 ["confirm"] = true,
-                ["idempotencyKey"] = NewKey("p06-batch"),
+                ["idempotencyKey"] = NewKey("batch-read-batch"),
             });
 
             JsonElement result = batch.GetProperty("data");
@@ -506,7 +502,7 @@ public sealed class ExecuteBatchInRevitTests
             _ = await CallSuccessAsync(client, "undo_action", new Dictionary<string, object?>
             {
                 ["callId"] = result.GetProperty("undo").GetProperty("callId").GetString(),
-                ["idempotencyKey"] = NewKey("p06-undo"),
+                ["idempotencyKey"] = NewKey("batch-read-undo"),
             });
             (await CountWallsWithCommentAsync(client, marker)).Should().Be(3);
             (await CountWallsWithCommentAsync(client, Done)).Should().Be(0);
@@ -517,11 +513,11 @@ public sealed class ExecuteBatchInRevitTests
             {
                 _ = await client.CallToolRoutedAsync(
                     "undo_action",
-                    new Dictionary<string, object?> { ["callId"] = markCallId, ["idempotencyKey"] = NewKey("p06-unmark") },
+                    new Dictionary<string, object?> { ["callId"] = markCallId, ["idempotencyKey"] = NewKey("batch-read-unmark") },
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -539,13 +535,10 @@ public sealed class ExecuteBatchInRevitTests
 
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");
 
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
-
     private static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
@@ -553,17 +546,14 @@ public sealed class ExecuteBatchInRevitTests
 
     private static async Task<bool> GetActiveDocumentIsModifiedAsync(ClientSession session)
     {
-        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
         HostStatusResult status = raw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         return status.Documents.Single(d => d.IsActive).IsModified;
     }
 
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -571,37 +561,5 @@ public sealed class ExecuteBatchInRevitTests
                 w.GetProperty("uniqueId").GetString()!,
                 w.GetProperty("mark").GetString()!))
             .ToArray();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

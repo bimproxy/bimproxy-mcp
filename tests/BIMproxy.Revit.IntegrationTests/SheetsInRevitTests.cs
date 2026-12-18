@@ -3,17 +3,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -23,9 +21,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class SheetsInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
-
     [Fact]
     public async Task Building_model_creates_a_sheet_places_a_plan_and_a_schedule_through_the_gateway_then_undoes()
     {
@@ -42,7 +37,7 @@ public sealed class SheetsInRevitTests
         long scheduleId = viewItems.First(v => v.GetProperty("viewType").GetString() == "Schedule").GetProperty("element").GetProperty("id").GetInt64();
 
         int sheetCountBefore = (await CallSuccessAsync(client, "list_sheets", new Dictionary<string, object?>())).GetProperty("data").GetProperty("totalCount").GetInt32();
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         var undoCallIds = new List<string>();
 
         try
@@ -90,7 +85,7 @@ public sealed class SheetsInRevitTests
                 ["idempotencyKey"] = NewKey("dup-sheet"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             duplicate.IsError.Should().BeTrue();
-            GetText(duplicate).Should().Contain("invalid_arguments").And.Contain("list_sheets");
+            Text(duplicate).Should().Contain("invalid_arguments").And.Contain("list_sheets");
 
             // 5. Place the B L00 plan, centred.
             JsonElement placed = await CallSuccessAsync(client, "run_write_tool", Gateway("place_view_on_sheet", new()
@@ -112,7 +107,7 @@ public sealed class SheetsInRevitTests
                 ["idempotencyKey"] = NewKey("place-l01"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             alreadyPlaced.IsError.Should().BeTrue();
-            GetText(alreadyPlaced).Should().Contain("duplicate_view");
+            Text(alreadyPlaced).Should().Contain("duplicate_view");
 
             // 7. A schedule without position: top-left corner of the sheet, 3 cm inside the outline.
             double outlineHeight = createdWrite.GetProperty("data").GetProperty("outline")[1].GetDouble();
@@ -157,17 +152,11 @@ public sealed class SheetsInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
-
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");
-
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static void AssertNoCanaryLeak(string rawJson) =>
         rawJson.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
@@ -175,7 +164,7 @@ public sealed class SheetsInRevitTests
     private static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
@@ -183,43 +172,8 @@ public sealed class SheetsInRevitTests
 
     private static async Task<bool> GetActiveDocumentIsModifiedAsync(ClientSession session)
     {
-        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
         HostStatusResult status = raw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         return status.Documents.Single(d => d.IsActive).IsModified;
-    }
-
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

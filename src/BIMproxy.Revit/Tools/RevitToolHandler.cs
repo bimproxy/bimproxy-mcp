@@ -117,8 +117,13 @@ public abstract class RevitToolHandler<TRequest, TData> : IRevitToolHandler
         var warnings = new List<ToolWarning>();
         string projectKey = SensitiveValueHarvester.ProjectKeyOf(document.Document);
         EgressFilter egress = _services.Egress.ForProject(projectKey);
-        var toolCall = new ToolCall<TRequest>(app, document, request, warnings, egress, Descriptor.Name, callId, cancellationToken, reportProgress);
-        TData data = Execute(toolCall);
+        var toolCall = new ToolCall<TRequest>(app, document, request, warnings, egress, Descriptor.Name, callId, cancellationToken, reportProgress)
+        {
+            Own = mcpSessionId is not null && _services.Safety is { } safety
+                ? new OwnElementView(safety.Own, mcpSessionId, document.Id, _services.Versions.GetOpenGeneration(document))
+                : null,
+        };
+        TData data = WriteAuthorizationStamp.Apply(Execute(toolCall), toolCall.ApprovalDecision);
         document = ResolveAfterExecute(app, document);
         if (toolCall.HasLiveViewHighlight)
         {
@@ -152,15 +157,8 @@ public abstract class RevitToolHandler<TRequest, TData> : IRevitToolHandler
     /// <summary>Parses raw JSON arguments using <see cref="RequestTypeInfo"/>.</summary>
     protected TRequest Parse(JsonElement arguments)
     {
-        try
-        {
-            return arguments.Deserialize(RequestTypeInfo)
-                ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "Arguments must be a JSON object.");
-        }
-        catch (JsonException ex)
-        {
-            throw ArgumentErrors.Describe(ex, arguments, RequestTypeInfo, Descriptor.Name);
-        }
+        return ArgumentErrors.Read(arguments, RequestTypeInfo, Descriptor.Name)
+            ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "Arguments must be a JSON object.");
     }
 }
 
@@ -195,6 +193,9 @@ public sealed class ToolCall<TRequest>
     internal UIApplication Application { get; }
 
     internal List<ToolWarning> Warnings => _warnings;
+
+    /// <summary>Gets the elements this call's MCP session created in the document; null when the session is unknown.</summary>
+    internal OwnElementView? Own { get; init; }
 
     /// <summary>Gets the exit point of this call's project: privacy level and sensitive text detection for images.</summary>
     public EgressFilter Egress { get; }
@@ -243,6 +244,8 @@ public sealed class ToolCall<TRequest>
 
     /// <summary>Adds a warning whose message the caller already filtered (for example as free text)</summary>
     internal void WarnPrefiltered(string code, string filteredMessage) => _warnings.Add(new ToolWarning(code, filteredMessage));
+
+    internal void WarnPrefiltered(ToolWarning warning) => _warnings.Add(warning);
 
     internal void ReportProgress(int done, int total) => _reportProgress?.Invoke(done, total);
 }

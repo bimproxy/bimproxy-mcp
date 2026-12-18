@@ -9,13 +9,24 @@ namespace BIMproxy.Core.Writes;
 /// <summary>One failure or warning that Revit raised while a BIMproxy write committed.</summary>
 /// <param name="Severity">Revit severity name (<c>Warning</c> or <c>Error</c>).</param>
 /// <param name="Handled">
-/// True when BIMproxy deleted the warning or resolved the failure and the write went on; false when it made the write
+/// True when the warning stayed (or BIMproxy resolved the failure) and the write went on; false when it made the write
 /// roll back.
 /// </param>
 /// <param name="Description">Description given by Revit (model text: filter it before it reaches the AI).</param>
 /// <param name="ElementIds">64-bit ids of the elements concerned.</param>
 /// <param name="Step">1-based step of an <c>execute_batch</c> the failure belongs to, or null for a write that is not a batch.</param>
-public sealed record LastWriteFailure(string Severity, bool Handled, string Description, IReadOnlyList<long> ElementIds, int? Step = null);
+/// <param name="FailureId">Revit failure GUID, or null when not known.</param>
+/// <param name="FailureName">Name of the failure, or null when it has none.</param>
+/// <param name="Kept">True for a warning that stayed in the model.</param>
+public sealed record LastWriteFailure(
+    string Severity,
+    bool Handled,
+    string Description,
+    IReadOnlyList<long> ElementIds,
+    int? Step = null,
+    Guid? FailureId = null,
+    string? FailureName = null,
+    bool Kept = false);
 
 /// <summary>What happened in the last BIMproxy write call of the session (dry runs excluded).</summary>
 public sealed record LastWriteReport(

@@ -8,11 +8,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -25,7 +25,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class WithheldCoordinatesInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string WarningCode = "real_world_coordinates_withheld";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
@@ -190,11 +189,6 @@ public sealed class WithheldCoordinatesInRevitTests
 
     private static System.Threading.CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
-
-    private static string Text(CallToolResult result) => result.Content.OfType<TextContentBlock>().Single().Text;
-
     private static async Task<JsonElement> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: Ct);
@@ -206,9 +200,7 @@ public sealed class WithheldCoordinatesInRevitTests
 
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync()
     {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        using ClientSession dev = await PipeClient.ConnectAsync(sessions[0], "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, Ct);
+        using ClientSession dev = await PipeClient.ConnectAsync(TestInstance.Session(), "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, Ct);
         using JsonDocument emptyParams = JsonDocument.Parse("{}");
         JsonElement result = await dev.Connection.SendRequestAsync(ListTestWallsMethod, emptyParams.RootElement, Ct);
         return result.GetProperty("walls")

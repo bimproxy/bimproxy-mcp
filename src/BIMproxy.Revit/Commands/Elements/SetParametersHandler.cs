@@ -69,7 +69,8 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
             ModifyCount: plan.AffectedElementCount,
             DeleteCount: 0,
             DeletedKinds: DeletedElementKinds.None,
-            Summary: plan.Summary);
+            Summary: plan.Summary,
+            OwnModifyCount: context.CountOwn(plan.AffectedElementIds));
     }
 
     /// <inheritdoc />
@@ -214,7 +215,10 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
             operations,
             tally.AffectedElementCount,
             tally.AffectedTypeInstanceCount,
-            summary);
+            summary)
+        {
+            AffectedElementIds = tally.AffectedElementIds,
+        };
     }
 
     /// <summary>Resolves one assignment against the model: element, parameter slot (instance first, then type)</summary>
@@ -426,13 +430,13 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
                 return (UnitTypeId.Degrees, ParameterSpecKind.Angle, "degrees");
             }
 
-            ForgeTypeId? parameterUnit = TryGetParameterUnitTypeId(parameter);
+            ForgeTypeId? parameterUnit = ParameterUnitConverter.TryGetParameterUnitTypeId(parameter);
             if (parameterUnit is not null && !parameterUnit.Empty() && UnitUtils.IsUnit(parameterUnit))
             {
                 return (parameterUnit, ParameterSpecKind.OtherMeasurable, parameterUnit.TypeId);
             }
 
-            ForgeTypeId? formatUnit = TryGetDocumentFormatUnit(document, dataType);
+            ForgeTypeId? formatUnit = ParameterUnitConverter.TryGetDocumentFormatUnit(document, dataType);
             if (formatUnit is not null && !formatUnit.Empty() && UnitUtils.IsUnit(formatUnit))
             {
                 return (formatUnit, ParameterSpecKind.OtherMeasurable, formatUnit.TypeId);
@@ -441,39 +445,13 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
             return (null, ParameterSpecKind.None, null);
         }
 
-        ForgeTypeId? fallbackUnit = TryGetParameterUnitTypeId(parameter);
+        ForgeTypeId? fallbackUnit = ParameterUnitConverter.TryGetParameterUnitTypeId(parameter);
         if (fallbackUnit is not null && !fallbackUnit.Empty() && UnitUtils.IsUnit(fallbackUnit))
         {
             return (fallbackUnit, ParameterSpecKind.OtherMeasurable, fallbackUnit.TypeId);
         }
 
         return (null, ParameterSpecKind.None, null);
-    }
-
-    private static ForgeTypeId? TryGetParameterUnitTypeId(Parameter parameter)
-    {
-        try
-        {
-            return parameter.GetUnitTypeId();
-        }
-        catch (Autodesk.Revit.Exceptions.InvalidOperationException)
-        {
-            // Revit throws InvalidOperationException when the parameter is not quantified by a unit.
-            return null;
-        }
-    }
-
-    private static ForgeTypeId? TryGetDocumentFormatUnit(Document doc, ForgeTypeId specTypeId)
-    {
-        try
-        {
-            return doc.GetUnits().GetFormatOptions(specTypeId).GetUnitTypeId();
-        }
-        catch (Autodesk.Revit.Exceptions.ArgumentException)
-        {
-            // Some measurable specs have no document-level FormatOptions entry.
-            return null;
-        }
     }
 
     private static List<long> CollectTypeInstanceIds(Document document, ElementType elementType)
@@ -640,6 +618,9 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
         /// <summary>Gets the total number of affected elements.</summary>
         public int AffectedElementCount => _affectedElementIds.Count;
 
+        /// <summary>Gets the ids of the affected elements.</summary>
+        public IReadOnlyCollection<long> AffectedElementIds => _affectedElementIds;
+
         /// <summary>Adds one assignment.</summary>
         public void Add(ResolvedParameterAssignment operation)
         {
@@ -678,5 +659,8 @@ public sealed class SetParametersHandler : RevitWriteHandler<SetParametersReques
         List<ResolvedParameterAssignment> Operations,
         int AffectedElementCount,
         int AffectedTypeInstanceCount,
-        string Summary);
+        string Summary)
+    {
+        public IReadOnlyCollection<long> AffectedElementIds { get; init; } = [];
+    }
 }

@@ -11,6 +11,7 @@ using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Query;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Privacy;
 using BIMproxy.Revit.Query;
 using BIMproxy.Revit.Tools;
@@ -61,11 +62,14 @@ public sealed class QueryElementsHandler : RevitToolHandler<QueryElementsRequest
             toolCall.Egress.Level,
             _aliases.GetTable(SensitiveValueHarvester.ProjectKeyOf(toolCall.Document.Document)));
         ValidatedElementQuery query = ElementQueryValidator.Validate(request, _limits);
+        LinkedModel? link = LinkedModel.ResolveOptional(toolCall.Document.Document, request.LinkInstanceId);
         ElementQueryExecutionResult outcome = _executor.Execute(
             toolCall.Document.Document,
             query,
             toolCall.CancellationToken,
-            Services.Versions.GetToken(toolCall.Document).ToString());
+            Services.Versions.GetToken(toolCall.Document).ToString(),
+            toolCall.Egress,
+            link);
 
         if (outcome.PartialScan)
         {

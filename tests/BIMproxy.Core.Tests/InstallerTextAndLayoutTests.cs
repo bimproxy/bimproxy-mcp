@@ -79,7 +79,7 @@ public sealed class InstallerTextAndLayoutTests
     {
         Read("docs/install.md").Should().Contain("**Tested on Revit 2027; built for 2024–2026, not tested in Revit.**")
             .And.Contain("Troubleshooting");
-        string french = Read("docs/install.fr.md");
+        string french = Read("docs/fr/install.md");
         french.Should().Contain("**Testé sur Revit 2027 ; construit pour 2024–2026, non testé dans Revit.**")
             .And.Contain("Dépannage").And.Contain("Après l'installation").And.Contain("Désinstallation");
         Regex.IsMatch(french, @"\b(telecharg|verifie|etape|desinstall|reglages)", RegexOptions.IgnoreCase).Should().BeFalse("the French guide is written with its accents");
@@ -90,9 +90,10 @@ public sealed class InstallerTextAndLayoutTests
     {
         File.Exists(Path.Combine(Root, "packaging", "BIMproxy.addin")).Should().BeTrue();
         File.Exists(Path.Combine(Root, "installer", "BIMproxy.addin")).Should().BeFalse("the manifest moved to packaging/");
-        File.Exists(Path.Combine(Root, "schemas", "bimproxy.rules.schema.json")).Should().BeTrue();
-        File.Exists(Path.Combine(Root, "schemas", "bimproxy.rules.example.json")).Should().BeTrue();
-        File.Exists(Path.Combine(Root, "docs", "schemas", "bimproxy.rules.schema.json")).Should().BeFalse("the schemas are published in schemas/");
+        string schemas = Path.Combine(Root, "docs", "reference", "schemas");
+        File.Exists(Path.Combine(schemas, "bimproxy.rules.schema.json")).Should().BeTrue();
+        File.Exists(Path.Combine(schemas, "bimproxy.rules.example.json")).Should().BeTrue();
+        Directory.Exists(Path.Combine(Root, "schemas")).Should().BeFalse("the schemas are published in docs/reference/schemas/");
 
         foreach (string file in new[] { "scripts/deploy.ps1", "scripts/package.ps1", "src/BIMproxy.Revit/BIMproxy.Revit.csproj", "packaging/assets/capture-screens.ps1" })
         {

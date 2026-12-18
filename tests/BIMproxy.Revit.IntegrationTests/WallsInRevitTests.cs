@@ -3,16 +3,14 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -22,8 +20,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class WallsInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
     [Fact]
@@ -77,12 +73,13 @@ public sealed class WallsInRevitTests
             && t.GetProperty("element").GetProperty("id").GetInt64() != existingWallTypeId);
 
         var createdIdsToCleanup = new List<long>();
-        await SaveWorkingCopyAsync(devSession);
+        var pendingUndos = new List<string>();
+        await SaveAsync(devSession);
+        int wallCountBefore = (await ListTestWallsAsync(devSession)).Length;
 
         try
         {
             // 1. Dry run of closed 20 x 12 m rectangle on B L01 returns 4 walls and modifies nothing.
-            int wallCountBefore = (await ListTestWallsAsync(devSession)).Length;
             JsonElement dryRect = await CallSuccessAsync(client, "create_wall", new Dictionary<string, object?>
             {
                 ["points"] = new[]
@@ -131,6 +128,7 @@ public sealed class WallsInRevitTests
             rectWalls.Should().HaveCount(4);
             long[] rectWallIds = rectWalls.Select(w => w.GetProperty("element").GetProperty("id").GetInt64()).ToArray();
             createdIdsToCleanup.AddRange(rectWallIds);
+            pendingUndos.Add(rectCallId);
 
             for (int i = 0; i < 4; i++)
             {
@@ -144,6 +142,7 @@ public sealed class WallsInRevitTests
                 ["callId"] = rectCallId,
                 ["idempotencyKey"] = NewKey("undo-rect"),
             });
+            _ = pendingUndos.Remove(rectCallId);
             foreach (long id in rectWallIds)
             {
                 _ = createdIdsToCleanup.Remove(id);
@@ -177,6 +176,7 @@ public sealed class WallsInRevitTests
             polyWalls.Should().HaveCount(2);
             long[] polyWallIds = polyWalls.Select(w => w.GetProperty("element").GetProperty("id").GetInt64()).ToArray();
             createdIdsToCleanup.AddRange(polyWallIds);
+            pendingUndos.Add(polyCallId);
 
             polyWalls[0].GetProperty("structural").GetBoolean().Should().BeTrue();
             polyWalls[0].GetProperty("locationLine").GetString().Should().Be("finish_face_exterior");
@@ -185,14 +185,20 @@ public sealed class WallsInRevitTests
             polyWalls[0].GetProperty("topLevelId").GetProperty("id").GetInt64().Should().Be(levelRoofId);
             polyWalls[0].GetProperty("height").GetDouble().Should().BeApproximately(2.9, 0.005);
 
-            AssertLineApproximatelyEquals(
-                ReadLine(polyWalls[0].GetProperty("locationCurve")),
-                ((2.0, 2.0, 3.2), (6.0, 2.0, 3.2)),
-                tolerance: 0.01);
-            AssertLineApproximatelyEquals(
-                ReadLine(polyWalls[1].GetProperty("locationCurve")),
-                ((6.0, 2.0, 3.2), (6.0, 5.0, 3.2)),
-                tolerance: 0.01);
+            // The exterior face lies on the path; Revit keeps the location curve on the wall centre, half a thickness off it.
+            if (polyResp.TryGetProperty("warnings", out JsonElement polyWarnings))
+            {
+                polyWarnings.EnumerateArray().Select(w => w.GetProperty("code").GetString()).Should().NotContain("value_not_applied");
+            }
+
+            double half = polyWalls[0].GetProperty("width").GetDouble() / 2.0;
+            half.Should().BeGreaterThan(0.01);
+            ((double X, double Y, double Z) Start, (double X, double Y, double Z) End) first = ReadLine(polyWalls[0].GetProperty("locationCurve"));
+            ((double X, double Y, double Z) Start, (double X, double Y, double Z) End) second = ReadLine(polyWalls[1].GetProperty("locationCurve"));
+            Math.Abs(first.Start.Y - 2.0).Should().BeApproximately(half, 0.002);
+            AssertLineApproximatelyEquals(first, ((2.0, first.Start.Y, 3.2), (second.Start.X, first.Start.Y, 3.2)), tolerance: 0.01);
+            Math.Abs(second.Start.X - 6.0).Should().BeApproximately(half, 0.002);
+            AssertLineApproximatelyEquals(second, ((second.Start.X, first.Start.Y, 3.2), (second.Start.X, 5.0, 3.2)), tolerance: 0.01);
 
             // 4. Create wall by typeName (case-insensitive).
             JsonElement byNameResp = await CallSuccessAsync(client, "create_wall", new Dictionary<string, object?>
@@ -213,6 +219,7 @@ public sealed class WallsInRevitTests
             JsonElement byNameWall = byNameWriteData.GetProperty("data").GetProperty("walls")[0];
             long byNameWallId = byNameWall.GetProperty("element").GetProperty("id").GetInt64();
             createdIdsToCleanup.Add(byNameWallId);
+            pendingUndos.Add(byNameCallId);
             byNameWall.GetProperty("typeId").GetProperty("id").GetInt64().Should().Be(existingWallTypeId);
             byNameWall.GetProperty("height").GetDouble().Should().BeApproximately(2.6, 0.005);
 
@@ -261,6 +268,7 @@ public sealed class WallsInRevitTests
             JsonElement modResp = await CallSuccessAsync(client, "modify_wall", modifyArgs);
             JsonElement modWriteData = modResp.GetProperty("data");
             string modCallId = modWriteData.GetProperty("undo").GetProperty("callId").GetString()!;
+            pendingUndos.Add(modCallId);
             JsonElement[] modWalls = modWriteData.GetProperty("data").GetProperty("walls").EnumerateArray().ToArray();
             modWalls.Should().HaveCount(2);
             foreach (JsonElement w in modWalls)
@@ -280,6 +288,7 @@ public sealed class WallsInRevitTests
                 ["callId"] = modCallId,
                 ["idempotencyKey"] = NewKey("undo-modify-poly"),
             });
+            _ = pendingUndos.Remove(modCallId);
 
             // Switch the unconnected byName wall to top-constrained (topLevelId + topOffset) and undo it too.
             JsonElement constrainResp = await CallSuccessAsync(client, "modify_wall", new Dictionary<string, object?>
@@ -293,12 +302,14 @@ public sealed class WallsInRevitTests
             constrainedWall.GetProperty("topLevelId").GetProperty("id").GetInt64().Should().Be(levelRoofId);
             constrainedWall.GetProperty("topOffset").GetDouble().Should().BeApproximately(-0.15, 0.001);
             string constrainCallId = constrainResp.GetProperty("data").GetProperty("undo").GetProperty("callId").GetString()!;
+            pendingUndos.Add(constrainCallId);
 
             _ = await CallSuccessAsync(client, "undo_action", new Dictionary<string, object?>
             {
                 ["callId"] = constrainCallId,
                 ["idempotencyKey"] = NewKey("undo-modify-constrain"),
             });
+            _ = pendingUndos.Remove(constrainCallId);
 
             // Clean up created walls via undo_action.
             _ = await CallSuccessAsync(client, "undo_action", new Dictionary<string, object?>
@@ -306,6 +317,7 @@ public sealed class WallsInRevitTests
                 ["callId"] = byNameCallId,
                 ["idempotencyKey"] = NewKey("undo-by-name"),
             });
+            _ = pendingUndos.Remove(byNameCallId);
             _ = createdIdsToCleanup.Remove(byNameWallId);
 
             _ = await CallSuccessAsync(client, "undo_action", new Dictionary<string, object?>
@@ -313,27 +325,41 @@ public sealed class WallsInRevitTests
                 ["callId"] = polyCallId,
                 ["idempotencyKey"] = NewKey("undo-poly"),
             });
+            _ = pendingUndos.Remove(polyCallId);
             foreach (long id in polyWallIds)
             {
                 _ = createdIdsToCleanup.Remove(id);
             }
+
+            (await ListTestWallsAsync(devSession)).Length.Should().Be(wallCountBefore, "every wall of the test was undone");
         }
         finally
         {
-            if (createdIdsToCleanup.Count > 0)
+            // A failed assertion skips the undos above: undo what is left, newest first, so later tests see the 12 walls.
+            for (int i = pendingUndos.Count - 1; i >= 0; i--)
+            {
+                _ = await client.CallToolRoutedAsync(
+                    "undo_action",
+                    new Dictionary<string, object?> { ["callId"] = pendingUndos[i], ["idempotencyKey"] = NewKey("cleanup-undo-" + i) },
+                    cancellationToken: TestContext.Current.CancellationToken);
+            }
+
+            HashSet<long> remaining = (await ListTestWallsAsync(devSession)).Select(w => w.Id).ToHashSet();
+            long[] leftovers = createdIdsToCleanup.Where(remaining.Contains).ToArray();
+            if (leftovers.Length > 0)
             {
                 _ = await client.CallToolRoutedAsync(
                     "delete_elements",
                     new Dictionary<string, object?>
                     {
-                        ["ids"] = createdIdsToCleanup.ToArray(),
+                        ["ids"] = leftovers,
                         ["confirm"] = true,
                         ["idempotencyKey"] = NewKey("cleanup-building"),
                     },
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -363,7 +389,7 @@ public sealed class WallsInRevitTests
         typesResp.GetProperty("data").GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
 
         var createdIdsToCleanup = new List<long>();
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
 
         try
         {
@@ -444,7 +470,7 @@ public sealed class WallsInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -483,12 +509,9 @@ public sealed class WallsInRevitTests
         return document.RootElement.Clone();
     }
 
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -496,37 +519,5 @@ public sealed class WallsInRevitTests
                 w.GetProperty("uniqueId").GetString()!,
                 w.GetProperty("mark").GetString()!))
             .ToArray();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

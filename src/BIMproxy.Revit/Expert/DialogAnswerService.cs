@@ -166,7 +166,9 @@ public sealed class DialogCallScope
     /// <summary>Finds the answer for a dialog and records it in the journal.</summary>
     public bool TryAnswer(string? dialogId, string? message, out int resultCode)
     {
-        DialogAnswer? answer = DialogAnswerPolicy.Decide(_settings, _aiAnswers, dialogId, message);
+        // The AI's patterns match the message as the AI would see it (aliases), never hidden text.
+        string? asAiSees = _egress is null || message is null ? null : TextOracleGuard.VisibleText(_egress, message);
+        DialogAnswer? answer = DialogAnswerPolicy.Decide(_settings, _aiAnswers, dialogId, message, asAiSees);
         resultCode = answer?.ResultCode ?? 0;
         _service.Seen(dialogId, message, answer is not null);
         if (answer is null)

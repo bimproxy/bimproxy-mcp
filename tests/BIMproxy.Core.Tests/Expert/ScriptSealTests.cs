@@ -58,4 +58,25 @@ public sealed class ScriptSealTests
         Action seal = () => ScriptSeal.Compute(string.Empty, "code", Assembly, "read", false, false);
         seal.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public void The_input_is_sealed_with_the_code()
+    {
+        string seal = ScriptSeal.Compute("token", "code", Assembly, "read", false, false, "{\"a\":1}");
+
+        ScriptSeal.Verify("token", "code", Assembly, "read", false, false, seal, "{\"a\":1}").Should().BeTrue();
+        ScriptSeal.Verify("token", "code", Assembly, "read", false, false, seal, "{\"a\":2}").Should().BeFalse("other input");
+        ScriptSeal.Verify("token", "code", Assembly, "read", false, false, seal, null).Should().BeFalse("input removed");
+        ScriptSeal.Verify("token", "code", Assembly, "read", false, false, seal).Should().BeFalse("input removed");
+    }
+
+    [Fact]
+    public void No_input_and_an_empty_text_are_not_the_same_seal()
+    {
+        string none = ScriptSeal.Compute("token", "code", Assembly, "read", false, false);
+        string empty = ScriptSeal.Compute("token", "code", Assembly, "read", false, false, string.Empty);
+
+        none.Should().NotBe(empty);
+        ScriptSeal.Verify("token", "code", Assembly, "read", false, false, none, string.Empty).Should().BeFalse();
+    }
 }

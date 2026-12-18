@@ -179,7 +179,7 @@ internal sealed class ElementsDataExporter
         {
             if (firstCanonical[p] is { } canonical && byCanonical.TryGetValue(canonical, out int earlier))
             {
-                problems.Add(new ExportProblem(
+                problems.Add(ExportProblems.Of(
                     null,
                     "Parameter '" + arguments.Parameters[p] + "' is the same parameter as '" + arguments.Parameters[earlier] + "': its column was left out."));
                 continue;
@@ -207,7 +207,7 @@ internal sealed class ElementsDataExporter
 
         if (masked > 0)
         {
-            problems.Add(new ExportProblem(
+            problems.Add(ExportProblems.Of(
                 null,
                 masked.ToString(CultureInfo.InvariantCulture) + " text cell(s) were masked by the privacy level: the file holds '" + Aliases.MaskPrefix
                 + "...' placeholders for them, which apply_parameter_table refuses to write back."));
@@ -217,7 +217,7 @@ internal sealed class ElementsDataExporter
         {
             if (missing[p] > 0)
             {
-                problems.Add(new ExportProblem(
+                problems.Add(ExportProblems.Of(
                     null,
                     "Parameter '" + arguments.Parameters[p] + "' was not found on " + missing[p].ToString(CultureInfo.InvariantCulture)
                     + " of " + elements.Count.ToString(CultureInfo.InvariantCulture) + " element(s): those cells are empty."));
@@ -225,7 +225,7 @@ internal sealed class ElementsDataExporter
 
             if (ambiguous[p] > 0)
             {
-                problems.Add(new ExportProblem(
+                problems.Add(ExportProblems.Of(
                     null,
                     "Parameter '" + arguments.Parameters[p] + "' is ambiguous on " + ambiguous[p].ToString(CultureInfo.InvariantCulture)
                     + " of " + elements.Count.ToString(CultureInfo.InvariantCulture) + " element(s): those cells are empty; use a built-in id or a GUID."));
@@ -235,7 +235,7 @@ internal sealed class ElementsDataExporter
         List<string> readOnlyNames = columns.Where(p => readOnly[p]).Select(p => "'" + arguments.Parameters[p] + "'").ToList();
         if (readOnlyNames.Count > 0)
         {
-            problems.Add(new ExportProblem(
+            problems.Add(ExportProblems.Of(
                 null,
                 "Read-only parameter(s) " + string.Join(", ", readOnlyNames) + ": the columns are kept to be read; apply_parameter_table ignores them while the value is unchanged and refuses a changed value."));
         }
@@ -310,7 +310,7 @@ internal sealed class ElementsDataExporter
 
         if (notFound > 0)
         {
-            problems.Add(new ExportProblem(null, notFound.ToString(CultureInfo.InvariantCulture) + " element id(s) are not elements of this document (or are types) and were left out."));
+            problems.Add(ExportProblems.Of(null, notFound.ToString(CultureInfo.InvariantCulture) + " element id(s) are not elements of this document (or are types) and were left out."));
         }
 
         elements.Sort(static (a, b) => RevitElements.ToInt64(a.Id).CompareTo(RevitElements.ToInt64(b.Id)));

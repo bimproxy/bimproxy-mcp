@@ -30,13 +30,7 @@ public sealed class AiAccessGate : IAiAccessGate
     public const string RefusalHint = "Ask the user to turn AI access back on in the BIMproxy panel.";
 
     private readonly object _gate = new();
-    private bool _isEnabled;
-
-    /// <summary>Initializes a new instance.</summary>
-    public AiAccessGate(bool initialEnabled = true)
-    {
-        _isEnabled = initialEnabled;
-    }
+    private bool _isEnabled = true;
 
     /// <inheritdoc />
     public event EventHandler<bool>? Changed;

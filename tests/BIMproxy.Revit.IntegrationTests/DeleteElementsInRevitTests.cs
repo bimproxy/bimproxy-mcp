@@ -1,18 +1,14 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -21,16 +17,13 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class DeleteElementsInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
-
     [Fact]
     public async Task Delete_level_requires_confirmation_and_dry_run_skips_confirmation()
     {
         await using McpClient client = await StartServerAsync();
         using ClientSession devSession = await ConnectDevAsync();
 
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         long tempLevelId = 0;
         bool levelStillExists = false;
         try
@@ -38,7 +31,7 @@ public sealed class DeleteElementsInRevitTests
             // A temporary level, so that no fixture level is touched.
             JsonElement created = await devSession.Connection.SendRequestAsync(
                 MutateLevelMethod,
-                ParseJson("{\"action\":\"create\",\"name\":\"BIMproxy Delete Test Level\",\"elevationMetres\":42.0}"),
+                Json("{\"action\":\"create\",\"name\":\"BIMproxy Delete Test Level\",\"elevationMetres\":42.0}"),
                 TestContext.Current.CancellationToken);
             tempLevelId = created.GetProperty("id").GetInt64();
             levelStillExists = true;
@@ -91,46 +84,11 @@ public sealed class DeleteElementsInRevitTests
             {
                 await devSession.Connection.SendRequestAsync(
                     MutateLevelMethod,
-                    ParseJson("{\"action\":\"delete\",\"id\":" + tempLevelId + "}"),
+                    Json("{\"action\":\"delete\",\"id\":" + tempLevelId + "}"),
                     TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
-    }
-
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

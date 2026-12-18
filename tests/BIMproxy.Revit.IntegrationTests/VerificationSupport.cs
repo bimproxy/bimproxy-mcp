@@ -4,15 +4,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -26,27 +23,20 @@ internal static class VerificationSupport
 {
     public const string VerificationMethod = IpcProtocol.DevMethodPrefix + "verification";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
 
-    public static string NewKey(string prefix) => "test-p12-" + prefix + "-" + Guid.NewGuid().ToString("N");
+    public static string NewKey(string prefix) => "test-verification-" + prefix + "-" + Guid.NewGuid().ToString("N");
 
-    public static Task<McpClient> StartServerAsync()
+    /// <summary>
+    /// Re-arms the circuit breaker (ten consecutive failures open it, which is what it is for): a test that makes many refusals on purpose
+    /// calls this between them, as the panel's "Re-arm" button does.
+    /// </summary>
+    public static async Task RearmCircuitBreakerAsync()
     {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
-    }
-
-    public static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(sessions[0], "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, TestContext.Current.CancellationToken);
+        using ClientSession dev = await AcceptanceSupport.ConnectDevAsync();
+        _ = await dev.Connection.SendRequestAsync(
+            IpcProtocol.DevMethodPrefix + "circuitBreaker",
+            System.Text.Json.JsonDocument.Parse("{\"action\":\"rearm\"}").RootElement.Clone(),
+            TestContext.Current.CancellationToken);
     }
 
     public static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
@@ -58,9 +48,29 @@ internal static class VerificationSupport
         return document.RootElement.Clone();
     }
 
-    /// <summary>Ids of the elements a write created (the response lists at most 100).</summary>
-    public static List<long> Created(JsonElement response) =>
-        response.GetProperty("data").GetProperty("created").EnumerateArray().Select(e => e.GetProperty("id").GetInt64()).ToList();
+    /// <summary>
+    /// Ids of the elements a write created (the response lists at most 100). Revit also adds helper elements (a sketch, the panels of a
+    /// curtain wall): the elements the result names (<c>element</c>, or the <c>pieces</c> of a sweep) come first, so that [0] is the one asked for.
+    /// </summary>
+    public static List<long> Created(JsonElement response)
+    {
+        List<long> all = response.GetProperty("data").GetProperty("created").EnumerateArray().Select(e => e.GetProperty("id").GetInt64()).ToList();
+        var main = new List<long>();
+        if (response.GetProperty("data").TryGetProperty("data", out JsonElement result) && result.ValueKind == JsonValueKind.Object)
+        {
+            if (result.TryGetProperty("element", out JsonElement element) && element.ValueKind == JsonValueKind.Object && element.TryGetProperty("id", out JsonElement id))
+            {
+                main.Add(id.GetInt64());
+            }
+
+            if (result.TryGetProperty("pieces", out JsonElement pieces) && pieces.ValueKind == JsonValueKind.Array)
+            {
+                main.AddRange(pieces.EnumerateArray().Select(p => p.GetProperty("element").GetProperty("id").GetInt64()));
+            }
+        }
+
+        return [.. main.Where(all.Contains), .. all.Where(i => !main.Contains(i))];
+    }
 
     /// <summary>Levels of the open model by name: id and elevation in metres (project frame).</summary>
     public static async Task<Dictionary<string, (long Id, double Elevation)>> LevelsAsync(McpClient client)
@@ -151,11 +161,45 @@ internal static class VerificationSupport
             return;
         }
 
-        CallToolResult result = await client.CallToolRoutedAsync(
-            "delete_elements",
-            new Dictionary<string, object?> { ["ids"] = all, ["confirm"] = true, ["idempotencyKey"] = NewKey("cleanup") },
-            cancellationToken: TestContext.Current.CancellationToken);
+        CallToolResult result = await DeleteOnceAsync(client, all);
+
+        // One id already gone (a sketch Revit replaced on an edit, a cascaded element) refuses the whole call: retry without it.
+        if (result.IsError == true && MissingIds(result) is { Count: > 0 } missing)
+        {
+            all = [.. all.Where(id => !missing.Contains(id))];
+            if (all.Length > 0)
+            {
+                result = await DeleteOnceAsync(client, all);
+            }
+        }
+
         TestContext.Current.TestOutputHelper?.WriteLine("cleanup: " + (result.IsError == true ? "failed " : "ok ") + string.Join(",", all.Select(Invariant)));
+    }
+
+    private static Task<CallToolResult> DeleteOnceAsync(McpClient client, long[] ids) =>
+        client.CallToolRoutedAsync(
+            "delete_elements",
+            new Dictionary<string, object?> { ["ids"] = ids, ["confirm"] = true, ["idempotencyKey"] = NewKey("cleanup") },
+            cancellationToken: TestContext.Current.CancellationToken).AsTask();
+
+    private static HashSet<long>? MissingIds(CallToolResult result)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(result.Content.OfType<TextContentBlock>().Single().Text);
+            if (document.RootElement.TryGetProperty("error", out JsonElement error)
+                && error.TryGetProperty("details", out JsonElement details)
+                && details.TryGetProperty("missingIds", out JsonElement missing)
+                && missing.ValueKind == JsonValueKind.String)
+            {
+                return [.. missing.GetString()!.Split(',').Select(s => long.Parse(s.Trim(), CultureInfo.InvariantCulture))];
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+        {
+        }
+
+        return null;
     }
 
     /// <summary>The fact of the wall whose axis runs between the two points (either direction), with its flags in the given direction.</summary>

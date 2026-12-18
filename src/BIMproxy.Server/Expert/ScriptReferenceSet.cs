@@ -97,9 +97,9 @@ internal sealed class RevitRuntimeLocator
     private readonly ConcurrentDictionary<int, ScriptReferenceSet> _cache = new();
 
     /// <summary>Gets the references of the Revit process, or null with a reason when its installation cannot be found.</summary>
-    /// <param name="problem">Technical reason when null is returned</param>
     /// <param name="processId">Process id of Revit</param>
     /// <param name="revitYear">Revit year, for example 2027</param>
+    /// <param name="problem">Technical reason when null is returned</param>
     public ScriptReferenceSet? Locate(int processId, int revitYear, out string? problem)
     {
         problem = null;
@@ -130,10 +130,10 @@ internal sealed class RevitRuntimeLocator
     }
 
     /// <summary>Builds the references from the loaded modules of Revit (testable without a Revit process).</summary>
-    /// <param name="problem">Technical reason when null is returned</param>
-    /// <returns>The references, or null</returns>
     /// <param name="modules">Full paths of the loaded modules</param>
     /// <param name="revitYear">Revit year</param>
+    /// <param name="problem">Technical reason when null is returned</param>
+    /// <returns>The references, or null</returns>
     internal static ScriptReferenceSet? FromModules(IReadOnlyList<string> modules, int revitYear, out string? problem)
     {
         problem = null;

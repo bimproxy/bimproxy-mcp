@@ -16,13 +16,13 @@ public sealed class AnchorSnapshot
     public static AnchorSnapshot Unknown { get; } = new(false, 0, 0, 0, 0, false);
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="isMainWindow">Whether the area is the whole main window (no view open): the ribbon must be skipped</param>
     /// <param name="hasArea">Whether an anchor area is known</param>
     /// <param name="left">Area left edge in pixels</param>
     /// <param name="top">Area top edge in pixels</param>
     /// <param name="right">Area right edge in pixels</param>
     /// <param name="bottom">Area bottom edge in pixels</param>
     /// <param name="isMinimized">Whether the Revit main window is minimized</param>
+    /// <param name="isMainWindow">Whether the area is the whole main window (no view open): the ribbon must be skipped</param>
     public AnchorSnapshot(bool hasArea, int left, int top, int right, int bottom, bool isMinimized, bool isMainWindow = false)
     {
         IsMainWindow = isMainWindow;

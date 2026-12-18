@@ -66,7 +66,7 @@ The summary is built from Technical data only and goes through the egress filter
 
 ### 5. Revit failures and dialogs
 `BimproxyFailureHandler : IFailuresPreprocessor` on every BIMproxy transaction:
-- warnings in a documented allow-list (`docs/write-failures.md`, starting with duplicate instances, wall joins,
+- warnings in a documented allow-list (`docs/contributing/write-failures.md`, starting with duplicate instances, wall joins,
   room separation overlaps, slightly off axis) are deleted and returned to the AI as response warnings
   (`revit_warning`, with the Revit failure description and element ids);
 - any other warning, and every error: `ProceedWithRollBack`; the call fails with `revit_failure` (new error code)
@@ -195,3 +195,8 @@ Decisions taken in the add-in write pipeline:
   again with `Parameter.ClearValue` (shared parameters that hide when empty), sets a text parameter to the empty text,
   and otherwise keeps the value with an `undo_partial` warning.
 
+## Amendment: a warning does not roll a write back (2026-12-10)
+Section 5 is replaced for warnings (ADR 0037, section 1). An error still rolls the call back with `revit_failure`. A
+warning is left in the document and returned in `warnings[]` (`revit_warning`) with its failure id and name; the list of
+17 warnings is removed. `onWarning: "rollback"` (with `acceptWarnings`) gives the earlier behaviour for one call.
+`docs/contributing/write-failures.md` holds the rule.

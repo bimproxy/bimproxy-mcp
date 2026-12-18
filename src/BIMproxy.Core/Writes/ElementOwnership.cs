@@ -8,6 +8,7 @@ using System.Linq;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core.Errors;
 
 namespace BIMproxy.Core.Writes;
@@ -154,6 +155,22 @@ public static class ElementOwnership
         long[] ids = failures.SelectMany(static f => f.ElementIds).Distinct().OrderBy(static id => id).ToArray();
         return CreateException(new OwnershipRefusal(isOutOfDate ? OwnershipRefusalReason.OutOfDate : OwnershipRefusalReason.OwnedByOther, ids, null, 0));
     }
+
+    /// <summary>Gets the <c>checkout</c> value of <c>get_element</c> for an ownership.</summary>
+    public static string CheckoutName(OwnershipKind ownership) => ownership switch
+    {
+        OwnershipKind.OwnedByCurrentUser => CheckoutStates.OwnedByCurrentUser,
+        OwnershipKind.OwnedByOtherUser => CheckoutStates.OwnedByOtherUser,
+        _ => CheckoutStates.NotOwned,
+    };
+
+    /// <summary>Gets the <c>central</c> value of <c>get_element</c> for an update status.</summary>
+    public static string CentralName(CentralUpdateKind update) => update switch
+    {
+        CentralUpdateKind.UpdatedInCentral => CentralStates.UpdatedInCentral,
+        CentralUpdateKind.DeletedInCentral => CentralStates.DeletedInCentral,
+        _ => CentralStates.Current,
+    };
 
     private static long[] Ids(List<ElementEditStatus> list) => list.Select(static s => s.ElementId).Distinct().OrderBy(static id => id).ToArray();
 }

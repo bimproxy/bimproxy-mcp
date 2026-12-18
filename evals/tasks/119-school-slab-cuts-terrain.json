@@ -1,0 +1,78 @@
+{
+  "id": "119-school-slab-cuts-terrain",
+  "model": "BIMproxy-Test-School-SlabOnTerrain.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau SC L1, la dalle de la rotonde et de sa liaison (type « SC Floor », face supérieure à 0 m, contour (24, 0) à (40, 12) prolongé à l'est par un demi-cercle) est posée sur le terrain en pente, qui reste à l'intérieur du bâtiment. Le terrain ne doit pas rester dans le bâtiment : excave-le sous la dalle. Ne supprime ni ne déplace la dalle, ne modifie pas le contour du terrain et ne crée ni forme importée ni volume générique.",
+  "checks": [
+    {
+      "description": "The terrain volume dropped by the soil above the underside of the slab (fact, 5 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Toposolid"
+        ],
+        "limit": 1,
+        "fields": [
+          "HOST_VOLUME_COMPUTED"
+        ]
+      },
+      "value": "data.items.parameters.value",
+      "expect": {
+        "deltaMin": "fact:slabOnTerrain.dropLowest",
+        "deltaMax": "fact:slabOnTerrain.dropHighest"
+      }
+    },
+    {
+      "description": "The slab is still there: one floor, as at the start",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning in the zone of the extension (the overlap of slab and terrain is gone)",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1,
+        "box": {
+          "min": [
+            23,
+            -1,
+            -5
+          ],
+          "max": [
+            47,
+            13,
+            10
+          ]
+        }
+      },
+      "value": "data.count",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added to the model",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaMax": 0
+      }
+    }
+  ]
+}

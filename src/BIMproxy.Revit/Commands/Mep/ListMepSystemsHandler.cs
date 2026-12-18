@@ -17,7 +17,9 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Mep;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Mep;
 using BIMproxy.Core.Paging;
+using BIMproxy.Revit.Commands.Analysis;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Tools;
 
@@ -26,6 +28,8 @@ namespace BIMproxy.Revit.Commands.Mep;
 /// <summary>Handler for <c>list_mep_systems</c> (mep, Read): duct systems.</summary>
 public sealed class ListMepSystemsHandler : RevitToolHandler<ListMepSystemsRequest, ListMepSystemsResult>
 {
+    private const int MaxButtons = 100;
+
     private readonly Paginator _paginator;
     private readonly ModelTextFactory _text;
 
@@ -76,7 +80,15 @@ public sealed class ListMepSystemsHandler : RevitToolHandler<ListMepSystemsReque
             .ToList();
 
         Page<MepSystemInfo> page = Paginator.Paginate(systems, window, s => ToInfo(document, s.Domain, s.System));
-        return new ListMepSystemsResult(page.Items, page.TotalCount, page.NextCursor, totals, SystemTypes(document), CurveTypes(document));
+        return new ListMepSystemsResult(
+            page.Items,
+            page.TotalCount,
+            page.NextCursor,
+            totals,
+            SystemTypes(document),
+            CurveTypes(document),
+            toolCall.Request.RoutingTypeId is { } routingTypeId ? RoutingRules(document, routingTypeId) : null,
+            FabricationServices(toolCall, document));
     }
 
     private static void Collect<TSystem>(Document document, string name, string? filter, List<(string Domain, MEPSystem System)> into)
@@ -172,6 +184,91 @@ public sealed class ListMepSystemsHandler : RevitToolHandler<ListMepSystemsReque
         Add<ConduitType>(document, MepCurveKinds.Conduit, result);
         Add<FlexDuctType>(document, MepCurveKinds.FlexDuct, result);
         Add<FlexPipeType>(document, MepCurveKinds.FlexPipe, result);
+        Add<DuctInsulationType>(document, "duct_insulation", result);
+        Add<PipeInsulationType>(document, "pipe_insulation", result);
+        Add<DuctLiningType>(document, "duct_lining", result);
+        Add<WireType>(document, "wire", result);
+        foreach (ElementType zoneType in ZoneCompatibility.ZoneTypes(document))
+        {
+            result.Add(new MepTypeInfo(RevitElements.ToRef(zoneType), _text.Create(zoneType.Name, DataClass.Technical), "zone", null, null));
+        }
+
+        return result;
+    }
+
+    private List<MepRoutingRule> RoutingRules(Document document, long typeId)
+    {
+        Element? type = typeId > 0 ? document.GetElement(new ElementId(typeId)) : null;
+        if (type is not (DuctType or PipeType) || ((MEPCurveType)type).RoutingPreferenceManager is not { } manager)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'routingTypeId' is not a duct or pipe type with routing preferences.", "Pass a duct or pipe type from 'curveTypes'.");
+        }
+
+        var rules = new List<MepRoutingRule>();
+        foreach (string name in RoutingGroups.All)
+        {
+            if (!Enum.TryParse(MepVocabulary.RoutingGroupToRevit(name), out RoutingPreferenceRuleGroupType group))
+            {
+                continue;
+            }
+
+            int count = manager.GetNumberOfRules(group);
+            for (int i = 0; i < count; i++)
+            {
+                RoutingPreferenceRule rule = manager.GetRule(group, i);
+                Element? part = document.GetElement(rule.MEPPartId);
+                PrimarySizeCriterion? size = rule.NumberOfCriteria > 0 ? rule.GetCriterion(0) as PrimarySizeCriterion : null;
+                PrimarySizeCriterion all = PrimarySizeCriterion.All();
+                rules.Add(new MepRoutingRule(
+                    name,
+                    i,
+                    part is null ? null : RevitElements.ToRef(part),
+                    part is null ? null : _text.Create(part.Name, DataClass.Technical),
+                    _text.Create(rule.Description ?? string.Empty, DataClass.FreeText),
+                    size is null || size.MinimumSize <= all.MinimumSize ? null : AnalysisSupport.Metres(size.MinimumSize),
+                    size is null || size.MaximumSize >= all.MaximumSize ? null : AnalysisSupport.Metres(size.MaximumSize)));
+            }
+        }
+
+        return rules;
+    }
+
+    private List<FabricationServiceInfo> FabricationServices(ToolCall<ListMepSystemsRequest> toolCall, Document document)
+    {
+        var result = new List<FabricationServiceInfo>();
+        IList<FabricationService>? services = FabricationConfiguration.GetFabricationConfiguration(document)?.GetAllLoadedServices();
+        if (services is null)
+        {
+            return result;
+        }
+
+        bool cut = false;
+        foreach (FabricationService service in services.OrderBy(s => s.ServiceId))
+        {
+            var buttons = new List<FabricationButtonInfo>();
+            for (int palette = 0; palette < service.PaletteCount; palette++)
+            {
+                for (int index = 0; index < service.GetButtonCount(palette); index++)
+                {
+                    if (buttons.Count == MaxButtons)
+                    {
+                        cut = true;
+                        break;
+                    }
+
+                    FabricationServiceButton button = service.GetButton(palette, index);
+                    buttons.Add(new FabricationButtonInfo(palette, index, _text.Create(button.Name, DataClass.Technical), button.ConditionCount, button.IsStraight));
+                }
+            }
+
+            result.Add(new FabricationServiceInfo(service.ServiceId, _text.Create(service.Name, DataClass.Technical), buttons));
+        }
+
+        if (cut)
+        {
+            toolCall.Warn("buttons_truncated", "Only the first 100 buttons of each fabrication service are listed.");
+        }
+
         return result;
     }
 

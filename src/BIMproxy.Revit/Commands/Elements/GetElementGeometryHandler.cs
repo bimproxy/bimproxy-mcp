@@ -12,9 +12,11 @@ using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Geometry;
 using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Tools;
 
@@ -56,10 +58,20 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
         string frameName = CoordinateFrameResolver.ParseFrame(request.Frame);
         string detail = ParseDetail(request.Detail);
         int maxCurves = ParseMaxCurves(request.MaxCurvesPerElement);
+        int maxFaces = FaceMeasures.FacesPerElement(
+            ParseMaxFaces(request.MaxFacesPerElement),
+            request.Ids.Count,
+            GetElementGeometryTool.MaxFacesPerCall);
 
-        Document doc = toolCall.Document.Document;
-        ResolvedCoordinateFrame frame = CoordinateFrameResolver.Resolve(doc, frameName, toolCall.Egress.Level);
+        LinkedModel? link = LinkedModel.ResolveOptional(toolCall.Document.Document, request.LinkInstanceId);
+        ResolvedCoordinateFrame frame = CoordinateFrameResolver.Resolve(toolCall.Document.Document, frameName, toolCall.Egress.Level);
         _currentUnits = frame.EnvelopeUnits;
+        Document doc = toolCall.Document.Document;
+        if (link is not null)
+        {
+            doc = link.Document;
+            frame = frame.ForLink(link.ToHost);
+        }
 
         var elements = new List<ElementGeometryItem>(request.Ids.Count);
         var notFound = new List<long>();
@@ -80,6 +92,7 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
                 frame,
                 detail,
                 maxCurves,
+                maxFaces,
                 out bool truncated,
                 out string? reason);
 
@@ -88,7 +101,7 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
                 truncatedCount++;
             }
 
-            elements.Add(new ElementGeometryItem(RevitElements.ToRef(element), summary, reason));
+            elements.Add(new ElementGeometryItem(RevitElements.ToRef(element), summary, reason, link?.InstanceId));
         }
 
         if (truncatedCount > 0)
@@ -97,14 +110,19 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
                 GetElementGeometryTool.TruncatedWarningCode,
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} element(s) exceeded maxCurvesPerElement ({1}) and had their curves truncated.",
+                    "{0} element(s) exceeded the limit ({1}) and were truncated.",
                     truncatedCount,
-                    maxCurves));
+                    string.Equals(detail, GeometryDetailLevels.Faces, StringComparison.Ordinal) ? "maxFacesPerElement " + maxFaces : "maxCurvesPerElement " + maxCurves));
         }
 
-        toolCall.RecordLiveViewHighlight(LiveViewSelector.SelectForRead(
-            Descriptor.Name,
-            elements.ConvertAll(static e => e.Element)));
+        // The ids of a link are not ids of the host: highlighting them would select other elements.
+        if (link is null)
+        {
+            toolCall.RecordLiveViewHighlight(LiveViewSelector.SelectForRead(
+                Descriptor.Name,
+                elements.ConvertAll(static e => e.Element)));
+        }
+
         return new GetElementGeometryResult(frame.Frame, frame.GeometryUnits, elements, notFound);
     }
 
@@ -142,10 +160,15 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
             return GeometryDetailLevels.Curves;
         }
 
+        if (string.Equals(trimmed, GeometryDetailLevels.Faces, StringComparison.OrdinalIgnoreCase))
+        {
+            return GeometryDetailLevels.Faces;
+        }
+
         throw new BimproxyException(
             ErrorCodes.InvalidArguments,
             "Invalid geometry detail level.",
-            "Use 'box' (default), 'location', or 'curves'.",
+            "Use 'box' (default), 'location', 'curves', or 'faces'.",
             ErrorDetails.Technical(("detail", rawDetail)));
     }
 
@@ -166,6 +189,28 @@ public sealed class GetElementGeometryHandler : RevitToolHandler<GetElementGeome
                     "'maxCurvesPerElement' must be between 1 and {0}.",
                     GetElementGeometryTool.MaxCurvesPerElementLimit),
                 "Pass an integer between 1 and 2000, or omit 'maxCurvesPerElement' to use the default (200).");
+        }
+
+        return value;
+    }
+
+    private static int ParseMaxFaces(int? rawMaxFaces)
+    {
+        if (rawMaxFaces is null)
+        {
+            return GetElementGeometryTool.DefaultMaxFacesPerElement;
+        }
+
+        int value = rawMaxFaces.Value;
+        if (value < 1 || value > GetElementGeometryTool.MaxFacesPerElementLimit)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "'maxFacesPerElement' must be between 1 and {0}.",
+                    GetElementGeometryTool.MaxFacesPerElementLimit),
+                "Pass an integer between 1 and 400, or omit 'maxFacesPerElement' to use the default (40).");
         }
 
         return value;

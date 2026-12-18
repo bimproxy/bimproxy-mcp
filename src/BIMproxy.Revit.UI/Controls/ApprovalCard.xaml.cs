@@ -9,7 +9,7 @@ namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
 /// "Needs you" card shown whenever an approval or user-blocking Revit state waits on the user
-/// (docs/ui-design.md §3, §8). Supports Enter to approve and Esc to decline when focus is inside the card and
+/// (docs/contributing/ui-design.md §3, §8). Supports Enter to approve and Esc to decline when focus is inside the card and
 /// decision buttons are visible.
 /// </summary>
 public partial class ApprovalCard : UserControl

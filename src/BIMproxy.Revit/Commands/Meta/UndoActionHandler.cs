@@ -68,7 +68,7 @@ public sealed class UndoActionHandler : RevitWriteHandler<UndoActionRequest, Und
         UndoRecord record = _applier.ValidateOrThrow(context.Document, context.Request.CallId!);
 
         // What the dependency graph says would go with the created elements is only an estimate.
-        (int deleteCount, _, int independentCount) = UndoApplier.CountCascade(context.Document.Document, record);
+        (int deleteCount, _, int independentCount) = UndoCascade.Count(context.Document.Document, record);
         int modifyCount = record.Operations.Count;
         string summary = string.Format(
             CultureInfo.InvariantCulture,
@@ -142,7 +142,7 @@ public sealed class UndoActionHandler : RevitWriteHandler<UndoActionRequest, Und
         int modifyCount = 0;
         foreach (UndoRecord record in records)
         {
-            (int total, _, int independent) = UndoApplier.CountCascade(context.Document.Document, record);
+            (int total, _, int independent) = UndoCascade.Count(context.Document.Document, record);
             deleteCount += total;
             independentCount += independent;
             modifyCount += record.Operations.Count;

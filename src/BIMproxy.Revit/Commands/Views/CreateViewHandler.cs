@@ -21,7 +21,7 @@ using BIMproxy.Revit.Vision;
 
 namespace BIMproxy.Revit.Commands.Views;
 
-/// <summary>Handler for <c>create_view</c> (core, Write): creates a floor plan, ceiling plan, elevation.</summary>
+/// <summary>Handler for <c>create_view</c> (core, Write): creates a plan, elevation, 3D or drafting view.</summary>
 public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, CreateViewResult>
 {
     private const int DefaultElevationScale = 100;
@@ -57,9 +57,9 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
         ViewWriteHelpers.ValidateOptionalScale(request.Scale);
         ViewWriteHelpers.EnsureUniqueViewName(document, expectedViewType, isTemplate: false, name);
 
-        _ = ResolveViewFamilyType(document, viewFamily);
+        _ = ViewWriteHelpers.ResolveViewFamilyType(document, request.ViewFamilyTypeId, _text, viewFamily);
 
-        if (IsPlanKind(kind))
+        if (CreateViewKinds.IsPlan(kind))
         {
             _ = ResolveLevel(document, request.LevelId);
         }
@@ -67,8 +67,8 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "'levelId' is only valid for 'floorPlan' and 'ceilingPlan' views.",
-                "Omit 'levelId' when creating an 'elevation' or 'threeD' view.");
+                "'levelId' is only valid for plan views.",
+                "Omit 'levelId' for this kind of view.");
         }
 
         if (viewFamily == ViewFamily.Elevation)
@@ -98,8 +98,8 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
 
         (string kind, ViewFamily viewFamily, _) = ParseKind(request.Kind);
         string name = ViewWriteHelpers.ValidateViewName(request.Name);
-        ViewFamilyType viewFamilyType = ResolveViewFamilyType(document, viewFamily);
-        Level? level = IsPlanKind(kind) ? ResolveLevel(document, request.LevelId) : null;
+        ViewFamilyType viewFamilyType = ViewWriteHelpers.ResolveViewFamilyType(document, request.ViewFamilyTypeId, _text, viewFamily);
+        Level? level = CreateViewKinds.IsPlan(kind) ? ResolveLevel(document, request.LevelId) : null;
         ViewPlan? hostPlan = viewFamily == ViewFamily.Elevation ? ResolveElevationHostPlan(document) : null;
         View? template = request.TemplateId is { } templateId
             ? ViewWriteHelpers.ResolveViewTemplate(document, templateId)
@@ -112,16 +112,18 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
             ElevationMarker? marker = null;
             View view = viewFamily switch
             {
-                ViewFamily.FloorPlan or ViewFamily.CeilingPlan => ViewPlan.Create(document, viewFamilyType.Id, level!.Id),
+                ViewFamily.FloorPlan or ViewFamily.CeilingPlan or ViewFamily.StructuralPlan => ViewPlan.Create(document, viewFamilyType.Id, level!.Id),
 
                 ViewFamily.ThreeDimensional => View3D.CreateIsometric(document, viewFamilyType.Id),
 
                 ViewFamily.Elevation => CreateElevation(document, viewFamilyType.Id, hostPlan!, request.Scale ?? DefaultElevationScale, out marker),
 
+                ViewFamily.Drafting => ViewDrafting.Create(document, viewFamilyType.Id),
+
                 _ => throw new BimproxyException(
                     ErrorCodes.InvalidArguments,
                     "Unsupported view kind.",
-                    "Use 'floorPlan', 'ceilingPlan', 'elevation', or 'threeD'."),
+                    "Pass one of: " + string.Join(", ", CreateViewKinds.All) + "."),
             };
 
             ViewWriteHelpers.SetViewName(view, name);
@@ -265,17 +267,16 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
     {
         CreateViewKinds.FloorPlan => (CreateViewKinds.FloorPlan, ViewFamily.FloorPlan, ViewType.FloorPlan),
         CreateViewKinds.CeilingPlan => (CreateViewKinds.CeilingPlan, ViewFamily.CeilingPlan, ViewType.CeilingPlan),
+        CreateViewKinds.StructuralPlan => (CreateViewKinds.StructuralPlan, ViewFamily.StructuralPlan, ViewType.EngineeringPlan),
         CreateViewKinds.Elevation => (CreateViewKinds.Elevation, ViewFamily.Elevation, ViewType.Elevation),
         CreateViewKinds.ThreeD => (CreateViewKinds.ThreeD, ViewFamily.ThreeDimensional, ViewType.ThreeD),
+        CreateViewKinds.Drafting => (CreateViewKinds.Drafting, ViewFamily.Drafting, ViewType.DraftingView),
         _ => throw new BimproxyException(
             ErrorCodes.InvalidArguments,
             "'kind' is not a supported view kind.",
-            "Pass one of: 'floorPlan', 'ceilingPlan', 'elevation', or 'threeD'.",
-            ErrorDetails.Technical(("validValues", "floorPlan, ceilingPlan, elevation, threeD"))),
+            "Pass one of the kinds in details.validValues.",
+            ErrorDetails.Technical(("validValues", string.Join(", ", CreateViewKinds.All)))),
     };
-
-    private static bool IsPlanKind(string kind) =>
-        kind is CreateViewKinds.FloorPlan or CreateViewKinds.CeilingPlan;
 
     private static Level ResolveLevel(Document document, long? levelId)
     {
@@ -283,7 +284,7 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "'levelId' is required when creating a floorPlan or ceilingPlan view.",
+                "'levelId' is required when creating a plan view.",
                 "Call list_levels and pass a valid level id in 'levelId'.");
         }
 
@@ -296,22 +297,6 @@ public sealed class CreateViewHandler : RevitWriteHandler<CreateViewRequest, Cre
         }
 
         return level;
-    }
-
-    private static ViewFamilyType ResolveViewFamilyType(Document document, ViewFamily family)
-    {
-        using var collector = new FilteredElementCollector(document);
-        ViewFamilyType? match = collector
-            .OfClass(typeof(ViewFamilyType))
-            .Cast<ViewFamilyType>()
-            .Where(t => t.ViewFamily == family)
-            .OrderBy(t => RevitElements.ToInt64(t.Id))
-            .FirstOrDefault();
-
-        return match ?? throw new BimproxyException(
-            ErrorCodes.InvalidArguments,
-            string.Format(CultureInfo.InvariantCulture, "The document has no ViewFamilyType for '{0}'.", family),
-            "Load or configure the corresponding view family type in the Revit project before creating this kind of view.");
     }
 
     private static ViewPlan ResolveElevationHostPlan(Document document)

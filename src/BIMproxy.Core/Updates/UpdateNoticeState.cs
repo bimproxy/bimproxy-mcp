@@ -7,6 +7,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BIMproxy.Contracts;
 
 namespace BIMproxy.Core.Updates;
 
@@ -33,10 +34,7 @@ public sealed record UpdateNoticeState(
     public static UpdateNoticeState Empty { get; } = new();
 
     /// <summary>Gets the default file path.</summary>
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "BIMproxy",
-        "updates.json");
+    public static string DefaultPath => BimproxyPaths.Combine("updates.json");
 
     /// <summary>Whether the user turned the notice on.</summary>
     public bool IsOn => Notify == true;

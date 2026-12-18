@@ -138,8 +138,8 @@ public static class MassOperationTools
         requestType: typeof(RenameElementsRequest),
         resultType: typeof(WriteResult<RenameElementsResult>),
         modelFields: WriteModelFields.With(
-            new ModelField("data.data.items[].previousName", DataClass.Technical),
-            new ModelField("data.data.items[].name", DataClass.Technical)),
+            new ModelField("data.data.items[].previousName", DataClass.FreeText),
+            new ModelField("data.data.items[].name", DataClass.FreeText)),
         typicalResponseSize: "about 150 bytes per element");
 
     /// <summary>Gets the descriptor of <c>renumber</c>.</summary>

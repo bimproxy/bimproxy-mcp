@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -115,7 +116,7 @@ public sealed class VisionInRevitTests
     {
         string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Autodesk", "Revit", "Addins", "2027", "BIMproxy", "ocr", "BIMproxy.Ocr.exe");
         Assert.SkipUnless(File.Exists(exe), "The OCR helper is deployed with scripts/deploy.ps1.");
-        string path = Path.Combine(Path.GetTempPath(), "bimproxy-vision-test-" + Guid.NewGuid().ToString("N") + ".png");
+        string path = Path.Combine(TestInstance.OutputFolder, "bimproxy-vision-test-" + Guid.NewGuid().ToString("N") + ".png");
         File.WriteAllBytes(path, image);
         try
         {
@@ -190,17 +191,5 @@ public sealed class VisionInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

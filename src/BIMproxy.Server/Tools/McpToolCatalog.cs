@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Linq;
 using BIMproxy.Contracts.Tools;
 using ModelContextProtocol.Protocol;
 
@@ -15,6 +16,8 @@ namespace BIMproxy.Server.Tools;
 /// </summary>
 internal sealed class McpToolCatalog
 {
+    private static readonly HashSet<string> StandardWriteArguments = new(StringComparer.Ordinal) { "onWarning", "acceptWarnings" };
+
     private readonly FrozenDictionary<string, ToolDescriptor> _byName;
     private readonly FrozenDictionary<string, ToolsetDefinition> _toolsetsByName;
     private readonly FrozenDictionary<string, IReadOnlyList<ToolDescriptor>> _descriptorsByToolset;
@@ -68,7 +71,14 @@ internal sealed class McpToolCatalog
             Tool protocolTool = CreateTool(descriptor, descriptor.Description, fullSchema);
             Tool listedTool = omitted.Count == 0
                 ? protocolTool
-                : CreateTool(descriptor, descriptor.Description + " " + ToolSchemaBuilder.MoreArgumentsSentence, listedSchema);
+                : CreateTool(
+                    descriptor,
+
+                    // The standard write arguments (onWarning, acceptWarnings) are on every write tool: no sentence for them alone.
+                    omitted.All(static name => StandardWriteArguments.Contains(name))
+                        ? descriptor.Description
+                        : descriptor.Description + " " + ToolSchemaBuilder.MoreArgumentsSentence,
+                    listedSchema);
 
             tools.Add(protocolTool);
             listedEntries.Add((descriptor, listedTool));

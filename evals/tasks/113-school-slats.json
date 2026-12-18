@@ -1,0 +1,202 @@
+{
+  "id": "113-school-slats",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau SC L1, construis un claustra en bois sous la forme d'un mur-rideau de type « SC Curtain Wall », de (24, 12) à (40, 12), de 3 m de haut. Les lignes verticales de la grille sont tous les 0,2 m et tous les panneaux sont vides (« SC Panel Empty », aucun panneau vitré). Chaque ligne verticale reçoit un meneau en bois (« SC Mullion Slat »), ce sont les lattes. Ne crée ni forme importée ni volume générique.",
+  "checks": [
+    {
+      "description": "One curtain wall of the fact length (16 m) and height (3 m) along the north side of the extension",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "ge",
+            "value": 15.99
+          },
+          {
+            "parameter": "CURVE_ELEM_LENGTH",
+            "op": "le",
+            "value": 16.01
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "ge",
+            "value": 2.99
+          },
+          {
+            "parameter": "WALL_USER_HEIGHT_PARAM",
+            "op": "le",
+            "value": 3.01
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            12.5,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "At least one slat per interior vertical line (fact: 79); the fact count of 81 adds the two ends, which the type's border mullions give",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallMullions"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Mullion Slat",
+        "boundingBox": {
+          "min": [
+            23.5,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.5,
+            12.5,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": "fact:slats.interiorLines"
+      }
+    },
+    {
+      "description": "Every panel is empty: 16 m every 0.2 m is 80 columns",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallPanels"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Panel Empty",
+        "boundingBox": {
+          "min": [
+            23.5,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.5,
+            12.5,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "min": 80
+      }
+    },
+    {
+      "description": "No glazed panel",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallPanels"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Panel Glazed",
+        "boundingBox": {
+          "min": [
+            23.5,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.5,
+            12.5,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "No metal mullion",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_CurtainWallMullions"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "SC Mullion Metal",
+        "boundingBox": {
+          "min": [
+            23.5,
+            11.5,
+            -1.5
+          ],
+          "max": [
+            40.5,
+            12.5,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

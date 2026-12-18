@@ -6,7 +6,7 @@
     <ResourceDictionary Source="/BIMproxy.Revit.UI;component/Themes/Tokens.Common.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
-  <!-- Light theme colours (docs/ui-design.md §2, Windows 11 Fluent) -->
+  <!-- Light theme colours (docs/contributing/ui-design.md §2, Windows 11 Fluent) -->
   <Color x:Key="Bn.Color.Bg">#F3F3F3</Color>
   <Color x:Key="Bn.Color.Surface">#FFFFFF</Color>
   <Color x:Key="Bn.Color.Surface2">#EBEBEB</Color>
@@ -31,7 +31,6 @@
   <Color x:Key="Bn.Color.AliasText">#003E73</Color>
   <Color x:Key="Bn.Color.ToastBg">#1F1F1F</Color>
   <Color x:Key="Bn.Color.ToastText">#F3F3F3</Color>
-  <Color x:Key="Bn.Color.Shadow">#1F000000</Color>
 
   <SolidColorBrush x:Key="Bn.Bg" Color="{StaticResource Bn.Color.Bg}" />
   <SolidColorBrush x:Key="Bn.Surface" Color="{StaticResource Bn.Color.Surface}" />

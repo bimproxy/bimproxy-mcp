@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
-using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Revit.IntegrationTests;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -37,14 +35,13 @@ public sealed class WorkingCopy : IAsyncDisposable
             return;
         }
 
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        if (sessions.Count == 0)
+        if (TestInstance.FindSession() is not { } target)
         {
             return;
         }
 
         using ClientSession session = await PipeClient.ConnectAsync(
-            sessions[0], "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, CancellationToken.None);
+            target, "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, CancellationToken.None);
         using JsonDocument save = JsonDocument.Parse("{\"action\":\"save\"}");
         _ = await session.Connection.SendRequestAsync(MutateLevelMethod, save.RootElement.Clone(), CancellationToken.None);
     }

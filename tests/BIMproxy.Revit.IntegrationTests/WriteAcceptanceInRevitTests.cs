@@ -4,16 +4,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -25,11 +23,9 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class WriteAcceptanceInRevitTests
 {
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
     private const string SetProjectInfoMethod = IpcProtocol.DevMethodPrefix + "setProjectInfo";
     private const string RevealMethod = IpcProtocol.DevMethodPrefix + "reveal";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string CanaryProject = "Canary Tower";
     private static readonly string[] CanaryFragments = ["canar", "example.com", "bimproxy-test"];
 
@@ -157,14 +153,15 @@ public sealed class WriteAcceptanceInRevitTests
             batchEntries[0].GetProperty("affectedElementCount").GetInt32().Should().BeGreaterThanOrEqualTo(6, "level, 4 walls and the door");
             batchEntries[0].GetProperty("argumentsJson").GetString().Should().NotContainEquivalentOf("canar");
 
-            // 3. delete_level always asks for confirmation (not reversible by undo_action).
+            // 3. The level, its walls and its door are all this session's work: deleting them asks nothing (dry run only, so
+            // the undo of step 4 still has the whole batch to revert).
             CallToolResult deleteLevel = await client.CallToolRoutedAsync(
                 "delete_level",
-                new Dictionary<string, object?> { ["id"] = newLevelId, ["idempotencyKey"] = Key("delete-level") },
+                new Dictionary<string, object?> { ["id"] = newLevelId, ["dryRun"] = true, ["idempotencyKey"] = Key("delete-level") },
                 cancellationToken: Ct);
-            deleteLevel.IsError.Should().BeTrue();
+            deleteLevel.IsError.Should().NotBe(true, Text(deleteLevel));
             AssertNoCanary(Text(deleteLevel));
-            Text(deleteLevel).Should().Contain("confirmation_required");
+            Text(deleteLevel).Should().NotContain("confirmation_required").And.Contain("created by this session");
 
             // 4. One undo reverts the whole batch.
             _ = await CallJsonAsync(client, "undo_action", new() { ["callId"] = batchCallId, ["idempotencyKey"] = Key("undo") });
@@ -275,8 +272,6 @@ public sealed class WriteAcceptanceInRevitTests
 
     private static string Key(string step) => "test-" + step + "-" + Guid.NewGuid().ToString("N");
 
-    private static string Text(CallToolResult result) => result.Content.OfType<TextContentBlock>().Single().Text;
-
     private static void AssertNoCanary(string text, string? tool = null)
     {
         foreach (string fragment in CanaryFragments)
@@ -319,31 +314,6 @@ public sealed class WriteAcceptanceInRevitTests
 
     private static async Task SaveAsync(ClientSession dev) =>
         _ = await dev.Connection.SendRequestAsync(MutateLevelMethod, Json("{\"action\":\"save\"}"), Ct);
-
-    private static JsonElement Json(string text)
-    {
-        using JsonDocument document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(sessions[0], "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, Ct);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: Ct);
-    }
 
     private sealed record TestWall(long Id, string Mark, string Comment);
 }

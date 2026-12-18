@@ -186,6 +186,7 @@ internal static class ViewSetupSupport
                 ["eye"] = Triple(current.EyePosition),
                 ["up"] = Triple(current.UpDirection),
                 ["forward"] = Triple(current.ForwardDirection),
+                ["locked"] = view.IsLocked,
             });
         }
 
@@ -241,10 +242,20 @@ internal static class ViewSetupSupport
                 RestoreProperties(document, view, state);
                 break;
             case OrientationKey when element is View3D view3D:
+                if (view3D.IsLocked)
+                {
+                    view3D.Unlock();
+                }
+
                 view3D.SetOrientation(new ViewOrientation3D(
                     ReadPoint((JsonArray)state["eye"]!),
                     ReadPoint((JsonArray)state["up"]!),
                     ReadPoint((JsonArray)state["forward"]!)));
+                if (state["locked"] is { } locked && (bool)locked)
+                {
+                    view3D.SaveOrientationAndLock();
+                }
+
                 break;
             case SectionBoxKey when element is View3D view3D:
                 var box = new BoundingBoxXYZ

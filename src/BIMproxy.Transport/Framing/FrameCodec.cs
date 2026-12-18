@@ -12,7 +12,7 @@ namespace BIMproxy.Transport.Framing;
 
 /// <summary>
 /// Length-prefixed framing: a 4-byte little-endian unsigned length, then that many bytes of UTF-8 JSON. The
-/// length is validated before any allocation, so a hostile peer cannot make us allocate more than the limit.
+/// length is validated before any allocation, so a hostile peer cannot force an allocation of more than the limit.
 /// </summary>
 public static class FrameCodec
 {

@@ -1,0 +1,158 @@
+{
+  "id": "115-school-butterfly-roof",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau SC L1, crée le toit papillon de l'extension : un seul toit de type « SC Roof » sur l'emprise du rectangle de (24, 0) à (40, 12). Ses deux égouts, sur y = 0 et y = 12, sont à 4,5 m au-dessus de SC L1. Les deux versants descendent de 8 degrés vers une noue sur la ligne de (24, 6) à (40, 6). Un seul toit, pas deux, et ni forme importée ni volume générique.",
+  "checks": [
+    {
+      "description": "One more roof",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One roof whose sloped area is that of two planes of 16 m by 6 m of plan at the 8 degrees of the fact (193.89 m2, 0.5 degree)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 193.65
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 194.13
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That roof stays inside the footprint of the extension and its top is not above the eaves of the fact (4.5 m, 2 cm)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 193.65
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 194.13
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            40.1,
+            12.1,
+            4.52
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the eaves of the fact (4.5 m, 2 cm): with the area, the slope and so the valley follow",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 193.65
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 194.13
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            -0.1,
+            4.48
+          ],
+          "max": [
+            40.1,
+            12.1,
+            5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

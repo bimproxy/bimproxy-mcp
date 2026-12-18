@@ -73,6 +73,15 @@ public sealed record OpenFileFacts(
 /// <summary>How a file will be opened.</summary>
 public sealed record OpenPlan(bool Detach, bool UpgradeInMemory);
 
+/// <summary>What the file tools know about a document before closing it.</summary>
+/// <param name="IsLinked">Whether the document is a link of another one.</param>
+/// <param name="IsActive">Whether the document is the one shown in Revit.</param>
+/// <param name="IsModified">Whether the document has unsaved changes.</param>
+/// <param name="DiscardChanges">Whether the caller accepts to lose the unsaved changes.</param>
+/// <param name="CanActivateAnother">Whether another open document can be shown first (it has a file).</param>
+/// <param name="OtherDocumentCount">Number of other open documents.</param>
+public sealed record CloseFacts(bool IsLinked, bool IsActive, bool IsModified, bool DiscardChanges, bool CanActivateAnother, int OtherDocumentCount);
+
 /// <summary>Pure safety rules of the document file tools (save, checkpoint, open): what is refused, how files are named.</summary>
 public static class DocumentSessionRules
 {
@@ -170,6 +179,44 @@ public static class DocumentSessionRules
         EnsureNotCloudOrCentral(facts);
     }
 
+    /// <summary>Checks that worksharing may be enabled on a document, or throws the refusal.</summary>
+    /// <param name="facts">What is known about the document</param>
+    /// <param name="canEnable">Whether Revit says worksharing can be enabled on it</param>
+    public static void EnsureCanEnableWorksharing(DocumentSaveFacts facts, bool canEnable)
+    {
+        if (facts is null)
+        {
+            throw new ArgumentNullException(nameof(facts));
+        }
+
+        if (facts.IsWorkshared)
+        {
+            throw Invalid("Worksharing is already enabled on this document.", "Nothing to do. Use list_worksets to see its worksets.");
+        }
+
+        if (facts.IsCloud)
+        {
+            throw Invalid(
+                "This is a cloud model: enabling cloud worksharing needs the cloud API, which BIMproxy does not use.",
+                "Ask the user to enable worksharing in Revit (Collaborate tab).");
+        }
+
+        if (facts.IsReadOnly)
+        {
+            throw new BimproxyException(
+                ErrorCodes.DocumentReadOnly,
+                "The document is read-only: worksharing cannot be enabled.",
+                "Ask the user why it is read-only.");
+        }
+
+        if (!canEnable)
+        {
+            throw Invalid(
+                "Revit does not allow worksharing on this document now (a family, a link, or a mode that blocks it).",
+                "Ask the user to enable worksharing in Revit.");
+        }
+    }
+
     /// <summary>Checks that a document may be copied as a checkpoint, or throws the refusal.</summary>
     public static void EnsureCanCheckpoint(DocumentSaveFacts facts)
     {
@@ -203,16 +250,85 @@ public static class DocumentSessionRules
         }
     }
 
-    /// <summary>Checks that a file extension is the one of a Revit project, or throws the refusal.</summary>
-    public static void EnsureProjectFileExtension(string? extension)
+    /// <summary>Extension of Revit family files.</summary>
+    public const string FamilyExtension = ".rfa";
+
+    /// <summary>Extension of Revit project template files.</summary>
+    public const string TemplateExtension = ".rte";
+
+    /// <summary>Checks that a file extension is the one of a Revit project or family, or throws the refusal.</summary>
+    public static void EnsureOpenableFileExtension(string? extension)
     {
-        if (!string.Equals(extension, ProjectExtension, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(extension, ProjectExtension, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(extension, FamilyExtension, StringComparison.OrdinalIgnoreCase))
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "Only Revit project files (.rvt) can be opened.",
-                "Pass the relative path of a .rvt file below the folder alias.");
+                "Only Revit project files (.rvt) and family files (.rfa) can be opened.",
+                "Pass the relative path of a .rvt or .rfa file below the folder alias. To start from a template use new_document.");
         }
+    }
+
+    /// <summary>Checks that a file extension is the one of a Revit project template, or throws the refusal.</summary>
+    public static void EnsureTemplateFileExtension(string? extension)
+    {
+        if (!string.Equals(extension, TemplateExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Only Revit project templates (.rte) can start a new project.",
+                "Pass the relative path of a .rte file below the folder alias, or omit it to use Revit's default template.");
+        }
+    }
+
+    /// <summary>Decides how a document is closed, or throws the refusal.</summary>
+    /// <param name="facts">What is known about the document</param>
+    /// <returns>True when another document must be shown before the close</returns>
+    public static bool PlanClose(CloseFacts facts)
+    {
+        if (facts is null)
+        {
+            throw new ArgumentNullException(nameof(facts));
+        }
+
+        if (facts.IsLinked)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "A linked document is closed by unloading the link, not by closing it.",
+                "Use manage_links to unload the link.");
+        }
+
+        if (facts.IsModified && !facts.DiscardChanges)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The document has unsaved changes: closing it would lose them.",
+                "Save it first with save_document, or pass 'discardChanges': true after the user agreed to lose them.");
+        }
+
+        if (!facts.IsActive)
+        {
+            return false;
+        }
+
+        if (facts.OtherDocumentCount == 0)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "This is the only open document: Revit does not let add-ins close the document that is shown.",
+                "Open another document first (open_document or new_document), or ask the user to close it.");
+        }
+
+        if (!facts.CanActivateAnother)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The document is shown and no other open document has a file to switch to: Revit does not let add-ins close it.",
+                "Open a saved document first (open_document), or ask the user to close it.");
+        }
+
+        return true;
     }
 
     /// <summary>Gets whether <see cref="EnsureCanSave"/> would accept a document.</summary>
@@ -234,7 +350,7 @@ public static class DocumentSessionRules
             throw new ArgumentNullException(nameof(facts));
         }
 
-        EnsureProjectFileExtension(facts.Extension);
+        EnsureOpenableFileExtension(facts.Extension);
         if (facts.AlreadyOpen)
         {
             throw new BimproxyException(
@@ -252,7 +368,7 @@ public static class DocumentSessionRules
         }
 
         bool detach = false;
-        if (facts.IsWorkshared)
+        if (facts.IsWorkshared && !string.Equals(facts.Extension, FamilyExtension, StringComparison.OrdinalIgnoreCase))
         {
             if (facts.IsLocalCopy)
             {
@@ -277,7 +393,12 @@ public static class DocumentSessionRules
     }
 
     /// <summary>Validates a model file name and gives it with the <c>.rvt</c> extension.</summary>
-    public static string NormalizeModelFileName(string? fileName)
+    public static string NormalizeModelFileName(string? fileName) => NormalizeFileName(fileName, ProjectExtension);
+
+    /// <summary>Validates a family file name and gives it with the <c>.rfa</c> extension.</summary>
+    public static string NormalizeFamilyFileName(string? fileName) => NormalizeFileName(fileName, FamilyExtension);
+
+    private static string NormalizeFileName(string? fileName, string ownExtension)
     {
         string name = (fileName ?? string.Empty).Trim();
         if (name.Length == 0)
@@ -285,9 +406,9 @@ public static class DocumentSessionRules
             throw Invalid("A file name is required.", "Pass 'fileName', for example 'Block-A-2026-11-30'.");
         }
 
-        if (name.EndsWith(ProjectExtension, StringComparison.OrdinalIgnoreCase))
+        if (name.EndsWith(ownExtension, StringComparison.OrdinalIgnoreCase))
         {
-            name = name.Substring(0, name.Length - ProjectExtension.Length);
+            name = name.Substring(0, name.Length - ownExtension.Length);
         }
 
         if (name.Length == 0 || name.Length > MaxNameLength)
@@ -312,14 +433,15 @@ public static class DocumentSessionRules
         }
 
         string extension = Path.GetExtension(name);
-        if (string.Equals(extension, ".rfa", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".rte", StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(extension, ProjectExtension, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, FamilyExtension, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, TemplateExtension, StringComparison.OrdinalIgnoreCase)
             || string.Equals(extension, ".rft", StringComparison.OrdinalIgnoreCase))
         {
-            throw Invalid("The file name has the extension of a family or template file.", "Use a plain name, or '.rvt'.");
+            throw Invalid("The file name has the extension of another kind of Revit file.", "Use a plain name, or '" + ownExtension + "'.");
         }
 
-        return name + ProjectExtension;
+        return name + ownExtension;
     }
 
     /// <summary>Builds the file name of a checkpoint: the sanitized name, the UTC time and <c>.rvt</c>.</summary>
@@ -362,16 +484,16 @@ public static class DocumentSessionRules
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "A cloud model is saved by synchronizing with the cloud: BIMproxy does not do it.",
-                "Ask the user to save or synchronize the model in Revit.");
+                "A cloud model is saved by synchronizing with the cloud: save_document does not do it.",
+                "Use central_model 'synchronize' (the user must allow it), or ask the user to save the model in Revit.");
         }
 
         if (facts.SynchronizesWithCentral)
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "This workshared model synchronizes with a central model: saving it is a team action that BIMproxy does not do.",
-                "Ask the user to synchronize with central in Revit. They can also detach a copy for you to work on.");
+                "This workshared model synchronizes with a central model: saving it is a team action that save_document does not do.",
+                "Use central_model 'synchronize' (the user must allow it and approve each call), or ask the user to synchronize in Revit.");
         }
     }
 

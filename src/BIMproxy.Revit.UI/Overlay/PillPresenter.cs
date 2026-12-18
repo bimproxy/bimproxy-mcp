@@ -10,10 +10,10 @@ using BIMproxy.Revit.UI.ViewModels;
 namespace BIMproxy.Revit.UI.Overlay;
 
 /// <summary>What the buttons of the pill do. A null command hides the matching button or link.</summary>
-/// <param name="ShowElements">Shows the changed elements in the view; null when the live view is off</param>
 /// <param name="Keep">Keep</param>
 /// <param name="UndoAll">Undo all</param>
 /// <param name="Details">The "See details" link of a failure</param>
+/// <param name="ShowElements">Shows the changed elements in the view; null when the live view is off</param>
 /// <param name="Workshared">True in a workshared document</param>
 public sealed record PillActions(
     ICommand? Keep,
@@ -26,8 +26,8 @@ public sealed record PillActions(
 public static class PillPresenter
 {
     /// <summary>Applies a pill (or none) to the view model.</summary>
-    /// <param name="pill">The pill, or null for nothing</param>
     /// <param name="model">The view model of the stack</param>
+    /// <param name="pill">The pill, or null for nothing</param>
     /// <param name="actions">What the buttons do</param>
     public static void Apply(OverlayViewModel model, OverlayPill? pill, PillActions actions)
     {

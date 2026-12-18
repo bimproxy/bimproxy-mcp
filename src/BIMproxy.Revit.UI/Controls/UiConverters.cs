@@ -89,14 +89,4 @@ public static class ThemeBrushLookup
         UiTone.Err => "Bn.Err",
         _ => "Bn.Text3",
     };
-
-    /// <summary>Resolves a <see cref="UiTone"/> to a <see cref="Brush"/> on <paramref name="element"/>.</summary>
-    /// <returns>The resolved brush, or null if not found</returns>
-    public static Brush? ResolveBrush(FrameworkElement element, UiTone tone) =>
-        element?.TryFindResource(ResourceKey(tone)) as Brush;
-
-    /// <summary>Resolves a <see cref="Geometry"/> icon key on <paramref name="element"/>.</summary>
-    /// <returns>The resolved geometry, or null if not found</returns>
-    public static Geometry? ResolveGeometry(FrameworkElement element, string? iconKey) =>
-        !string.IsNullOrEmpty(iconKey) ? element?.TryFindResource(iconKey) as Geometry : null;
 }

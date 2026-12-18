@@ -38,7 +38,7 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.CreateFoundation;
+    public override ToolDescriptor Descriptor => StructuralElementTools.CreateFoundation;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<CreateFoundationRequest> RequestTypeInfo => ContractsJsonContext.Default.CreateFoundationRequest;
@@ -183,8 +183,8 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
             throw new BimproxyException(ErrorCodes.InvalidArguments, "Kind 'wall' needs 'wallIds'.", "Pass the walls from query_elements.");
         }
 
-        List<long> ids = Structure2Support.Ids(request.WallIds, "wallIds", MaxFoundations);
-        WallFoundationType type = Structure2Support.ResolveType<WallFoundationType>(
+        List<long> ids = StructuralElementSupport.Ids(request.WallIds, "wallIds", MaxFoundations);
+        WallFoundationType type = StructuralElementSupport.ResolveType<WallFoundationType>(
             document, request.TypeId, "wall foundation type", "typeId", "Load or create a wall foundation type in Revit (Structure > Foundation > Wall).");
         var walls = new List<Wall>(ids.Count);
         foreach (long id in ids)
@@ -226,7 +226,7 @@ public sealed class CreateFoundationHandler : RevitWriteHandler<CreateFoundation
         var skipped = new List<long>();
         if (byColumns)
         {
-            foreach (long id in Structure2Support.Ids(request.ColumnIds, "columnIds", MaxFoundations))
+            foreach (long id in StructuralElementSupport.Ids(request.ColumnIds, "columnIds", MaxFoundations))
             {
                 FootingSite site = SiteUnderColumn(document, id);
                 if (HasFoundationAt(document, site))

@@ -26,7 +26,7 @@ public sealed class ToolsetsLeakInRevitTests
     private const string FolderAlias = "leakcheck";
 
     [Fact]
-    public async Task Every_phase_5_tool_answers_without_canaries_and_is_covered_or_exempt()
+    public async Task Every_optional_tool_answers_without_canaries_and_is_covered_or_exempt()
     {
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
@@ -43,7 +43,7 @@ public sealed class ToolsetsLeakInRevitTests
             .ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("risk").GetString()!);
         expected.Should().NotBeEmpty();
 
-        string folder = Path.Combine(Path.GetTempPath(), "bimproxy-leak-" + Guid.NewGuid().ToString("N")[..6]);
+        string folder = Path.Combine(TestInstance.OutputFolder, "bimproxy-leak-" + Guid.NewGuid().ToString("N")[..6]);
         _ = Directory.CreateDirectory(folder);
         string previousFolders = await SetFoldersAsync(dev, "[{\"alias\":\"" + FolderAlias + "\",\"path\":" + JsonSerializer.Serialize(folder) + ",\"write\":true}]");
         await SaveAsync(dev);

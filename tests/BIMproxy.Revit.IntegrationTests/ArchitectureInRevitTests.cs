@@ -3,16 +3,14 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -22,8 +20,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class ArchitectureInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
     [Fact]
@@ -41,7 +37,7 @@ public sealed class ArchitectureInRevitTests
         long l00Id = levelItems.Single(l => l.GetProperty("name").GetString() == "B L00").GetProperty("element").GetProperty("id").GetInt64();
         long[] l01Walls = (await ListTestWallsAsync(devSession)).Where(w => w.Mark is "B-L01-W1" or "B-L01-W2" or "B-L01-W3" or "B-L01-W4").OrderBy(w => w.Mark, StringComparer.Ordinal).Select(w => w.Id).ToArray();
         l01Walls.Should().HaveCount(4);
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         var undoCallIds = new List<string>();
 
         try
@@ -93,7 +89,7 @@ public sealed class ArchitectureInRevitTests
                 ["idempotencyKey"] = NewKey("bowtie"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             bowtie.IsError.Should().BeTrue();
-            GetText(bowtie).Should().Contain("crosses itself");
+            Text(bowtie).Should().Contain("crosses itself");
 
             // 4. Hip roof 0.5 m above B Roof (over the new floor) on the footprint of the B L01 walls, 30 degrees.
             JsonElement roof = await CallSuccessAsync(client, "run_write_tool", Gateway("create_roof", new()
@@ -130,7 +126,7 @@ public sealed class ArchitectureInRevitTests
                 ["idempotencyKey"] = NewKey("plane-dup"),
             }), cancellationToken: TestContext.Current.CancellationToken);
             duplicate.IsError.Should().BeTrue();
-            GetText(duplicate).Should().Contain("already has this name");
+            Text(duplicate).Should().Contain("already has this name");
 
             // 6. Undo everything, newest first: the model is back as before.
             for (int i = undoCallIds.Count - 1; i >= 0; i--)
@@ -156,17 +152,11 @@ public sealed class ArchitectureInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
-
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");
-
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static void AssertNoCanaryLeak(string rawJson) =>
         rawJson.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
@@ -174,18 +164,15 @@ public sealed class ArchitectureInRevitTests
     private static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
     }
 
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -193,37 +180,5 @@ public sealed class ArchitectureInRevitTests
                 w.GetProperty("uniqueId").GetString()!,
                 w.GetProperty("mark").GetString()!))
             .ToArray();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

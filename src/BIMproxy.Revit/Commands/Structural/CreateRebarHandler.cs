@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Serialization.Metadata;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
@@ -14,8 +15,10 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Structural;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Structural;
@@ -36,7 +39,7 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
     }
 
     /// <inheritdoc />
-    public override ToolDescriptor Descriptor => Structure2Tools.CreateRebar;
+    public override ToolDescriptor Descriptor => StructuralElementTools.CreateRebar;
 
     /// <inheritdoc />
     protected override JsonTypeInfo<CreateRebarRequest> RequestTypeInfo => ContractsJsonContext.Default.CreateRebarRequest;
@@ -85,6 +88,15 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
     {
         try
         {
+            if (v.Shape is { } shape)
+            {
+                return Rebar.CreateFromRebarShape(document, shape, v.BarType, v.Host, v.Origin!, v.Normal, v.YAxis!)
+                    ?? throw new BimproxyException(
+                        ErrorCodes.RevitFailure,
+                        "Revit did not create the rebar.",
+                        "Check that the bar type is allowed for the shape and that the host accepts rebar.");
+            }
+
             return RebarCompatibility.CreateFromCurves(document, v.Style, v.BarType, v.Host, v.Normal, v.Curves)
                 ?? throw new BimproxyException(
                     ErrorCodes.RevitFailure,
@@ -146,12 +158,13 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
         }
     }
 
-    private static Validated Validate(Document document, CreateRebarRequest request)
+    private Validated Validate(Document document, CreateRebarRequest request)
     {
         bool isStirrups = string.Equals(request.Kind, RebarKinds.Stirrups, StringComparison.Ordinal);
-        if (!isStirrups && !string.Equals(request.Kind, RebarKinds.Set, StringComparison.Ordinal))
+        bool isShape = string.Equals(request.Kind, RebarKinds.Shape, StringComparison.Ordinal);
+        if (!isStirrups && !isShape && !string.Equals(request.Kind, RebarKinds.Set, StringComparison.Ordinal))
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown 'kind'.", "Use 'set' or 'stirrups'.");
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown 'kind'.", "Use 'set', 'stirrups' or 'shape'.");
         }
 
         Element host = request.HostId > 0 ? document.GetElement(new ElementId(request.HostId)) : null!;
@@ -168,10 +181,92 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
                 "Use a structural concrete beam, column, wall, floor or foundation (its material class must be concrete).");
         }
 
-        RebarBarType barType = Structure2Support.ResolveType<RebarBarType>(
+        RebarBarType barType = StructuralElementSupport.ResolveType<RebarBarType>(
             document, request.BarTypeId, "rebar bar type", "barTypeId", "Define rebar bar types in Revit (Structure > Reinforcement Settings) first.");
 
+        if (isShape)
+        {
+            return ValidateShape(document, request, host, barType);
+        }
+
         return isStirrups ? ValidateStirrups(request, host, barType) : ValidateSet(document, request, host, barType);
+    }
+
+    private Validated ValidateShape(Document document, CreateRebarRequest request, Element host, RebarBarType barType)
+    {
+        RebarShape? shape = request.ShapeId is { } shapeId && shapeId > 0 ? document.GetElement(new ElementId(shapeId)) as RebarShape : null;
+        if (shape is null)
+        {
+            using var collector = new FilteredElementCollector(document);
+            List<(string Name, long Id)> shapes = collector.OfClass(typeof(RebarShape)).Cast<RebarShape>()
+                .OrderBy(r => r.Name, StringComparer.Ordinal)
+                .Select(r => (r.Name, RevitElements.ToInt64(r.Id)))
+                .ToList();
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Kind 'shape' needs 'shapeId', the id of a rebar shape of this project.",
+                "Pass one of details.availableShapes.",
+                new Dictionary<string, BIMproxy.Contracts.Model.ModelText>(StringComparer.Ordinal) { ["availableShapes"] = _text.Create(TypeChoices.Format(shapes), DataClass.Technical) });
+        }
+
+        if (request.Origin is null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Kind 'shape' needs 'origin'.", "For example \"origin\": [0, 0, 1].");
+        }
+
+        XYZ origin = StructuralElementSupport.ToInternalPoint(document, request.Origin, "origin");
+        XYZ x = Direction(request.XDirection, "xDirection", XYZ.BasisX);
+        XYZ y = Direction(request.YDirection, "yDirection", XYZ.BasisY);
+        if (Math.Abs(x.DotProduct(y)) > PerpendicularTolerance)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'xDirection' and 'yDirection' must be perpendicular.", "For example [1, 0, 0] and [0, 0, 1].");
+        }
+
+        Layout? layout = null;
+        if (request.Spacing is not null || request.Count is not null || request.Width is not null)
+        {
+            layout = ValidateLayout(request);
+        }
+
+        return new Validated(host, barType, RebarStyle.Standard, x, [], layout, shape, origin, y);
+    }
+
+    private static XYZ Direction(IReadOnlyList<double>? values, string name, XYZ fallback)
+    {
+        if (values is null)
+        {
+            return fallback;
+        }
+
+        double[] d = StructuralElementSupport.Triple(values, name);
+        var vector = new XYZ(d[0], d[1], d[2]);
+        if (vector.GetLength() < 1e-9)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'" + name + "' has no length.", "For example [1, 0, 0].");
+        }
+
+        return vector.Normalize();
+    }
+
+    private static Layout ValidateLayout(CreateRebarRequest request)
+    {
+        double spacing = PositiveMetres(request.Spacing, "spacing");
+        if ((request.Count is null) == (request.Width is null))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass either 'count' or 'width' with 'spacing'.", "For example \"count\": 5, \"spacing\": 0.2.");
+        }
+
+        if (request.Count is { } count)
+        {
+            if (count is < 2 or > 500)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'count' must be between 2 and 500.", "For a single bar omit 'count', 'spacing' and 'direction'.");
+            }
+
+            return new Layout(count, WallSupport.MetresToFeet(spacing), 0);
+        }
+
+        return new Layout(null, WallSupport.MetresToFeet(spacing), WallSupport.MetresToFeet(PositiveMetres(request.Width, "width")));
     }
 
     private static Validated ValidateSet(Document document, CreateRebarRequest request, Element host, RebarBarType barType)
@@ -181,9 +276,9 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
             throw new BimproxyException(ErrorCodes.InvalidArguments, "Kind 'set' needs 'start' and 'end'.", "For example \"start\": [0, 0, 1], \"end\": [4, 0, 1].");
         }
 
-        XYZ start = Structure2Support.ToInternalPoint(document, request.Start, "start");
-        XYZ end = Structure2Support.ToInternalPoint(document, request.End, "end");
-        Line line = Structure2Support.BoundLine(document, start, end, "bar");
+        XYZ start = StructuralElementSupport.ToInternalPoint(document, request.Start, "start");
+        XYZ end = StructuralElementSupport.ToInternalPoint(document, request.End, "end");
+        Line line = StructuralElementSupport.BoundLine(document, start, end, "bar");
         XYZ along = line.Direction;
 
         bool distributed = request.Spacing is not null || request.Count is not null || request.Width is not null;
@@ -199,7 +294,7 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
         }
         else
         {
-            double[] d = Structure2Support.Triple(request.Direction, "direction");
+            double[] d = StructuralElementSupport.Triple(request.Direction, "direction");
             var direction = new XYZ(d[0], d[1], d[2]);
             if (direction.GetLength() < 1e-9)
             {
@@ -216,29 +311,7 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
             }
         }
 
-        Layout? layout = null;
-        if (distributed)
-        {
-            double spacing = PositiveMetres(request.Spacing, "spacing");
-            if ((request.Count is null) == (request.Width is null))
-            {
-                throw new BimproxyException(ErrorCodes.InvalidArguments, "Pass either 'count' or 'width' with 'spacing'.", "For example \"count\": 5, \"spacing\": 0.2.");
-            }
-
-            if (request.Count is { } count)
-            {
-                if (count is < 2 or > 500)
-                {
-                    throw new BimproxyException(ErrorCodes.InvalidArguments, "'count' must be between 2 and 500.", "For a single bar omit 'count', 'spacing' and 'direction'.");
-                }
-
-                layout = new Layout(count, WallSupport.MetresToFeet(spacing), 0);
-            }
-            else
-            {
-                layout = new Layout(null, WallSupport.MetresToFeet(spacing), WallSupport.MetresToFeet(PositiveMetres(request.Width, "width")));
-            }
-        }
+        Layout? layout = distributed ? ValidateLayout(request) : null;
 
         return new Validated(host, barType, RebarStyle.Standard, normal, [line], layout);
     }
@@ -354,31 +427,13 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
             yield break;
         }
 
-        foreach (Solid solid in Solids(geometry))
+        foreach (Solid solid in RevitSolids.WithVolume(geometry))
         {
             foreach (Edge edge in solid.Edges)
             {
                 using Curve curve = edge.AsCurve();
                 yield return curve.GetEndPoint(0);
                 yield return curve.GetEndPoint(1);
-            }
-        }
-    }
-
-    private static IEnumerable<Solid> Solids(GeometryElement geometry)
-    {
-        foreach (GeometryObject item in geometry)
-        {
-            if (item is Solid { Volume: > 0 } solid)
-            {
-                yield return solid;
-            }
-            else if (item is GeometryInstance instance)
-            {
-                foreach (Solid inner in Solids(instance.GetInstanceGeometry()))
-                {
-                    yield return inner;
-                }
             }
         }
     }
@@ -398,7 +453,7 @@ public sealed class CreateRebarHandler : RevitWriteHandler<CreateRebarRequest, C
 
     private sealed record Layout(int? Count, double SpacingFeet, double LengthFeet);
 
-    private sealed record Validated(Element Host, RebarBarType BarType, RebarStyle Style, XYZ Normal, IList<Curve> Curves, Layout? Layout);
+    private sealed record Validated(Element Host, RebarBarType BarType, RebarStyle Style, XYZ Normal, IList<Curve> Curves, Layout? Layout, RebarShape? Shape = null, XYZ? Origin = null, XYZ? YAxis = null);
 }
 
 /// <summary>Reading helpers shared by the rebar tools.</summary>

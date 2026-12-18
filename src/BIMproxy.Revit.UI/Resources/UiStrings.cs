@@ -13,15 +13,27 @@ public static class UiStrings
 {
     private static readonly ResourceManager Manager = new("BIMproxy.Revit.UI.Resources.Strings", typeof(UiStrings).Assembly);
 
+    private static CultureInfo _culture = CultureInfo.GetCultureInfo(UiLanguage.English);
+
+    /// <summary>
+    /// Gets or sets the language of every text of the panel. It is English until the panel applies the language the user chose;
+    /// the language of Revit or Windows plays no part. A null value puts English back.
+    /// </summary>
+    public static CultureInfo Culture
+    {
+        get => _culture;
+        set => _culture = value ?? CultureInfo.GetCultureInfo(UiLanguage.English);
+    }
+
     /// <summary>Gets a localized string by resource key, falling back to <paramref name="key"/> if missing.</summary>
-    /// <param name="culture">Optional culture override; defaults to <see cref="CultureInfo.CurrentUICulture"/></param>
     /// <param name="key">Resource key</param>
+    /// <param name="culture">Optional culture override; defaults to <see cref="Culture"/> (the language of the panel)</param>
     public static string Get(string key, CultureInfo? culture = null) =>
-        Manager.GetString(key, culture ?? CultureInfo.CurrentUICulture) ?? key;
+        Manager.GetString(key, culture ?? Culture) ?? key;
 
     /// <summary>Formats a localized string template with arguments.</summary>
     public static string Format(string key, params object[] args) =>
-        string.Format(CultureInfo.CurrentCulture, Get(key), args);
+        string.Format(Culture, Get(key), args);
 
     /// <summary>Gets the localized short label for a <see cref="UiState"/>.</summary>
     public static string StateLabel(UiState state) =>
@@ -46,12 +58,23 @@ public static class UiStrings
             Get("Impact_LastSeparator"));
 
     /// <summary>Says what a script waiting for approval is about, in the user's language.</summary>
-    /// <param name="reason">Comma separated note codes, or null</param>
     /// <param name="purpose">Purpose given by the AI</param>
+    /// <param name="reason">Comma separated note codes, or null</param>
     /// <param name="code">Full code of the script</param>
-    public static string ScriptApprovalSummary(string purpose, string? reason, string code)
+    /// <param name="module">Name of the saved module the card is about, or null</param>
+    /// <param name="moduleApprovedAtUtc">Date the user approved the module that is run; null when the card asks to save it</param>
+    public static string ScriptApprovalSummary(string purpose, string? reason, string code, string? module = null, DateTimeOffset? moduleApprovedAtUtc = null)
     {
-        var text = new System.Text.StringBuilder(purpose);
+        var text = new System.Text.StringBuilder();
+        if (module is not null)
+        {
+            // A saved module: said in the user's language, from data (name, date), never from a sentence written by the server.
+            _ = text.AppendLine(moduleApprovedAtUtc is { } approved
+                ? Format("ScriptApproval_ModuleRun", module, approved.ToLocalTime().ToString("d", Culture))
+                : Format("ScriptApproval_ModuleSave", module));
+        }
+
+        _ = text.Append(purpose);
         if (!string.IsNullOrWhiteSpace(reason))
         {
             foreach (string noteCode in reason!.Split(','))
@@ -99,7 +122,7 @@ public static class UiStrings
         {
             DayGroupKind.Today => Get("History_DayToday"),
             DayGroupKind.Yesterday => Get("History_DayYesterday"),
-            _ => group.Date.ToString("D", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture),
+            _ => group.Date.ToString("D", Culture).ToUpper(Culture),
         };
     }
 }

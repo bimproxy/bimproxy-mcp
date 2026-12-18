@@ -9,9 +9,8 @@ using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -20,9 +19,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class UndoActionInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string DevWriteProbeTool = "dev_write_probe";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
 
     [Fact]
     public async Task Create_and_modify_can_be_undone_and_user_change_or_deletion_returns_undo_conflict()
@@ -124,7 +121,7 @@ public sealed class UndoActionInRevitTests
 
             _ = await devSession.Connection.SendRequestAsync(
                 MutateLevelMethod,
-                ParseJson(JsonSerializer.Serialize(new Dictionary<string, object?>
+                Json(JsonSerializer.Serialize(new Dictionary<string, object?>
                 {
                     ["action"] = "modify",
                     ["id"] = levelId,
@@ -143,7 +140,7 @@ public sealed class UndoActionInRevitTests
         {
             _ = await devSession.Connection.SendRequestAsync(
                 MutateLevelMethod,
-                ParseJson(JsonSerializer.Serialize(new Dictionary<string, object?>
+                Json(JsonSerializer.Serialize(new Dictionary<string, object?>
                 {
                     ["action"] = "modify",
                     ["id"] = levelId,
@@ -192,7 +189,7 @@ public sealed class UndoActionInRevitTests
             arguments["idempotencyKey"] = callId;
         }
 
-        JsonElement argsJson = ParseJson(JsonSerializer.Serialize(arguments));
+        JsonElement argsJson = Json(JsonSerializer.Serialize(arguments));
         JsonElement callParams = JsonSerializer.SerializeToElement(
             new ToolCallParams(tool, argsJson, callId, "BIMproxy.IntegrationTests"),
             ContractsJsonContext.Default.ToolCallParams);
@@ -201,25 +198,5 @@ public sealed class UndoActionInRevitTests
             callParams,
             TestContext.Current.CancellationToken);
         return raw.Deserialize(ContractsJsonContext.Default.ToolCallResult)!;
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
     }
 }

@@ -3,17 +3,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -25,9 +23,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class SetParametersInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
 
     [Fact]
     public async Task Set_parameters_updates_comment_height_boolean_and_type_parameter_and_refuses_invalid_inputs()
@@ -46,7 +42,7 @@ public sealed class SetParametersInRevitTests
 
         JsonElement wallsInfo = await devSession.Connection.SendRequestAsync(
             ListTestWallsMethod,
-            ParseJson("{}"),
+            Json("{}"),
             TestContext.Current.CancellationToken);
         JsonElement[] walls = wallsInfo.GetProperty("walls").EnumerateArray().ToArray();
         Assert.SkipUnless(walls.Length >= 2, "Requires a model with at least 2 walls (Levels, Offset or Building); the active model has fewer.");
@@ -149,7 +145,7 @@ public sealed class SetParametersInRevitTests
             // Verify raw comment in Revit holds the rehydrated real project name.
             JsonElement wallsAfter = await devSession.Connection.SendRequestAsync(
                 ListTestWallsMethod,
-                ParseJson("{}"),
+                Json("{}"),
                 TestContext.Current.CancellationToken);
             wallsAfter.GetProperty("walls").EnumerateArray()
                 .Single(w => w.GetProperty("id").GetInt64() == wallId)
@@ -188,7 +184,7 @@ public sealed class SetParametersInRevitTests
             // Confirm no partial write occurred.
             JsonElement wallsStill = await devSession.Connection.SendRequestAsync(
                 ListTestWallsMethod,
-                ParseJson("{}"),
+                Json("{}"),
                 TestContext.Current.CancellationToken);
             wallsStill.GetProperty("walls").EnumerateArray()
                 .Single(w => w.GetProperty("id").GetInt64() == wallId)
@@ -294,7 +290,7 @@ public sealed class SetParametersInRevitTests
 
             _ = await devSession.Connection.SendRequestAsync(
                 MutateLevelMethod,
-                ParseJson("{\"action\":\"save\"}"),
+                Json("{\"action\":\"save\"}"),
                 TestContext.Current.CancellationToken);
         }
     }
@@ -308,39 +304,5 @@ public sealed class SetParametersInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1",
-            "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

@@ -46,7 +46,7 @@ public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequ
     /// <inheritdoc />
     protected override WritePlan Plan(WriteContext<RenameElementsRequest> context)
     {
-        List<Target> targets = Resolve(context.Document.Document, context.Request);
+        List<Target> targets = Resolve(context.Document.Document, context.Request, context.Egress);
         int changed = targets.Count(t => !string.Equals(t.Element.Name, t.NewName, StringComparison.Ordinal));
         return new WritePlan(
             CreateCount: 0,
@@ -60,7 +60,7 @@ public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequ
     protected override RenameElementsResult Apply(WriteContext<RenameElementsRequest> context)
     {
         Document document = context.Document.Document;
-        List<Target> targets = Resolve(document, context.Request);
+        List<Target> targets = Resolve(document, context.Request, context.Egress);
         List<Target> changing = targets.Where(t => !string.Equals(t.Element.Name, t.NewName, StringComparison.Ordinal)).ToList();
         var previous = targets.ToDictionary(t => t.Element.Id, t => t.Element.Name);
 
@@ -104,11 +104,11 @@ public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequ
             changing.Count,
             targets.Select(t => new RenamedElement(
                 RevitElements.ToRef(t.Element),
-                _text.Create(previous[t.Element.Id], DataClass.Technical),
-                _text.Create(t.Element.Name, DataClass.Technical))).ToList());
+                _text.Create(previous[t.Element.Id], NameClass(t.Element)),
+                _text.Create(t.Element.Name, NameClass(t.Element)))).ToList());
     }
 
-    private static List<Target> Resolve(Document document, RenameElementsRequest request)
+    private static List<Target> Resolve(Document document, RenameElementsRequest request, EgressFilter egress)
     {
         bool byItems = request.Items is { Count: > 0 };
         bool byRule = request.Ids is { Count: > 0 };
@@ -155,7 +155,7 @@ public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequ
             }
 
             Element element = ResolveElement(document, id);
-            string newName = explicitName ?? ApplyRule(element.Name, request);
+            string newName = explicitName ?? ApplyRule(element, request, egress);
             Validate(element, newName, id);
             targets.Add(new Target(element, newName));
         }
@@ -176,25 +176,20 @@ public sealed class RenameElementsHandler : RevitWriteHandler<RenameElementsRequ
         return targets;
     }
 
-    private static string ApplyRule(string current, RenameElementsRequest request)
+    private static string ApplyRule(Element element, RenameElementsRequest request, EgressFilter egress)
     {
-        string name = request.Find is { } find ? ReplaceOrdinal(current, find, request.Replace ?? string.Empty) : current;
+        string current = element.Name;
+
+        // Find works on the name as the AI sees it: an alias is replaced whole or not at all (no text oracle).
+        string name = request.Find is { } find
+            ? TextOracleGuard.ReplaceInName(egress, current, find, request.Replace ?? string.Empty, NameClass(element))
+            : current;
         return (request.Prefix ?? string.Empty) + name + (request.Suffix ?? string.Empty);
     }
 
-    private static string ReplaceOrdinal(string text, string find, string replace)
-    {
-        var builder = new System.Text.StringBuilder(text.Length);
-        int position = 0;
-        int index;
-        while ((index = text.IndexOf(find, position, StringComparison.Ordinal)) >= 0)
-        {
-            _ = builder.Append(text, position, index - position).Append(replace);
-            position = index + find.Length;
-        }
-
-        return builder.Append(text, position, text.Length - position).ToString();
-    }
+    // Same class as get_element: room, area and space names are free text.
+    private static DataClass NameClass(Element element) =>
+        ElementNameClass.For(element.Category?.BuiltInCategory.ToString());
 
     private static Element ResolveElement(Document document, long id)
     {

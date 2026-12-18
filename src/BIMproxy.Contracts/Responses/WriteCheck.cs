@@ -52,12 +52,14 @@ public sealed record WriteCheckSkipped(
 /// <param name="Skipped">What was not examined; null when nothing was skipped</param>
 /// <param name="Ok">True when no issue was found among what was examined</param>
 /// <param name="Checked">Touched elements examined</param>
-[Description("Verification of what the write touched: ok, number of elements examined, issues by code, parts skipped. Informs; the write is kept.")]
+/// <param name="WarningsOnCreated">Revit warnings, in the list after the write, that involve an element the call created; null when there is none</param>
+[Description("Verification of what the write touched: ok, number of elements examined, issues by code, parts skipped, Revit warnings on created elements. Informs; the write is kept.")]
 public sealed record WriteCheck(
     bool Ok,
     int Checked,
     IReadOnlyList<WriteCheckIssue>? Issues = null,
-    IReadOnlyList<WriteCheckSkipped>? Skipped = null)
+    IReadOnlyList<WriteCheckSkipped>? Skipped = null,
+    int? WarningsOnCreated = null)
 {
     /// <summary>Maximum number of items in a report, all codes together (ADR 0031 section 5).</summary>
     public const int MaxItems = 20;

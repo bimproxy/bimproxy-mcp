@@ -30,6 +30,11 @@ public static class MaterialAssetUnits
     /// <summary>Converts a density from Revit's kg/ft3 to kg/m3.</summary>
     public static double DensityFromInternal(double internalValue) => internalValue / (MetresPerFoot * MetresPerFoot * MetresPerFoot);
 
+    /// <summary>Converts a stress or modulus from megapascals to Revit's N/(ft.m).</summary>
+    /// <param name="megapascals">Value in MPa</param>
+    /// <returns>Value in internal units</returns>
+    public static double StressToInternal(double megapascals) => megapascals * 1_000_000.0 * MetresPerFoot;
+
     /// <summary>Converts a stress or modulus from Revit's N/(ft.m) to megapascals.</summary>
     /// <param name="internalValue">Value in internal units (newtons per foot-metre)</param>
     /// <returns>Value in MPa</returns>

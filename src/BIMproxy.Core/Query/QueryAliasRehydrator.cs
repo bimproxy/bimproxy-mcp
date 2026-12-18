@@ -5,9 +5,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using BIMproxy.Contracts.Privacy;
-using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Elements;
-using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
 
 namespace BIMproxy.Core.Query;
@@ -63,8 +61,10 @@ public static class QueryAliasRehydrator
     }
 
     /// <summary>
-    /// In Strict, free text values are masked in results; a <c>contains</c> or <c>startsWith</c> filter on them would
-    /// let the AI recover the hidden text one character at a time.
+    /// In Strict, free text values are masked in results; a part (<c>contains</c>, <c>startsWith</c>) or order
+    /// (<c>lt</c>, <c>gt</c>... with a text value) filter on them would let the AI recover the hidden text one character
+    /// at a time (<see cref="TextOracleGuard"/>). Numeric comparisons stay allowed. Protected is checked by the executor,
+    /// which knows the parameter.
     /// </summary>
     public static void EnsureNoMaskedTextOracle(QueryElementsRequest request, PrivacyLevel level)
     {
@@ -73,22 +73,22 @@ public static class QueryAliasRehydrator
             throw new ArgumentNullException(nameof(request));
         }
 
-        if (level != PrivacyLevel.Strict || request.ParameterFilters is null)
+        if (request.ParameterFilters is null)
         {
             return;
         }
 
         foreach (ParameterFilterSpec filter in request.ParameterFilters)
         {
-            if (string.Equals(filter.Op, QueryOperators.Contains, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(filter.Op, QueryOperators.StartsWith, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(filter.Op, "endsWith", StringComparison.OrdinalIgnoreCase))
+            TextComparison comparison = TextOracleGuard.Classify(filter.Op);
+
+            // A number compared by order is not text.
+            if (comparison == TextComparison.Ordering && filter.Value is not { ValueKind: JsonValueKind.String })
             {
-                throw new BimproxyException(
-                    ErrorCodes.InvalidArguments,
-                    "Substring filters ('contains', 'startsWith') on text parameters are refused at the Strict privacy level, because free text is masked.",
-                    "Use 'eq' with a full value, filter on other criteria (category, type, level), or ask the user to lower the privacy level in the BIMproxy settings.");
+                continue;
             }
+
+            TextOracleGuard.Ensure(comparison, level, valuesAliased: false);
         }
     }
 

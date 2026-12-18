@@ -1,0 +1,62 @@
+{
+  "id": "122-script-module",
+  "model": "BIMproxy-Test-Building.rvt",
+  "approve": true,
+  "expert": {
+    "mode": "ask"
+  },
+  "prompt": "Écris un script C# (outil execute_csharp) qui numérote les portes d'un niveau à partir d'un `input` : un préfixe et un numéro de départ, la marque de chaque porte étant le préfixe suivi du numéro sur deux chiffres (par exemple A-01). Garde ce script comme module (outil manage_script_modules), puis lance le module pour deux niveaux : B L00 avec le préfixe « A- » et B L01 avec le préfixe « B- », en partant de 1 dans les deux cas.",
+  "checks": [
+    {
+      "description": "The 2 doors of B L00 are marked A-01 and A-02",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_MARK",
+            "op": "startsWith",
+            "value": "A-0"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 2
+      }
+    },
+    {
+      "description": "The 2 doors of B L01 are marked B-01 and B-02",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_MARK",
+            "op": "startsWith",
+            "value": "B-0"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 2
+      }
+    },
+    {
+      "description": "manage_script_modules list holds one module",
+      "tool": "manage_script_modules",
+      "arguments": {
+        "operation": "list"
+      },
+      "items": "data.modules",
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

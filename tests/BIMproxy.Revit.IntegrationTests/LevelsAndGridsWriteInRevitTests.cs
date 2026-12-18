@@ -3,16 +3,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -23,9 +20,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class LevelsAndGridsWriteInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
-
     [Fact]
     public async Task Levels_and_grids_create_modify_delete_and_undo_on_levels_model()
     {
@@ -53,7 +47,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["elevation"] = 16.0,
             });
             dupExact.IsError.Should().BeTrue();
-            GetText(dupExact).Should().Contain("invalid_arguments");
+            Text(dupExact).Should().Contain("invalid_arguments");
 
             CallToolResult dupCase = await CallWriteRawAsync(client, "create_level", new Dictionary<string, object?>
             {
@@ -61,7 +55,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["elevation"] = 16.0,
             });
             dupCase.IsError.Should().BeTrue();
-            GetText(dupCase).Should().Contain("invalid_arguments");
+            Text(dupCase).Should().Contain("invalid_arguments");
 
             CallToolResult unknownAlias = await CallWriteRawAsync(client, "create_level", new Dictionary<string, object?>
             {
@@ -69,7 +63,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["elevation"] = 16.0,
             });
             unknownAlias.IsError.Should().BeTrue();
-            GetText(unknownAlias).Should().Contain("unknown_alias");
+            Text(unknownAlias).Should().Contain("unknown_alias");
 
             // 2. create_level dryRun previews creation without modifying the model.
             string versionBeforeCreate = initialLevels.GetProperty("modelVersion").GetString()!;
@@ -144,7 +138,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["id"] = l99Id,
             });
             emptyModify.IsError.Should().BeTrue();
-            GetText(emptyModify).Should().Contain("invalid_arguments");
+            Text(emptyModify).Should().Contain("invalid_arguments");
 
             CallToolResult dupModify = await CallWriteRawAsync(client, "modify_level", new Dictionary<string, object?>
             {
@@ -152,7 +146,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["name"] = TestModelNames.Level00,
             });
             dupModify.IsError.Should().BeTrue();
-            GetText(dupModify).Should().Contain("invalid_arguments");
+            Text(dupModify).Should().Contain("invalid_arguments");
 
             JsonElement modified = await CallWriteOkAsync(client, "modify_level", new Dictionary<string, object?>
             {
@@ -181,7 +175,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["id"] = l00Id,
             });
             l00Unconfirmed.IsError.Should().BeTrue();
-            using (JsonDocument doc = JsonDocument.Parse(GetText(l00Unconfirmed)))
+            using (JsonDocument doc = JsonDocument.Parse(Text(l00Unconfirmed)))
             {
                 JsonElement error = doc.RootElement.GetProperty("error");
                 error.GetProperty("code").GetString().Should().Be("confirmation_required");
@@ -207,7 +201,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
                 ["id"] = l99Id,
             });
             l99Unconfirmed.IsError.Should().BeTrue();
-            GetText(l99Unconfirmed).Should().Contain("confirmation_required");
+            Text(l99Unconfirmed).Should().Contain("confirmation_required");
 
             // Real delete with confirm: true succeeds and removes L99.
             JsonElement deleted = await CallWriteOkAsync(client, "delete_level", new Dictionary<string, object?>
@@ -248,7 +242,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
             {
                 CallToolResult bad = await CallWriteRawAsync(client, "create_grid", invalidGrid);
                 bad.IsError.Should().BeTrue();
-                GetText(bad).Should().Contain("invalid_arguments");
+                Text(bad).Should().Contain("invalid_arguments");
             }
 
             // 8. create_grid: straight line grid "B" and undo.
@@ -491,9 +485,6 @@ public sealed class LevelsAndGridsWriteInRevitTests
         }
     }
 
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
-
     private static Task<CallToolResult> CallWriteRawAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         if (!arguments.ContainsKey("idempotencyKey"))
@@ -507,7 +498,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
     private static async Task<JsonElement> CallWriteOkAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await CallWriteRawAsync(client, tool, arguments);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();
@@ -516,7 +507,7 @@ public sealed class LevelsAndGridsWriteInRevitTests
     private static async Task<JsonElement> CallOkAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument doc = JsonDocument.Parse(text);
         return doc.RootElement.Clone();
@@ -526,31 +517,5 @@ public sealed class LevelsAndGridsWriteInRevitTests
     {
         using JsonDocument doc = JsonDocument.Parse("{\"action\":\"save\"}");
         _ = await session.Connection.SendRequestAsync(MutateLevelMethod, doc.RootElement, TestContext.Current.CancellationToken);
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

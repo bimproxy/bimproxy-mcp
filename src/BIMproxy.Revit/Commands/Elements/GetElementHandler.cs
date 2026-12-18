@@ -16,7 +16,9 @@ using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.LiveView;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
@@ -57,11 +59,14 @@ public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetE
                 "Pass 1 to 200 element ids in 'ids' or 1 to 200 unique ids in 'uniqueIds'.");
         }
 
-        Document doc = toolCall.Document.Document;
+        LinkedModel? link = LinkedModel.ResolveOptional(toolCall.Document.Document, request.LinkInstanceId);
+        Document doc = link?.Document ?? toolCall.Document.Document;
+        long? linkInstanceId = link?.InstanceId;
         var elements = new List<ElementInfo>();
         var notFound = new List<string>();
         var types = new Dictionary<string, QueryTypeInfo>();
         var levels = new Dictionary<string, QueryLevelInfo>();
+        Dictionary<string, ElementWorksetInfo>? worksets = doc.IsWorkshared ? new Dictionary<string, ElementWorksetInfo>() : null;
 
         if (request.Ids is { } ids)
         {
@@ -76,7 +81,7 @@ public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetE
                 }
                 else
                 {
-                    elements.Add(ToElementInfo(doc, element, types, levels));
+                    elements.Add(ToElementInfo(doc, element, types, levels, worksets, linkInstanceId));
                 }
             }
         }
@@ -104,18 +109,29 @@ public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetE
                 }
                 else
                 {
-                    elements.Add(ToElementInfo(doc, element, types, levels));
+                    elements.Add(ToElementInfo(doc, element, types, levels, worksets, linkInstanceId));
                 }
             }
         }
 
-        toolCall.RecordLiveViewHighlight(LiveViewSelector.SelectForRead(
-            Descriptor.Name,
-            elements.ConvertAll(static e => e.Element)));
-        return new GetElementResult(elements, notFound, types, levels);
+        // The ids of a link are not ids of the host: highlighting them would select other elements.
+        if (link is null)
+        {
+            toolCall.RecordLiveViewHighlight(LiveViewSelector.SelectForRead(
+                Descriptor.Name,
+                elements.ConvertAll(static e => e.Element)));
+        }
+
+        return new GetElementResult(elements, notFound, types, levels, worksets);
     }
 
-    private ElementInfo ToElementInfo(Document doc, Element element, Dictionary<string, QueryTypeInfo> types, Dictionary<string, QueryLevelInfo> levels)
+    private ElementInfo ToElementInfo(
+        Document doc,
+        Element element,
+        Dictionary<string, QueryTypeInfo> types,
+        Dictionary<string, QueryLevelInfo> levels,
+        Dictionary<string, ElementWorksetInfo>? worksets,
+        long? linkInstanceId)
     {
         CategoryRef? category = element.Category is { } cat
             ? CategoryCatalog.ToRef(cat, _text)
@@ -158,7 +174,36 @@ public sealed class GetElementHandler : RevitToolHandler<GetElementRequest, GetE
             _text.Create(element.Name, ElementNameClass.For(category?.BuiltIn)),
             typeKey,
             levelKey,
-            element is ElementType);
+            element is ElementType,
+            worksets is null ? null : ReadWorkset(doc, element, worksets),
+            worksets is null ? null : ReadWorksharing(doc, element),
+            linkInstanceId);
+    }
+
+    private int? ReadWorkset(Document doc, Element element, Dictionary<string, ElementWorksetInfo> worksets)
+    {
+        WorksetId id = element.WorksetId;
+        if (id == WorksetId.InvalidWorksetId)
+        {
+            return null;
+        }
+
+        string key = id.IntegerValue.ToString(CultureInfo.InvariantCulture);
+        if (!worksets.ContainsKey(key) && doc.GetWorksetTable().GetWorkset(id) is { } workset)
+        {
+            worksets[key] = new ElementWorksetInfo(_text.Create(workset.Name, DataClass.Technical));
+        }
+
+        return id.IntegerValue;
+    }
+
+    private ElementWorksharing ReadWorksharing(Document doc, Element element)
+    {
+        ElementEditStatus status = WorksharingCheck.Read(doc, element.Id);
+        return new ElementWorksharing(
+            ElementOwnership.CheckoutName(status.Ownership),
+            status.Owner is null ? null : _text.Create(status.Owner, DataClass.Person),
+            ElementOwnership.CentralName(status.Update));
     }
 
     private static Level? ResolveLevel(Document doc, Element element)

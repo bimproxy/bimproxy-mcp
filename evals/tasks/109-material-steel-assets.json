@@ -1,0 +1,58 @@
+{
+  "id": "109-material-steel-assets",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un matériau 'Acier S355' avec un actif structurel métal (masse volumique 7850 kg/m3, module d'Young 210000 MPa, limite d'élasticité 355 MPa) et une conductivité thermique de 50 W/(m.K).",
+  "checks": [
+    {
+      "description": "A material named Acier S355 has a yield stress of 355 MPa",
+      "tool": "list_materials",
+      "arguments": {
+        "nameContains": "Acier S355",
+        "includeAssets": true,
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "assets.structural.minimumYieldStressMPa",
+        "equals": "355"
+      },
+      "expect": {
+        "min": 1
+      }
+    },
+    {
+      "description": "The same material has a Young's modulus of 210000 MPa",
+      "tool": "list_materials",
+      "arguments": {
+        "nameContains": "Acier S355",
+        "includeAssets": true,
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "assets.structural.youngModulusMPa",
+        "contains": "210000"
+      },
+      "expect": {
+        "min": 1
+      }
+    },
+    {
+      "description": "The same material has a thermal conductivity of 50 W/(m.K)",
+      "tool": "list_materials",
+      "arguments": {
+        "nameContains": "Acier S355",
+        "includeAssets": true,
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "assets.thermal.conductivityWPerMK",
+        "equals": "50"
+      },
+      "expect": {
+        "min": 1
+      }
+    }
+  ]
+}

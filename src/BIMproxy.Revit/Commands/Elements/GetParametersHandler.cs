@@ -14,6 +14,7 @@ using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Paging;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Parameters;
 using BIMproxy.Revit.Tools;
 using ContractParameterValue = BIMproxy.Contracts.Model.ParameterValue;
@@ -59,7 +60,8 @@ public sealed class GetParametersHandler : RevitToolHandler<GetParametersRequest
     protected override Page<ContractParameterValue> Execute(ToolCall<GetParametersRequest> toolCall)
     {
         PageWindow window = _paginator.GetWindow(toolCall.Request);
-        Document doc = toolCall.Document.Document;
+        LinkedModel? link = LinkedModel.ResolveOptional(toolCall.Document.Document, toolCall.Request.LinkInstanceId);
+        Document doc = link?.Document ?? toolCall.Document.Document;
         long requestedId = toolCall.Request.Id;
 
         Element? element = requestedId > 0 ? doc.GetElement(new ElementId(requestedId)) : null;
@@ -67,7 +69,7 @@ public sealed class GetParametersHandler : RevitToolHandler<GetParametersRequest
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
-                "No element with the supplied id exists in the target document.",
+                link is null ? "No element with the supplied id exists in the target document." : "No element with the supplied id exists in this linked model.",
                 "Verify the element id with 'get_element' or a list tool and retry.",
                 ErrorDetails.Technical(("id", requestedId.ToString(CultureInfo.InvariantCulture))));
         }

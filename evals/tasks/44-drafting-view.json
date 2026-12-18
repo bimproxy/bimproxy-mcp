@@ -1,0 +1,19 @@
+{
+  "id": "44-drafting-view",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée une vue de dessin au 1:10 pour les détails types de la façade.",
+  "checks": [
+    {
+      "description": "A drafting view added",
+      "tool": "list_views",
+      "arguments": {
+        "viewType": "DraftingView",
+        "limit": 500
+      },
+      "items": "data.items",
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

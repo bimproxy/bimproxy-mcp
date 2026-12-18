@@ -50,6 +50,7 @@ public sealed class ScriptStaticCheckerTests
         { "path-temp-path", "var f = System.IO.Path.GetTempPath();" },
         { "revit-publish-coordinates", "ctx.Document.PublishCoordinates(null);" },
         { "revit-acquire-coordinates", "ctx.Document.AcquireCoordinates(null);" },
+        { "revit-enable-worksharing", "ctx.Document.EnableWorksharing(\"Shared Levels and Grids\", \"Workset1\");" },
         { "revit-close-call-document-through-uidocument", "ctx.UIDocument.Document.Close(false);" },
         { "revit-close-through-a-local-alias", "var d = ctx.Document; d.Close(false);" },
         { "revit-close-family-document-without-save", "var f = new FilteredElementCollector(ctx.Document).OfClass(typeof(Family)).FirstElement() as Family; var fd = ctx.Document.EditFamily(f); fd.Close(false);" },

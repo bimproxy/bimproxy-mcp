@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Threading;
+using BIMproxy.Contracts;
 
 namespace BIMproxy.Core.Settings;
 
@@ -24,6 +25,9 @@ public enum LegacyMigrationStatus
 
     /// <summary>At least one copy failed; no marker was written, the next start tries again.</summary>
     Failed,
+
+    /// <summary>The data folder is moved by <c>BIMPROXY_DATA_DIR</c>: the user's legacy data stays out of it.</summary>
+    Skipped,
 }
 
 /// <summary>Result of a migration run.</summary>
@@ -42,7 +46,6 @@ public static class LegacyDataMigration
 
     // Legacy folder under %LOCALAPPDATA%, read only to migrate.
     private const string LegacyFolderName = "BIMnode";
-    private const string CurrentFolderName = "BIMproxy";
     private const string MutexName = "BIMproxy.LegacyDataMigration";
     private static readonly string[] FileNames = ["settings.json", "ui.json"];
     private static readonly string[] DirectoryNames = ["privacy", "audit"];
@@ -52,13 +55,10 @@ public static class LegacyDataMigration
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         LegacyFolderName);
 
-    /// <summary>Gets the default current data folder.</summary>
-    public static string DefaultCurrentRoot { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        CurrentFolderName);
-
-    /// <summary>Runs the migration with the default folders.</summary>
-    public static LegacyMigrationResult Run() => Run(DefaultLegacyRoot, DefaultCurrentRoot);
+    /// <summary>Runs the migration with the default folders; skipped when the data folder is moved.</summary>
+    public static LegacyMigrationResult Run() => BimproxyPaths.IsDataRootOverridden
+        ? new LegacyMigrationResult(LegacyMigrationStatus.Skipped, 0, [])
+        : Run(DefaultLegacyRoot, BimproxyPaths.DefaultDataRoot);
 
     /// <summary>Runs the migration between two folders (used by tests).</summary>
     public static LegacyMigrationResult Run(string legacyRoot, string currentRoot)
@@ -75,7 +75,7 @@ public static class LegacyDataMigration
             }
             catch (AbandonedMutexException)
             {
-                // Previous owner died mid-migration: we own the mutex and the copy is idempotent.
+                // Previous owner died mid-migration: this process owns the mutex and the copy is idempotent.
                 owned = true;
             }
             if (!owned)

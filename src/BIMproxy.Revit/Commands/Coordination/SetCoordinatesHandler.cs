@@ -54,9 +54,14 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
             return UndoAvailability.Unavailable(UndoUnavailableReasons.DryRun);
         }
 
-        return context.Request.Operation is CoordinateOperations.AcquireFromLink or CoordinateOperations.PublishToLink
-            ? UndoAvailability.Unavailable("coordinates acquired or published are restored with Ctrl+Z in Revit")
-            : base.BuildUndoHook(context, changes);
+        return context.Request.Operation switch
+        {
+            CoordinateOperations.AcquireFromLink or CoordinateOperations.PublishToLink =>
+                UndoAvailability.Unavailable("coordinates acquired or published are restored with Ctrl+Z in Revit"),
+            CoordinateOperations.SetCurrentLocation => UndoAvailability.Unavailable("make the previous project location current again, or use Ctrl+Z in Revit"),
+            CoordinateOperations.DeleteLocation => UndoAvailability.Unavailable("a deleted project location is restored with Ctrl+Z in Revit, or by creating it again"),
+            _ => base.BuildUndoHook(context, changes),
+        };
     }
 
     /// <inheritdoc />
@@ -69,6 +74,10 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
             CoordinateOperations.MoveSurveyPoint => new WritePlan(0, 1, 0, DeletedElementKinds.None, "Move the survey point."),
             CoordinateOperations.SetTrueNorth => new WritePlan(0, 1, 0, DeletedElementKinds.None, "Set the angle to true north."),
             CoordinateOperations.AcquireFromLink => new WritePlan(0, 1, 0, DeletedElementKinds.None, "Acquire the shared coordinates of a link."),
+            CoordinateOperations.CreateLocation => new WritePlan(1, 0, 0, DeletedElementKinds.None, "Create a project location."),
+            CoordinateOperations.RenameLocation => new WritePlan(0, 1, 0, DeletedElementKinds.None, "Rename a project location."),
+            CoordinateOperations.SetCurrentLocation => new WritePlan(0, 1, 0, DeletedElementKinds.None, "Make a project location the current one."),
+            CoordinateOperations.DeleteLocation => new WritePlan(0, 0, 1, DeletedElementKinds.None, "Delete a project location.", AlwaysConfirm: true),
             _ => new WritePlan(0, 0, 0, DeletedElementKinds.None, "Publish the shared coordinates to a link (the link must be saved in Revit).", AlwaysConfirm: true),
         };
     }
@@ -79,6 +88,7 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
         Prepared prepared = Prepare(context);
         Document document = context.Document.Document;
         SetCoordinatesPlan args = prepared.Args;
+        ElementRef? location = null;
         switch (args.Operation)
         {
             case CoordinateOperations.MoveBasePoint:
@@ -99,13 +109,17 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
                 Acquire(context, prepared);
                 break;
 
-            default:
+            case CoordinateOperations.PublishToLink:
                 if (context.IsDryRun)
                 {
                     return new SetCoordinatesResult(args.Operation, null, null, null);
                 }
 
                 Publish(context, prepared);
+                break;
+
+            default:
+                location = ApplyLocation(context, prepared);
                 break;
         }
 
@@ -119,7 +133,67 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
             args.Operation,
             CoordinationSupport.ReadPoint(CoordinationSupport.ProjectBasePoint(document), withhold),
             CoordinationSupport.ReadPoint(CoordinationSupport.SurveyPoint(document), withhold),
-            CoordinationSupport.AngleToTrueNorth(document));
+            CoordinationSupport.AngleToTrueNorth(document),
+            location);
+    }
+
+    private static ElementRef ApplyLocation(WriteContext<SetCoordinatesRequest> context, Prepared prepared)
+    {
+        Document document = context.Document.Document;
+        ProjectLocation location = prepared.Location!;
+        string name = prepared.Args.Name!;
+        ElementRef reference = RevitElements.ToRef(location);
+        switch (prepared.Args.Operation)
+        {
+            case CoordinateOperations.CreateLocation:
+                return context.Transaction("BIMproxy: create project location", () =>
+                {
+                    ProjectLocation created = location.Duplicate(name);
+                    context.RecordCreated(created);
+                    return RevitElements.ToRef(created);
+                });
+
+            case CoordinateOperations.RenameLocation:
+                if (!string.Equals(location.Name, name, StringComparison.Ordinal))
+                {
+                    context.Transaction("BIMproxy: rename project location", () =>
+                    {
+                        context.RecordUndoElementName(location);
+                        location.Name = name;
+                        context.RecordModified(location);
+                    });
+                }
+
+                return reference;
+
+            case CoordinateOperations.SetCurrentLocation:
+                if (document.ActiveProjectLocation.Id == location.Id)
+                {
+                    context.Warn("already_current", "This project location is already the current one: nothing changed.");
+                    return reference;
+                }
+
+                context.Transaction("BIMproxy: set current project location", () =>
+                {
+                    document.ActiveProjectLocation = location;
+                    context.RecordModified(location);
+                });
+                return reference;
+
+            default:
+                context.Transaction("BIMproxy: delete project location", () =>
+                {
+                    try
+                    {
+                        _ = document.Delete(location.Id);
+                    }
+                    catch (Exception ex) when (RevitRefusal.Is(ex))
+                    {
+                        throw new BimproxyException(ErrorCodes.RevitFailure, "Revit refused to delete the project location.", "Check that it is not the current one, then retry.", ex);
+                    }
+                });
+                return reference;
+        }
     }
 
     private static void SetPoint(WriteContext<SetCoordinatesRequest> context, BasePoint point, BuiltInParameter id, double metres, string field)
@@ -321,6 +395,12 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
 
                 return new Prepared(args, northPoint, null);
 
+            case CoordinateOperations.CreateLocation:
+            case CoordinateOperations.RenameLocation:
+            case CoordinateOperations.SetCurrentLocation:
+            case CoordinateOperations.DeleteLocation:
+                return new Prepared(args, null, null, PrepareLocation(document, args));
+
             default:
                 RevitLinkInstance link = document.GetElement(new ElementId(args.LinkInstanceId!.Value)) as RevitLinkInstance
                     ?? throw new BimproxyException(
@@ -336,5 +416,52 @@ public sealed class SetCoordinatesHandler : RevitWriteHandler<SetCoordinatesRequ
         }
     }
 
-    private sealed record Prepared(SetCoordinatesPlan Args, BasePoint? Point, RevitLinkInstance? Link);
+    private static ProjectLocation PrepareLocation(Document document, SetCoordinatesPlan args)
+    {
+        ProjectLocation location = document.ActiveProjectLocation;
+        if (args.LocationId is { } id)
+        {
+            location = document.GetElement(new ElementId(id)) as ProjectLocation
+                ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "'locationId' is not a project location.", "Use the 'element' id of a location from get_coordinates.");
+        }
+
+        ElementId site = document.SiteLocation.Id;
+        switch (args.Operation)
+        {
+            case CoordinateOperations.CreateLocation:
+                RequireFreeName(document, args.Name!, site);
+                break;
+
+            case CoordinateOperations.RenameLocation:
+                if (!string.Equals(location.Name, args.Name, StringComparison.Ordinal))
+                {
+                    RequireFreeName(document, args.Name!, site);
+                }
+
+                break;
+
+            case CoordinateOperations.DeleteLocation:
+                if (location.Id == document.ActiveProjectLocation.Id)
+                {
+                    throw new BimproxyException(
+                        ErrorCodes.InvalidArguments,
+                        "The current project location cannot be deleted.",
+                        "Make another location current with 'set_current_location' first.");
+                }
+
+                break;
+        }
+
+        return location;
+    }
+
+    private static void RequireFreeName(Document document, string name, ElementId site)
+    {
+        if (!ProjectLocation.IsProjectLocationNameUnique(document, name, site))
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A project location already has this name.", "Choose another name; get_coordinates lists the locations.");
+        }
+    }
+
+    private sealed record Prepared(SetCoordinatesPlan Args, BasePoint? Point, RevitLinkInstance? Link, ProjectLocation? Location = null);
 }

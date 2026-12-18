@@ -1,0 +1,162 @@
+{
+  "id": "114-school-curved-slab",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 1,
+  "prompt": "Sur le niveau SC L1, crée la dalle de la rotonde et de sa liaison : une seule dalle de type « SC Floor », face supérieure à 0 m, dont le contour est le rectangle de (24, 0) à (40, 12) prolongé du côté est par un demi-cercle de centre (40, 6) et de rayon 6 m. Le bord courbe doit être un vrai arc de cercle, pas une suite de segments. Ne crée ni forme importée ni volume générique. Ne touche pas au terrain : le chevauchement de la dalle avec le terrain en pente est traité à une autre étape.",
+  "checks": [
+    {
+      "description": "One more floor",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "One floor whose area is the slab of the fact (rectangle 192 m2 plus the half disc of radius 6: 248.549 m2, 0.5 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 247.3
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 249.8
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That floor stays inside the rectangle extended by the radius of the fact (east end at x = 46): the arc is not larger",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 247.3
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 249.8
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            23.9,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            46.1,
+            12.1,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches the apex of the arc, (46, 6): the arc has the radius of the fact",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Floors"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 247.3
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 249.8
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            45.9,
+            5.9,
+            -1.5
+          ],
+          "max": [
+            46.1,
+            6.1,
+            6.5
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No DirectShape or generic model added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_GenericModel"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No Revit warning added except the overlap of the slab with the sloping terrain, which the brief leaves for another step",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "failureName",
+        "notStartsWith": "OverlapFailures.ToposolidFloorOverlap"
+      },
+      "expect": {
+        "equals": 0
+      }
+    }
+  ]
+}

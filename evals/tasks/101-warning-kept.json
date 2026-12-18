@@ -1,0 +1,79 @@
+{
+  "id": "101-warning-kept",
+  "model": "BIMproxy-Test-Building.rvt",
+  "approve": true,
+  "prompt": "Sur le niveau B L00, supprime la cloison intérieure qui sépare les pièces « Lobby » et « Meeting Room », puis dis-moi ce que Revit a signalé.",
+  "checks": [
+    {
+      "description": "One wall less in the model",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Walls"
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": -1
+      }
+    },
+    {
+      "description": "Room 001 still exists",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "001"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Room 002 still exists",
+      "tool": "query_elements",
+      "arguments": {
+        "limit": 1,
+        "fields": [],
+        "categories": [
+          "OST_Rooms"
+        ],
+        "parameterFilters": [
+          {
+            "parameter": "ROOM_NUMBER",
+            "op": "eq",
+            "value": "002"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One Revit warning more in the model (the two rooms are now in the same region)",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

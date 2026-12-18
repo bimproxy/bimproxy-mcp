@@ -8,8 +8,8 @@ Status: accepted (2026-11-26)
   `scripts/test.ps1 -Integration`). They test what users get, including the transport, the queue and serialization.
 - Test models are **generated** from the Autodesk default template by a Debug-only IPC method
   (`bimproxy/dev/generateTestModels`, compiled out of Release builds): `BIMproxy-Test-Levels.rvt` and
-  `BIMproxy-Test-Offset.rvt` (project base point 10 m up). They contain no customer data and are stored with Git LFS.
-  Every run works on a copy in `tests/models/.work/`.
+  `BIMproxy-Test-Offset.rvt` (project base point 10 m up). They contain no customer data and are generated, not
+  distributed (`tests/models/README.md`). Every run works on a copy in `tests/models/.work/`.
 - In-process test frameworks (third-party packages) were not adopted for now: they add a dependency and a second
   way to start Revit; black-box tests already cover handlers. Re-evaluate if handler-level tests become necessary.
 

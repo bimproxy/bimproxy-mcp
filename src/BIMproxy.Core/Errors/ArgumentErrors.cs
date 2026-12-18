@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Tools.Links;
 using BIMproxy.Core.Privacy;
 
 namespace BIMproxy.Core.Errors;
@@ -52,6 +53,15 @@ public static class ArgumentErrors
         }
 
         (Type? expected, bool known) = Walk(path, typeInfo, out bool propertyNotFound, out string? unknownName);
+        if (propertyNotFound && string.Equals(path, "$." + LinkedElements.ArgumentName, StringComparison.OrdinalIgnoreCase))
+        {
+            return new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'" + toolName + "' works on the host model only: elements of a linked model are read-only and its ids are not ids of the host.",
+                "Read linked elements with query_elements, get_element, get_parameters, get_element_geometry or find_clashes; to change them, open the linked model itself.",
+                details);
+        }
+
         if (propertyNotFound)
         {
             string valid = string.Join(", ", typeInfo.Properties.Select(p => p.Name).Take(40));
@@ -78,6 +88,105 @@ public static class ArgumentErrors
             expectedName is null
                 ? details
                 : ErrorDetails.Technical(("path", path), ("expected", expectedName), ("got", got)));
+    }
+
+    /// <summary>
+    /// Reads the arguments of a tool, taking a top-level array, object or number sent as JSON text (some clients encode
+    /// values that way) as the value it holds; any other error is described by <see cref="Describe"/>.
+    /// </summary>
+    public static T? Read<T>(JsonElement arguments, JsonTypeInfo<T> typeInfo, string toolName)
+    {
+        JsonElement current = arguments;
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return current.Deserialize(typeInfo);
+            }
+            catch (JsonException ex)
+            {
+                if (attempt < 16 && TryUnwrapText(ex.Path, current, typeInfo, out JsonElement unwrapped))
+                {
+                    current = unwrapped;
+                    continue;
+                }
+
+                throw Describe(ex, arguments, typeInfo, toolName);
+            }
+        }
+    }
+
+    private static bool TryUnwrapText(string? path, JsonElement arguments, JsonTypeInfo typeInfo, out JsonElement unwrapped)
+    {
+        unwrapped = default;
+        if (path is null || arguments.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        Match top = Regex.Match(path, @"^\$\.([^.\[\]]+)$", RegexOptions.CultureInvariant);
+        if (!top.Success || !TryElementAt(arguments, path, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        (Type? expected, bool known) = Walk(path, typeInfo, out bool propertyNotFound, out _);
+        string? expectedName = known && !propertyNotFound && expected is not null ? JsonTypeName(expected) : null;
+        string text = value.GetString()!.Trim();
+        JsonValueKind wanted = expectedName switch
+        {
+            "array" => JsonValueKind.Array,
+            "object" => JsonValueKind.Object,
+            "number" or "integer" => JsonValueKind.Number,
+            _ => JsonValueKind.Undefined,
+        };
+        bool shaped = wanted == JsonValueKind.Number
+            ? text.Length > 0
+            : text.Length >= 2 && text[0] == (wanted == JsonValueKind.Array ? '[' : '{');
+        if (wanted == JsonValueKind.Undefined || !shaped)
+        {
+            return false;
+        }
+
+        JsonElement inner;
+        try
+        {
+            using JsonDocument parsed = JsonDocument.Parse(text);
+            if (parsed.RootElement.ValueKind != wanted)
+            {
+                return false;
+            }
+
+            inner = parsed.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        var buffer = new System.IO.MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (JsonProperty property in arguments.EnumerateObject())
+            {
+                writer.WritePropertyName(property.Name);
+                if (string.Equals(property.Name, top.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+                {
+                    inner.WriteTo(writer);
+                }
+                else
+                {
+                    property.Value.WriteTo(writer);
+                }
+            }
+
+            writer.WriteEndObject();
+        }
+
+        using JsonDocument rebuilt = JsonDocument.Parse(buffer.ToArray());
+        unwrapped = rebuilt.RootElement.Clone();
+        return true;
     }
 
     private static string[] MissingRequired(JsonElement arguments, string path, JsonTypeInfo root)

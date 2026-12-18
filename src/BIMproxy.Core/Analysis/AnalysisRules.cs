@@ -56,12 +56,17 @@ public static class AnalysisRules
     /// <param name="second">Boxes of the second set, or null to compare the first set with itself</param>
     /// <param name="maxPairs">Maximum number of pairs returned</param>
     /// <param name="truncated">Set to true when more pairs existed than <paramref name="maxPairs"/></param>
+    /// <param name="separateDocuments">
+    /// True when the two sets come from different documents (host and link): equal ids are different elements and a pair is
+    /// always (first, second)
+    /// </param>
     /// <returns>The candidate pairs</returns>
     public static IReadOnlyList<IdPair> FindCandidatePairs(
         IReadOnlyList<AnalysisBox> first,
         IReadOnlyList<AnalysisBox>? second,
         int maxPairs,
-        out bool truncated)
+        out bool truncated,
+        bool separateDocuments = false)
     {
         if (first is null)
         {
@@ -74,6 +79,7 @@ public static class AnalysisRules
         AnalysisBox[] left = first.OrderBy(b => b.Id).ToArray();
         AnalysisBox[] right = second is null ? left : second.OrderBy(b => b.Id).ToArray();
         bool same = second is null;
+        bool shared = !separateDocuments;
 
         // Sweep and prune on X; candidates visited in id order so pairs and truncation match a full comparison.
         int[] byMinX = Enumerable.Range(0, right.Length).OrderBy(i => right[i].MinX).ToArray();
@@ -92,7 +98,7 @@ public static class AnalysisRules
             for (int k = start; k < minXs.Length && minXs[k] <= left[i].MaxX; k++)
             {
                 int j = byMinX[k];
-                if ((same && j <= i) || left[i].Id == right[j].Id || !left[i].Overlaps(right[j]))
+                if ((same && j <= i) || (shared && left[i].Id == right[j].Id) || !left[i].Overlaps(right[j]))
                 {
                     continue;
                 }
@@ -103,7 +109,9 @@ public static class AnalysisRules
             candidates.Sort();
             foreach (int j in candidates)
             {
-                var key = new IdPair(Math.Min(left[i].Id, right[j].Id), Math.Max(left[i].Id, right[j].Id));
+                var key = shared
+                    ? new IdPair(Math.Min(left[i].Id, right[j].Id), Math.Max(left[i].Id, right[j].Id))
+                    : new IdPair(left[i].Id, right[j].Id);
                 if (!seen.Add(key))
                 {
                     continue;

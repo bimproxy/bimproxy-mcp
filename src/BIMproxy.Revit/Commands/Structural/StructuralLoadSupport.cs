@@ -113,9 +113,38 @@ internal static class StructuralLoadSupport
             StringValue: state.ToJsonString());
     }
 
+    /// <summary>Builds the undo operation restoring the type, state and components of a load combination.</summary>
+    public static UndoOperation CaptureCombination(LoadCombination combination)
+    {
+        var components = new JsonArray();
+        foreach (LoadComponent component in combination.GetComponents())
+        {
+            components.Add(new JsonArray(RevitElements.ToInt64(component.LoadCaseOrCombinationId), component.Factor));
+        }
+
+        var state = new JsonObject
+        {
+            ["type"] = (int)combination.Type,
+            ["state"] = (int)combination.State,
+            ["c"] = components,
+        };
+        return new UndoOperation(
+            RevitElements.ToInt64(combination.Id),
+            combination.UniqueId,
+            UndoOperationKind.RestoreStructuralLoad,
+            ParameterKey: StateKey,
+            StringValue: state.ToJsonString());
+    }
+
     /// <summary>Restores the vectors captured by <see cref="CaptureOperation"/>.</summary>
     public static void Undo(Element element, UndoOperation operation)
     {
+        if (element is LoadCombination combination)
+        {
+            UndoCombination(combination, operation);
+            return;
+        }
+
         if (operation.StringValue is null || JsonNode.Parse(operation.StringValue) is not JsonObject state)
         {
             return;
@@ -258,4 +287,23 @@ internal static class StructuralLoadSupport
     }
 
     private static double Round(double value) => Math.Round(value, 6);
+
+    private static void UndoCombination(LoadCombination combination, UndoOperation operation)
+    {
+        if (operation.StringValue is null || JsonNode.Parse(operation.StringValue) is not JsonObject state)
+        {
+            return;
+        }
+
+        combination.Type = (LoadCombinationType)(int)state["type"]!;
+        combination.State = (LoadCombinationState)(int)state["state"]!;
+        var components = new List<LoadComponent>();
+        foreach (JsonNode? entry in (JsonArray)state["c"]!)
+        {
+            var pair = (JsonArray)entry!;
+            components.Add(new LoadComponent(new ElementId((long)pair[0]!), (double)pair[1]!));
+        }
+
+        combination.SetComponents(components);
+    }
 }

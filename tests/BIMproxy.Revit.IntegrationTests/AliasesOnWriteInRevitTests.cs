@@ -9,9 +9,8 @@ using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -20,7 +19,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class AliasesOnWriteInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string DevWriteProbeTool = "dev_write_probe";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
@@ -50,7 +48,7 @@ public sealed class AliasesOnWriteInRevitTests
         // Find a test wall via the dev pipe.
         JsonElement wallsBefore = await devSession.Connection.SendRequestAsync(
             ListTestWallsMethod,
-            ParseJson("{}"),
+            Json("{}"),
             TestContext.Current.CancellationToken);
         Assert.SkipUnless(wallsBefore.GetProperty("walls").GetArrayLength() > 0, "Requires a model with walls (the active model, e.g. the MEP model, has none).");
         JsonElement firstWall = wallsBefore.GetProperty("walls").EnumerateArray().First();
@@ -79,7 +77,7 @@ public sealed class AliasesOnWriteInRevitTests
             // Read raw Revit value through the dev pipe: Revit must hold the real project name.
             JsonElement wallsAfter = await devSession.Connection.SendRequestAsync(
                 ListTestWallsMethod,
-                ParseJson("{}"),
+                Json("{}"),
                 TestContext.Current.CancellationToken);
             string rawComment = wallsAfter.GetProperty("walls").EnumerateArray()
                 .Single(w => w.GetProperty("id").GetInt64() == wallId)
@@ -124,7 +122,7 @@ public sealed class AliasesOnWriteInRevitTests
             "alias-info-" + Guid.NewGuid().ToString("N"),
             new Dictionary<string, object?> { ["categories"] = new[] { "OST_ProjectInformation" }, ["fields"] = Array.Empty<string>(), ["limit"] = 1 });
         info.IsError.Should().BeFalse(info.Content[0].Text);
-        long infoId = ParseJson(info.Content[0].Text!).GetProperty("data").GetProperty("items")[0].GetProperty("element").GetProperty("id").GetInt64();
+        long infoId = Json(info.Content[0].Text!).GetProperty("data").GetProperty("items")[0].GetProperty("element").GetProperty("id").GetInt64();
 
         ToolCallResult parameters = await CallRevitToolAsync(
             session,
@@ -132,7 +130,7 @@ public sealed class AliasesOnWriteInRevitTests
             "alias-name-" + Guid.NewGuid().ToString("N"),
             new Dictionary<string, object?> { ["id"] = infoId, ["parameters"] = new[] { "PROJECT_NAME" } });
         parameters.IsError.Should().BeFalse(parameters.Content[0].Text);
-        string alias = ParseJson(parameters.Content[0].Text!).GetProperty("data").GetProperty("items").EnumerateArray()
+        string alias = Json(parameters.Content[0].Text!).GetProperty("data").GetProperty("items").EnumerateArray()
             .Single(p => p.GetProperty("parameter").GetProperty("builtIn").GetString() == "PROJECT_NAME")
             .GetProperty("value").GetString()!;
         alias.Should().NotContain("Canary Tower", "the project name is anonymized");
@@ -146,7 +144,7 @@ public sealed class AliasesOnWriteInRevitTests
         string callId,
         Dictionary<string, object?> arguments)
     {
-        JsonElement argsJson = ParseJson(JsonSerializer.Serialize(arguments));
+        JsonElement argsJson = Json(JsonSerializer.Serialize(arguments));
         JsonElement callParams = JsonSerializer.SerializeToElement(
             new ToolCallParams(tool, argsJson, callId, "BIMproxy.IntegrationTests"),
             ContractsJsonContext.Default.ToolCallParams);
@@ -155,25 +153,5 @@ public sealed class AliasesOnWriteInRevitTests
             callParams,
             TestContext.Current.CancellationToken);
         return raw.Deserialize(ContractsJsonContext.Default.ToolCallResult)!;
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
     }
 }

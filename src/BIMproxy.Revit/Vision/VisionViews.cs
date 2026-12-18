@@ -8,6 +8,7 @@ using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
+using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Vision;
 
@@ -53,15 +54,94 @@ public static class VisionViews
         return view;
     }
 
-    /// <summary>Creates a section view.</summary>
-    public static ViewSection CreateSection(Document document, SectionVolume volume, int scale)
+    /// <summary>Creates a section view, or a detail section when <paramref name="type"/> is a detail view type.</summary>
+    public static ViewSection CreateSection(Document document, SectionVolume volume, int scale, ViewFamilyType type)
     {
-        ViewSection view = ViewSection.CreateSection(document, VisionGeometry.ViewFamilyTypeOf(document, ViewFamily.Section), volume.Box);
+        ViewSection view = type.ViewFamily == ViewFamily.Detail
+            ? ViewSection.CreateDetail(document, type.Id, volume.Box)
+            : ViewSection.CreateSection(document, type.Id, volume.Box);
         VisionGeometry.NameTemporary(view);
         ShowLatestPhase(document, view);
         view.Scale = scale;
         view.DetailLevel = ViewDetailLevel.Fine;
         return view;
+    }
+
+    /// <summary>
+    /// Frames a view on a box, in the transaction of the capture (rolled back): a crop in the plane of a plan, section or
+    /// elevation (its depth is kept), a section box in a 3D view (its orientation is kept).
+    /// </summary>
+    public static void Frame(View view, XYZ min, XYZ max)
+    {
+        try
+        {
+            if (view is View3D view3D)
+            {
+                view3D.SetSectionBox(new BoundingBoxXYZ { Min = min, Max = max });
+                view3D.IsSectionBoxActive = true;
+                return;
+            }
+
+            BoundingBoxXYZ crop = view.CropBox ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "This view cannot be framed.", "Capture it whole, without 'elementIds' or 'box'.");
+            Transform toView = crop.Transform.Inverse;
+            List<XYZ> corners = [];
+            foreach (double x in new[] { min.X, max.X })
+            {
+                foreach (double y in new[] { min.Y, max.Y })
+                {
+                    foreach (double z in new[] { min.Z, max.Z })
+                    {
+                        corners.Add(toView.OfPoint(new XYZ(x, y, z)));
+                    }
+                }
+            }
+
+            crop.Min = new XYZ(corners.Min(c => c.X), corners.Min(c => c.Y), crop.Min.Z);
+            crop.Max = new XYZ(corners.Max(c => c.X), corners.Max(c => c.Y), crop.Max.Z);
+            view.CropBox = crop;
+            view.CropBoxActive = true;
+            view.CropBoxVisible = false;
+        }
+        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.InvalidOperationException)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "Revit refused to frame this view.", "Capture it whole, without 'elementIds' or 'box', or try another view.", ex);
+        }
+    }
+
+    /// <summary>Gets the ids among <paramref name="ids"/> that the view does not show (hidden, other level, outside its range or its frame).</summary>
+    public static List<long> NotVisibleIn(Document document, View view, IReadOnlyCollection<ElementId> ids)
+    {
+        document.Regenerate();
+        HashSet<ElementId> shown = new FilteredElementCollector(document, view.Id)
+            .WherePasses(new ElementIdSetFilter([.. ids]))
+            .ToElementIds()
+            .ToHashSet();
+        return [.. ids.Where(id => !shown.Contains(id)).Select(RevitElements.ToInt64).OrderBy(id => id)];
+    }
+
+    /// <summary>
+    /// Gets the model width the image covers, in metres: the active crop, otherwise the view outline at its scale; null
+    /// for a 3D view and for a view with no extent.
+    /// </summary>
+    public static double? HorizontalExtentMetres(View view)
+    {
+        if (view is View3D)
+        {
+            return null;
+        }
+
+        double feet;
+        if (view.CropBoxActive && view.CropBox is { } crop)
+        {
+            feet = crop.Max.X - crop.Min.X;
+        }
+        else
+        {
+            BoundingBoxUV outline = view.Outline;
+            feet = (outline.Max.U - outline.Min.U) * Math.Max(view.Scale, 1);
+        }
+
+        return feet > 0 ? UnitUtils.ConvertFromInternalUnits(feet, UnitTypeId.Meters) : null;
     }
 
     /// <summary>Sets a new view to the latest phase.</summary>

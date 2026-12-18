@@ -5,5 +5,18 @@
     "09-wall-rectangle",
     "20-count-doors",
     "50-large-s1-doors-fire-walls"
+  ],
+  "school": [
+    "110-school-rotunda",
+    "111-school-low-wall",
+    "112-school-attach-walls",
+    "113-school-slats",
+    "114-school-curved-slab",
+    "115-school-butterfly-roof",
+    "116-school-edit-footprint",
+    "117-school-gutter",
+    "118-school-subregions",
+    "119-school-slab-cuts-terrain",
+    "130-school-full"
   ]
 }

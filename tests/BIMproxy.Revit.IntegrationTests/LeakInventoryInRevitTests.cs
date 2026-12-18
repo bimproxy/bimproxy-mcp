@@ -8,7 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools;
@@ -28,6 +31,8 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// (the control of the instrument: at least 65 % of the canaries must be seen, a ratchet at the measured 67.6 %), at Protected and Strict a finding is a leak or an
 /// unclassified field unless ADR 0016 allows it. The measured table is committed in <c>docs/data-transparency.md</c> and the test
 /// fails when the two differ (<c>BIMPROXY_WRITE_INVENTORY=1</c> rewrites the section).
+/// The run is split so that several Revit instances share it: each <see cref="ToolGroup"/> calls its tools at the three levels
+/// and owns the rows of those tools in the table, and the Open control calls every tool at Open only, since its share is over all the canaries.
 /// </summary>
 public sealed class LeakInventoryInRevitTests
 {
@@ -60,14 +65,50 @@ public sealed class LeakInventoryInRevitTests
         ["run_tool"] = "gateway: the response is the one of the tool it calls, and each of those is called directly",
         ["describe_tool"] = "returns the schema of a tool (BIMproxy constants), no text of the model",
         ["describe_capabilities"] = "returns the toolsets and tools of BIMproxy (constants), no text of the model",
+        ["describe_revit_api"] = "no model access: reads the metadata and the documentation file of the Revit API assemblies (constants of the installation), no text of the model",
         ["read_chain"] = "chains read tools server side; every step is a tool called directly, and the chain adds no field of its own",
     };
 
     private static readonly InventoryLevel[] Levels = [InventoryLevel.Open, InventoryLevel.Protected, InventoryLevel.Strict];
 
-    [Fact]
-    public async Task Planted_canaries_leave_only_where_the_data_classes_allow()
+    private static readonly Regex TableRow = new("^\\| `([^`]+)` \\| `([^`]+)` \\|", RegexOptions.CultureInvariant);
+
+    /// <summary>The read tools split in groups that each run in about the same time; every tool is in exactly one.</summary>
+    private enum ToolGroup
     {
+        Parameters,
+        Elements,
+        Core,
+        Toolsets,
+    }
+
+    [Fact]
+    public Task Planted_canaries_are_seen_enough_at_open() => RunAsync(null);
+
+    [Fact]
+    public Task Planted_canaries_leave_only_where_the_data_classes_allow_in_get_parameters() => RunAsync(ToolGroup.Parameters);
+
+    [Fact]
+    public Task Planted_canaries_leave_only_where_the_data_classes_allow_in_get_element_and_query_elements() => RunAsync(ToolGroup.Elements);
+
+    [Fact]
+    public Task Planted_canaries_leave_only_where_the_data_classes_allow_in_the_other_core_tools() => RunAsync(ToolGroup.Core);
+
+    [Fact]
+    public Task Planted_canaries_leave_only_where_the_data_classes_allow_in_the_optional_toolsets() => RunAsync(ToolGroup.Toolsets);
+
+    private static ToolGroup GroupOf(string tool) => tool switch
+    {
+        "get_parameters" => ToolGroup.Parameters,
+        "get_element" or "query_elements" => ToolGroup.Elements,
+        _ => ToolCatalog.All.Any(d => d.Name == tool && d.Toolset == Toolsets.Core) ? ToolGroup.Core : ToolGroup.Toolsets,
+    };
+
+    /// <param name="group">The tools to measure at every level; null for the Open control over every tool.</param>
+    private static async Task RunAsync(ToolGroup? group)
+    {
+        string part = group?.ToString().ToLowerInvariant() ?? "open";
+        InventoryLevel[] levels = group is null ? [InventoryLevel.Open] : Levels;
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
 
@@ -77,7 +118,7 @@ public sealed class LeakInventoryInRevitTests
         HostStatusResult status = (await dev.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), Ct)).Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         string original = status.Documents.Single(d => d.IsActive).PathName;
 
-        string folder = Path.Combine(Path.GetTempPath(), "bimproxy-inventory-" + Guid.NewGuid().ToString("N")[..6]);
+        string folder = Path.Combine(TestInstance.OutputFolder, "bimproxy-inventory-" + Guid.NewGuid().ToString("N")[..6]);
         _ = Directory.CreateDirectory(folder);
         string copy = Path.Combine(folder, CopyName);
         CopyShared(original, copy);
@@ -138,6 +179,11 @@ public sealed class LeakInventoryInRevitTests
             called.Intersect(ReadExemptions.Keys).Should().BeEmpty("a tool is either called or exempt");
             called.Concat(ReadExemptions.Keys).Order().Should().Equal(readTools.Order(), "every read tool needs a call in the inventory or an exemption with a reason");
             ReadExemptions.Values.Should().OnlyContain(reason => reason.Length > 10);
+            if (group is { } calledGroup)
+            {
+                calls = [.. calls.Where(c => GroupOf(c.Tool) == calledGroup)];
+                calls.Should().NotBeEmpty("every group of tools has calls");
+            }
 
             Dictionary<string, IReadOnlyDictionary<string, string>> declaredByTool = ToolCatalog.All.ToDictionary(
                 d => d.Name,
@@ -150,8 +196,11 @@ public sealed class LeakInventoryInRevitTests
             var problems = new List<string>();
             var tripwire = new Dictionary<InventoryLevel, int>();
             int callCount = 0;
-            foreach (InventoryLevel level in Levels)
+            foreach (InventoryLevel level in levels)
             {
+                // Each level repeats the same calls within seconds: re-arm the breaker so its identical-call rule (not under test
+                // here) does not refuse the next level.
+                _ = await dev.Connection.SendRequestAsync(IpcProtocol.DevMethodPrefix + "circuitBreaker", Json("{\"action\":\"rearm\"}"), Ct);
                 string levelName = level.ToString().ToLowerInvariant();
                 string levelBefore = (await InventoryAsync(dev, new() { ["action"] = "level", ["level"] = levelName })).GetProperty("previousLevel").GetString() ?? "protected";
                 if (level == InventoryLevel.Open)
@@ -209,14 +258,14 @@ public sealed class LeakInventoryInRevitTests
             ClassifiedFinding[] unclassified = [.. classified.Where(c => c.Verdict == FindingVerdict.Unclassified && !IsException(c))];
 
             IReadOnlyList<PlantedCanary> never = CanaryInventoryRules.NeverSeen(dictionary, all.Where(f => f.Level == InventoryLevel.Open).Select(f => f.Canary), out double seen);
-            IReadOnlyList<string> table = CanaryInventoryRules.RenderTable(all, declaredByTool);
+            IReadOnlyList<string> table = group is null ? [] : CanaryInventoryRules.RenderTable(all, declaredByTool);
             stopwatch.Stop();
-            string report = Report(dictionary, planted, skippedBy, all, classified, never, seen, tripwire, outcomes, callCount, stopwatch.Elapsed, table);
-            string reportPath = Path.Combine(Path.GetTempPath(), "bimproxy-leak-inventory-report.txt");
+            string report = Report(part, levels, dictionary, planted, skippedBy, all, classified, never, seen, tripwire, outcomes, callCount, stopwatch.Elapsed, table);
+            string reportPath = Path.Combine(TestInstance.OutputFolder, "bimproxy-leak-inventory-" + part + ".txt");
             File.WriteAllText(reportPath, report + Environment.NewLine + "Active view: planted view " + plantedViewId.ToString(CultureInfo.InvariantCulture) + " ('" + plantedViewName + "'), moved " + drifts.Count + " time(s)" + string.Concat(drifts.Select(d => Environment.NewLine + "  " + d)) + Environment.NewLine, Encoding.UTF8);
             TestContext.Current.SendDiagnosticMessage("leak inventory report: " + reportPath + Environment.NewLine + report);
 
-            if (!CanaryInventoryRules.InstrumentSeesEnough(seen))
+            if (group is null && !CanaryInventoryRules.InstrumentSeesEnough(seen))
             {
                 problems.Add("the instrument does not see enough: " + (seen * 100).ToString("F0", CultureInfo.InvariantCulture) + " % of the canaries at Open; never seen: "
                     + string.Join("; ", never.Select(n => n.Source + " (" + n.Kind + ")").Distinct().Take(60)));
@@ -228,11 +277,11 @@ public sealed class LeakInventoryInRevitTests
             }
 
             problems.AddRange(fragmentLeaks.Select(l => "legacy canary fragment in a response: " + l));
-            problems.AddRange(tripwire.Where(t => t.Value != 0).Select(t => "the egress tripwire caught " + t.Value + " value(s) at " + t.Key + " (see the add-in log)"));
+            problems.AddRange(tripwire.Where(t => t.Value != 0).Select(t => "the egress tripwire caught " + t.Value + " value(s) at " + t.Key + " (see the add-in log, shared by every Revit instance)"));
             problems.AddRange(leaks.Select(l => "LEAK " + l.Finding.Level + " " + l.Finding.Tool + " " + l.Finding.Path + " [" + l.Finding.Kind + "]: " + l.Reason));
             problems.AddRange(unclassified.Select(u => "UNCLASSIFIED " + u.Finding.Level + " " + u.Finding.Tool + " " + u.Finding.Path + " [" + u.Finding.Kind + "]: " + u.Reason));
 
-            string? tableProblem = CompareWithCommittedSection(table);
+            string? tableProblem = group is { } tableGroup ? CompareWithCommittedSection(table, tableGroup) : null;
             if (tableProblem is not null)
             {
                 problems.Add("docs/data-transparency.md: " + tableProblem);
@@ -360,7 +409,7 @@ public sealed class LeakInventoryInRevitTests
     /// <summary>Number of lines of today's add-in log that the egress tripwire wrote (event 2110): a catch is a defect.</summary>
     private static int TripwireLines()
     {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "logs");
+        string folder = BimproxyPaths.Combine("logs");
         string path = Path.Combine(folder, "addin-" + DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".log");
         if (!File.Exists(path))
         {
@@ -382,7 +431,8 @@ public sealed class LeakInventoryInRevitTests
         return count;
     }
 
-    private static string? CompareWithCommittedSection(IReadOnlyList<string> measured)
+    /// <summary>Compares the rows of the group (and the header) with the committed section, or rewrites them there.</summary>
+    private static string? CompareWithCommittedSection(IReadOnlyList<string> measured, ToolGroup group)
     {
         string? repo = FindRepositoryRoot();
         if (repo is null)
@@ -391,17 +441,62 @@ public sealed class LeakInventoryInRevitTests
         }
 
         string path = Path.Combine(repo, "docs", "data-transparency.md");
-        string markdown = File.ReadAllText(path);
         if (Environment.GetEnvironmentVariable("BIMPROXY_WRITE_INVENTORY") == "1")
         {
-            File.WriteAllText(path, CanaryInventoryRules.ReplaceSection(markdown, SectionBegin, SectionEnd, measured), new UTF8Encoding(false));
+            RewriteSection(path, measured, group);
             return null;
         }
 
-        IReadOnlyList<string>? committed = CanaryInventoryRules.ExtractSection(markdown, SectionBegin, SectionEnd);
+        IReadOnlyList<string>? committed = CanaryInventoryRules.ExtractSection(File.ReadAllText(path), SectionBegin, SectionEnd);
         return committed is null
             ? "the section markers are missing"
-            : CanaryInventoryRules.CompareTables(committed, measured);
+            : CanaryInventoryRules.CompareTables([.. committed.Where(line => OwnedBy(line, group))], measured);
+    }
+
+    /// <summary>Replaces the rows of the group, keeps the others, in the order of <see cref="CanaryInventoryRules.RenderTable"/>.</summary>
+    private static void RewriteSection(string path, IReadOnlyList<string> measured, ToolGroup group)
+    {
+        // The groups may run at the same time in several test processes: read and write under one exclusive handle.
+        using FileStream stream = OpenExclusive(path);
+        string markdown;
+        using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true))
+        {
+            markdown = reader.ReadToEnd();
+        }
+
+        IReadOnlyList<string> committed = CanaryInventoryRules.ExtractSection(markdown, SectionBegin, SectionEnd)
+            ?? throw new InvalidOperationException("The section markers are missing in " + path + ".");
+        string[] rows = [.. committed.Where(line => !OwnedBy(line, group)).Concat(measured.Where(line => TableRow.IsMatch(line)))];
+        string[] lines =
+        [
+            .. measured.Where(line => !TableRow.IsMatch(line)),
+            .. rows.OrderBy(line => TableRow.Match(line).Groups[1].Value, Comparer<string>.Default).ThenBy(line => TableRow.Match(line).Groups[2].Value, Comparer<string>.Default),
+        ];
+        byte[] bytes = new UTF8Encoding(false).GetBytes(CanaryInventoryRules.ReplaceSection(markdown, SectionBegin, SectionEnd, lines));
+        stream.SetLength(0);
+        stream.Write(bytes, 0, bytes.Length);
+    }
+
+    /// <summary>A header line belongs to every group, a row to the group of its tool.</summary>
+    private static bool OwnedBy(string line, ToolGroup group)
+    {
+        Match row = TableRow.Match(line);
+        return !row.Success || GroupOf(row.Groups[1].Value) == group;
+    }
+
+    private static FileStream OpenExclusive(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (attempt < 120)
+            {
+                Thread.Sleep(500);
+            }
+        }
     }
 
     private static string? FindRepositoryRoot()
@@ -418,6 +513,8 @@ public sealed class LeakInventoryInRevitTests
     }
 
     private static string Report(
+        string part,
+        InventoryLevel[] levels,
         PlantedCanary[] dictionary,
         JsonElement planted,
         Dictionary<string, int> skippedBy,
@@ -432,7 +529,7 @@ public sealed class LeakInventoryInRevitTests
         IReadOnlyList<string> table)
     {
         var builder = new StringBuilder();
-        _ = builder.AppendLine("LEAK INVENTORY");
+        _ = builder.AppendLine("LEAK INVENTORY (" + part + ")");
         _ = builder.AppendLine("run time: " + elapsed.TotalMinutes.ToString("F1", CultureInfo.InvariantCulture) + " min; calls: " + callCount.ToString(CultureInfo.InvariantCulture));
         _ = builder.AppendLine("planted: " + dictionary.Length.ToString(CultureInfo.InvariantCulture) + "; skipped: " + planted.GetProperty("skipped").GetInt32().ToString(CultureInfo.InvariantCulture));
         foreach (IGrouping<CanaryKind, PlantedCanary> group in dictionary.GroupBy(p => p.Kind).OrderBy(g => g.Key))
@@ -451,7 +548,7 @@ public sealed class LeakInventoryInRevitTests
             _ = builder.AppendLine("  never seen: " + group.Key + " x" + group.Count().ToString(CultureInfo.InvariantCulture));
         }
 
-        foreach (InventoryLevel level in Levels)
+        foreach (InventoryLevel level in levels)
         {
             _ = builder.AppendLine(level + ": canaries found " + all.Where(f => f.Level == level).Select(f => f.Canary).Distinct().Count().ToString(CultureInfo.InvariantCulture)
                 + ", findings " + all.Count(f => f.Level == level).ToString(CultureInfo.InvariantCulture) + ", tripwire catches " + tripwire[level].ToString(CultureInfo.InvariantCulture));

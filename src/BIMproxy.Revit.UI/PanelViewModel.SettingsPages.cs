@@ -49,9 +49,6 @@ public sealed partial class PanelViewModel
     /// <summary>Gets a value indicating whether a confirmation card is open on the Settings page.</summary>
     public bool IsSettingsConfirmationOpen => ExpertWarningVisible || ExpertPermissionWarningVisible || PrivacyOpenConfirmationVisible;
 
-    /// <summary>Gets the line under the privacy group: the level in use now.</summary>
-    public string SettingsPrivacyFooter => SettingsPrivacyInUse;
-
     /// <summary>Gets the title of the group that holds the display switches.</summary>
     public string SettingsDisplaySection => UiStrings.Get("Settings_DisplaySection");
 
@@ -100,8 +97,14 @@ public sealed partial class PanelViewModel
     /// </summary>
     public string SettingsUpdatesLockedLine => IsUpdateNoticeLocked ? UiStrings.Get("Settings_UpdatesManaged") : string.Empty;
 
-    /// <summary>Gets the explanation under the update group: what is sent, to whom, and that nothing is installed.</summary>
-    public string SettingsUpdatesFooter => UiStrings.Get("Settings_UpdatesDescription");
+    /// <summary>Gets the second line of the update notice row: the reason when it is locked, else what is sent, to whom, and that nothing is installed.</summary>
+    public string SettingsUpdatesRowDescription => IsUpdateNoticeLocked ? UiStrings.Get("Settings_UpdatesManaged") : UiStrings.Get("Settings_UpdatesDescription");
+
+    /// <summary>Gets the title of the group that holds the expert mode row.</summary>
+    public string SettingsExpertGroupTitle => UiStrings.Get("Settings_ExpertGroupTitle");
+
+    /// <summary>Gets the second line of the expert mode row.</summary>
+    public string SettingsExpertRowDescription => UiStrings.Get("Settings_ExpertRowDescription");
 
     private void ShowSettingsSubPage(SettingsSubPage page)
     {

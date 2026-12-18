@@ -9,6 +9,9 @@
   "model": "fixture-model",
   "answer": "40 walls, 8 doors",
   "leaks": [],
+  "internalErrors": 0,
+  "confirmationRequired": 0,
+  "verifiedSteps": 0,
   "failed": [],
   "passed": true
 }

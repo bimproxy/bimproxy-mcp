@@ -5,18 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Autodesk.Revit.DB;
-using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Responses;
-using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core.Documents;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
-using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Parameters;
 
@@ -30,7 +24,7 @@ public sealed class UndoApplier
 {
     private readonly IUndoStore _undoStore;
     private readonly ModelVersionTracker _versions;
-    private readonly ElementParameterResolver _parameterResolver;
+    private readonly UndoOperationApplier _operations;
     private readonly PendingChanges _pending;
 
     /// <summary>Initializes a new instance.</summary>
@@ -39,7 +33,7 @@ public sealed class UndoApplier
         _pending = pending ?? throw new ArgumentNullException(nameof(pending));
         _undoStore = undoStore ?? throw new ArgumentNullException(nameof(undoStore));
         _versions = versions ?? throw new ArgumentNullException(nameof(versions));
-        _parameterResolver = parameterResolver ?? throw new ArgumentNullException(nameof(parameterResolver));
+        _operations = new UndoOperationApplier(parameterResolver ?? throw new ArgumentNullException(nameof(parameterResolver)));
     }
 
     /// <summary>
@@ -247,7 +241,10 @@ public sealed class UndoApplier
 
         Document document = context.Document.Document;
 
-        return context.Transaction("BIMproxy: undo #" + record.CallId, () =>
+        // A sketch edit cannot start inside a transaction: the sketches go back first, each in its own edit.
+        int sketchesRestored = RestoreSketches(context, document, record);
+
+        (int, int) restored = context.Transaction("BIMproxy: undo #" + record.CallId, () =>
         {
             int restoredCount = 0;
 
@@ -258,6 +255,11 @@ public sealed class UndoApplier
             for (int i = record.Operations.Count - 1; i >= 0; i--)
             {
                 UndoOperation op = record.Operations[i];
+                if (op.Kind == UndoOperationKind.RestoreSketch)
+                {
+                    continue;
+                }
+
                 Element? element = ResolveElement(document, op.UniqueId, op.ElementId);
                 if (element is null)
                 {
@@ -268,7 +270,15 @@ public sealed class UndoApplier
                         ErrorDetails.Technical(("elementId", op.ElementId.ToString(CultureInfo.InvariantCulture))));
                 }
 
-                ApplySingleOperation(document, element, op, context.Warn);
+                if (op.Kind == UndoOperationKind.RecreateRoof)
+                {
+                    // The roof that replaced the old one is deleted with the created elements below; the old one is made again.
+                    context.RecordCreated(Geometry.RoofReplacer.Recreate(document, op.StringValue ?? string.Empty));
+                    restoredCount++;
+                    continue;
+                }
+
+                _operations.Apply(document, element, op, context.Warn);
 
                 // Dissolving a group or an assembly deletes that element: it cannot be recorded as modified.
                 if (element.IsValidObject)
@@ -314,11 +324,11 @@ public sealed class UndoApplier
                         document.Regenerate();
                     }
 
-                    ThrowWhenElementsOutsideTheRecordWouldGo(
+                    UndoCascade.ThrowWhenElementsOutsideTheRecordWouldGo(
                         document,
                         record,
                         idsToDelete,
-                        PreviewDelete(document, idsToDelete),
+                        UndoCascade.PreviewDelete(document, idsToDelete),
                         GetAddedSinceCommit(context.Document, record));
                     ICollection<ElementId> deleted = document.Delete(idsToDelete);
                     deletedCount = deleted.Count;
@@ -339,157 +349,39 @@ public sealed class UndoApplier
 
             return (deletedCount, restoredCount);
         });
+
+        return (restored.Item1, restored.Item2 + sketchesRestored);
+    }
+
+    private static int RestoreSketches<TRequest>(WriteContext<TRequest> context, Document document, UndoRecord record)
+        where TRequest : Contracts.Requests.WriteRequest
+    {
+        int restored = 0;
+        for (int i = record.Operations.Count - 1; i >= 0; i--)
+        {
+            UndoOperation op = record.Operations[i];
+            if (op.Kind != UndoOperationKind.RestoreSketch)
+            {
+                continue;
+            }
+
+            Element element = ResolveElement(document, op.UniqueId, op.ElementId)
+                ?? throw new BimproxyException(
+                    ErrorCodes.UndoConflict,
+                    "One of the elements modified by this action no longer exists in the document.",
+                    UndoConflictEvaluator.CtrlZHint,
+                    ErrorDetails.Technical(("elementId", op.ElementId.ToString(CultureInfo.InvariantCulture))));
+            Geometry.SketchWriter.Restore(context, element, op.StringValue ?? string.Empty);
+            context.RecordModified(document.GetElement(element.Id));
+            restored++;
+        }
+
+        return restored;
     }
 
     /// <summary>Marks <paramref name="targetCallId"/> as undone in the store.</summary>
     public bool MarkUndone(string targetCallId, string undoCallId) =>
         _undoStore.TryMarkUndone(targetCallId, undoCallId, DateTimeOffset.UtcNow);
-
-    /// <summary>Counts what deleting the elements created by <paramref name="record"/> would delete.</summary>
-    public static (int Total, int OutsideRecord, int Independent) CountCascade(Document document, UndoRecord record)
-    {
-        if (document is null)
-        {
-            throw new ArgumentNullException(nameof(document));
-        }
-
-        if (record is null)
-        {
-            throw new ArgumentNullException(nameof(record));
-        }
-
-        var created = new HashSet<ElementId>();
-        foreach (UndoCreatedElement entry in record.CreatedElements)
-        {
-            if (ResolveElement(document, entry.UniqueId, entry.ElementId) is { } element)
-            {
-                _ = created.Add(element.Id);
-            }
-        }
-
-        // A group or an assembly is dissolved before anything is deleted: its members stay and do not go with it.
-        var dissolved = new HashSet<long>();
-        foreach (UndoOperation operation in record.Operations)
-        {
-            if (operation.Kind == UndoOperationKind.DissolveContainer)
-            {
-                _ = dissolved.Add(operation.ElementId);
-            }
-        }
-
-        // Revit 2027+
-        var staying = new HashSet<ElementId>();
-        foreach (ElementId id in created)
-        {
-            if (!dissolved.Contains(RevitElements.ToInt64(id)))
-            {
-                continue;
-            }
-
-            ICollection<ElementId>? members = document.GetElement(id) switch
-            {
-                Group group => group.GetMemberIds(),
-                AssemblyInstance assembly => assembly.GetMemberIds(),
-                _ => null,
-            };
-            foreach (ElementId member in members ?? [])
-            {
-                _ = staying.Add(member);
-            }
-
-            // What hangs on the container itself (its members' copies, in-group elements) is released by the dissolve too.
-            foreach (ElementId dependent in document.GetElement(id).GetDependentElements(null))
-            {
-                if (dependent != id && !created.Contains(dependent))
-                {
-                    _ = staying.Add(dependent);
-                }
-            }
-        }
-
-        var all = new HashSet<ElementId>(created);
-        var createdDependents = new HashSet<ElementId>();
-        foreach (ElementId id in created)
-        {
-            if (document.GetElement(id) is not { } element || dissolved.Contains(RevitElements.ToInt64(id)))
-            {
-                continue;
-            }
-
-            foreach (ElementId dependent in element.GetDependentElements(null))
-            {
-                if (staying.Contains(dependent))
-                {
-                    continue;
-                }
-
-                _ = all.Add(dependent);
-                if (dependent != id && created.Contains(dependent))
-                {
-                    _ = createdDependents.Add(dependent);
-                }
-            }
-        }
-
-        var owned = new HashSet<long>(record.CreatedElements.Select(static c => c.ElementId));
-        int outside = all.Count(id => !created.Contains(id) && !owned.Contains(RevitElements.ToInt64(id)));
-        return (all.Count, outside, Math.Max(created.Count > 0 ? 1 : 0, created.Count - createdDependents.Count));
-    }
-
-    /// <summary>
-    /// Refuses the undo when deleting the created elements would also delete elements that the action did not create.
-    /// </summary>
-    public static void ThrowIfOutsideRecord(UndoRecord record, int outsideRecord, int total, string? sample = null)
-    {
-        if (outsideRecord <= 0)
-        {
-            return;
-        }
-
-        throw new BimproxyException(
-            ErrorCodes.UndoConflict,
-            string.Format(
-                CultureInfo.InvariantCulture,
-                "Undoing this action would also delete {0} element(s) that it did not create ({1} in total, for example elements placed on or attached to what it created); automatic undo was refused to prevent data loss. Use native Ctrl+Z in Revit.",
-                outsideRecord,
-                total),
-            UndoConflictEvaluator.CtrlZHint,
-            ErrorDetails.Technical(
-                ("callId", record.CallId),
-                ("reason", "dependents_outside_record"),
-                ("createdByAction", record.CreatedElements.Count.ToString(CultureInfo.InvariantCulture)),
-                ("outsideRecordCount", outsideRecord.ToString(CultureInfo.InvariantCulture)),
-                ("totalDeletedCount", total.ToString(CultureInfo.InvariantCulture)),
-                ("outsideSample", sample ?? string.Empty)));
-    }
-
-    /// <summary>
-    /// Deletes <paramref name="ids"/> inside a sub-transaction that is rolled back, to learn which elements Revit would delete
-    /// with them (<c>Document.Delete</c> returns the cascade). <c>SubTransaction</c>: since Revit 2010.
-    /// </summary>
-    private static ICollection<ElementId> PreviewDelete(Document document, ICollection<ElementId> ids)
-    {
-        using var preview = new SubTransaction(document);
-        if (preview.Start() != TransactionStatus.Started)
-        {
-            throw new BimproxyException(
-                ErrorCodes.RevitFailure,
-                "Revit refused to start a sub-transaction to check what the undo would delete.",
-                UndoConflictEvaluator.CtrlZHint);
-        }
-
-        try
-        {
-            return document.Delete(ids);
-        }
-        finally
-        {
-            if (preview.GetStatus() == TransactionStatus.Started)
-            {
-                _ = preview.RollBack();
-            }
-        }
-    }
 
     /// <summary>Ids of the elements added by any change after the action was committed.</summary>
     private HashSet<long>? GetAddedSinceCommit(ResolvedDocument document, UndoRecord record)
@@ -501,42 +393,6 @@ public sealed class UndoApplier
         }
 
         return [.. merged.Added];
-    }
-
-    private static void ThrowWhenElementsOutsideTheRecordWouldGo(
-        Document document,
-        UndoRecord record,
-        ICollection<ElementId> toDelete,
-        ICollection<ElementId> cascade,
-        HashSet<long>? addedSince)
-    {
-        var owned = new HashSet<long>(record.CreatedElements.Select(static c => c.ElementId));
-        foreach (ElementId id in toDelete)
-        {
-            _ = owned.Add(RevitElements.ToInt64(id));
-        }
-
-        // What the action itself added without recording it (the internals of a loaded family, for example) goes with the
-        // created elements and is not a loss.
-        long firstCreated = record.CreatedElements.Count > 0 ? record.CreatedElements.Min(static c => c.ElementId) : long.MaxValue;
-        List<ElementId> outsideIds = cascade
-            .Where(id =>
-            {
-                long value = RevitElements.ToInt64(id);
-                return !owned.Contains(value)
-                    && (addedSince is null
-                        || addedSince.Contains(value)
-                        || (value < firstCreated && document.GetElement(id)?.Category is not null));
-            })
-            .ToList();
-
-        // A short sample (built-in category and id, never a name) tells which kind of element would go.
-        string sample = string.Join(
-            ", ",
-            outsideIds.Take(8).Select(id =>
-                (document.GetElement(id)?.Category?.BuiltInCategory.ToString() ?? "none")
-                + "#" + RevitElements.ToInt64(id).ToString(CultureInfo.InvariantCulture)));
-        ThrowIfOutsideRecord(record, outsideIds.Count, cascade.Count, sample);
     }
 
     private static void MoveUniqueValuesAside(Document document, UndoRecord record)
@@ -571,7 +427,8 @@ public sealed class UndoApplier
         }
     }
 
-    private static Element? ResolveElement(Document document, string uniqueId, long elementId)
+    /// <summary>Finds an element of a record by unique id, then by id.</summary>
+    internal static Element? ResolveElement(Document document, string uniqueId, long elementId)
     {
         if (!string.IsNullOrEmpty(uniqueId))
         {
@@ -583,359 +440,5 @@ public sealed class UndoApplier
         }
 
         return elementId > 0 ? document.GetElement(new ElementId(elementId)) : null;
-    }
-
-    private void ApplySingleOperation(Document document, Element element, UndoOperation op, Action<string, string> warn)
-    {
-        switch (op.Kind)
-        {
-            case UndoOperationKind.SetElementName:
-                if (op.StringValue is not null)
-                {
-                    element.Name = op.StringValue;
-                }
-
-                break;
-
-            case UndoOperationKind.SetLevelElevation:
-                if (element is Level level && op.DoubleValue is { } elevation)
-                {
-                    level.Elevation = elevation;
-                }
-
-                break;
-
-            case UndoOperationKind.SetLocationLine:
-                if (element.Location is LocationCurve locationCurve && op.PointA is { Length: 3 } a && op.PointB is { Length: 3 } b)
-                {
-                    locationCurve.Curve = Line.CreateBound(new XYZ(a[0], a[1], a[2]), new XYZ(b[0], b[1], b[2]));
-                }
-
-                break;
-
-            case UndoOperationKind.SetLocationPoint:
-                if (element.Location is LocationPoint locationPoint && op.PointA is { Length: 3 } pt)
-                {
-                    locationPoint.Point = new XYZ(pt[0], pt[1], pt[2]);
-                }
-
-                break;
-
-            case UndoOperationKind.SetTypeId:
-                if (op.ElementIdValue is { } typeId && typeId > 0)
-                {
-                    _ = element.ChangeTypeId(new ElementId(typeId));
-                }
-
-                break;
-
-            case UndoOperationKind.FlipWall:
-                if (element is Wall wall)
-                {
-                    wall.Flip();
-                }
-
-                break;
-
-            case UndoOperationKind.FlipInstanceFacing:
-                if (element is FamilyInstance facingInstance)
-                {
-                    _ = facingInstance.flipFacing();
-                }
-
-                break;
-
-            case UndoOperationKind.FlipInstanceHand:
-                if (element is FamilyInstance handInstance)
-                {
-                    _ = handInstance.flipHand();
-                }
-
-                break;
-
-            case UndoOperationKind.SetViewTemplateId:
-                if (element is View templateView && op.ElementIdValue is { } templateId)
-                {
-                    templateView.ViewTemplateId = templateId < 0 ? ElementId.InvalidElementId : new ElementId(templateId);
-                }
-
-                break;
-
-            case UndoOperationKind.SetViewScale:
-                if (element is View scaleView && op.IntValue is { } scale)
-                {
-                    scaleView.Scale = scale;
-                }
-
-                break;
-
-            case UndoOperationKind.SetParameter:
-                RestoreParameter(document, element, op, warn);
-                break;
-
-            case UndoOperationKind.RestoreViewGraphics:
-                if (op.ParameterKey is { } key && op.StringValue is { } state)
-                {
-                    Commands.Views.ViewGraphicsSupport.Restore(document, element, key, state);
-                }
-
-                break;
-
-            case UndoOperationKind.TransformElements:
-                if (op.ParameterKey is not null)
-                {
-                    Commands.Elements.ElementTransformSupport.Undo(document, op);
-                }
-
-                break;
-
-            case UndoOperationKind.SetPinned:
-                if (op.IntValue is { } pinned)
-                {
-                    element.Pinned = pinned != 0;
-                }
-
-                break;
-
-            case UndoOperationKind.JoinGeometry:
-                if (op.ElementIdValue is { } otherId && op.IntValue is { } action && document.GetElement(new ElementId(otherId)) is { } other)
-                {
-                    Commands.Elements.ElementJoinSupport.Undo(document, element, other, action);
-                }
-
-                break;
-
-            case UndoOperationKind.RestoreRevisions:
-                Commands.Annotation.RevisionSupport.Undo(element, op);
-                break;
-
-            case UndoOperationKind.RestoreMaterial:
-                Commands.Materials.MaterialSupport.Undo(document, element, op);
-                break;
-
-            case UndoOperationKind.RestoreParameterDefinition:
-                Commands.Parameters.ParameterDefinitionSupport.Undo(document, element, op, _parameterResolver);
-                break;
-
-            case UndoOperationKind.RestoreScheduleDefinition:
-                Commands.Schedules.ScheduleDefinitionSupport.Undo(element, op);
-                break;
-
-            case UndoOperationKind.DissolveContainer:
-                Commands.Elements.ManageGroupsHandler.Undo(element, op);
-                break;
-
-            case UndoOperationKind.RestoreMepConnectivity:
-                Commands.Mep.MepSupport.Undo(document, element, op);
-                break;
-
-            case UndoOperationKind.RestoreStructuralLoad:
-                Commands.Structural.StructuralLoadSupport.Undo(element, op);
-                break;
-
-            case UndoOperationKind.RestoreLineStyle:
-                Commands.Annotation.LineStyleSupport.Undo(document, element, op);
-                break;
-        }
-    }
-
-    private void RestoreParameter(Document document, Element element, UndoOperation op, Action<string, string> warn)
-    {
-        if (string.IsNullOrWhiteSpace(op.ParameterKey))
-        {
-            return;
-        }
-
-        Element target = element;
-        ElementType? elementType = null;
-        if (op.IsTypeParameter)
-        {
-            if (element is ElementType existingType)
-            {
-                target = existingType;
-            }
-            else
-            {
-                ElementId typeId = element.GetTypeId();
-                elementType = typeId != ElementId.InvalidElementId ? document.GetElement(typeId) as ElementType : null;
-                if (elementType is null)
-                {
-                    throw new BimproxyException(
-                        ErrorCodes.UndoConflict,
-                        "Cannot restore type parameter because the element type is missing.",
-                        UndoConflictEvaluator.CtrlZHint);
-                }
-
-                target = elementType;
-            }
-        }
-
-        List<ParameterSlot> resolved = _parameterResolver.ResolveRequested(target, elementType: null, [op.ParameterKey!]);
-        Parameter parameter = resolved[0].Parameter;
-        if (parameter.IsReadOnly)
-        {
-            throw new BimproxyException(
-                ErrorCodes.UndoConflict,
-                "Cannot restore parameter '" + op.ParameterKey + "' because it is now read-only.",
-                UndoConflictEvaluator.CtrlZHint);
-        }
-
-        if (op.ValueKind == UndoValueKind.Unset)
-        {
-            RestoreUnsetParameter(parameter, op, warn);
-            return;
-        }
-
-        bool ok = op.ValueKind switch
-        {
-            UndoValueKind.Text => parameter.Set(op.StringValue ?? string.Empty),
-            UndoValueKind.WholeNumber when op.IntValue is { } iv => parameter.Set(iv),
-            UndoValueKind.RealNumber when op.DoubleValue is { } dv => parameter.Set(dv),
-            UndoValueKind.ElementId when op.ElementIdValue is { } idv => parameter.Set(idv < 0 ? ElementId.InvalidElementId : new ElementId(idv)),
-            _ => false,
-        };
-
-        if (!ok)
-        {
-            throw new BimproxyException(
-                ErrorCodes.UndoConflict,
-                "Revit refused to restore the previous value of parameter '" + op.ParameterKey + "'.",
-                UndoConflictEvaluator.CtrlZHint);
-        }
-    }
-
-    /// <summary>Brings a parameter that had no value back to that state.</summary>
-    private static void RestoreUnsetParameter(Parameter parameter, UndoOperation op, Action<string, string> warn)
-    {
-        if (parameter.IsShared)
-        {
-            try
-            {
-                if (parameter.ClearValue())
-                {
-                    return;
-                }
-            }
-            catch (Autodesk.Revit.Exceptions.InvalidOperationException)
-            {
-                // Not a parameter that hides when it has no value: handled below with a warning, never silently.
-            }
-        }
-
-        if (parameter.StorageType == StorageType.String && parameter.Set(string.Empty))
-        {
-            return;
-        }
-
-        warn(
-            "undo_partial",
-            "Parameter '" + op.ParameterKey + "' had no value before the action and Revit cannot clear it again; its new value was kept (the undo is partial).");
-    }
-}
-
-/// <summary>
-/// Dispatches user-initiated History "Undo" button clicks through <see cref="ToolDispatcher"/> so the undo runs on Revit's
-/// main thread, obeys the full write pipeline, and is recorded in the audit journal.
-/// </summary>
-public sealed class UndoActionRunner : IUndoActionRunner
-{
-    private readonly ToolDispatcher _dispatcher;
-    private readonly IUndoStore _undoStore;
-    private readonly ApprovalStateMachine? _approvals;
-
-    /// <summary>Initializes a new instance.</summary>
-    public UndoActionRunner(ToolDispatcher dispatcher, IUndoStore undoStore, ApprovalStateMachine? approvals = null)
-    {
-        _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
-        _undoStore = undoStore ?? throw new ArgumentNullException(nameof(undoStore));
-        _approvals = approvals;
-    }
-
-    /// <inheritdoc />
-    public async Task<UndoUiOutcome> UndoAsync(string callId, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(callId))
-        {
-            return new UndoUiOutcome(false, ErrorCodes.InvalidArguments, "Missing call id.");
-        }
-
-        UndoRecord? record = _undoStore.TryGet(callId);
-
-        // The user clicked Undo in the BIMproxy window.
-        var argsObj = new Dictionary<string, object?>
-        {
-            ["callId"] = callId,
-            ["confirm"] = true,
-        };
-        if (record is not null && !string.IsNullOrEmpty(record.DocumentId))
-        {
-            argsObj["documentId"] = record.DocumentId;
-        }
-
-        return await DispatchAsync(argsObj, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<UndoUiOutcome> UndoPendingAsync(string documentId, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(documentId))
-        {
-            return new UndoUiOutcome(false, ErrorCodes.InvalidArguments, "Missing document id.");
-        }
-
-        // Same path as the undo of one action: the click on Undo all is the confirmation and the approval.
-        var argsObj = new Dictionary<string, object?>
-        {
-            ["scope"] = UndoScopes.Pending,
-            ["confirm"] = true,
-            ["documentId"] = documentId,
-        };
-        return await DispatchAsync(argsObj, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<UndoUiOutcome> DispatchAsync(Dictionary<string, object?> argsObj, CancellationToken cancellationToken)
-    {
-        JsonElement argsJson;
-        using (JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(argsObj)))
-        {
-            argsJson = doc.RootElement.Clone();
-        }
-
-        string undoCallId = "ui-undo-" + Guid.NewGuid().ToString("N");
-        _approvals?.GrantUserInitiated(undoCallId, UndoActionTool.Name);
-        var call = new ToolCallParams(UndoActionTool.Name, argsJson, undoCallId, "BIMproxy UI");
-        ToolCallResult result = await _dispatcher.CallAsync(call, cancellationToken).ConfigureAwait(false);
-        if (!result.IsError)
-        {
-            return new UndoUiOutcome(true);
-        }
-
-        string? errorCode = null;
-        string? message = null;
-        if (result.Content.Count > 0 && !string.IsNullOrEmpty(result.Content[0].Text))
-        {
-            try
-            {
-                using JsonDocument errDoc = JsonDocument.Parse(result.Content[0].Text!);
-                if (errDoc.RootElement.TryGetProperty("error", out JsonElement err))
-                {
-                    if (err.TryGetProperty("code", out JsonElement codeEl))
-                    {
-                        errorCode = codeEl.GetString();
-                    }
-
-                    if (err.TryGetProperty("message", out JsonElement msgEl))
-                    {
-                        message = msgEl.GetString();
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Best-effort parsing of structured error message for UI display.
-            }
-        }
-
-        return new UndoUiOutcome(false, errorCode ?? ErrorCodes.UndoConflict, message);
     }
 }

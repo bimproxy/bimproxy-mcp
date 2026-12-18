@@ -1,0 +1,33 @@
+{
+  "id": "49-multi-segment-grid",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un axe en plusieurs segments nommé 'M1' qui passe par les points (30, 40), (40, 40) puis (46, 46) m, avec une seule étiquette pour tout l'axe.",
+  "checks": [
+    {
+      "description": "Two grid segments added",
+      "tool": "list_grids",
+      "arguments": {
+        "limit": 500
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 2
+      }
+    },
+    {
+      "description": "Both segments are named M1",
+      "tool": "list_grids",
+      "arguments": {
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "M1"
+      },
+      "expect": {
+        "equals": 2
+      }
+    }
+  ]
+}

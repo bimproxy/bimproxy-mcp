@@ -14,19 +14,19 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
-using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
-/// <summary>Handler for <c>draw_detail</c> (annotation, Write): detail lines.</summary>
+/// <summary>Handler for <c>draw_detail</c> (annotation, Write): detail lines, filled regions, revision clouds and model lines.</summary>
 public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, DrawDetailResult>
 {
     private const string LineKind = "line";
     private const string FilledRegionKind = "filled_region";
     private const string RevisionCloudKind = "revision_cloud";
+    private const string ModelLineKind = "model_line";
 
     /// <summary>Initializes a new instance.</summary>
     public DrawDetailHandler(ToolHandlerServices services)
@@ -48,7 +48,7 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
     protected override WritePlan Plan(WriteContext<DrawDetailRequest> context)
     {
         Validated validated = Validate(context.Document.Document, context.Request);
-        int count = validated.Kind == LineKind ? SegmentCount(validated) : 1;
+        int count = validated.Kind is LineKind or ModelLineKind ? SegmentCount(validated) : 1;
         return new WritePlan(
             CreateCount: count,
             ModifyCount: 0,
@@ -62,8 +62,13 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
     {
         Document document = context.Document.Document;
         Validated validated = Validate(document, context.Request);
-        View view = validated.View;
-        List<XYZ> points = validated.Points.Select(p => ToViewPoint(document, view, p)).ToList();
+        if (validated.Kind == ModelLineKind)
+        {
+            return DrawModelLines(context, validated);
+        }
+
+        View view = validated.View!;
+        List<XYZ> points = validated.Points.Select(p => AnnotationSupport.ToViewPoint(document, view, p.X, p.Y)).ToList();
 
         List<Element> created = context.Transaction<List<Element>>("BIMproxy: draw detail", () =>
         {
@@ -112,8 +117,64 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
         return new DrawDetailResult(validated.Kind, created.Select(RevitElements.ToRef).ToList());
     }
 
-    private static int SegmentCount(Validated validated) =>
-        validated.Closed ? validated.Points.Count : validated.Points.Count - 1;
+    private static DrawDetailResult DrawModelLines(WriteContext<DrawDetailRequest> context, Validated validated)
+    {
+        Document document = context.Document.Document;
+        ModelLinePlan model = validated.Model!;
+        Transform projectToInternal = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse;
+        List<XYZ> points = model.Points.Select(p => projectToInternal.OfPoint(ToFeet(p))).ToList();
+        XYZ origin = projectToInternal.OfPoint(ToFeet(model.Origin));
+        XYZ normal = projectToInternal.OfVector(new XYZ(model.Normal.X, model.Normal.Y, model.Normal.Z));
+
+        (SketchPlane plane, List<Element> lines) = context.Transaction("BIMproxy: draw model lines", () =>
+        {
+            try
+            {
+                SketchPlane sketch = SketchPlane.Create(document, Plane.CreateByNormalAndOrigin(normal, origin));
+                var created = new List<Element>();
+                int segments = SegmentCount(validated);
+                for (int i = 0; i < segments; i++)
+                {
+                    ModelCurve curve = document.Create.NewModelCurve(Line.CreateBound(points[i], points[(i + 1) % points.Count]), sketch);
+                    if (validated.LineStyle is { } style)
+                    {
+                        curve.LineStyle = style;
+                    }
+
+                    created.Add(curve);
+                }
+
+                return (sketch, created);
+            }
+            catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.InvalidOperationException)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Revit cannot draw these model lines.",
+                    "Check that the points are in one plane and that no segment is shorter than a few millimetres.",
+                    ex);
+            }
+        });
+
+        context.RecordCreated(plane);
+        foreach (Element line in lines)
+        {
+            context.RecordCreated(line);
+        }
+
+        return new DrawDetailResult(ModelLineKind, lines.Select(RevitElements.ToRef).ToList());
+    }
+
+    private static XYZ ToFeet(Point3D metres) => new(
+        UnitUtils.ConvertToInternalUnits(metres.X, UnitTypeId.Meters),
+        UnitUtils.ConvertToInternalUnits(metres.Y, UnitTypeId.Meters),
+        UnitUtils.ConvertToInternalUnits(metres.Z, UnitTypeId.Meters));
+
+    private static int SegmentCount(Validated validated)
+    {
+        int points = validated.Model?.Points.Count ?? validated.Points.Count;
+        return validated.Closed ? points : points - 1;
+    }
 
     private static List<Curve> ClosedCurves(List<XYZ> points)
     {
@@ -126,28 +187,28 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
         return curves;
     }
 
-    private static XYZ ToViewPoint(Document document, View view, Point2D point)
-    {
-        double x = WallSupport.MetresToFeet(point.X);
-        double y = WallSupport.MetresToFeet(point.Y);
-        if (view is ViewPlan)
-        {
-            XYZ internalPoint = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse.OfPoint(new XYZ(x, y, 0));
-            return new XYZ(internalPoint.X, internalPoint.Y, view.GenLevel?.Elevation ?? view.Origin.Z);
-        }
-
-        return view.Origin + (view.RightDirection * x) + (view.UpDirection * y);
-    }
-
     private static Validated Validate(Document document, DrawDetailRequest request)
     {
         string kind = request.Kind;
-        if (kind is not (LineKind or FilledRegionKind or RevisionCloudKind))
+        if (kind is not (LineKind or FilledRegionKind or RevisionCloudKind or ModelLineKind))
         {
-            throw new BimproxyException(ErrorCodes.InvalidArguments, "'kind' is not supported.", "Use line, filled_region or revision_cloud.");
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'kind' is not supported.", "Use line, filled_region, revision_cloud or model_line.");
         }
 
-        if (request.ViewId <= 0 || document.GetElement(new ElementId(request.ViewId)) is not View view || view.IsTemplate || !AcceptsDetail(view, kind == RevisionCloudKind))
+        double tolerance = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
+        if (kind == ModelLineKind)
+        {
+            if (request.ViewId is not null)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'viewId' does not apply to 'model_line'.", "Model lines are in the model, not in a view: omit 'viewId'.");
+            }
+
+            bool modelClosed = request.Closed == true;
+            ModelLinePlan model = ModelLineGeometry.Plan(request.Points, modelClosed, tolerance);
+            return new Validated(kind, null, [], modelClosed, ResolveLineStyle(document, request.LineStyle), null, null, model);
+        }
+
+        if (request.ViewId is not > 0 || document.GetElement(new ElementId(request.ViewId.Value)) is not View view || view.IsTemplate || !AcceptsDetail(view, kind == RevisionCloudKind))
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
@@ -157,17 +218,16 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
                 "Call list_views (or list_sheets for a revision cloud on a sheet) and pick a view that accepts detail items.");
         }
 
-        double tolerance = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
         bool closed = kind != LineKind || request.Closed == true;
         IReadOnlyList<Point2D> points = AnnotationRules.ValidatePolyline(request.Points, closed, tolerance);
 
         switch (kind)
         {
             case LineKind:
-                return new Validated(kind, view, points, closed, ResolveLineStyle(document, request.LineStyle), null, null);
+                return new Validated(kind, view, points, closed, ResolveLineStyle(document, request.LineStyle), null, null, null);
 
             case FilledRegionKind:
-                return new Validated(kind, view, points, closed, null, ResolveRegionType(document, request.TypeId), null);
+                return new Validated(kind, view, points, closed, null, ResolveRegionType(document, request.TypeId), null, null);
 
             default:
                 if (request.RevisionId is not > 0 || document.GetElement(new ElementId(request.RevisionId.Value)) is not Revision revision)
@@ -180,7 +240,7 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
                     throw new BimproxyException(ErrorCodes.InvalidArguments, "This revision is issued: Revit refuses new clouds for it.", "Choose a revision that is not issued, or unlock it with manage_revisions (issued: false).");
                 }
 
-                return new Validated(kind, view, AnnotationRules.Clockwise(points), closed, null, null, revision.Id);
+                return new Validated(kind, view, AnnotationRules.Clockwise(points), closed, null, null, revision.Id, null);
         }
     }
 
@@ -235,10 +295,11 @@ public sealed class DrawDetailHandler : RevitWriteHandler<DrawDetailRequest, Dra
 
     private sealed record Validated(
         string Kind,
-        View View,
+        View? View,
         IReadOnlyList<Point2D> Points,
         bool Closed,
         GraphicsStyle? LineStyle,
         ElementId? TypeId,
-        ElementId? RevisionId);
+        ElementId? RevisionId,
+        ModelLinePlan? Model);
 }

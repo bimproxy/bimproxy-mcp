@@ -106,7 +106,8 @@ public sealed partial class ToolDispatcher
         }
 
         bool isWrite = handler.Descriptor.Risk is Contracts.Tools.RiskLevel.Write or Contracts.Tools.RiskLevel.Destructive or Contracts.Tools.RiskLevel.Script;
-        if (_idempotency is not null && isWrite)
+        // Modules answer from a store that the user also changes: never from an earlier answer.
+        if (_idempotency is not null && isWrite && !string.Equals(handler.Descriptor.Name, Contracts.Tools.Expert.ManageScriptModulesTool.Name, StringComparison.Ordinal))
         {
             // The coordinator may answer without running the handler (replay, idempotency_conflict, invalid key, result of a
             // concurrent identical call): such a call is journaled here, so that every call produces exactly one audit entry.
@@ -172,6 +173,7 @@ public sealed partial class ToolDispatcher
 
         ToolOutcome? outcome = null;
         string? errorCode = null;
+        string? errorSite = null;
         ToolCallResult result;
         long generation = _active.Generation;
         try
@@ -186,6 +188,7 @@ public sealed partial class ToolDispatcher
                 (app, token) =>
                 {
                     Publish(call, runningState, null, null);
+                    CheckExpectedActiveDocument(app, call);
                     return handler.Execute(app, call.Arguments, call.CallId, token, reportProgress, mcpSessionId);
                 },
                 effectiveToken,
@@ -208,6 +211,17 @@ public sealed partial class ToolDispatcher
 
             _ = _reveals?.ConsumeForNextResponse(mcpSessionId, null);
             errorCode = ex.Code;
+            if (ex.InnerException is { } cause && string.Equals(ex.Code, ErrorCodes.InternalError, StringComparison.Ordinal))
+            {
+                LogToolFailure(_logger, TypeName(cause), call.Tool, call.CallId);
+                LogToolFrames(_logger, call.Tool, call.CallId, ErrorSite.Frames(ex));
+                errorSite = ErrorSite.Describe(ex);
+            }
+            else if (ex.InnerException is { } refusal)
+            {
+                LogToolRefusal(_logger, call.Tool, call.CallId, TypeName(refusal), ex.Code);
+            }
+
             result = FailureOf(ex, call.CallId, documentResolved: _active.Generation != generation);
         }
         catch (OperationCanceledException) when (effectiveToken.IsCancellationRequested)
@@ -229,7 +243,9 @@ public sealed partial class ToolDispatcher
 #pragma warning restore CA1031
         {
             _ = _reveals?.ConsumeForNextResponse(mcpSessionId, null);
-            LogToolFailure(_logger, ex, call.Tool, call.CallId);
+            LogToolFailure(_logger, TypeName(ex), call.Tool, call.CallId);
+            LogToolFrames(_logger, call.Tool, call.CallId, ErrorSite.Frames(ex));
+            errorSite = ErrorSite.Describe(ex);
             errorCode = ErrorCodes.InternalError;
             result = ErrorFilter().InternalError(call.CallId);
         }
@@ -247,8 +263,38 @@ public sealed partial class ToolDispatcher
             responseJson = JsonSerializer.Serialize(result, ContractsJsonContext.Default.ToolCallResult);
         }
 
-        Finish(call, handler, started, clock, result, errorCode, outcome, approval: outcome?.Approval ?? ScriptJournal.ApprovalLabelFor(errorCode) ?? "direct", responseJson: responseJson);
+        Finish(call, handler, started, clock, result, errorCode, outcome, approval: outcome?.Approval ?? ScriptJournal.ApprovalLabelFor(errorCode) ?? "direct", responseJson: responseJson, errorSite: errorSite);
         return result;
+    }
+
+    /// <summary>
+    /// Refuses a live write when the active document is no longer the one the server last saw (nothing is changed). The
+    /// server sends the id only for a write that names no document and is not a dry run.
+    /// </summary>
+    private static void CheckExpectedActiveDocument(Autodesk.Revit.UI.UIApplication app, ToolCallParams call)
+    {
+        if (string.IsNullOrEmpty(call.ExpectedActiveDocumentId) || !string.IsNullOrEmpty(DocumentIdOf(call.Arguments)))
+        {
+            return;
+        }
+
+        Autodesk.Revit.DB.Document? active = app.ActiveUIDocument?.Document;
+        if (active is null)
+        {
+            return;
+        }
+
+        string activeId = BIMproxy.Revit.Documents.DocumentResolver.GetId(active);
+        if (string.Equals(activeId, call.ExpectedActiveDocumentId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        throw new BimproxyException(
+            ErrorCodes.InvalidArguments,
+            "The active Revit document changed since your last call; nothing was changed.",
+            "Pass 'documentId' to target the intended document (see list_documents; the active one is now '" + activeId + "'), or ask the user which document to modify, then retry.",
+            ErrorDetails.Technical(("tool", call.Tool), ("activeDocumentId", activeId), ("previousDocumentId", call.ExpectedActiveDocumentId!)));
     }
 
     private static string? ErrorCodeOf(ToolCallResult result)
@@ -287,7 +333,7 @@ public sealed partial class ToolDispatcher
         && ex.Details.TryGetValue("approvalTarget", out ModelText target)
         && string.Equals(target.Value, ApprovalProtocol.RevitApprovalTarget, StringComparison.Ordinal);
 
-    private void Finish(ToolCallParams call, IRevitToolHandler? handler, DateTimeOffset started, Stopwatch clock, ToolCallResult result, string? errorCode, ToolOutcome? outcome, string approval = "direct", string? responseJson = null)
+    private void Finish(ToolCallParams call, IRevitToolHandler? handler, DateTimeOffset started, Stopwatch clock, ToolCallResult result, string? errorCode, ToolOutcome? outcome, string approval = "direct", string? responseJson = null, string? errorSite = null)
     {
         clock.Stop();
         _ = _awaiting?.Take(call.CallId);
@@ -307,6 +353,7 @@ public sealed partial class ToolDispatcher
             ResponseJson = responseJson ?? JsonSerializer.Serialize(result, ContractsJsonContext.Default.ToolCallResult),
             IsError = result.IsError,
             ErrorCode = errorCode,
+            ErrorSite = errorSite,
             AffectedElements = outcome?.AffectedElements ?? Array.Empty<ElementRef>(),
             DurationMs = clock.ElapsedMilliseconds,
             PrivacyLevel = outcome?.PrivacyLevel ?? ErrorFilter().LevelName,
@@ -368,9 +415,18 @@ public sealed partial class ToolDispatcher
         int? progressTotal = null) =>
         _activity.Publish(new ActivityEvent(call.CallId, call.Tool, state, DateTimeOffset.UtcNow, duration, errorCode, cause, progressCurrent, progressTotal, call.ClientName, IsInternalCall(call)));
 
+    private static string TypeName(Exception exception) => exception.GetType().FullName ?? exception.GetType().Name;
+
     [LoggerMessage(EventId = 3001, Level = LogLevel.Information, Message = "Tool {Tool} call {CallId} finished in {DurationMs} ms: {Outcome}")]
     private static partial void LogToolCompleted(ILogger logger, string tool, string callId, long durationMs, string outcome);
 
-    [LoggerMessage(EventId = 3002, Level = LogLevel.Error, Message = "Tool {Tool} call {CallId} failed with an unexpected exception")]
-    private static partial void LogToolFailure(ILogger logger, Exception exception, string tool, string callId);
+    // Revit's messages can quote element, family or project names: the log holds the exception type and the error code only.
+    [LoggerMessage(EventId = 3003, Level = LogLevel.Warning, Message = "Tool {Tool} call {CallId} refused by Revit: {ExceptionType}, error {ErrorCode}")]
+    private static partial void LogToolRefusal(ILogger logger, string tool, string callId, string exceptionType, string errorCode);
+
+    [LoggerMessage(EventId = 3002, Level = LogLevel.Error, Message = "Tool {Tool} call {CallId} failed with an unexpected {ExceptionType}")]
+    private static partial void LogToolFailure(ILogger logger, string exceptionType, string tool, string callId);
+
+    [LoggerMessage(EventId = 3004, Level = LogLevel.Error, Message = "Tool {Tool} call {CallId} failure site: {Frames}")]
+    private static partial void LogToolFrames(ILogger logger, string tool, string callId, string frames);
 }

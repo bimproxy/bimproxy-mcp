@@ -33,6 +33,8 @@ public static class BatchReferenceResolver
         "idempotencyKey",
         "dryRun",
         "confirm",
+        "onWarning",
+        "acceptWarnings",
     };
 
     // Escaped (\$1.created[0].id) or active ($1.created[0].id) reference. A property segment needs a leading
@@ -166,7 +168,7 @@ public static class BatchReferenceResolver
                             CultureInfo.InvariantCulture,
                             "Per-step '{0}' is not allowed inside execute_batch.",
                             pair.Key),
-                        "Set 'documentId', 'modelVersion', 'dryRun', 'confirm', and 'idempotencyKey' on execute_batch itself.");
+                        "Set 'documentId', 'modelVersion', 'dryRun', 'confirm', 'idempotencyKey', 'onWarning' and 'acceptWarnings' on execute_batch itself.");
                 }
 
                 ValidateReferencesInElement(step, toolName, pair.Value, depth: 1);
@@ -250,6 +252,36 @@ public static class BatchReferenceResolver
         details["tool"] = new ModelText(toolName, false, DataClass.Technical);
 
         return new BimproxyException(inner.Code, message, inner.Hint, details);
+    }
+
+    /// <summary>
+    /// Wraps an unexpected (non-<see cref="BimproxyException"/>) failure of a batch step as <c>internal_error</c> that names the
+    /// step and the tool. The original exception is kept as the inner exception for the log and the journal; its message is
+    /// never copied (it can hold model text).
+    /// </summary>
+    public static BimproxyException WrapUnexpectedStepException(int step, string toolName, Exception inner)
+    {
+        if (inner is null)
+        {
+            throw new ArgumentNullException(nameof(inner));
+        }
+
+        string message = string.Format(
+            CultureInfo.InvariantCulture,
+            "Step {0} ({1}) failed with an unexpected error; nothing was changed",
+            step,
+            toolName);
+        var details = new Dictionary<string, ModelText>(StringComparer.Ordinal)
+        {
+            ["step"] = new ModelText(step.ToString(CultureInfo.InvariantCulture), false, DataClass.Technical),
+            ["tool"] = new ModelText(toolName, false, DataClass.Technical),
+        };
+
+        return new BimproxyException(ErrorCodes.InternalError,
+            message,
+            "Do not retry the same call in a loop. Tell the user and mention the correlation id; details are in the local BIMproxy logs.",
+            details,
+            inner);
     }
 
     /// <summary>Builds a concise one-line technical summary for the whole batch plan.</summary>

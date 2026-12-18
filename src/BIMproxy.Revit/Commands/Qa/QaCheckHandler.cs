@@ -15,11 +15,13 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Qa;
+using BIMproxy.Core.Analysis;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Paging;
 using BIMproxy.Core.Rules;
 using BIMproxy.Core.Writes;
+using BIMproxy.Revit.Commands.Analysis;
 using BIMproxy.Revit.Commands.Views;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
@@ -87,6 +89,7 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
 
         if (string.Equals(request.Check, Summary, StringComparison.Ordinal))
         {
+            RejectWarningFilters(request);
             List<string> checks = [Warnings, Rooms, DuplicateMarks, WithoutLevel, UnusedTypes, ViewsNotOnSheets, UnloadedLinks];
             if (_rules.Get(document)?.IsValid == true)
             {
@@ -94,7 +97,7 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
                 checks.Add(RequiredParameters);
             }
 
-            List<QaCount> counts = checks.Select(c => new QaCount(c, Run(document, c, request with { Category = null }, toolCall.CancellationToken).Count)).ToList();
+            List<QaCount> counts = checks.Select(c => new QaCount(c, c == Warnings ? WarningCandidates(document, WarningFilterOf(document, new QaCheckRequest { Check = Warnings }), toolCall.CancellationToken).Count : Run(document, c, request with { Category = null }, toolCall.CancellationToken).Count)).ToList();
             return new QaCheckResult(Summary, counts.Sum(c => c.Count), counts, [], null);
         }
 
@@ -103,6 +106,12 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
             return CheckLastWrite(toolCall, document, window);
         }
 
+        if (string.Equals(request.Check, Warnings, StringComparison.Ordinal))
+        {
+            return CheckWarnings(document, request, window, toolCall.CancellationToken);
+        }
+
+        RejectWarningFilters(request);
         List<QaIssue> issues = Run(document, request.Check, request, toolCall.CancellationToken);
         Page<QaIssue> page = Paginator.Paginate(issues, window, i => i);
         return new QaCheckResult(request.Check, issues.Count, [], page.Items, page.NextCursor);
@@ -110,7 +119,7 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
 
     private List<QaIssue> Run(Document document, string check, QaCheckRequest request, CancellationToken cancellationToken) => check switch
     {
-        Warnings => CheckWarnings(document),
+        Warnings => throw new InvalidOperationException("The warnings check is paged by CheckWarnings."),
         Rooms => CheckRooms(document),
         DuplicateMarks => CheckDuplicateMarks(document, request.Category),
         WithoutLevel => CheckWithoutLevel(document),
@@ -152,12 +161,14 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
                 : " (elements: " + string.Join(", ", failure.ElementIds.Select(id => id.ToString(CultureInfo.InvariantCulture))) + ")";
             issues.Add(new QaIssue(
                 element is null ? null : RevitElements.ToRef(element),
-                failure.Handled ? "revit_warning_handled" : "revit_failure_blocking",
+                failure.Kept ? "revit_warning_kept" : failure.Handled ? "revit_warning_handled" : "revit_failure_blocking",
                 _text.Create((failure.Step is { } step ? "step " + step.ToString(CultureInfo.InvariantCulture) + ": " : string.Empty) + failure.Description + ids, DataClass.FreeText),
                 null,
-                failure.Handled
-                    ? "BIMproxy removed this warning and the change was kept; check the elements and fix them if the result looks wrong."
-                    : "Revit refused the change and BIMproxy rolled it back; correct the arguments (see the elements) and retry."));
+                failure.Kept
+                    ? "Revit raised this warning and the change was kept, as for a user; check the elements and fix them if the result looks wrong."
+                    : failure.Handled
+                        ? "BIMproxy removed this warning and the change was kept; check the elements and fix them if the result looks wrong."
+                        : "Revit refused the change and BIMproxy rolled it back; correct the arguments (see the elements) and retry."));
         }
 
         Page<QaIssue> page = Paginator.Paginate(issues, window, i => i);
@@ -170,24 +181,106 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
         return new QaCheckResult(LastWriteCheck, issues.Count, [], page.Items, page.NextCursor, info);
     }
 
-    private List<QaIssue> CheckWarnings(Document document)
+    private static void RejectWarningFilters(QaCheckRequest request)
     {
-        var issues = new List<QaIssue>();
-
-        foreach (FailureMessage warning in document.GetWarnings())
+        if (request.Ids is not null || request.Box is not null || request.FailureNames is not null)
         {
-            ElementId first = warning.GetFailingElements().FirstOrDefault() ?? ElementId.InvalidElementId;
-            Element? element = first == ElementId.InvalidElementId ? null : document.GetElement(first);
-            issues.Add(new QaIssue(
-                element is null ? null : RevitElements.ToRef(element),
-                "revit_warning",
-                _text.Create(warning.GetDescriptionText(), DataClass.FreeText),
-                null,
-                "Review the warning in Revit (Manage > Warnings); the failing elements can be read with get_element."));
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'ids', 'box' and 'failureNames' only filter the 'warnings' check.",
+                "Use check 'warnings', or remove these arguments.");
+        }
+    }
+
+    private static WarningFilter WarningFilterOf(Document document, QaCheckRequest request)
+    {
+        WarningFilter.ValidateIds(request.Ids);
+
+        List<string>? names = null;
+        if (request.FailureNames is { Count: > 0 } requested)
+        {
+            names = [];
+            foreach (string name in requested)
+            {
+                names.Add(RevitFailureNames.Current.Canonical(name) ?? throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Unknown failure name.",
+                    "Use a 'failureName' returned by a warning; closest: " + string.Join(", ", RevitFailureNames.Current.Closest(name, 3)) + "."));
+            }
+        }
+        else if (request.FailureNames is not null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'failureNames' takes 1 to 20 names.", "Use 'failureName' values returned by warnings.");
         }
 
-        return issues;
+        AnalysisBox? zone = null;
+        if (request.Box is { } box)
+        {
+            Transform toInternal = AnalysisSupport.ProjectToInternal(document);
+            XYZ a = AnalysisSupport.ToInternal(toInternal, AnalysisRules.ValidatePoint(box.Min, "box.min"));
+            XYZ b = AnalysisSupport.ToInternal(toInternal, AnalysisRules.ValidatePoint(box.Max, "box.max"));
+            zone = WarningFilter.ZoneOf((a.X, a.Y, a.Z), (b.X, b.Y, b.Z));
+        }
+
+        // The box of an element is read once, whatever the number of warnings that involve it.
+        return new WarningFilter(
+            request.Ids,
+            zone,
+            names,
+            id => document.GetElement(new ElementId(id)) is { } element ? AnalysisSupport.GetBox(element) : null);
     }
+
+    private static List<WarningCandidate> WarningCandidates(Document document, WarningFilter filter, CancellationToken cancellationToken)
+    {
+        var candidates = new List<WarningCandidate>();
+        foreach (FailureMessage warning in document.GetWarnings())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Guid failureId = warning.GetFailureDefinitionId().Guid;
+            string? name = RevitFailureNames.Current.NameOf(failureId);
+            long[] ids = warning.GetFailingElements().Concat(warning.GetAdditionalElements())
+                .Where(id => id is not null && id != ElementId.InvalidElementId)
+                .Select(RevitElements.ToInt64)
+                .Distinct()
+                .OrderBy(id => id)
+                .ToArray();
+            if (filter.Matches(name, ids))
+            {
+                candidates.Add(new WarningCandidate(warning, failureId, name, ids));
+            }
+        }
+
+        // Stable pages: failure name (the failure id when it has none), then the lowest element id.
+        return candidates
+            .OrderBy(c => c.Name ?? c.FailureId.ToString("D"), StringComparer.Ordinal)
+            .ThenBy(c => c.Ids.Length == 0 ? long.MaxValue : c.Ids[0])
+            .ThenBy(c => c.FailureId)
+            .ToList();
+    }
+
+    private QaCheckResult CheckWarnings(Document document, QaCheckRequest request, PageWindow window, CancellationToken cancellationToken)
+    {
+        List<WarningCandidate> candidates = WarningCandidates(document, WarningFilterOf(document, request), cancellationToken);
+        Page<QaIssue> page = Paginator.Paginate(candidates, window, c => ToIssue(document, c));
+        return new QaCheckResult(Warnings, candidates.Count, [], page.Items, page.NextCursor);
+    }
+
+    private QaIssue ToIssue(Document document, WarningCandidate candidate)
+    {
+        Element? first = candidate.Ids.Length == 0 ? null : document.GetElement(new ElementId(candidate.Ids[0]));
+        return new QaIssue(
+            first is null ? null : RevitElements.ToRef(first),
+            "revit_warning",
+            _text.Create(candidate.Warning.GetDescriptionText(), DataClass.FreeText),
+            null,
+            "Review the warning in Revit (Manage > Warnings); its elements are listed, read them with get_element.",
+            candidate.FailureId.ToString("D"),
+            candidate.Name,
+            candidate.Ids.Take(QaIssue.MaxElements).ToArray(),
+            candidate.Ids.Length);
+    }
+
+    private sealed record WarningCandidate(FailureMessage Warning, Guid FailureId, string? Name, long[] Ids);
 
     private static List<QaIssue> CheckRooms(Document document)
     {
@@ -252,10 +345,14 @@ public sealed class QaCheckHandler : RevitToolHandler<QaCheckRequest, QaCheckRes
         var filter = new ElementMulticategoryFilter(LevelBasedCategories);
         using var collector = new FilteredElementCollector(document);
         return collector.WherePasses(filter).WhereElementIsNotElementType()
-            .Where(e => e.LevelId == ElementId.InvalidElementId && e.ViewSpecific == false && e is not FamilyInstance { Host: not null })
+            .Where(e => e.LevelId == ElementId.InvalidElementId && e.ViewSpecific == false && e is not FamilyInstance { Host: not null } && !HasReferenceLevel(e))
             .Select(e => new QaIssue(RevitElements.ToRef(e), "element_without_level", null, "set_parameters", "Associate the element with a level (its level parameter) in Revit or with set_parameters."))
             .ToList();
     }
+
+    // A roof by extrusion has no LevelId but keeps its level in the reference level parameter.
+    private static bool HasReferenceLevel(Element element) =>
+        element.get_Parameter(BuiltInParameter.ROOF_CONSTRAINT_LEVEL_PARAM)?.AsElementId() is { } levelId && levelId != ElementId.InvalidElementId;
 
     private static List<QaIssue> CheckUnusedTypes(Document document)
     {

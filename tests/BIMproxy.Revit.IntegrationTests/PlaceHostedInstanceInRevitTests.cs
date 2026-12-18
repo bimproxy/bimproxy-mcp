@@ -3,17 +3,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -26,8 +24,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class PlaceHostedInstanceInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
     [Fact]
@@ -93,7 +89,7 @@ public sealed class PlaceHostedInstanceInRevitTests
         long windowTypeId = chosenWindowType.GetProperty("element").GetProperty("id").GetInt64();
 
         var createdIdsToCleanup = new List<long>();
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         (await GetActiveDocumentIsModifiedAsync(devSession)).Should().BeFalse();
 
         try
@@ -261,7 +257,7 @@ public sealed class PlaceHostedInstanceInRevitTests
                 },
                 cancellationToken: TestContext.Current.CancellationToken);
             tooCloseResult.IsError.Should().BeTrue();
-            string tooCloseJson = GetText(tooCloseResult);
+            string tooCloseJson = Text(tooCloseResult);
             AssertNoCanaryLeak(tooCloseJson);
             using (JsonDocument errDoc = JsonDocument.Parse(tooCloseJson))
             {
@@ -300,7 +296,7 @@ public sealed class PlaceHostedInstanceInRevitTests
                 },
                 cancellationToken: TestContext.Current.CancellationToken);
             tooWideResult.IsError.Should().BeTrue();
-            string tooWideJson = GetText(tooWideResult);
+            string tooWideJson = Text(tooWideResult);
             AssertNoCanaryLeak(tooWideJson);
             using (JsonDocument errDoc = JsonDocument.Parse(tooWideJson))
             {
@@ -330,7 +326,7 @@ public sealed class PlaceHostedInstanceInRevitTests
                 },
                 cancellationToken: TestContext.Current.CancellationToken);
             wrongTypeResult.IsError.Should().BeTrue();
-            string wrongTypeJson = GetText(wrongTypeResult);
+            string wrongTypeJson = Text(wrongTypeResult);
             AssertNoCanaryLeak(wrongTypeJson);
             using (JsonDocument errDoc = JsonDocument.Parse(wrongTypeJson))
             {
@@ -424,14 +420,11 @@ public sealed class PlaceHostedInstanceInRevitTests
                     cancellationToken: TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");
-
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static void AssertNoCanaryLeak(string rawJson) =>
         rawJson.Should().NotContainEquivalentOf("Canary").And.NotContainEquivalentOf("Canari");
@@ -439,7 +432,7 @@ public sealed class PlaceHostedInstanceInRevitTests
     private static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
@@ -447,17 +440,14 @@ public sealed class PlaceHostedInstanceInRevitTests
 
     private static async Task<bool> GetActiveDocumentIsModifiedAsync(ClientSession session)
     {
-        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
         HostStatusResult status = raw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         return status.Documents.Single(d => d.IsActive).IsModified;
     }
 
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -465,37 +455,5 @@ public sealed class PlaceHostedInstanceInRevitTests
                 w.GetProperty("uniqueId").GetString()!,
                 w.GetProperty("mark").GetString()!))
             .ToArray();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

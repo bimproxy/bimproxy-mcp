@@ -65,11 +65,19 @@ public sealed class CatalogAndDocsTests
     [Fact]
     public void Committed_tool_reference_matches_the_code()
     {
-        string committed = File.ReadAllText(Path.Combine(FindRoot(), "docs", "tools.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string directory = Path.Combine(FindRoot(), "docs", "reference", "tools");
+        System.Collections.Generic.IReadOnlyDictionary<string, string> generated = ToolDocsGenerator.GenerateFiles(new McpToolCatalog());
 
-        string generated = ToolDocsGenerator.Generate(new McpToolCatalog());
+        foreach ((string name, string content) in generated)
+        {
+            string path = Path.Combine(directory, name);
+            File.Exists(path).Should().BeTrue("run scripts/generate-docs.ps1 and commit docs/reference/tools/" + name);
+            File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Should().Be(content, "run scripts/generate-docs.ps1 and commit docs/reference/tools/" + name);
+        }
 
-        committed.Should().Be(generated, "run scripts/generate-docs.ps1 and commit docs/tools.md");
+        Directory.GetFiles(directory).Select(Path.GetFileName)
+            .Should().BeEquivalentTo(generated.Keys, "docs/reference/tools holds only generated pages; run scripts/generate-docs.ps1 to remove stale ones");
     }
 
     [Fact]

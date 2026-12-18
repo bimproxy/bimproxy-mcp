@@ -33,7 +33,7 @@ using ModelContextProtocol.Server;
 namespace BIMproxy.Server.Tests;
 
 /// <summary>
-/// The read prefix of <c>execute_batch</c> (ADR 0030 phase 2) through a real MCP client and server against a fake Revit host:
+/// The read prefix of <c>execute_batch</c> (ADR 0030) through a real MCP client and server against a fake Revit host:
 /// the host always receives an ordinary batch, and confirmation, dry run, idempotency, the model version check and the circuit
 /// breaker work as for any batch.
 /// </summary>
@@ -127,7 +127,7 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
         // The add-in lists every modified element (batch and steps) and 200 changes. The existing cap
         // turns this into "applied, but too large" (limit_exceeded).
         model.LastResponseChars.Should().BeGreaterThan(BimproxyLimits.Default.MaxResponseChars);
-        File.WriteAllText(Path.Combine(Path.GetTempPath(), "bimproxy-p06-response-size.txt"), model.LastResponseChars.ToString(CultureInfo.InvariantCulture));
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "bimproxy-batch-read-response-size.txt"), model.LastResponseChars.ToString(CultureInfo.InvariantCulture));
         ErrorCode(result).Should().Be(ErrorCodes.LimitExceeded);
         Text(result).Should().Contain("applied");
         model.Applied.Should().Be(1500);
@@ -403,8 +403,7 @@ public sealed class ExecuteBatchReadPrefixTests : IAsyncLifetime
     [Fact]
     public async Task A_set_parameters_call_over_500_changes_still_reaches_the_add_in_check_unchanged()
     {
-        // The schema bound only advertises the limit: the server enforces no maxItems, so the call reaches the add-in as
-        // before and its own check answers with the same code as before the bound was declared.
+        // The schema bound only advertises the limit: the server enforces no maxItems, so the add-in's own check answers.
         await using var revit = new FakeRevitHost(_sessions, call => new EgressFilter(PrivacyLevel.Protected, new AliasTable()).Failure(
             Refusal(call.Arguments.Deserialize(ContractsJsonContext.Default.SetParametersRequest)?.Changes),
             call.CallId));

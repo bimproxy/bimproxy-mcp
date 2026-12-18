@@ -71,16 +71,15 @@ public sealed class LeakTests
     }
 
     /// <summary>
-    /// Tools whose responses are known to carry an unclassified field (the egress tripwire catches it and the leak test is
-    /// kept strict for every other tool). Each entry is explained where it is added; fixing the field is the
-    /// work of a later lot, which removes the entry.
+    /// Tools whose responses are known to carry an unclassified field (the egress tripwire catches it; the leak test stays
+    /// strict for every other tool). Each entry is explained where it is added and removed once the field is fixed.
     /// </summary>
     private static readonly HashSet<string> TripwireKnownFindings = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Inventory probe (not a gate): fills every plain string field of every tool result with a known value and lists the
     /// fields the tripwire would have to repair, one line per tool and field. Written to the file named by the
-    /// BIMPROXY_TRIPWIRE_INVENTORY environment variable when it is set, to feed the lot report.
+    /// BIMPROXY_TRIPWIRE_INVENTORY environment variable when it is set.
     /// </summary>
     [Fact]
     public void Plain_string_fields_inventory()
@@ -274,7 +273,7 @@ public sealed class LeakTests
         {
             "list_export_settings" => RenderData(filter, new ExportSettingsResult([], [], [], [], [], false, [new ExportFolderInfo(folder, true)]), c.ToolResponseExportSettingsResult),
             "export" => RenderData(filter, new ExportResult("pdf", [new ExportedFile(folder, Technical("a.pdf"), 1)], [], false), c.ToolResponseExportResult),
-            "list_family_files" => RenderData(filter, new Page<FamilyFileInfo>([new FamilyFileInfo(folder, Technical("a.rfa"), Technical("a"), 1, false)], 1, null), c.ToolResponsePageFamilyFileInfo),
+            "list_family_files" => RenderData(filter, new Page<FamilyFileInfo>([new FamilyFileInfo(folder, Technical("a.rfa"), Technical("a"), 1, false, false)], 1, null), c.ToolResponsePageFamilyFileInfo),
             "save_document" => RenderData(filter, Written(new SaveDocumentResult(SaveModes.SaveAs, true, "d1", folder, Technical("a.rvt"), 1, false)), c.ToolResponseWriteResultSaveDocumentResult),
             "checkpoint" => RenderData(filter, Written(new CheckpointResult(CheckpointOperations.List, folder, null, [SomeCheckpoint], false)), c.ToolResponseWriteResultCheckpointResult),
             "apply_parameter_table" => RenderData(

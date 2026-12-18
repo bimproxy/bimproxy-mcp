@@ -1,0 +1,33 @@
+{
+  "id": "58-project-location",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Crée un emplacement de projet « Phase 2 » à partir de l'emplacement actuel, puis rends-le actif.",
+  "checks": [
+    {
+      "description": "A project location named Phase 2 exists",
+      "tool": "get_coordinates",
+      "arguments": {},
+      "items": "data.locations",
+      "where": {
+        "field": "name",
+        "equals": "Phase 2"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It is the active location",
+      "tool": "get_coordinates",
+      "arguments": {},
+      "items": "data.activeLocation",
+      "where": {
+        "field": "name",
+        "equals": "Phase 2"
+      },
+      "expect": {
+        "equals": 1
+      }
+    }
+  ]
+}

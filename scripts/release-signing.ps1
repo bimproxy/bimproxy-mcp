@@ -3,7 +3,7 @@
 
 <#
 .SYNOPSIS
-  The file steps around code signing in a release build (docs/code-signing.md). One implementation for the signed
+  The file steps around code signing in a release build (docs/security/code-signing.md). One implementation for the signed
   release (.github/workflows/release.yml, signing by SignPath) and its rehearsal (.github/workflows/release-rehearsal.yml,
   signing with a throwaway test certificate).
 .DESCRIPTION
@@ -51,7 +51,7 @@ function Assert-Signed {
     Write-Host "$($Files.Count) files signed ($What)."
 }
 
-# Files of the payload that carry the BIMproxy signature: our own binaries, every script, the uninstaller.
+# Files of the payload that carry the BIMproxy signature: the BIMproxy binaries, every script, the uninstaller.
 function Get-PayloadFilesToSign {
     $files = @(Get-ChildItem (Join-Path $artifacts 'stage') -Recurse -File -Include 'BIMproxy*.dll', 'BIMproxy*.exe', '*.ps1')
     $files += @(Get-ChildItem (Join-Path $artifacts 'setup-files') -File -Filter '*.ps1')
@@ -244,7 +244,7 @@ switch ($Step) {
 
         # The setup changed when it was signed: the checksums are written again, in the format of package.ps1.
         $sums = ''
-        foreach ($name in $zipName, $setupName) {
+        foreach ($name in $zipName, $setupName, 'get.ps1') {
             $sums += "$((Get-FileHash -LiteralPath (Join-Path $artifacts $name) -Algorithm SHA256).Hash.ToLowerInvariant())  $name`n"
         }
         [System.IO.File]::WriteAllText((Join-Path $artifacts 'SHA256SUMS.txt'), $sums, (New-Object System.Text.UTF8Encoding($false)))

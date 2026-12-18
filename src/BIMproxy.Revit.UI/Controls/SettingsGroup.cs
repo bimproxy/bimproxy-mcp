@@ -8,7 +8,7 @@ namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
 /// A titled group of rows: a small title, one card that holds the rows, and an optional explanation under the
-/// card (docs/ui-design.md §3). The look comes from the implicit style in <c>Themes/Controls.xaml</c>.
+/// card (docs/contributing/ui-design.md §3). The look comes from the implicit style in <c>Themes/Controls.xaml</c>.
 /// </summary>
 public sealed class SettingsGroup : ContentControl
 {

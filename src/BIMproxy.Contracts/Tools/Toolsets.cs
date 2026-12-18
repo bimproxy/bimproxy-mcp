@@ -119,7 +119,7 @@ public static class Toolsets
         new(Mep, "MEP systems: ducts, pipes, cable trays, equipment and connectors.", AlwaysEnabled: false),
         new(Annotation, "Dimensions, tags, text notes and detail annotations.", AlwaysEnabled: false),
         new(Qa, "Quality assurance checks: warnings, rooms, duplicate marks, unused types and rule compliance.", AlwaysEnabled: false),
-        new(Expert, "Expert mode (the user must turn it on in the BIMproxy panel): run a free C# script in Revit and answer Revit dialogs.", AlwaysEnabled: false),
+        new(Expert, "Expert mode (the user must turn it on in the BIMproxy panel): run a free C# script in Revit, answer Revit dialogs, look up the Revit API.", AlwaysEnabled: false),
         new(Materials, "Materials: list, create, duplicate, modify graphics, identity and assets, assign to elements, layers or faces (paint), and material take-off.", AlwaysEnabled: false),
         new(Families, "Family files, loading families, type management (duplicate, rename, replace, delete) and purging unused elements.", AlwaysEnabled: false),
         new(Export, "Export of views, sheets, schedules, rooms and the model (PDF, DWG, DXF, DGN, DWF, IFC, NWC, FBX, gbXML, images, CSV) to folders the user allowed.", AlwaysEnabled: false),

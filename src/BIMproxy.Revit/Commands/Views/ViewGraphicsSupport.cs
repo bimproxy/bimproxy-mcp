@@ -259,6 +259,14 @@ internal static class ViewGraphicsSupport
         Record(context, view, "category:" + Id(category.Id), state);
     }
 
+    /// <summary>Records the visibility of a workset in a view, for undo.</summary>
+    public static void RecordWorkset<TRequest>(WriteContext<TRequest> context, View view, WorksetId worksetId)
+        where TRequest : Contracts.Requests.WriteRequest
+    {
+        var state = new JsonObject { ["visibility"] = (int)view.GetWorksetVisibility(worksetId) };
+        Record(context, view, "workset:" + worksetId.IntegerValue.ToString(CultureInfo.InvariantCulture), state);
+    }
+
     /// <summary>Records the view range of a plan, for undo.</summary>
     public static void RecordViewRange<TRequest>(WriteContext<TRequest> context, ViewPlan plan)
         where TRequest : Contracts.Requests.WriteRequest
@@ -285,6 +293,19 @@ internal static class ViewGraphicsSupport
             ["min"] = new JsonArray(box.Min.X, box.Min.Y, box.Min.Z),
             ["max"] = new JsonArray(box.Max.X, box.Max.Y, box.Max.Z),
         };
+        ViewCropRegionShapeManager shapes = view.GetCropRegionShapeManager();
+        if (shapes.ShapeSet && shapes.GetCropShape() is { Count: > 0 } loops)
+        {
+            var corners = new JsonArray();
+            foreach (Curve curve in loops[0])
+            {
+                XYZ start = curve.GetEndPoint(0);
+                corners.Add(new JsonArray(start.X, start.Y, start.Z));
+            }
+
+            state["shape"] = corners;
+        }
+
         Record(context, view, CropKey, state);
     }
 
@@ -292,6 +313,11 @@ internal static class ViewGraphicsSupport
     public static void Restore(Document document, Element element, string key, string json)
     {
         if (ViewSetupSupport.TryRestore(document, element, key, json))
+        {
+            return;
+        }
+
+        if (JsonNode.Parse(json) is JsonObject appearance && ViewAppearanceSupport.TryRestore(element, key, appearance))
         {
             return;
         }
@@ -350,6 +376,11 @@ internal static class ViewGraphicsSupport
                 view.SetCategoryHidden(categoryId, (bool)state["hidden"]!);
             }
         }
+        else if (key.StartsWith("workset:", StringComparison.Ordinal))
+        {
+            var worksetId = new WorksetId(int.Parse(key.Split(':')[1], CultureInfo.InvariantCulture));
+            view.SetWorksetVisibility(worksetId, (WorksetVisibility)(int)state["visibility"]!);
+        }
         else if (key == ViewRangeKey && view is ViewPlan plan)
         {
             PlanViewRange range = plan.GetViewRange();
@@ -372,10 +403,26 @@ internal static class ViewGraphicsSupport
             view.CropBox = box;
             view.CropBoxActive = (bool)state["active"]!;
             view.CropBoxVisible = (bool)state["visible"]!;
+
+            ViewCropRegionShapeManager shapes = view.GetCropRegionShapeManager();
+            if (state["shape"] is JsonArray corners)
+            {
+                var loop = new CurveLoop();
+                for (int i = 0; i < corners.Count; i++)
+                {
+                    loop.Append(Line.CreateBound(Point((JsonArray)corners[i]!), Point((JsonArray)corners[(i + 1) % corners.Count]!)));
+                }
+
+                shapes.SetCropShape(loop);
+            }
+            else if (shapes.CanHaveShape && shapes.ShapeSet)
+            {
+                shapes.RemoveCropRegionShape();
+            }
         }
     }
 
-    private static void Record<TRequest>(WriteContext<TRequest> context, View view, string key, JsonObject state)
+    internal static void Record<TRequest>(WriteContext<TRequest> context, View view, string key, JsonObject state)
         where TRequest : Contracts.Requests.WriteRequest =>
         context.RecordUndoOperation(new UndoOperation(
             RevitElements.ToInt64(view.Id),

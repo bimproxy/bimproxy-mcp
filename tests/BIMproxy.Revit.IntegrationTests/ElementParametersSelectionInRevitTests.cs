@@ -3,16 +3,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -22,7 +21,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class ElementParametersSelectionInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
     private const string TestSharedParameterGuid = "b1a2c3d4-1010-4a5b-8c9d-0e1f2a3b4c5d";
 
@@ -284,10 +282,8 @@ public sealed class ElementParametersSelectionInRevitTests
 
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync()
     {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
         using ClientSession devSession = await PipeClient.ConnectAsync(
-            sessions[0],
+            TestInstance.Session(),
             "BIMproxy.IntegrationTests",
             "0",
             MaxMessageBytes,
@@ -313,17 +309,5 @@ public sealed class ElementParametersSelectionInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

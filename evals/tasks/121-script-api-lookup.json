@@ -1,0 +1,103 @@
+{
+  "id": "121-script-api-lookup",
+  "model": "BIMproxy-Test-Building.rvt",
+  "approve": true,
+  "expert": {
+    "mode": "ask"
+  },
+  "maxNewIssues": 0,
+  "prompt": "Avec un script C# (outil execute_csharp), crée sur le niveau B L00 un mur droit de 4 m, du point (30 ; 0) au point (34 ; 0) en coordonnées du projet, avec le type de mur par défaut, dont la section est inclinée : Section « Inclinée » (une seule pente) et angle depuis la verticale de 80 degrés. Écris « Test mur incliné » dans son commentaire. Vérifie dans Revit que le mur a bien cette section et cet angle.",
+  "checks": [
+    {
+      "description": "One wall carries the comment",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "contains",
+            "value": "Test mur incliné"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Its cross-section parameter (WALL_CROSS_SECTION) is the single-slanted one",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "contains",
+            "value": "Test mur incliné"
+          },
+          {
+            "parameter": "WALL_CROSS_SECTION",
+            "op": "eq",
+            "value": 0
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Its angle from vertical (WALL_SINGLE_SLANT_ANGLE_FROM_VERTICAL) is 80 degrees",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_INSTANCE_COMMENTS",
+            "op": "contains",
+            "value": "Test mur incliné"
+          },
+          {
+            "parameter": "WALL_SINGLE_SLANT_ANGLE_FROM_VERTICAL",
+            "op": "eq",
+            "value": 80
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "One wall was added, no other",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

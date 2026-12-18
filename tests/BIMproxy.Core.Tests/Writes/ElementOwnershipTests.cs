@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Tools.Elements;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
@@ -27,6 +28,17 @@ public sealed class ElementOwnershipTests
     {
         ElementOwnership.Decide([]).Should().BeNull();
         ElementOwnership.Decide([Status(1), Status(2, OwnershipKind.OwnedByCurrentUser, "me")]).Should().BeNull();
+    }
+
+    [Fact]
+    public void Statuses_have_the_names_get_element_returns()
+    {
+        ElementOwnership.CheckoutName(OwnershipKind.NotOwned).Should().Be(CheckoutStates.NotOwned);
+        ElementOwnership.CheckoutName(OwnershipKind.OwnedByCurrentUser).Should().Be("owned_by_current_user");
+        ElementOwnership.CheckoutName(OwnershipKind.OwnedByOtherUser).Should().Be("owned_by_other_user");
+        ElementOwnership.CentralName(CentralUpdateKind.Current).Should().Be(CentralStates.Current);
+        ElementOwnership.CentralName(CentralUpdateKind.UpdatedInCentral).Should().Be("updated_in_central");
+        ElementOwnership.CentralName(CentralUpdateKind.DeletedInCentral).Should().Be("deleted_in_central");
     }
 
     [Fact]
@@ -163,7 +175,7 @@ public sealed class ElementOwnershipTests
     [Fact]
     public void Product_code_never_synchronizes_reloads_relinquishes_or_checks_out()
     {
-        // Only the DEBUG methods of the test fixture (Dev folder) may call these.
+        // Only the DEBUG methods of the test fixture (Dev folder) and central_model (ADR 0038) may call these.
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "BIMproxy.slnx")))
         {
@@ -171,11 +183,12 @@ public sealed class ElementOwnershipTests
         }
 
         dir.Should().NotBeNull();
-        var pattern = new Regex(@"\b(SynchronizeWithCentral|ReloadLatest|RelinquishOwnership|RelinquishAll|CheckoutElements)\s*\(");
+        var pattern = new Regex(@"\b(SynchronizeWithCentral|ReloadLatest|RelinquishOwnership|RelinquishAll|CheckoutElements|CheckoutWorksets)\s*\(");
         string sep = Path.DirectorySeparatorChar.ToString();
         string[] offenders = Directory.GetFiles(Path.Combine(dir!.FullName, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains(sep + "obj" + sep, StringComparison.Ordinal) && !f.Contains(sep + "bin" + sep, StringComparison.Ordinal))
             .Where(f => !f.Contains(sep + "Dev" + sep, StringComparison.Ordinal))
+            .Where(f => !f.EndsWith(sep + "CentralModelHandler.cs", StringComparison.Ordinal))
             .Where(f => pattern.IsMatch(File.ReadAllText(f)))
             .ToArray();
 

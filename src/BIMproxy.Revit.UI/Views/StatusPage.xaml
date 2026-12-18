@@ -11,7 +11,7 @@
     <controls:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
   </UserControl.Resources>
 
-  <!-- Status: what needs the user, what the AI does now, what protects the model, what just happened (docs/ui-design.md §3) -->
+  <!-- Status: what needs the user, what the AI does now, what protects the model, what just happened (docs/contributing/ui-design.md §3) -->
   <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel Margin="{StaticResource Bn.Padding.Page}"
                 Width="{StaticResource Bn.Width.Content}"

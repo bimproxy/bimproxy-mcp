@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Autodesk.Revit.DB;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Content;
@@ -10,6 +11,7 @@ using BIMproxy.Core.Rules;
 using BIMproxy.Revit.Rules;
 using BIMproxy.Core.Verification;
 using BIMproxy.Core.Writes;
+using BIMproxy.Revit.Compatibility;
 
 namespace BIMproxy.Revit.Verification;
 
@@ -53,7 +55,33 @@ public sealed class WriteCheckService
 #endif
         PracticeCharter? charter = PracticeCharter.From(_rules.Get(document)?.Rules);
         VerificationFacts facts = _probes.Read(document, snapshot, failures, ProbeDeadline.StartDefault(), charter: charter);
-        return WriteVerifier.Evaluate(facts);
+        WriteCheck? check = WriteVerifier.Evaluate(facts);
+        int onCreated = CountWarningsOn(document, snapshot.Created.Select(r => r.Id));
+        return onCreated == 0 ? check : (check ?? new WriteCheck(Ok: true, Checked: facts.ExaminedCount)) with { WarningsOnCreated = onCreated };
+    }
+
+    /// <summary>
+    /// Counts the warnings of Revit's list (read after the write, so a warning raised by a later step of a batch counts) that
+    /// involve at least one of the given elements.
+    /// </summary>
+    internal static int CountWarningsOn(Document document, IEnumerable<long> elementIds)
+    {
+        var wanted = new HashSet<long>(elementIds);
+        if (wanted.Count == 0)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (FailureMessage warning in document.GetWarnings())
+        {
+            if (warning.GetFailingElements().Concat(warning.GetAdditionalElements()).Any(id => wanted.Contains(RevitElements.ToInt64(id))))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 }
 

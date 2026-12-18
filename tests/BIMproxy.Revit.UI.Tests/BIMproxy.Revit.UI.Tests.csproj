@@ -1,0 +1,23 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Layout tests of the WPF panel: pages are rendered off screen (no Revit) and the controls are checked for
+    overlaps. The UI assembly targets one framework per Revit year; only the Revit 2027 build (net10.0-windows)
+    can be loaded by this test host, so the other configurations compile an empty test project.
+  -->
+
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BimproxyRevitYear)' != '27'">
+    <Compile Remove="**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(BimproxyRevitYear)' == '27'">
+    <ProjectReference Include="..\..\src\BIMproxy.Revit.UI\BIMproxy.Revit.UI.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,6 +1,7 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Generic;
 using System.ComponentModel;
 using BIMproxy.Contracts.Tools;
 
@@ -45,4 +46,15 @@ public abstract record WriteRequest : DocumentRequest
     /// <summary>Gets a value indicating whether the user explicitly confirmed this change.</summary>
     [Description("true only after the user approved this change.")]
     public bool Confirm { get; init; }
+
+    /// <summary>Gets what a Revit warning raised by this write does: <c>keep</c> (default) or <c>rollback</c>.</summary>
+    [DescribeOnly]
+    [Description("keep (default): a Revit warning stays and is listed in warnings[]. rollback: it cancels the write.")]
+    public string? OnWarning { get; init; }
+
+    /// <summary>Gets the failure names that do not cancel the write when <see cref="OnWarning"/> is <c>rollback</c>.</summary>
+    [DescribeOnly]
+    [Description("With rollback: warnings[].failureName values to keep.")]
+    [ItemCount(1, 20)]
+    public IReadOnlyList<string>? AcceptWarnings { get; init; }
 }

@@ -101,7 +101,6 @@ public sealed class DeleteElementsHandler : RevitWriteHandler<DeleteElementsRequ
 
         int totalCount = impacted.Count;
         int dependentCount = Math.Max(0, totalCount - requestedIds.Count);
-        bool alwaysConfirm = (kinds & DeletedElementKinds.Level) != 0;
         string summary = dependentCount > 0
             ? string.Format(
                 CultureInfo.InvariantCulture,
@@ -120,7 +119,10 @@ public sealed class DeleteElementsHandler : RevitWriteHandler<DeleteElementsRequ
             DeleteCount: totalCount,
             DeletedKinds: kinds,
             Summary: summary,
-            AlwaysConfirm: alwaysConfirm);
+
+            // A deleted level still needs a human through DeletedKinds (WritePolicy); it is no always-confirm operation, so
+            // that deleting a level the session created runs freely.
+            OwnDeleteCount: context.CountOwn(impacted.Select(static id => RevitElements.ToInt64(id))));
     }
 
     /// <inheritdoc />

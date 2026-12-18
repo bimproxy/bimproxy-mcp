@@ -1,0 +1,18 @@
+{
+  "id": "57-print-setting",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Enregistre dans le projet un réglage d'impression nommé « Plans A3 paysage » : orientation paysage, couleur en niveaux de gris. N'imprime rien.",
+  "checks": [
+    {
+      "description": "One print setting was added to the project",
+      "tool": "get_view_settings",
+      "arguments": {
+        "section": "print"
+      },
+      "value": "data.print.savedSettingCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

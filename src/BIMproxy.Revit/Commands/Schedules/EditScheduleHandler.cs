@@ -85,7 +85,7 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
                 ScheduleChange change = request.Changes[i];
                 try
                 {
-                    ApplyChange(document, definition, change);
+                    ApplyChange(document, schedule, definition, change, context.Egress);
                 }
                 catch (BimproxyException ex)
                 {
@@ -176,9 +176,10 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
 
             case "update_field":
                 RequireField(hasField);
-                if (change.Heading is null && change.Hidden is null && change.WidthMm is null && change.Alignment is null && change.DisplayType is null)
+                if (change.Heading is null && change.Hidden is null && change.WidthMm is null && change.Alignment is null && change.DisplayType is null
+                    && !ScheduleStyleSupport.HasStyle(change) && !ScheduleStyleSupport.HasUnitFormat(change))
                 {
-                    throw Invalid("update_field changes nothing.", "Pass 'heading', 'hidden', 'widthMm', 'alignment' or 'displayType'.");
+                    throw Invalid("update_field changes nothing.", "Pass 'heading', 'hidden', 'widthMm', 'alignment', 'displayType', a font or colour argument, or a unit argument.");
                 }
 
                 if (change.WidthMm is { } width && (width <= 0 || width > 2000))
@@ -195,6 +196,8 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
                 {
                     throw Invalid("Unknown 'displayType'.", "Use standard, totals, min, max or min_max.");
                 }
+
+                ScheduleStyleSupport.Validate(change);
 
                 break;
 
@@ -263,13 +266,27 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
 
                 break;
 
+            case "set_style":
+                if (change.Target is not (ScheduleStyleSupport.TitleTarget or ScheduleStyleSupport.HeadingsTarget))
+                {
+                    throw Invalid("set_style needs 'target'.", "Use 'title' or 'headings'.");
+                }
+
+                if (!ScheduleStyleSupport.HasStyle(change))
+                {
+                    throw Invalid("set_style changes nothing.", "Pass fontName, fontSizePt, bold, italic, underline, textColor or backgroundColor.");
+                }
+
+                ScheduleStyleSupport.Validate(change);
+                break;
+
             case "add_formula":
                 throw Invalid(
                     "Revit cannot set the formula of a calculated field from a program: the formula would stay empty.",
                     "Create the calculated value in Revit (Schedule Properties > Fields > Calculated Value), or fill a project parameter with set_parameters and add it with add_field.");
 
             default:
-                throw Invalid("Unknown 'action'.", "Use add_field, remove_field, update_field, move_field, add_filter, remove_filter, add_sort, remove_sort, set_itemize or set_grand_totals.");
+                throw Invalid("Unknown 'action'.", "Use add_field, remove_field, update_field, move_field, add_filter, remove_filter, add_sort, remove_sort, set_itemize, set_grand_totals or set_style.");
         }
     }
 
@@ -295,7 +312,7 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
         }
     }
 
-    private void ApplyChange(Document document, ScheduleDefinition definition, ScheduleChange change)
+    private void ApplyChange(Document document, ViewSchedule schedule, ScheduleDefinition definition, ScheduleChange change, EgressFilter egress)
     {
         switch (change.Action)
         {
@@ -312,13 +329,13 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
                 MoveField(definition, change);
                 break;
             case "add_filter":
-                AddFilter(definition, change);
+                AddFilter(document, definition, change, egress);
                 break;
             case "remove_filter":
                 RemoveFilter(definition, change);
                 break;
             case "add_sort":
-                AddSort(definition, change);
+                AddSort(document, definition, change, egress);
                 break;
             case "remove_sort":
                 RemoveSort(definition, change);
@@ -328,6 +345,9 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
                 break;
             case "set_grand_totals":
                 SetGrandTotals(definition, change);
+                break;
+            case "set_style":
+                ScheduleStyleSupport.ApplySectionStyle(schedule, change.Target!, change);
                 break;
         }
     }
@@ -480,6 +500,18 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
 
             Guard(() => field.DisplayType = display, "Revit refused this display type for this field.", "Use 'standard'.");
         }
+
+        if (ScheduleStyleSupport.HasStyle(change))
+        {
+            TableCellStyle style = field.GetStyle();
+            ScheduleStyleSupport.ApplyStyle(style, change);
+            field.SetStyle(style);
+        }
+
+        if (ScheduleStyleSupport.HasUnitFormat(change))
+        {
+            Guard(() => ScheduleStyleSupport.ApplyUnitFormat(field, change), "Revit refused this unit format.", "Check the unit and rounding with manage_units (list with spec).");
+        }
     }
 
     private void MoveField(ScheduleDefinition definition, ScheduleChange change)
@@ -503,9 +535,10 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
         Guard(() => definition.SetFieldOrder(order), "Revit refused to move this field.", "Check that the position is valid.");
     }
 
-    private void AddFilter(ScheduleDefinition definition, ScheduleChange change)
+    private void AddFilter(Document document, ScheduleDefinition definition, ScheduleChange change, EgressFilter egress)
     {
         (ScheduleField field, _) = ScheduleDefinitionSupport.FindField(definition, _parameters, change.Field, change.FieldIndex);
+        ScheduleDefinitionSupport.EnsureNoTextOracle(document, egress, field, change.Operator, change.Value);
         if (definition.GetFilterCount() >= MaxFilters)
         {
             throw Invalid(string.Format(CultureInfo.InvariantCulture, "A schedule has at most {0} filters.", MaxFilters), "Remove a filter first (remove_filter).");
@@ -593,9 +626,10 @@ public sealed class EditScheduleHandler : RevitWriteHandler<EditScheduleRequest,
         }
     }
 
-    private void AddSort(ScheduleDefinition definition, ScheduleChange change)
+    private void AddSort(Document document, ScheduleDefinition definition, ScheduleChange change, EgressFilter egress)
     {
         (ScheduleField field, _) = ScheduleDefinitionSupport.FindField(definition, _parameters, change.Field, change.FieldIndex);
+        ScheduleDefinitionSupport.EnsureSortAllowed(document, egress, field);
         if (definition.GetSortGroupFieldCount() >= MaxSortKeys)
         {
             throw Invalid(string.Format(CultureInfo.InvariantCulture, "A schedule has at most {0} sort keys.", MaxSortKeys), "Remove a key first (remove_sort).");

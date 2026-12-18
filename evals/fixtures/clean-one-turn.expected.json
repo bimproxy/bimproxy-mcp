@@ -9,6 +9,9 @@
   "model": "fixture-model",
   "answer": "12",
   "leaks": [],
+  "internalErrors": 0,
+  "confirmationRequired": 0,
+  "verifiedSteps": 0,
   "failed": [],
   "passed": true
 }

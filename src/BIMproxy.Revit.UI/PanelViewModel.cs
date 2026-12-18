@@ -66,13 +66,13 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="accessGate">Session AI access gate (default on, not persisted)</param>
-    /// <param name="preferencesPath">Optional path to <c>ui.json</c>; defaults to <see cref="UiPreferences.DefaultPath"/></param>
     /// <param name="activity">Live activity feed</param>
+    /// <param name="accessGate">Session AI access gate (default on, not persisted)</param>
     /// <param name="journal">Audit journal queried off the UI thread for History</param>
     /// <param name="hostInfo">Host metadata (Revit/BIMproxy version, privacy level, audit mode, main HWND)</param>
     /// <param name="dispatcher">UI dispatcher (Revit main thread)</param>
     /// <param name="themeManager">Optional theme manager (provides reduced-motion notifications)</param>
+    /// <param name="preferencesPath">Optional path to <c>ui.json</c>; defaults to <see cref="UiPreferences.DefaultPath"/></param>
     public PanelViewModel(
         IActivityFeed activity,
         IAiAccessGate accessGate,
@@ -90,6 +90,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         _themeManager = themeManager;
         _preferencesPath = preferencesPath ?? UiPreferences.DefaultPath;
         _preferences = UiPreferences.Load(_preferencesPath);
+        ApplyStartLanguage();
         _connectionState = _activity.Connection;
         _isReducedMotion = _themeManager?.IsReducedMotion ?? false;
 
@@ -499,15 +500,11 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
                 _selectedHistoryItem = value;
                 _pendingSelectedCallId = value?.CallId;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(HasSelectedHistoryItem));
                 RefreshAiView();
                 NotifyHistoryUndoState();
             }
         }
     }
-
-    /// <summary>Gets a value indicating whether a History call is currently selected.</summary>
-    public bool HasSelectedHistoryItem => _selectedHistoryItem is not null;
 
     /// <summary>Gets a value indicating whether the toast strip is currently visible.</summary>
     public bool ToastVisible
@@ -609,12 +606,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>Gets the localized headline state label.</summary>
     public string HeadlineStateLabel => UiStrings.StateLabel(HeadlineState);
-
-    /// <summary>Gets the icon key of the headline state.</summary>
-    public string HeadlineIconKey => StatePresentationMapper.Describe(HeadlineState).IconKey;
-
-    /// <summary>Gets the semantic tone of the headline state.</summary>
-    public UiTone HeadlineTone => StatePresentationMapper.Describe(HeadlineState).Tone;
 
     /// <summary>Gets the localized connection state label.</summary>
     public string ConnectionStateLabel => UiStrings.StateLabel(StatePresentationMapper.FromConnectionState(_connectionState));
@@ -808,7 +799,9 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         _clockTimer.Stop();
         StopWorkingTimers();
         DisposeSettings();
+        DisposeModules();
         DisposeUndo();
+        DisposeReports();
         DisposeCircuitBreaker();
         DisposeApprovals();
         DisposeReveal();
@@ -1149,8 +1142,6 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     {
         OnPropertyChanged(nameof(HeadlineState));
         OnPropertyChanged(nameof(HeadlineStateLabel));
-        OnPropertyChanged(nameof(HeadlineIconKey));
-        OnPropertyChanged(nameof(HeadlineTone));
         OnPropertyChanged(nameof(AccessStatusTone));
         OnPropertyChanged(nameof(RibbonBadgeKind));
         OnPropertyChanged(nameof(RibbonTooltip));
@@ -1161,6 +1152,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     {
         OnPropertyChanged(nameof(SelectedPage));
         OnPropertyChanged(nameof(IsHistoryPage));
+        OnPropertyChanged(nameof(IsReportsPage));
         OnPropertyChanged(nameof(IsSettingsPage));
         OnPropertyChanged(nameof(IsStatusPage));
     }

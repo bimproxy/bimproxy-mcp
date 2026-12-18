@@ -16,12 +16,16 @@ using BIMproxy.Core.Analysis;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Paging;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Analysis;
 
-/// <summary>Handler for <c>find_clashes</c> (analysis, Read): solid intersections between two sets of elements.</summary>
+/// <summary>
+/// Handler for <c>find_clashes</c> (analysis, Read): solid intersections between two sets of elements, each in the host model or
+/// in a linked model; the geometry of a link is moved into host coordinates before it is compared.
+/// </summary>
 public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, FindClashesResult>
 {
     private const int ProgressStep = 25;
@@ -69,20 +73,25 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
         double toleranceFeet = AnalysisSupport.Feet(AnalysisRules.ValidateTolerance(request.Tolerance));
         double minVolume = toleranceFeet * toleranceFeet * toleranceFeet;
 
-        List<Element> setA = AnalysisSupport.ResolveSelection(document, request.A, "a", _categories, AnalysisLimits.MaxClashElementsPerSide);
+        LinkedModel? linkA = LinkedModel.ResolveOptional(document, request.A?.LinkInstanceId);
+        LinkedModel? linkB = request.B is null ? linkA : LinkedModel.ResolveOptional(document, request.B.LinkInstanceId);
+        List<Element> setA = AnalysisSupport.ResolveSelection(linkA?.Document ?? document, request.A, "a", _categories, AnalysisLimits.MaxClashElementsPerSide);
         List<Element>? setB = request.B is null
             ? null
-            : AnalysisSupport.ResolveSelection(document, request.B, "b", _categories, AnalysisLimits.MaxClashElementsPerSide);
+            : AnalysisSupport.ResolveSelection(linkB?.Document ?? document, request.B, "b", _categories, AnalysisLimits.MaxClashElementsPerSide);
 
-        var elements = new Dictionary<long, Element>();
-        List<AnalysisBox> boxesA = Boxes(setA, elements);
-        List<AnalysisBox>? boxesB = setB is null ? null : Boxes(setB, elements);
+        // Two sides read through different instances (host and link, or two links) hold different elements under equal ids.
+        bool separate = linkA?.InstanceId != linkB?.InstanceId;
+        var elementsA = new Dictionary<long, Element>();
+        Dictionary<long, Element> elementsB = separate ? new Dictionary<long, Element>() : elementsA;
+        List<AnalysisBox> boxesA = Boxes(setA, elementsA, linkA);
+        List<AnalysisBox>? boxesB = setB is null ? null : Boxes(setB, elementsB, linkB);
         if (boxesA.Count < setA.Count || (setB is not null && boxesB!.Count < setB.Count))
         {
             toolCall.Warn("elements_without_geometry", "Some elements have no bounding box (no geometry) and were ignored.");
         }
 
-        IReadOnlyList<IdPair> candidates = AnalysisRules.FindCandidatePairs(boxesA, boxesB, AnalysisLimits.MaxClashCandidatePairs, out bool truncated);
+        IReadOnlyList<IdPair> candidates = AnalysisRules.FindCandidatePairs(boxesA, boxesB, AnalysisLimits.MaxClashCandidatePairs, out bool truncated, separate);
         if (truncated)
         {
             toolCall.Warn("work_capped", "More than " + AnalysisLimits.MaxClashCandidatePairs + " pairs overlap: only the first were tested. Narrow the sets.");
@@ -111,15 +120,15 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
                 toolCall.ReportProgress(i, candidates.Count);
             }
 
-            Element a = elements[candidates[i].First];
-            Element b = elements[candidates[i].Second];
-            if (IsIgnoredPair(document, a, b))
+            Element a = elementsA[candidates[i].First];
+            Element b = elementsB[candidates[i].Second];
+            if (!separate && IsIgnoredPair(a.Document, a, b))
             {
                 continue;
             }
 
             tested++;
-            (double volume, XYZ? point, bool failed, bool capped) = Intersect(Solids(solidsById, a, options), Solids(solidsById, b, options), toolCall.CancellationToken);
+            (double volume, XYZ? point, bool failed, bool capped) = Intersect(Solids(solidsById, a, options, linkA), Solids(solidsById, b, options, linkB), toolCall.CancellationToken);
             if (failed)
             {
                 failures++;
@@ -165,7 +174,9 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
             CategoryText(c.A),
             CategoryText(c.B),
             AnalysisSupport.CubicMetres(c.Volume),
-            AnalysisSupport.ToProject(internalToProject, c.Point)));
+            AnalysisSupport.ToProject(internalToProject, c.Point),
+            linkA?.InstanceId,
+            linkB?.InstanceId));
         return new FindClashesResult(
             page.Items,
             page.TotalCount,
@@ -176,12 +187,12 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
             truncated);
     }
 
-    private static List<AnalysisBox> Boxes(List<Element> set, Dictionary<long, Element> elements)
+    private static List<AnalysisBox> Boxes(List<Element> set, Dictionary<long, Element> elements, LinkedModel? link)
     {
         var boxes = new List<AnalysisBox>(set.Count);
         foreach (Element element in set)
         {
-            if (AnalysisSupport.GetBox(element) is { } box)
+            if (AnalysisSupport.GetBox(element, link?.ToHost) is { } box)
             {
                 boxes.Add(box);
                 elements[box.Id] = element;
@@ -191,13 +202,19 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
         return boxes;
     }
 
-    private static List<Solid> Solids(SolidCache cache, Element element, Options options)
+    // Solids in host coordinates, cached per link instance and id.
+    private static List<Solid> Solids(SolidCache cache, Element element, Options options, LinkedModel? link)
     {
-        long id = RevitElements.ToInt64(element.Id);
-        if (!cache.TryGet(id, out List<Solid>? solids))
+        var key = (link?.InstanceId ?? 0, RevitElements.ToInt64(element.Id));
+        if (!cache.TryGet(key, out List<Solid>? solids))
         {
             solids = AnalysisSupport.GetSolids(element, options);
-            cache.Add(id, solids);
+            if (link is not null)
+            {
+                solids = solids.ConvertAll(solid => SolidUtils.CreateTransformed(solid, link.ToHost));
+            }
+
+            cache.Add(key, solids);
         }
 
         return solids;
@@ -287,14 +304,14 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
     private sealed class SolidCache
     {
         private readonly int _capacity;
-        private readonly Dictionary<long, LinkedListNode<(long Id, List<Solid> Solids)>> _nodes = new();
-        private readonly LinkedList<(long Id, List<Solid> Solids)> _order = new();
+        private readonly Dictionary<(long Link, long Id), LinkedListNode<((long Link, long Id) Key, List<Solid> Solids)>> _nodes = new();
+        private readonly LinkedList<((long Link, long Id) Key, List<Solid> Solids)> _order = new();
 
         public SolidCache(int capacity) => _capacity = capacity;
 
-        public bool TryGet(long id, out List<Solid> solids)
+        public bool TryGet((long Link, long Id) key, out List<Solid> solids)
         {
-            if (_nodes.TryGetValue(id, out LinkedListNode<(long Id, List<Solid> Solids)>? node))
+            if (_nodes.TryGetValue(key, out LinkedListNode<((long Link, long Id) Key, List<Solid> Solids)>? node))
             {
                 _order.Remove(node);
                 _order.AddFirst(node);
@@ -306,15 +323,15 @@ public sealed class FindClashesHandler : RevitToolHandler<FindClashesRequest, Fi
             return false;
         }
 
-        public void Add(long id, List<Solid> solids)
+        public void Add((long Link, long Id) key, List<Solid> solids)
         {
             if (_nodes.Count >= _capacity && _order.Last is { } oldest)
             {
                 _order.RemoveLast();
-                _nodes.Remove(oldest.Value.Id);
+                _nodes.Remove(oldest.Value.Key);
             }
 
-            _nodes[id] = _order.AddFirst((id, solids));
+            _nodes[key] = _order.AddFirst((key, solids));
         }
     }
 }

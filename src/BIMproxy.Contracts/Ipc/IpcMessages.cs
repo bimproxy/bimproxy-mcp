@@ -10,7 +10,7 @@ namespace BIMproxy.Contracts.Ipc;
 public static class IpcProtocol
 {
     /// <summary>Version of the IPC protocol.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>First message of every connection.</summary>
     public const string HelloMethod = "bimproxy/hello";
@@ -102,6 +102,10 @@ public sealed record HelloResult(int ProtocolVersion, string HostKind, string Ho
 /// <param name="ClientName">Name of the MCP client, for the audit journal</param>
 /// <param name="ChainId">Optional and backward compatible</param>
 /// <param name="ChainStep">Optional: 1-based step of the chain this inner call runs</param>
+/// <param name="ExpectedActiveDocumentId">
+/// Optional and backward compatible: the active document the server last saw, sent with a live write that names no document;
+/// the add-in refuses the write when another document is active
+/// </param>
 public sealed record ToolCallParams(
     string Tool,
     JsonElement Arguments,
@@ -110,7 +114,8 @@ public sealed record ToolCallParams(
     bool Internal = false,
     string? ChainId = null,
     int? ChainStep = null,
-    string? ChainDefinition = null);
+    string? ChainDefinition = null,
+    string? ExpectedActiveDocumentId = null);
 
 /// <summary>Result of <see cref="IpcProtocol.ToolsCallMethod"/>: the exact MCP content returned to the AI.</summary>
 public sealed record ToolCallResult(IReadOnlyList<ContentBlock> Content, bool IsError);

@@ -1,0 +1,156 @@
+<!-- Copyright 2026 The BIMproxy Authors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl x:Class="BIMproxy.Revit.UI.Views.ReportsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BIMproxy.Revit.UI.Controls"
+             Background="{DynamicResource Bn.Bg}"
+             Focusable="False">
+  <UserControl.Resources>
+    <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
+    <controls:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+    <controls:NullToVisibilityConverter x:Key="NullToVis" />
+    <controls:NullToVisibilityConverter x:Key="InverseNullToVis" Invert="True" />
+  </UserControl.Resources>
+
+  <!-- Reports of the AI (ADR 0037 section 5): the list at the left, the open report at the right -->
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="{StaticResource Bn.Column.MasterList}" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <Border Grid.Column="0"
+            Background="{DynamicResource Bn.Bg}"
+            BorderBrush="{DynamicResource Bn.Border}"
+            BorderThickness="{StaticResource Bn.Border.Right}"
+            Padding="{StaticResource Bn.Padding.Card}">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="{Binding ReportsTitle}"
+                   Style="{StaticResource Bn.Text.PageTitle}"
+                   Margin="{StaticResource Bn.Margin.Bottom12}"
+                   controls:Heading.Level="1" />
+
+        <Grid Grid.Row="1">
+          <TextBlock Text="{Binding ReportsEmptyText}"
+                     Style="{StaticResource Bn.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     Visibility="{Binding HasReportItems, Converter={StaticResource InverseBoolToVis}}" />
+
+          <ListBox ItemsSource="{Binding ReportItems}"
+                   SelectedItem="{Binding SelectedReportItem, Mode=TwoWay}"
+                   ItemContainerStyle="{StaticResource Bn.ListRow}"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   Visibility="{Binding HasReportItems, Converter={StaticResource BoolToVis}}"
+                   AutomationProperties.Name="{Binding ReportsTitle}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid MinHeight="{StaticResource Bn.Height.HistoryRow}"
+                      Margin="{StaticResource Bn.Padding.RowSides}"
+                      AutomationProperties.Name="{Binding AccessibleName}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <controls:VectorIcon Grid.Column="0"
+                                       Width="{StaticResource Bn.Size.Icon16}"
+                                       Height="{StaticResource Bn.Size.Icon16}"
+                                       Margin="{StaticResource Bn.Margin.Right12}"
+                                       VerticalAlignment="Center"
+                                       IconKey="{Binding IconKey}"
+                                       Tone="{Binding Tone}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}"
+                               Style="{StaticResource Bn.Text.Body}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Summary}"
+                               Style="{StaticResource Bn.Text.Caption}"
+                               TextWrapping="Wrap"
+                               TextTrimming="CharacterEllipsis"
+                               LineStackingStrategy="BlockLineHeight"
+                               LineHeight="16"
+                               MaxHeight="32"
+                               Margin="{StaticResource Bn.Margin.Top2}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding TimeText}"
+                             Style="{StaticResource Bn.Text.Caption}"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <Border Grid.Column="1"
+            Background="{DynamicResource Bn.Surface}"
+            Padding="{StaticResource Bn.Padding.Detail}">
+      <Grid>
+        <TextBlock Text="{Binding ReportsSelectPrompt}"
+                   Style="{StaticResource Bn.Text.Secondary}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Visibility="{Binding SelectedReportItem, Converter={StaticResource InverseNullToVis}}" />
+
+        <Grid Visibility="{Binding SelectedReportItem, Converter={StaticResource NullToVis}}">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+
+          <Grid Grid.Row="0" Margin="{StaticResource Bn.Margin.Bottom12}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <TextBlock Text="{Binding SelectedReportItem.Title}"
+                         Style="{StaticResource Bn.Text.SectionTitle}"
+                         TextWrapping="Wrap"
+                         controls:Heading.Level="2" />
+              <TextBlock Text="{Binding SelectedReportItem.Summary}"
+                         Style="{StaticResource Bn.Text.Body}"
+                         TextWrapping="Wrap"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+              <TextBlock Text="{Binding SelectedReportItem.TimeText}"
+                         Style="{StaticResource Bn.Text.Caption}"
+                         Margin="{StaticResource Bn.Margin.Top4}" />
+            </StackPanel>
+            <controls:StateBadge Grid.Column="1"
+                                 VerticalAlignment="Top"
+                                 IconKey="{Binding SelectedReportItem.IconKey}"
+                                 Label="{Binding SelectedReportItem.StateLabel}"
+                                 Tone="{Binding SelectedReportItem.Tone}" />
+          </Grid>
+
+          <TextBlock Grid.Row="1"
+                     Text="{Binding ReportNoticeText}"
+                     Style="{StaticResource Bn.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     Margin="{StaticResource Bn.Margin.Bottom12}"
+                     AutomationProperties.LiveSetting="Polite"
+                     Visibility="{Binding HasReportNotice, Converter={StaticResource BoolToVis}}" />
+
+          <controls:ReportView Grid.Row="2"
+                               Document="{Binding ReportBody}"
+                               MissingIds="{Binding ReportMissingIds}"
+                               LinkCommand="{Binding ReportLinkCommand}" />
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

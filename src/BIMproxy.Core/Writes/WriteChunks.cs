@@ -33,11 +33,7 @@ public static class WriteChunks
         return totalItems == 0 ? 0 : (totalItems + chunkSize - 1) / chunkSize;
     }
 
-    /// <summary>
-    /// Processes <paramref name="items"/> in chunks of at most <paramref name="chunkSize"/> elements, calling
-    /// <paramref name="processChunk"/> for each slice, invoking <paramref name="reportProgress"/> after each chunk,
-    /// and checking <paramref name="cancellationToken"/> before and after every chunk.
-    /// </summary>
+    /// <summary>Processes items in chunks, reporting progress and checking cancellation around each chunk.</summary>
     public static void Execute<T>(
         IReadOnlyList<T> items,
         Action<IReadOnlyList<T>, int, int> processChunk,

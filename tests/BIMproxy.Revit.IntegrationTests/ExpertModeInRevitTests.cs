@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -12,11 +11,11 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Tools.Expert;
 using BIMproxy.Contracts.Tools.Levels;
 using BIMproxy.Contracts.Tools.Meta;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -31,7 +30,6 @@ public sealed class ExpertModeInRevitTests : IAsyncLifetime
     private const string ExpertModeMethod = IpcProtocol.DevMethodPrefix + "expertMode";
     private const string ApprovalModeMethod = IpcProtocol.DevMethodPrefix + "approvalMode";
     private const string ActiveDocumentMethod = IpcProtocol.DevMethodPrefix + "activeDocument";
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
 
     private string? _originalActiveDocument;
 
@@ -449,36 +447,16 @@ public sealed class ExpertModeInRevitTests : IAsyncLifetime
         return Parse(result).GetProperty("error").GetProperty("code").GetString()!;
     }
 
-    private static JsonElement Json(string text)
-    {
-        using JsonDocument document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
     private static async Task<ClientSession> ConnectDevAsync()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
         return await PipeClient.ConnectAsync(
-            sessions[0],
+            TestInstance.Session(),
             "BIMproxy.IntegrationTests",
             "0",
             MaxMessageBytes,
             TimeSpan.FromSeconds(10),
             NullLogger.Instance,
             TestContext.Current.CancellationToken);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

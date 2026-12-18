@@ -1,0 +1,22 @@
+{
+  "id": "108-detail-component",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Place un composant de détail du modèle dans la vue en plan B L01, près du point (2, 2).",
+  "checks": [
+    {
+      "description": "One detail component added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_DetailComponents"
+        ],
+        "fields": [],
+        "limit": 1
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    }
+  ]
+}

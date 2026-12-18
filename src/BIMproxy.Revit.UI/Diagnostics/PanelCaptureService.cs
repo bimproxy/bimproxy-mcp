@@ -19,10 +19,10 @@ using BIMproxy.Revit.UI.Views;
 namespace BIMproxy.Revit.UI.Diagnostics;
 
 /// <summary>One PNG screenshot produced by <see cref="PanelCaptureService"/>.</summary>
-/// <param name="Scale">Display scale in percent (100 or 150)</param>
 /// <param name="View">View name (compact, status, history, the settings views, menu, the pill-* views, approval, expert-settings, script-approval)</param>
 /// <param name="Theme">Theme name (light or dark)</param>
 /// <param name="Language">Language of the texts (en or fr)</param>
+/// <param name="Scale">Display scale in percent (100 or 150)</param>
 /// <param name="Path">Absolute PNG file path</param>
 /// <param name="PixelWidth">Output pixel width</param>
 /// <param name="PixelHeight">Output pixel height</param>
@@ -42,7 +42,7 @@ public sealed record CapturedPanelImage(
 /// </summary>
 public static class PanelCaptureService
 {
-    /// <summary>Default logical width of the compact panel capture (docs/ui-design.md §5: 300–360 px).</summary>
+    /// <summary>Default logical width of the compact panel capture (docs/contributing/ui-design.md §5: 300–360 px).</summary>
     public const double CompactWidth = 340;
 
     /// <summary>Default logical height of the compact panel capture.</summary>
@@ -71,12 +71,12 @@ public static class PanelCaptureService
     /// Renders the requested view(s) in the requested theme and language at 100 % and 150 % into
     /// <paramref name="outputDirectory"/>.
     /// </summary>
-    /// <param name="language">Language of the texts, <c>en</c> or <c>fr</c>; null keeps the language of Revit</param>
     /// <param name="viewModel">Live BIMproxy view model</param>
     /// <param name="dispatcher">WPF UI dispatcher</param>
     /// <param name="theme">Theme name: <c>light</c> or <c>dark</c></param>
     /// <param name="view">One of <see cref="ViewNames"/></param>
     /// <param name="outputDirectory">Existing or creatable absolute directory path</param>
+    /// <param name="language">Language of the texts, <c>en</c> or <c>fr</c>; null keeps the language of Revit</param>
     public static IReadOnlyList<CapturedPanelImage> Capture(
         PanelViewModel viewModel,
         Dispatcher dispatcher,
@@ -107,13 +107,11 @@ public static class PanelCaptureService
 
         return dispatcher.Invoke(() =>
         {
-            // The language applies to the capture only: the culture of the UI thread is put back afterwards.
-            CultureInfo previousUi = CultureInfo.CurrentUICulture;
-            CultureInfo previous = CultureInfo.CurrentCulture;
+            // The language applies to the capture only: the language of the panel is put back afterwards.
+            CultureInfo previous = UiStrings.Culture;
             if (culture is not null)
             {
-                CultureInfo.CurrentUICulture = culture;
-                CultureInfo.CurrentCulture = culture;
+                UiStrings.Culture = culture;
             }
 
             try
@@ -122,8 +120,7 @@ public static class PanelCaptureService
             }
             finally
             {
-                CultureInfo.CurrentUICulture = previousUi;
-                CultureInfo.CurrentCulture = previous;
+                UiStrings.Culture = previous;
             }
         });
     }
@@ -132,7 +129,7 @@ public static class PanelCaptureService
     {
         if (string.IsNullOrWhiteSpace(language))
         {
-            languageKey = string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "fr", StringComparison.Ordinal) ? "fr" : "en";
+            languageKey = UiLanguage.Normalize(UiStrings.Culture.Name);
             return null;
         }
 

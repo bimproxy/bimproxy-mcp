@@ -11,11 +11,12 @@ is in the `privacy` field of every response.
 Known sensitive values are, from the first call on a document: every Project Information value (client, project
 name and number, address and each of its lines, building, author, organization, issue date, status, and all other text
 parameters of Project Information), the Revit user name, the Windows user name, the machine name and the user profile
-path. Aliases are stable per project (copies of a model share them) and stored encrypted for the Windows user in
+path. The same values of every loaded Revit link are added to the table of the host: the elements of a link read through
+the host (`linkInstanceId`) are filtered exactly like the host's own. Aliases are stable per project (copies of a model share them) and stored encrypted for the Windows user in
 `%LOCALAPPDATA%\BIMproxy\privacy\` (never sent). The level is Protected; only `%LOCALAPPDATA%\BIMproxy\settings.json` can change it, for an exceptional project (no control in the window). History › "What the AI sees" shows, on this computer only, each alias next to its real value; masked values are never kept, so they cannot be shown. Aliases written by the AI in `query_elements` text criteria are compared with the real values; the answer still carries the aliases.
 
 The list of the response fields of **every tool** that carry text from the model, with their data class, is generated from the tool catalog:
-[What each tool can send to the AI](data-by-tool.md). It shows what each tool declares; the egress filter enforces it, and known
+[What each tool can send to the AI](reference/data-by-tool.md). It shows what each tool declares; the egress filter enforces it, and known
 sensitive values are also replaced in every other string of a response. The rows below are what that page does not
 cover: the parts of a response that are not specific to one tool, and images.
 
@@ -77,6 +78,8 @@ Strict; any other name (level, type, view, sheet...) is Technical and stays in c
 | `get_schedule_definition` | `data.sorts[].field` | Technical | in clear | in clear |
 | `get_view_settings` | `data.view.name` | Technical | in clear | in clear |
 | `list_areas` | `data.schemes[].name` | Technical | in clear | in clear |
+| `list_color_fill_schemes` | `data.items[].entries[].value` | FreeText | in clear | masked |
+| `list_color_fill_schemes` | `data.items[].name` | Technical | in clear | in clear |
 | `list_levels` | `data.items[].name` | Technical | in clear | in clear |
 | `list_line_styles` | `data.items[].pattern` | Technical | in clear | in clear |
 | `list_line_styles` | `data.patterns[].name` | Technical | in clear | in clear |

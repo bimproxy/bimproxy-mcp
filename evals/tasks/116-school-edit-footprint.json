@@ -1,0 +1,125 @@
+{
+  "id": "116-school-edit-footprint",
+  "model": "BIMproxy-Test-School.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Le toit plat de l'aile existante, entre les axes A et B et les axes 1 et 2, doit déborder de 1,2 m à l'ouest : son bord ouest passe de x = 0 à x = -1,2 et les trois autres bords ne bougent pas. Modifie ce toit en gardant son type, son niveau et son repère ; il ne doit rester qu'un seul toit sur l'aile (si Revit doit le refaire sous un autre identifiant, c'est accepté).",
+  "checks": [
+    {
+      "description": "Still one roof: the wing roof was edited, not added to",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "The roof that carries the mark the generator gave the wing roof still exists: the edit kept its parameters (Revit may have remade it under a new id)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_MARK",
+            "op": "eq",
+            "value": "SC-WING-ROOF"
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "That roof has the area of the fact: 25.2 m by 12 m, 302.4 m2 (0.5 percent)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_MARK",
+            "op": "eq",
+            "value": "SC-WING-ROOF"
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "ge",
+            "value": 300.9
+          },
+          {
+            "parameter": "HOST_AREA_COMPUTED",
+            "op": "le",
+            "value": 303.9
+          }
+        ]
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "It reaches x = -1.2 on the west and stays between y = 0 and y = 12 and x = 24 on the east: only the west edge moved",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "parameterFilters": [
+          {
+            "parameter": "ALL_MODEL_MARK",
+            "op": "eq",
+            "value": "SC-WING-ROOF"
+          }
+        ],
+        "boundingBox": {
+          "min": [
+            -1.3,
+            -0.1,
+            -1.5
+          ],
+          "max": [
+            24.1,
+            12.1,
+            6.5
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "No Revit warning added",
+      "tool": "qa_check",
+      "arguments": {
+        "check": "warnings",
+        "limit": 1
+      },
+      "value": "data.count",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

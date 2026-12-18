@@ -13,6 +13,7 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Contracts.Tools.Architecture;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Geometry;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Commands.Walls;
 using BIMproxy.Revit.Compatibility;
@@ -56,13 +57,15 @@ public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateRefere
     protected override CreateReferencePlaneResult Apply(WriteContext<CreateReferencePlaneRequest> context)
     {
         Document document = context.Document.Document;
-        (XYZ start, XYZ end, View? view) = Validate(document, context.Request);
+        (XYZ start, XYZ end, XYZ? third, View? view) = Validate(document, context.Request);
         string? name = string.IsNullOrWhiteSpace(context.Request.Name) ? null : context.Request.Name!.Trim();
 
         ReferencePlane plane = context.Transaction("BIMproxy: create reference plane", () =>
         {
             // The view only matters for drafting views and sheets; a plan of the level is passed.
-            ReferencePlane created = document.Create.NewReferencePlane(start, end, XYZ.BasisZ, view);
+            ReferencePlane created = third is null
+                ? document.Create.NewReferencePlane(start, end, XYZ.BasisZ, view)
+                : document.Create.NewReferencePlane2(start, end, third, view);
             if (name is not null)
             {
                 created.Name = name;
@@ -75,7 +78,7 @@ public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateRefere
         return new CreateReferencePlaneResult(RevitElements.ToRef(plane), WallSupport.FeetToRoundedMetres(start.DistanceTo(end)));
     }
 
-    private static (XYZ Start, XYZ End, View? View) Validate(Document document, CreateReferencePlaneRequest request)
+    private static (XYZ Start, XYZ End, XYZ? Third, View? View) Validate(Document document, CreateReferencePlaneRequest request)
     {
         Level level = WallSupport.ResolveLevel(document, request.LevelId, "levelId");
         Transform projectToInternal = CoordinateFrameResolver.Resolve(document, CoordinateFrames.Project).InternalToFrame.Inverse;
@@ -85,6 +88,22 @@ public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateRefere
         if (start.DistanceTo(end) < document.Application.ShortCurveTolerance)
         {
             throw new BimproxyException(ErrorCodes.InvalidArguments, "'start' and 'end' are the same point.", "Pass two distinct points.");
+        }
+
+        XYZ? third = null;
+        if (request.Third is { } thirdPoint)
+        {
+            if (thirdPoint.Count != 3 || thirdPoint.Any(v => double.IsNaN(v) || double.IsInfinity(v)))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'third' must be [x, y, h] with three finite numbers.", "x, y in project metres, h metres above the level.");
+            }
+
+            third = ToInternal(projectToInternal, new PlanPoint(thirdPoint[0], thirdPoint[1]), level.Elevation + WallSupport.MetresToFeet(thirdPoint[2]));
+            double minMetres = UnitUtils.ConvertFromInternalUnits(document.Application.ShortCurveTolerance, UnitTypeId.Meters);
+            if (ModelLineGeometry.DistanceToLine(ToMetres(third), ToMetres(start), ToMetres(end)) < minMetres)
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'third' is on the line through 'start' and 'end'.", "Pass a third point off that line to give the plane its orientation.");
+            }
         }
 
         if (request.Name is { } raw && !string.IsNullOrWhiteSpace(raw))
@@ -108,8 +127,10 @@ public sealed class CreateReferencePlaneHandler : RevitWriteHandler<CreateRefere
 
         using var plans = new FilteredElementCollector(document);
         View? view = plans.OfClass(typeof(ViewPlan)).Cast<ViewPlan>().FirstOrDefault(v => !v.IsTemplate && v.GenLevel?.Id == level.Id);
-        return (start, end, view);
+        return (start, end, third, view);
     }
+
+    private static Point3D ToMetres(XYZ feet) => ResolvedCoordinateFrame.FeetToMetres(feet);
 
     private static XYZ ToInternal(Transform projectToInternal, PlanPoint point, double elevationFeet)
     {

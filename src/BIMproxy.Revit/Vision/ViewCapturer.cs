@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Autodesk.Revit.DB;
+using BIMproxy.Contracts;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
@@ -21,7 +22,7 @@ using Rect = System.Windows.Rect;
 namespace BIMproxy.Revit.Vision;
 
 /// <summary>The view a capture exports, prepared inside the rolled-back transaction group.</summary>
-public sealed record PreparedView(View View, CapturedView Description, string? Direction = null, BoundingBox3D? SectionBox = null, IReadOnlyList<View>? AlsoMask = null);
+public sealed record PreparedView(View View, CapturedView Description, string? Direction = null, BoundingBox3D? SectionBox = null, IReadOnlyList<View>? AlsoMask = null, BoundingBox3D? Frame = null, double? ExtentMetres = null);
 
 /// <summary>Runs a capture end to end (docs/adr/0019-vision.md): rolled-back transaction group, masking, export.</summary>
 public sealed partial class ViewCapturer
@@ -78,7 +79,7 @@ public sealed partial class ViewCapturer
         }
 
         bool protect = call.Egress.Level != PrivacyLevel.Open;
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "tmp", "capture-" + Guid.NewGuid().ToString("N"));
+        string folder = BimproxyPaths.Combine("tmp", "capture-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(folder);
         try
         {
@@ -173,7 +174,9 @@ public sealed partial class ViewCapturer
                 new ImageFacts(image.Format, image.Width, image.Height, image.Bytes.Length),
                 masked.ToList(),
                 ocr,
-                visible);
+                visible,
+                prepared.Frame,
+                prepared.ExtentMetres is { } extent ? Math.Round(extent / image.Width, 6) : null);
         }
         finally
         {
@@ -273,7 +276,7 @@ public sealed partial class ViewCapturer
 
         try
         {
-            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "tmp");
+            string root = BimproxyPaths.Combine("tmp");
             if (!Directory.Exists(root))
             {
                 return;

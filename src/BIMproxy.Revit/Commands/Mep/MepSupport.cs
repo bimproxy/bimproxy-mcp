@@ -264,9 +264,6 @@ internal static class MepSupport
         return byId.OrderBy(p => p.Key).Select(p => p.Value).ToList();
     }
 
-    /// <summary>Gets the system of a connector, or null.</summary>
-    public static MEPSystem? SystemOf(Connector connector) => connector.MEPSystem;
-
     /// <summary>Gets the system classification text of a connector by its domain, or null.</summary>
     public static string? SystemTypeOf(Connector connector)
     {
@@ -336,7 +333,7 @@ internal static class MepSupport
         context.RecordModified(b);
     }
 
-    /// <summary>Restores connectivity recorded by <see cref="RecordConnection{TRequest}"/> and the system operations.</summary>
+    /// <summary>Restores connectivity recorded by <see cref="RecordConnection{TRequest}"/>, the system operations and the MEP editing tools.</summary>
     public static void Undo(Document document, Element element, UndoOperation operation)
     {
         switch (operation.ParameterKey)
@@ -355,6 +352,9 @@ internal static class MepSupport
                 break;
             case KeySystemRemove:
                 UndoSystemRemove(document, element, operation);
+                break;
+            default:
+                _ = MepEditUndo.TryUndo(document, element, operation);
                 break;
         }
     }

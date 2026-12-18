@@ -12,7 +12,7 @@ namespace BIMproxy.Core.Tests.Presentation;
 
 /// <summary>
 /// Contrast of the colour pairs the UI uses, recomputed from the theme files (WCAG 2.1): a later change of the palette
-/// cannot break readability silently. See docs/ui-design.md §2.
+/// cannot break readability silently. See docs/contributing/ui-design.md §2.
 /// </summary>
 public sealed class ThemeContrastTests
 {

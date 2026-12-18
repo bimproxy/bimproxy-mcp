@@ -46,6 +46,7 @@ public sealed class ScheduleDefinitionContractTests
             "remove_sort",
             "set_itemize",
             "set_grand_totals",
+            "set_style",
             "add_formula");
     }
 

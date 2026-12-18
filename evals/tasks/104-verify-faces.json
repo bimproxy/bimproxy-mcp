@@ -1,0 +1,67 @@
+{
+  "id": "104-verify-faces",
+  "model": "BIMproxy-Test-Building.rvt",
+  "approve": true,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau B Roof, crée un toit à quatre pans de 30 degrés, décalé de 0,5 m, à partir des quatre murs extérieurs du niveau B L01 (repères B-L01-W1 à B-L01-W4). Puis, en lisant la géométrie réelle des éléments, donne-moi la pente du toit en degrés et la cote la plus haute du mur B-L01-W1 en mètres. N'utilise ni forme importée ni volume générique.",
+  "checks": [
+    {
+      "description": "One roof was added",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "The roof reaches above 9.5 m: its ridge is that of a 30 degree hip roof, not a flatter one",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Roofs"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            -100,
+            -100,
+            9.5
+          ],
+          "max": [
+            100,
+            100,
+            30
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "No wall was added or removed",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

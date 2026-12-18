@@ -40,12 +40,7 @@ internal static class StructuralLoadReading
         List<LoadCaseInfo> cases = Collect<LoadCase>(document).Select(c => DescribeCase(text, document, c)).ToList();
         List<LoadNatureInfo> natures = Collect<LoadNature>(document)
             .Select(n => new LoadNatureInfo(RevitElements.ToRef(n), text.Create(n.Name, DataClass.Technical))).ToList();
-        List<LoadCombinationInfo> combinations = Collect<LoadCombination>(document).Select(c => new LoadCombinationInfo(
-            RevitElements.ToRef(c),
-            text.Create(c.Name, DataClass.Technical),
-            c.Type.ToString(),
-            c.State.ToString(),
-            c.GetComponents().Count)).ToList();
+        List<LoadCombinationInfo> combinations = Collect<LoadCombination>(document).Select(c => DescribeCombination(text, c, withFactors: false)).ToList();
 
         bool truncated = cases.Count > MaxItems || natures.Count > MaxItems || combinations.Count > MaxItems;
         return new StructuralLoadsResult(
@@ -64,11 +59,11 @@ internal static class StructuralLoadReading
     {
         var load = (LoadBase)element;
         LoadCase? loadCase = document.GetElement(load.LoadCaseId) as LoadCase;
-        double[]? point = element is PointLoad p ? Structure2Support.ToMetres(document, p.Point) : null;
+        double[]? point = element is PointLoad p ? StructuralElementSupport.ToMetres(document, p.Point) : null;
         return new LoadInfo(
             RevitElements.ToRef(element),
             StructuralLoadSupport.KindOf(element) ?? "unknown",
-            Structure2Support.RefOf(document, load.HostElementId),
+            StructuralElementSupport.RefOf(document, load.HostElementId),
             loadCase is null ? null : RevitElements.ToRef(loadCase),
             text.Create(loadCase?.Name ?? string.Empty, DataClass.Technical),
             StructuralLoadSupport.Force(element),
@@ -86,6 +81,25 @@ internal static class StructuralLoadReading
             loadCase.Number,
             nature is null ? null : RevitElements.ToRef(nature),
             text.Create(nature?.Name ?? string.Empty, DataClass.Technical));
+    }
+
+    /// <summary>Describes one load combination, with its weighted components when asked.</summary>
+    internal static LoadCombinationInfo DescribeCombination(ModelTextFactory text, LoadCombination combination, bool withFactors)
+    {
+        IList<LoadComponent> components = combination.GetComponents();
+        List<LoadComponentInfo>? factors = withFactors
+            ? components
+                .Select(c => combination.Document.GetElement(c.LoadCaseOrCombinationId) is { } source ? new LoadComponentInfo(RevitElements.ToRef(source), c.Factor) : null)
+                .OfType<LoadComponentInfo>()
+                .ToList()
+            : null;
+        return new LoadCombinationInfo(
+            RevitElements.ToRef(combination),
+            text.Create(combination.Name, DataClass.Technical),
+            combination.Type.ToString(),
+            combination.State.ToString(),
+            components.Count,
+            factors);
     }
 
     private static List<T> Collect<T>(Document document)

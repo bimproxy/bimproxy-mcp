@@ -16,16 +16,19 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Families;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Errors;
+using BIMproxy.Core.Layers;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Rules;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Commands.Elements;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Rules;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Families;
 
-/// <summary><c>manage_types</c> (families, Write): duplicates, renames, replaces and deletes types.</summary>
+/// <summary><c>manage_types</c> (families, Write): duplicates, renames, replaces and deletes types, and edits type layers.</summary>
 public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, ManageTypesResult>
 {
     private const int MaxReportedIds = 50;
@@ -64,6 +67,12 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
                 return new WritePlan(0, 1, 0, DeletedElementKinds.None, "Rename one type.", OffCharterTypeName: OffCharterName(context.Document.Document, prepared));
             case "replace":
                 return new WritePlan(0, prepared.Instances.Count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Replace the type of {0} instance(s).", prepared.Instances.Count));
+            case "set_layers":
+                return new WritePlan(0, 1 + prepared.Instances.Count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Edit the layers of one type used by {0} instance(s).", prepared.Instances.Count));
+            case "set_sweeps":
+                return new WritePlan(0, 1 + prepared.Instances.Count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Replace the sweeps and reveals of one type used by {0} instance(s).", prepared.Instances.Count));
+            case "set_regions":
+                return new WritePlan(0, 1 + prepared.Instances.Count, 0, DeletedElementKinds.None, string.Format(CultureInfo.InvariantCulture, "Edit the vertical regions of one type used by {0} instance(s).", prepared.Instances.Count));
             default:
                 return new WritePlan(
                     0,
@@ -88,6 +97,7 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
         ModelText? name = null;
         int changed = 0;
         int deletedInstances = 0;
+        TypeLayers? layers = null;
         _idsChanged = false;
 
         try
@@ -166,6 +176,75 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
                         types.Add(after);
                     });
                     break;
+                case "set_layers":
+                    context.Transaction("BIMproxy: set type layers", () =>
+                    {
+                        var type = (HostObjAttributes)prepared.Types[0];
+                        context.RecordUndoOperation(new UndoOperation(
+                            RevitElements.ToInt64(type.Id),
+                            type.UniqueId,
+                            UndoOperationKind.RestoreLayers,
+                            StringValue: prepared.Before!.Encode()));
+                        if (!TypeLayerSupport.Write(document, type, prepared.After!, ErrorCodes.InvalidArguments))
+                        {
+                            context.Warn("structural_layer_cleared", "No layer gives the structural material of the type any more: set it in Revit (Edit Assembly) if needed.");
+                        }
+
+                        context.RecordModified(type);
+                        context.RecordChange(
+                            type.Id,
+                            "layers",
+                            ParameterData.FromText(_text.Create(prepared.Before.Describe(RevitUnits.ToRoundedMetres), DataClass.FreeText)),
+                            ParameterData.FromText(_text.Create(prepared.After!.Describe(RevitUnits.ToRoundedMetres), DataClass.FreeText)));
+                        types.Add(RevitElements.ToRef(type));
+                        changed = prepared.Instances.Count;
+                        layers = TypeLayerSupport.ToInfo(document, type, type.GetCompoundStructure(), _text);
+                    });
+                    break;
+                case "set_sweeps":
+                    context.Transaction("BIMproxy: set type sweeps", () =>
+                    {
+                        var type = (HostObjAttributes)prepared.Types[0];
+                        context.RecordUndoOperation(new UndoOperation(
+                            RevitElements.ToInt64(type.Id),
+                            type.UniqueId,
+                            UndoOperationKind.RestoreLayers,
+                            StringValue: SweepSet.Encode(prepared.BeforeSweeps!)));
+                        TypeLayerSupport.WriteSweeps(type, prepared.AfterSweeps!);
+                        context.RecordModified(type);
+                        context.RecordChange(
+                            type.Id,
+                            "sweeps",
+                            ParameterData.FromText(_text.Create(SweepSet.Describe(prepared.BeforeSweeps!, RevitUnits.ToRoundedMetres), DataClass.FreeText)),
+                            ParameterData.FromText(_text.Create(SweepSet.Describe(prepared.AfterSweeps!, RevitUnits.ToRoundedMetres), DataClass.FreeText)));
+                        types.Add(RevitElements.ToRef(type));
+                        changed = prepared.Instances.Count;
+                        layers = TypeLayerSupport.ToInfo(document, type, type.GetCompoundStructure(), _text);
+                    });
+                    break;
+                case "set_regions":
+                    context.Transaction("BIMproxy: set type regions", () =>
+                    {
+                        var type = (WallType)prepared.Types[0];
+                        CompoundStructure structure = type.GetCompoundStructure();
+                        List<RegionStep> steps = TypeRegionSupport.Apply(structure, prepared.RegionOps!);
+                        TypeLayerSupport.Commit(document, type, structure, ErrorCodes.InvalidArguments);
+                        context.RecordUndoOperation(new UndoOperation(
+                            RevitElements.ToInt64(type.Id),
+                            type.UniqueId,
+                            UndoOperationKind.RestoreLayers,
+                            StringValue: RegionSet.Encode(steps)));
+                        context.RecordModified(type);
+                        context.RecordChange(
+                            type.Id,
+                            "regions",
+                            ParameterData.FromText(_text.Create(string.Format(CultureInfo.InvariantCulture, "{0} region(s)", prepared.RegionsBefore), DataClass.FreeText)),
+                            ParameterData.FromText(_text.Create(string.Format(CultureInfo.InvariantCulture, "{0} region(s): {1}", type.GetCompoundStructure().GetRegionIds().Count, RegionSet.Describe(steps)), DataClass.FreeText)));
+                        types.Add(RevitElements.ToRef(type));
+                        changed = prepared.Instances.Count;
+                        layers = TypeLayerSupport.ToInfo(document, type, type.GetCompoundStructure(), _text);
+                    });
+                    break;
                 default:
                     context.Transaction("BIMproxy: delete types", () =>
                     {
@@ -186,7 +265,7 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
             throw Refused(prepared.Operation, ex);
         }
 
-        return new ManageTypesResult(prepared.Operation, types, name, changed, deletedInstances);
+        return new ManageTypesResult(prepared.Operation, types, name, changed, deletedInstances, layers);
     }
 
     /// <inheritdoc />
@@ -221,8 +300,14 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
     private static BimproxyException Refused(string operation, Exception ex) =>
         new(
             ErrorCodes.InvalidArguments,
-            "Revit refused to " + operation + " the type.",
-            "The name may already be used in the family, or the type cannot be changed or deleted (a default type, or the last type of a family).",
+            (operation == "set_layers" ? "Revit refused the new layers of the type" : operation == "set_sweeps" ? "Revit refused the sweeps of the type" : operation == "set_regions" ? "Revit refused the regions of the type" : "Revit refused to " + operation + " the type") + ": " + RevitMessage.Of(ex),
+            operation == "set_layers"
+                ? "Check the layer edits against the layers listed by list_types 'includeLayers' (thickness, function, core boundaries) and retry."
+                : operation == "set_sweeps"
+                    ? "Check that each profile is a profile family symbol of the project, and the distances against the height of the wall."
+                    : operation == "set_regions"
+                        ? "Check the region ids, segment ids and layer indices against list_types 'includeLayers' (ids change after a split or a merge) and retry."
+                        : "The name may already be used in the family, or the type cannot be changed or deleted (a default type, or the last type of a family).",
             ex);
 
     private static Prepared Prepare(Document document, ManageTypesRequest request)
@@ -345,9 +430,115 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
                     return new Prepared(operation, types, null, null, instances, impacted.Count);
                 }
 
+            case "set_layers":
+                return PrepareLayers(document, request);
+            case "set_sweeps":
+                return PrepareSweeps(document, request);
+            case "set_regions":
+                return PrepareRegions(document, request);
+
             default:
-                throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown operation.", "Use duplicate, rename, replace or delete.");
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Unknown operation.", "Use duplicate, rename, replace, delete, set_layers, set_sweeps or set_regions.");
         }
+    }
+
+    private static Prepared PrepareLayers(Document document, ManageTypesRequest request)
+    {
+        ElementType type = RequireType(document, request.TypeId, "typeId");
+        if (type is not HostObjAttributes host || host.GetCompoundStructure() is not { } structure)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "set_layers needs a wall, floor, roof or ceiling type with layers.",
+                "Pass a basic wall, floor, roof or ceiling type from list_types 'includeLayers' (not a curtain, stacked or in-place type).");
+        }
+
+        if (!TypeLayerSupport.IsEditable(structure))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "The type has vertical regions that set_layers would lose.",
+                "Edit its regions with set_regions, or duplicate a type without them.");
+        }
+
+        foreach (LayerEdit edit in request.Layers ?? [])
+        {
+            if (edit.MaterialId is { } material && material > 0 && document.GetElement(new ElementId(material)) is not Material)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "A 'materialId' of the layer edits is not a material of this document.",
+                    "Use an id from list_materials, or -1 for none.",
+                    ErrorDetails.Technical(("materialId", material.ToString(CultureInfo.InvariantCulture))));
+            }
+        }
+
+        LayerAssembly before = TypeLayerSupport.Read(structure);
+        LayerAssembly after = before.Edit(request.Layers, request.CoreLayers, RevitUnits.ToFeet);
+        using var collector = new FilteredElementCollector(document);
+        FilteredElementCollector scoped = collector.WhereElementIsNotElementType();
+        if (type.Category is { } category)
+        {
+            scoped = scoped.OfCategoryId(category.Id);
+        }
+
+        List<Element> instances = scoped.Where(e => e.GetTypeId() == type.Id).ToList();
+        return new Prepared("set_layers", [type], null, null, instances, Before: before, After: after);
+    }
+
+    private static Prepared PrepareSweeps(Document document, ManageTypesRequest request)
+    {
+        ElementType type = RequireType(document, request.TypeId, "typeId");
+        if (type is not WallType wall || wall.GetCompoundStructure() is not { IsVerticallyCompound: true } structure)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "set_sweeps needs a basic wall type.",
+                "Pass a basic wall type from list_types 'includeLayers' (not a curtain, stacked or in-place type).");
+        }
+
+        foreach (SweepEdit edit in request.Sweeps ?? [])
+        {
+            if (edit.ProfileId is { } profile && profile > 0 && document.GetElement(new ElementId(profile)) is not FamilySymbol)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "A 'profileId' of the sweeps is not a profile family symbol of this document.",
+                    "Load a profile family, or omit 'profileId' for the default profile.",
+                    ErrorDetails.Technical(("profileId", profile.ToString(CultureInfo.InvariantCulture))));
+            }
+
+            if (edit.MaterialId is { } material && material > 0 && document.GetElement(new ElementId(material)) is not Material)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "A 'materialId' of the sweeps is not a material of this document.",
+                    "Use an id from list_materials, or -1 for none.",
+                    ErrorDetails.Technical(("materialId", material.ToString(CultureInfo.InvariantCulture))));
+            }
+        }
+
+        IReadOnlyList<AssemblySweep> after = SweepSet.From(request.Sweeps, RevitUnits.ToFeet);
+        using var collector = new FilteredElementCollector(document);
+        List<Element> instances = collector.OfClass(typeof(Wall)).Where(e => e.GetTypeId() == type.Id).ToList();
+        return new Prepared("set_sweeps", [type], null, null, instances, BeforeSweeps: TypeLayerSupport.ReadSweeps(structure), AfterSweeps: after);
+    }
+
+    private static Prepared PrepareRegions(Document document, ManageTypesRequest request)
+    {
+        ElementType type = RequireType(document, request.TypeId, "typeId");
+        if (type is not WallType wall || wall.GetCompoundStructure() is not { IsVerticallyCompound: true } structure)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "set_regions needs a basic wall type.",
+                "Pass a basic wall type from list_types 'includeLayers' (not a curtain, stacked or in-place type).");
+        }
+
+        IReadOnlyList<RegionOp> ops = RegionSet.From(request.Regions, RevitUnits.ToFeet);
+        using var collector = new FilteredElementCollector(document);
+        List<Element> instances = collector.OfClass(typeof(Wall)).Where(e => e.GetTypeId() == type.Id).ToList();
+        return new Prepared("set_regions", [type], null, null, instances, RegionOps: ops, RegionsBefore: structure.GetRegionIds().Count);
     }
 
     private static List<Element> InstancesOf(Document document, ElementId typeId, long? viewId)
@@ -393,5 +584,17 @@ public sealed class ManageTypesHandler : RevitWriteHandler<ManageTypesRequest, M
         return name!.Trim();
     }
 
-    private sealed record Prepared(string Operation, IReadOnlyList<ElementType> Types, string? NewName, ElementType? ToType, IReadOnlyList<Element> Instances, int DeleteCount = 0);
+    private sealed record Prepared(
+        string Operation,
+        IReadOnlyList<ElementType> Types,
+        string? NewName,
+        ElementType? ToType,
+        IReadOnlyList<Element> Instances,
+        int DeleteCount = 0,
+        LayerAssembly? Before = null,
+        LayerAssembly? After = null,
+        IReadOnlyList<AssemblySweep>? BeforeSweeps = null,
+        IReadOnlyList<AssemblySweep>? AfterSweeps = null,
+        IReadOnlyList<RegionOp>? RegionOps = null,
+        int RegionsBefore = 0);
 }

@@ -12,17 +12,68 @@ using BIMproxy.Contracts.Tools;
 namespace BIMproxy.Core.Writes;
 
 /// <summary>Settings for optional "Approve in Revit" mode (docs/adr/0007-permissions-thresholds.md §5).</summary>
+/// <summary>Which destructive calls the Revit card approves when destructive approval is on.</summary>
+public enum ApprovalDestructiveScope
+{
+    /// <summary>Every call of a tool declared destructive, and every change that needs a human (settings written before 0.4.0).</summary>
+    All = 0,
+
+    /// <summary>
+    /// Only what needs a human: above the delete or modify thresholds (elements the session created not counted), views,
+    /// sheets, levels and families, and always-confirm operations such as the purge. Deleting a few of the AI's own
+    /// elements runs freely (journaled, undoable).
+    /// </summary>
+    NeedsHuman = 1,
+}
+
+/// <param name="Enabled">Approval in Revit on</param>
+/// <param name="Write">Ordinary writes go to the card</param>
+/// <param name="Destructive">Destructive changes go to the card (see <paramref name="DestructiveScope"/>)</param>
+/// <param name="Script">Scripts go to the card</param>
+/// <param name="DestructiveScope">Which destructive calls go to the card</param>
 public sealed record ApprovalModeSettings(
     bool Enabled = false,
-    bool Write = true,
+    bool Write = false,
     bool Destructive = true,
-    bool Script = true)
+    bool Script = true,
+    ApprovalDestructiveScope DestructiveScope = ApprovalDestructiveScope.NeedsHuman)
 {
     /// <summary>Default approval timeout before an unanswered request fails with <c>confirmation_declined</c> (2 minutes).</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(2);
 
-    /// <summary>Default approval mode settings (off by default).</summary>
+    /// <summary>
+    /// Settings of a new install (no settings file): approval in Revit off (the user's choice for 0.4.0); when the user turns
+    /// it on, destructive changes that need a human and scripts go to the card, ordinary writes do not.
+    /// </summary>
     public static ApprovalModeSettings Default { get; } = new();
+
+    /// <summary>
+    /// What a settings file without an approval section means: it was written before approval in Revit was on by default,
+    /// so it keeps the behaviour it had (off). An upgrade never changes what the user had.
+    /// </summary>
+    public static ApprovalModeSettings Legacy { get; } = new(Enabled: false, Write: true, Destructive: true, Script: true, DestructiveScope: ApprovalDestructiveScope.All);
+
+    /// <summary>
+    /// Returns whether a write goes to the Revit card: its effective risk is approved there (a destructive call only when
+    /// the scope is All or it needs a human), or it needs a human (<paramref name="needsHuman"/>: a threshold, an
+    /// always-confirm operation, a sensitive deletion) and destructive changes are approved there.
+    /// </summary>
+    public bool RequiresApproval(RiskLevel effectiveRisk, bool needsHuman)
+    {
+        if (!Enabled)
+        {
+            return false;
+        }
+
+        if (needsHuman && Destructive)
+        {
+            return true;
+        }
+
+        return effectiveRisk == RiskLevel.Destructive
+            ? Destructive && DestructiveScope == ApprovalDestructiveScope.All
+            : RequiresApproval(effectiveRisk);
+    }
 
     /// <summary>Returns whether a write operation with the specified effective risk requires approval in the BIMproxy window.</summary>
     public bool RequiresApproval(RiskLevel effectiveRisk)
@@ -94,6 +145,12 @@ public sealed record PendingApproval(
     /// <summary>Gets the SHA-256 of the sealed code of a script waiting for approval: the grant is bound to it.</summary>
     public string? CodeHash { get; init; }
 
+    /// <summary>Gets the name of the saved script module the card is about, or null.</summary>
+    public string? Module { get; init; }
+
+    /// <summary>Gets the date the user approved the module that is run (null for a save), or null.</summary>
+    public DateTimeOffset? ModuleApprovedAtUtc { get; init; }
+
     /// <summary>Converts an IPC request message into a <see cref="PendingApproval"/>.</summary>
     public static PendingApproval FromMessage(ApprovalRequestMessage message)
     {
@@ -120,6 +177,8 @@ public sealed record PendingApproval(
             Code = message.Code,
             Purpose = message.Purpose,
             CodeHash = message.CodeHash,
+            Module = message.Module,
+            ModuleApprovedAtUtc = message.ModuleApprovedAtUtc,
         };
     }
 }
@@ -573,6 +632,8 @@ public static class ApprovalProtocol
 /// <param name="Code">Optional full code of a script (expert mode): the card lets the user read it before deciding.</param>
 /// <param name="Purpose">Optional purpose of a script, written by the AI.</param>
 /// <param name="CodeHash">Optional SHA-256 of the sealed code of a script: the user's grant is bound to it.</param>
+/// <param name="Module">Optional name of a saved script module: the card of a run (with <paramref name="ModuleApprovedAtUtc"/>) or of a save (without it)</param>
+/// <param name="ModuleApprovedAtUtc">Optional date the user approved the module that is run, unchanged</param>
 public sealed record ApprovalRequestMessage(
     string ApprovalId,
     string CallId,
@@ -589,7 +650,9 @@ public sealed record ApprovalRequestMessage(
     string? ClientName = null,
     string? Code = null,
     string? Purpose = null,
-    string? CodeHash = null);
+    string? CodeHash = null,
+    string? Module = null,
+    DateTimeOffset? ModuleApprovedAtUtc = null);
 
 /// <summary>
 /// Acknowledgement returned by Revit for <see cref="ApprovalProtocol.RequestMethod"/> and <see

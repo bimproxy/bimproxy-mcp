@@ -5,8 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Autodesk.Revit.DB;
+using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Responses;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Naming;
@@ -14,6 +16,7 @@ using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.Compatibility;
 using BIMproxy.Revit.Naming;
+using BIMproxy.Revit.Privacy;
 
 namespace BIMproxy.Revit.Commands.Schedules;
 
@@ -211,6 +214,54 @@ internal static class ScheduleDefinitionSupport
     public static bool ContainsText(string text, string needle) =>
         CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, needle, CompareOptions.OrdinalIgnoreCase) >= 0;
 
+    /// <summary>
+    /// Refuses a part or order filter with a text value on a field whose values are hidden (ADR 0016): every field at
+    /// Strict, a harvested parameter or one whose values hold a known value at Protected.
+    /// </summary>
+    public static void EnsureNoTextOracle(Document document, EgressFilter egress, ScheduleField field, string? op, JsonElement? value)
+    {
+        if (value is not { ValueKind: JsonValueKind.String })
+        {
+            return;
+        }
+
+        bool parameter = field.FieldType is ScheduleFieldType.Instance or ScheduleFieldType.ElementType;
+        TextOracleScan.Ensure(document, egress, parameter ? field.ParameterId : null, TextOracleGuard.Classify(op));
+    }
+
+    /// <summary>At Strict a sort on a text field would order masked values: refused.</summary>
+    public static void EnsureSortAllowed(Document document, EgressFilter egress, ScheduleField field)
+    {
+        if (egress.Level == PrivacyLevel.Strict && IsTextField(document, field))
+        {
+            throw TextOracleGuard.Refusal();
+        }
+    }
+
+    /// <summary>Returns whether a field shows a text parameter.</summary>
+    public static bool IsTextField(Document document, ScheduleField field)
+    {
+        if (!field.GetSpecTypeId().Empty())
+        {
+            return false;
+        }
+
+        long id = ParameterIdValue(field.ParameterId);
+        if (id < -1)
+        {
+            return Enum.IsDefined(typeof(BuiltInParameter), (BuiltInParameter)id)
+                && document.GetTypeOfStorage(ParameterUtils.GetParameterTypeId((BuiltInParameter)id)) == StorageType.String;
+        }
+
+        if (id > 0 && document.GetElement(field.ParameterId) is ParameterElement element)
+        {
+            ForgeTypeId type = element.GetDefinition().GetDataType();
+            return type == SpecTypeId.String.Text || type == SpecTypeId.String.MultilineText || type == SpecTypeId.String.Url;
+        }
+
+        return false;
+    }
+
     /// <summary>Returns the column width of a field in millimetres.</summary>
     public static double WidthMm(ScheduleField field) => Math.Round(field.SheetColumnWidth * 304.8, 2);
 
@@ -326,6 +377,7 @@ internal static class ScheduleDefinitionSupport
                 ["display"] = (int)field.DisplayType,
                 ["name"] = field.GetName(),
                 ["format"] = CaptureFormat(field),
+                ["style"] = ScheduleStyleSupport.CaptureStyle(field.GetStyle()),
             });
         }
 
@@ -392,6 +444,9 @@ internal static class ScheduleDefinitionSupport
             ["fields"] = fields,
             ["filters"] = filters,
             ["sorts"] = sorts,
+            ["showTitle"] = definition.ShowTitle,
+            ["showHeaders"] = definition.ShowHeaders,
+            ["sections"] = ScheduleStyleSupport.CaptureSections(schedule),
         };
     }
 
@@ -438,8 +493,20 @@ internal static class ScheduleDefinitionSupport
 
     private static void RestoreFormat(ScheduleField field, JsonObject? format)
     {
-        if (format is null || (bool)format["default"]! || !HasSpec(field))
+        if (format is null || !HasSpec(field))
         {
+            return;
+        }
+
+        if ((bool)format["default"]!)
+        {
+            FormatOptions current = field.GetFormatOptions();
+            if (!current.UseDefault)
+            {
+                current.UseDefault = true;
+                field.SetFormatOptions(current);
+            }
+
             return;
         }
 
@@ -583,6 +650,21 @@ internal static class ScheduleDefinitionSupport
             }
 
             RestoreFormat(field, node["format"] as JsonObject);
+            if (node["style"] is JsonObject savedStyle)
+            {
+                TableCellStyle style = field.GetStyle();
+                ScheduleStyleSupport.RestoreStyle(style, savedStyle);
+                field.SetStyle(style);
+            }
+        }
+
+        // The cells of the title and headings are found again only while shown and once the restored fields are regenerated.
+        schedule.Document.Regenerate();
+        ScheduleStyleSupport.RestoreSections(schedule, state["sections"] as JsonObject);
+        if (state["showTitle"] is { } showTitle && state["showHeaders"] is { } showHeaders)
+        {
+            definition.ShowTitle = (bool)showTitle;
+            definition.ShowHeaders = (bool)showHeaders;
         }
 
         definition.IsItemized = (bool)state["itemized"]!;

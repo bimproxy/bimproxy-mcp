@@ -12,6 +12,7 @@ using BIMproxy.Core.Errors;
 using BIMproxy.Core.Graphics;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Naming;
 
 namespace BIMproxy.Revit.Commands.Annotation;
 
@@ -21,13 +22,16 @@ internal sealed class LineStylePlanner
     private const double MaxSegmentLengthMetres = 10;
 
     private readonly Document _document;
+    private readonly CategoryCatalog _categories;
+    private readonly HashSet<string> _newSubcategories = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PatternState> _patterns = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, StyleState> _styles = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<long, int>? _usage;
 
-    private LineStylePlanner(Document document)
+    private LineStylePlanner(Document document, CategoryCatalog categories)
     {
         _document = document;
+        _categories = categories;
         foreach (LinePatternElement pattern in LineStyleSupport.ReadPatterns(document))
         {
             _patterns[pattern.Name] = new PatternState(pattern.Name);
@@ -51,7 +55,7 @@ internal sealed class LineStylePlanner
     }
 
     /// <summary>Validates a request.</summary>
-    public static IReadOnlyList<PlannedOperation> Plan(Document document, ManageLineStylesRequest request)
+    public static IReadOnlyList<PlannedOperation> Plan(Document document, ManageLineStylesRequest request, CategoryCatalog categories)
     {
         if (request.Operations is not { Count: > 0 } operations || operations.Count > LineStyleTools.MaxOperations)
         {
@@ -61,7 +65,7 @@ internal sealed class LineStylePlanner
                 "Split a larger change into several calls.");
         }
 
-        var planner = new LineStylePlanner(document);
+        var planner = new LineStylePlanner(document, categories);
         var planned = new List<PlannedOperation>(operations.Count);
         for (int i = 0; i < operations.Count; i++)
         {
@@ -104,6 +108,14 @@ internal sealed class LineStylePlanner
         }
     }
 
+    private static void RejectCategoryArguments(int index, string op, LineStyleOperation operation) =>
+        RejectUnused(
+            index,
+            op,
+            ("category", operation.Category is not null),
+            ("cutWeight", operation.CutWeight is not null),
+            ("materialId", operation.MaterialId is not null));
+
     private static string ParseIfExists(int index, string op, string? ifExists)
     {
         if (ifExists is null || string.Equals(ifExists, LineStyleIfExists.Error, StringComparison.Ordinal))
@@ -136,11 +148,11 @@ internal sealed class LineStylePlanner
         }
     }
 
-    private static int? ParseWeight(int index, string op, int? weight)
+    private static int? ParseWeight(int index, string op, int? weight, string argument = "weight")
     {
         if (weight is { } value && (value < LineStyleSupport.MinWeight || value > LineStyleSupport.MaxWeight))
         {
-            throw Fail(index, op, "invalid_value", "'weight' must be a whole number from 1 to 16.", "Pass a line weight number between 1 and 16.");
+            throw Fail(index, op, "invalid_value", "'" + argument + "' must be a whole number from 1 to 16.", "Pass a line weight number between 1 and 16.");
         }
 
         return weight;
@@ -263,14 +275,176 @@ internal sealed class LineStylePlanner
                 return PlanDeleteStyle(index, operation);
             case LineStyleOperations.DeletePattern:
                 return PlanDeletePattern(index, operation);
+            case LineStyleOperations.UpdateCategoryStyle:
+            case LineStyleOperations.CreateSubcategory:
+                return PlanCategoryStyle(index, operation);
             default:
-                throw Fail(index, op ?? string.Empty, "unknown_operation", "'op' is not supported.", "Use create_pattern, create_style, update_style, delete_style or delete_pattern.");
+                throw Fail(
+                    index,
+                    op ?? string.Empty,
+                    "unknown_operation",
+                    "'op' is not supported.",
+                    "Use create_pattern, create_style, update_style, delete_style, delete_pattern, update_category_style or create_subcategory.");
         }
     }
+
+    private static bool IsRestorable(Category category) =>
+        category.GetGraphicsStyle(GraphicsStyleType.Projection) is not null
+        && category.LineColor is { IsValid: true }
+        && LineStyleSupport.WeightOf(category) is not null;
+
+    private PlannedOperation PlanCategoryStyle(int index, LineStyleOperation operation)
+    {
+        string op = operation.Op;
+        bool create = op == LineStyleOperations.CreateSubcategory;
+        RejectUnused(
+            index,
+            op,
+            ("newName", operation.NewName is not null),
+            ("segments", operation.Segments is not null),
+            ("replaceWith", operation.ReplaceWith is not null),
+            ("ifExists", !create && operation.IfExists is not null));
+        Category category = ResolveCategory(index, op, operation.Category);
+        HexColor? color = ParseColor(index, op, operation.Color);
+        int? weight = ParseWeight(index, op, operation.Weight);
+        int? cutWeight = ParseWeight(index, op, operation.CutWeight, "cutWeight");
+        string? pattern = ResolvePattern(index, op, operation.Pattern);
+        if (operation.MaterialId is { } materialId && _document.GetElement(new ElementId(materialId)) is not Material)
+        {
+            throw Fail(index, op, "not_found", "'materialId' is not a material of the document.", "Call list_materials to find the id.");
+        }
+
+        Category target = category;
+        bool created = false;
+        string name;
+        if (create)
+        {
+            name = ValidName(index, op, operation.Name, "name");
+            string ifExists = ParseIfExists(index, op, operation.IfExists);
+            Category? existing = FindSubcategory(category, name);
+            if (existing is not null || _newSubcategories.Contains(SubcategoryKey(category, name)))
+            {
+                if (ifExists != LineStyleIfExists.Update || existing is null)
+                {
+                    throw Fail(index, op, "already_exists", "a subcategory already has this name.", "Choose another name, or pass ifExists: 'update' to change it.");
+                }
+
+                target = existing;
+            }
+            else
+            {
+                if (!category.CanAddSubcategory)
+                {
+                    throw Fail(index, op, "not_allowed", "Revit does not allow subcategories in this category.", "Create the subcategory in Revit (Manage > Object Styles).");
+                }
+
+                created = true;
+                _ = _newSubcategories.Add(SubcategoryKey(category, name));
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(operation.Name))
+        {
+            name = category.Name;
+        }
+        else
+        {
+            name = ValidName(index, op, operation.Name, "name");
+            target = FindSubcategory(category, name)
+                ?? throw Fail(index, op, "not_found", "the category has no subcategory with this name.", "Call list_line_styles with 'category' to see its object styles.");
+        }
+
+        if (color is null && weight is null && cutWeight is null && pattern is null && operation.MaterialId is null && !created)
+        {
+            throw Fail(index, op, "nothing_to_change", "nothing to change.", "Pass at least one of color, weight, cutWeight, pattern or materialId.");
+        }
+
+        if (!created)
+        {
+            // What an undo could not put back is refused up front.
+            if (!IsRestorable(target)
+                || (pattern is not null && target.GetLinePatternId(GraphicsStyleType.Projection) == ElementId.InvalidElementId))
+            {
+                throw Fail(
+                    index,
+                    op,
+                    "not_restorable",
+                    "the current style of this category cannot be read in full, or it has no such value, so the change could not be undone.",
+                    "Change this style in Revit (Manage > Object Styles), or leave out that value.");
+            }
+        }
+
+        if (operation.MaterialId is not null && category.CategoryType == CategoryType.Annotation)
+        {
+            throw Fail(index, op, "not_allowed", "annotation categories have no material.", "Leave out 'materialId'.");
+        }
+
+        if (cutWeight is not null && !created && target.GetLineWeight(GraphicsStyleType.Cut) is null)
+        {
+            throw Fail(index, op, "not_allowed", "this category is not cut, so it has no cut line weight.", "Leave out 'cutWeight'.");
+        }
+
+        return new PlannedOperation(index, op, name, created ? Created : Updated)
+        {
+            Color = color,
+            Weight = weight,
+            CutWeight = cutWeight,
+            Pattern = pattern,
+            MaterialId = operation.MaterialId,
+            CategoryId = RevitElements.ToInt64(target.Id),
+            ParentCategoryId = RevitElements.ToInt64(category.Id),
+        };
+    }
+
+    private Category ResolveCategory(int index, string op, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw Fail(index, op, "invalid_value", "'category' is required.", "Pass a category such as 'OST_Walls' or 'Walls'.");
+        }
+
+        BuiltInCategory builtIn;
+        try
+        {
+            builtIn = _categories.ResolveOrThrow(name!.Trim());
+        }
+        catch (BimproxyException ex)
+        {
+            throw Fail(index, op, "not_found", ex.Message, ex.Hint ?? "Pass a category such as 'OST_Walls'.");
+        }
+
+        if (builtIn == BuiltInCategory.OST_Lines)
+        {
+            throw Fail(index, op, "not_allowed", "Lines are styled with the line style operations.", "Use create_style or update_style.");
+        }
+
+        Category? category = Category.GetCategory(_document, builtIn);
+        if (category is null || category.CategoryType is not (CategoryType.Model or CategoryType.Annotation))
+        {
+            throw Fail(index, op, "not_allowed", "only model and annotation categories have object styles.", "Pick a category listed in Manage > Object Styles.");
+        }
+
+        return category;
+    }
+
+    private static Category? FindSubcategory(Category category, string name)
+    {
+        foreach (Category sub in category.SubCategories)
+        {
+            if (string.Equals(sub.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return sub;
+            }
+        }
+
+        return null;
+    }
+
+    private static string SubcategoryKey(Category category, string name) => RevitElements.ToInt64(category.Id).ToString(CultureInfo.InvariantCulture) + "|" + name;
 
     private PlannedOperation PlanCreatePattern(int index, LineStyleOperation operation)
     {
         string op = operation.Op;
+        RejectCategoryArguments(index, op, operation);
         RejectUnused(
             index,
             op,
@@ -302,6 +476,7 @@ internal sealed class LineStylePlanner
     private PlannedOperation PlanCreateStyle(int index, LineStyleOperation operation)
     {
         string op = operation.Op;
+        RejectCategoryArguments(index, op, operation);
         RejectUnused(
             index,
             op,
@@ -338,6 +513,7 @@ internal sealed class LineStylePlanner
     private PlannedOperation PlanUpdateStyle(int index, LineStyleOperation operation)
     {
         string op = operation.Op;
+        RejectCategoryArguments(index, op, operation);
         RejectUnused(index, op, ("segments", operation.Segments is not null), ("replaceWith", operation.ReplaceWith is not null), ("ifExists", operation.IfExists is not null));
         string name = ValidName(index, op, operation.Name, "name");
         if (!_styles.TryGetValue(name, out StyleState? style))
@@ -380,6 +556,7 @@ internal sealed class LineStylePlanner
     private PlannedOperation PlanDeleteStyle(int index, LineStyleOperation operation)
     {
         string op = operation.Op;
+        RejectCategoryArguments(index, op, operation);
         RejectUnused(
             index,
             op,
@@ -433,6 +610,7 @@ internal sealed class LineStylePlanner
     private PlannedOperation PlanDeletePattern(int index, LineStyleOperation operation)
     {
         string op = operation.Op;
+        RejectCategoryArguments(index, op, operation);
         RejectUnused(
             index,
             op,
@@ -499,6 +677,18 @@ internal sealed class LineStylePlanner
 
         /// <summary>Gets the pattern name ('Solid' or an existing or planned pattern).</summary>
         public string? Pattern { get; init; }
+
+        /// <summary>Gets the cut line weight (category operations).</summary>
+        public int? CutWeight { get; init; }
+
+        /// <summary>Gets the material id (category operations).</summary>
+        public long? MaterialId { get; init; }
+
+        /// <summary>Gets the id of the category or subcategory to change (category operations).</summary>
+        public long CategoryId { get; init; }
+
+        /// <summary>Gets the id of the category a subcategory is created in (create_subcategory).</summary>
+        public long ParentCategoryId { get; init; }
 
         /// <summary>Gets the style that takes over the curves (delete_style).</summary>
         public string? ReplaceWith { get; init; }

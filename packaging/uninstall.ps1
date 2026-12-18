@@ -11,8 +11,19 @@
   config file that held only BIMproxy is deleted (after a backup). When the window would close at once (right-click > Run
   with PowerShell) the script waits for Enter before closing; -NoPause turns that off.
   Exit codes: 0 done, 2 Revit is running, 4 refused inside a packaged app, 1 other error.
+  The BIMproxy entry is removed from every AI client config file that exists (Claude Desktop, Codex config.toml,
+  Antigravity, VS Code mcp.json, Cursor, Gemini CLI settings.json) and with 'claude mcp remove' for Claude Code. Other
+  entries and keys stay; each changed file is saved first as <file>.bimproxy-<stamp>.bak. When -ClaudeConfigPaths is given
+  without -ClientConfigRoot the run is a test run: only the Claude Desktop files given are touched.
   The root folders can be overridden (used by the tests, never needed in normal use). -DataRoot must be a folder
   named BIMproxy and -AddinsRoot a folder named Addins.
+.PARAMETER ClientConfigRoot
+  TEST ONLY: a folder that replaces the user profile, %APPDATA% (<root>\AppData\Roaming), %LOCALAPPDATA%
+  (<root>\AppData\Local) and CODEX_HOME (<root>\.codex) for the AI client configs. The PATH is then not searched.
+.PARAMETER ClaudeCliPath
+  TEST ONLY: the claude command to run instead of the one found on PATH.
+.PARAMETER SkipCli
+  TEST ONLY: does not run command-line based removals (Claude Code).
 .PARAMETER LocalAppData
   Folder whose Packages\Claude_* subfolders are searched for private copies of BIMproxy (tests override it).
 .PARAMETER SimulatePackaged
@@ -25,6 +36,9 @@ param(
     [string]$AddinsRoot = (Join-Path $env:APPDATA 'Autodesk\Revit\Addins'),
     [string]$DataRoot = (Join-Path $env:LOCALAPPDATA 'BIMproxy'),
     [string[]]$ClaudeConfigPaths,
+    [string]$ClientConfigRoot = '',
+    [string]$ClaudeCliPath = '',
+    [switch]$SkipCli,
     [switch]$NoClaudeDesktop,
     [Alias('SkipClaudeCode')][switch]$NoClaudeCode,
     [switch]$RemoveUserData,
@@ -53,6 +67,11 @@ catch {
     Write-Host $_.Exception.Message
     Exit-Uninstall 1
 }
+
+$clientRoots = Get-ClientRoots -ConfigRoot $ClientConfigRoot
+$noPathProbe = [bool]$ClientConfigRoot
+# Test runs (-ClaudeConfigPaths without -ClientConfigRoot) never reach the real files of the other clients.
+$touchOtherClients = [bool]$ClientConfigRoot -or (-not $ClaudeConfigPaths)
 
 $serverTarget = Join-Path $DataRoot 'server'
 $serverExe = Join-Path $serverTarget 'BIMproxy.Server.exe'
@@ -90,7 +109,7 @@ try {
         }
     }
 
-    # Add-in folders and manifests (every Revit year folder that holds ours).
+    # Add-in folders and manifests (every Revit year folder that holds BIMproxy).
     if (Test-Path $AddinsRoot) {
         foreach ($yearFolder in Get-ChildItem $AddinsRoot -Directory) {
             $folder = Join-Path $yearFolder.FullName 'BIMproxy'
@@ -112,7 +131,7 @@ try {
     # The config files are listed once, before the entry is removed: a file that only held BIMproxy is deleted with it.
     $configPaths = @()
     if (-not $NoClaudeDesktop) {
-        $paths = @(if ($ClaudeConfigPaths) { $ClaudeConfigPaths } else { Get-ClaudeDesktopConfigPaths })
+        $paths = @(if ($ClaudeConfigPaths) { $ClaudeConfigPaths } else { Get-ClaudeDesktopConfigPaths -AppData $clientRoots.AppData -LocalAppData $clientRoots.LocalAppData })
         $configPaths = $paths
         foreach ($p in $paths) {
             try {
@@ -125,14 +144,19 @@ try {
         }
     }
     if (-not $NoClaudeCode) {
-        $claude = Get-Command 'claude' -ErrorAction SilentlyContinue
+        $claude = if ($SkipCli) { '' } else { Get-ClaudeCliPath -ClaudeCliPath $ClaudeCliPath -NoPathProbe:$noPathProbe }
         if ($claude) {
-            # Native stderr output must not throw in Windows PowerShell 5.1; a missing entry is fine.
-            $savedPreference = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try { & $claude.Source mcp remove bimproxy --scope user *> $null }
-            finally { $ErrorActionPreference = $savedPreference }
+            # A missing entry is fine.
+            [void](Invoke-ClaudeMcpCli -CliPath $claude -Arguments @('mcp', 'remove', 'bimproxy', '--scope', 'user'))
             Write-Log 'Claude Code: server entry removed (if present).'
+        }
+    }
+    # The other assistants: every config file that exists loses its bimproxy entry (backup first, other entries untouched).
+    if ($touchOtherClients) {
+        foreach ($id in @('codex', 'antigravity', 'vscode', 'cursor', 'gemini')) {
+            $r = Unregister-McpClient -Id $id -Roots $clientRoots
+            if ($r.Status -eq 'removed') { Write-Log "$($r.Name): $($r.Detail)" }
+            elseif ($r.Status -eq 'failed') { Write-Log "$($r.Name): $($r.Detail)" }
         }
     }
 
@@ -151,11 +175,18 @@ try {
     }
     if ($RemoveUserData) {
         # What a packaged Claude Desktop and the pre-rename product left elsewhere: the private BIMproxy folder, the
-        # *.shadowed-* copies, the legacy data folder, and the .bak-* copies of the Claude config written by the installer.
+        # *.shadowed-* copies, the legacy data folder, and the backups of the assistant configs written by the installer.
         Remove-PackagedBimproxyData -PackageRoots (Get-ClaudePackageRoots -LocalAppData $LocalAppData) -DataRoot $DataRoot -Log { param($m) Write-Host $m } | Out-Null
         foreach ($p in $configPaths) {
             $n = Remove-ClaudeConfigBackups -Path $p
             if ($n -gt 0) { Write-Host "Removed $n backup file(s) next to $p" }
+        }
+        # The other assistants: only the .bimproxy-*.bak copies the installer wrote.
+        if ($touchOtherClients) {
+            foreach ($p in Get-OtherClientConfigPaths -Roots $clientRoots) {
+                $n = Remove-ClientConfigBackups -Path $p
+                if ($n -gt 0) { Write-Host "Removed $n backup file(s) next to $p" }
+            }
         }
     }
     elseif (Test-Path $DataRoot) {

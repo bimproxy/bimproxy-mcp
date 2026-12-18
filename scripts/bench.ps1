@@ -15,7 +15,7 @@ param(
 
 . "$PSScriptRoot\common.ps1"
 
-$project = Join-Path $RepoRoot 'benchmarks\BIMproxy.Benchmarks\BIMproxy.Benchmarks.csproj'
+$project = Join-Path $RepoRoot 'tests\BIMproxy.Benchmarks\BIMproxy.Benchmarks.csproj'
 $artifacts = Join-Path $RepoRoot 'BenchmarkDotNet.Artifacts'
 
 Write-Host '== Running BIMproxy benchmarks (Release.R27)'

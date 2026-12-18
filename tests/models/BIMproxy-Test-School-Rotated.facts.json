@@ -1,0 +1,297 @@
+{
+    "model":  "BIMproxy-Test-School-Rotated.rvt",
+    "generator":  "scripts/models/generate-school-model.ps1 -Rotated",
+    "one":  1,
+    "rotationDegrees":  17.3,
+    "levels":  2,
+    "grids":  4,
+    "start":  {
+                  "walls":  6,
+                  "wingWalls":  4,
+                  "lowWallEnds":  2,
+                  "roofs":  1,
+                  "floors":  0,
+                  "curtainWalls":  0,
+                  "toposolids":  1,
+                  "rooms":  1
+              },
+    "types":  [
+                  "SC Low Wall",
+                  "SC Wing Wall",
+                  "SC Curtain Wall",
+                  "SC Mullion Metal",
+                  "SC Mullion Slat",
+                  "SC Panel Glazed",
+                  "SC Panel Empty",
+                  "SC Roof",
+                  "SC Floor",
+                  "SC Gutter",
+                  "SC Slab Edge",
+                  "SC Paving",
+                  "SC Planting",
+                  "SC Wood"
+              ],
+    "terrain":  {
+                    "min":  [
+                                -1.565317,
+                                -15.1509
+                            ],
+                    "max":  [
+                                43.825336,
+                                40.882024
+                            ],
+                    "slope":  0.04,
+                    "referenceX":  24,
+                    "referenceElevation":  0,
+                    "rise":  2.4
+                },
+    "rotunda":  {
+                    "centre":  [
+                                   36.406183,
+                                   17.62356
+                               ],
+                    "radius":  6,
+                    "startAngle":  -72.7,
+                    "endAngle":  107.3,
+                    "arcLength":  18.849556,
+                    "height":  3,
+                    "tolerance":  0.01
+                },
+    "lowWall":  {
+                    "straightA":  {
+                                      "from":  [
+                                                   18.156261,
+                                                   22.41317
+                                               ],
+                                      "to":  [
+                                                 23.884826,
+                                                 24.197419
+                                             ]
+                                  },
+                    "straightB":  {
+                                      "from":  [
+                                                   26.51437,
+                                                   29.205962
+                                               ],
+                                      "to":  [
+                                                 25.32487,
+                                                 33.025005
+                                             ]
+                                  },
+                    "arcCentre":  [
+                                      22.695327,
+                                      28.016462
+                                  ],
+                    "arcRadius":  4,
+                    "arcStartAngle":  -72.7,
+                    "arcEndAngle":  17.3,
+                    "arcLength":  6.283185,
+                    "totalLength":  16.283185,
+                    "height":  1,
+                    "tolerance":  0.01
+                },
+    "slats":  {
+                  "from":  [
+                               19.345761,
+                               18.594127
+                           ],
+                  "to":  [
+                             34.621933,
+                             23.352125
+                         ],
+                  "length":  16,
+                  "spacing":  0.2,
+                  "interiorLines":  79,
+                  "count":  81,
+                  "height":  3
+              },
+    "roof":  {
+                 "eaveHeight":  4.5,
+                 "slopeDegrees":  [
+                                      8,
+                                      8
+                                  ],
+                 "valleyFrom":  [
+                                    21.13001,
+                                    12.865562
+                                ],
+                 "valleyTo":  [
+                                  36.406183,
+                                  17.62356
+                              ],
+                 "valleyHeight":  3.656755,
+                 "footprint":  {
+                                   "outline":  [
+                                                   [
+                                                       22.914259,
+                                                       7.136997
+                                                   ],
+                                                   [
+                                                       38.190432,
+                                                       11.894995
+                                                   ],
+                                                   [
+                                                       34.621933,
+                                                       23.352125
+                                                   ],
+                                                   [
+                                                       19.345761,
+                                                       18.594127
+                                                   ]
+                                               ],
+                                   "area":  192
+                               },
+                 "gutterLength":  16,
+                 "gutterPieces":  1
+             },
+    "wingRoof":  {
+                     "mark":  "SC-WING-ROOF",
+                     "footprint":  {
+                                       "outline":  [
+                                                       [
+                                                           0,
+                                                           0
+                                                       ],
+                                                       [
+                                                           22.914259,
+                                                           7.136997
+                                                       ],
+                                                       [
+                                                           19.345761,
+                                                           18.594127
+                                                       ],
+                                                       [
+                                                           -3.568498,
+                                                           11.45713
+                                                       ]
+                                                   ],
+                                       "area":  288
+                                   },
+                     "widenWestBy":  1.2,
+                     "widenedFootprint":  {
+                                              "outline":  [
+                                                              [
+                                                                  -1.145713,
+                                                                  -0.35685
+                                                              ],
+                                                              [
+                                                                  22.914259,
+                                                                  7.136997
+                                                              ],
+                                                              [
+                                                                  19.345761,
+                                                                  18.594127
+                                                              ],
+                                                              [
+                                                                  -4.714211,
+                                                                  11.10028
+                                                              ]
+                                                          ],
+                                              "area":  302.4
+                                          }
+                 },
+    "slab":  {
+                 "rectangle":  {
+                                   "outline":  [
+                                                   [
+                                                       22.914259,
+                                                       7.136997
+                                                   ],
+                                                   [
+                                                       38.190432,
+                                                       11.894995
+                                                   ],
+                                                   [
+                                                       34.621933,
+                                                       23.352125
+                                                   ],
+                                                   [
+                                                       19.345761,
+                                                       18.594127
+                                                   ]
+                                               ],
+                                   "area":  192
+                               },
+                 "rotundaCentre":  [
+                                       36.406183,
+                                       17.62356
+                                   ],
+                 "rotundaRadius":  6,
+                 "thickness":  0.3,
+                 "topElevation":  0,
+                 "area":  248.549,
+                 "terrainVolumeRemoved":  177.956,
+                 "volumeTolerance":  0.5
+             },
+    "subRegions":  {
+                       "overlap":  false,
+                       "paving":  {
+                                      "outline":  [
+                                                      [
+                                                          25.293258,
+                                                          -0.501089
+                                                      ],
+                                                      [
+                                                          48.207517,
+                                                          6.635908
+                                                      ],
+                                                      [
+                                                          46.423268,
+                                                          12.364472
+                                                      ],
+                                                      [
+                                                          23.509009,
+                                                          5.227475
+                                                      ]
+                                                  ],
+                                      "area":  144,
+                                      "topOffset":  0.05,
+                                      "type":  "SC Paving"
+                                  },
+                       "planting":  {
+                                        "outline":  [
+                                                        [
+                                                            48.207517,
+                                                            6.635908
+                                                        ],
+                                                        [
+                                                            53.936082,
+                                                            8.420157
+                                                        ],
+                                                        [
+                                                            45.609586,
+                                                            35.153459
+                                                        ],
+                                                        [
+                                                            39.881021,
+                                                            33.36921
+                                                        ]
+                                                    ],
+                                        "area":  168,
+                                        "topOffset":  0.15,
+                                        "type":  "SC Planting"
+                                    }
+                   },
+    "zone":  {
+                 "min":  [
+                             22.256873,
+                             5.884861,
+                             -1.5
+                         ],
+                 "max":  [
+                             41.007884,
+                             26.388509,
+                             6.5
+                         ],
+                 "unrotatedMin":  [
+                                      23,
+                                      -1,
+                                      -1.5
+                                  ],
+                 "unrotatedMax":  [
+                                      47,
+                                      13,
+                                      6.5
+                                  ]
+             }
+}

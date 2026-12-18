@@ -3,16 +3,14 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -25,8 +23,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class AuditHardeningInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
     private const string ResetWriteWindowMethod = IpcProtocol.DevMethodPrefix + "resetWriteWindow";
 
@@ -38,7 +34,7 @@ public sealed class AuditHardeningInRevitTests
         Fixture fx = await ResolveFixtureAsync(client, dev);
         int wallCountBefore = (await ListTestWallsAsync(dev)).Length;
         var cleanup = new List<long>();
-        await SaveWorkingCopyAsync(dev);
+        await SaveAsync(dev);
 
         try
         {
@@ -73,7 +69,7 @@ public sealed class AuditHardeningInRevitTests
                 new Dictionary<string, object?> { ["callId"] = wallCallId, ["idempotencyKey"] = NewKey("undo-wall-early") },
                 cancellationToken: TestContext.Current.CancellationToken);
             refused.IsError.Should().BeTrue();
-            string refusedText = GetText(refused);
+            string refusedText = Text(refused);
             refusedText.Should().Contain("undo_conflict");
 
             // The door placement modified the wall, so the conflict is found as modified_after_action before the cascade count
@@ -117,7 +113,7 @@ public sealed class AuditHardeningInRevitTests
         Fixture fx = await ResolveFixtureAsync(client, dev);
         int wallCountBefore = (await ListTestWallsAsync(dev)).Length;
         var cleanup = new List<long>();
-        await SaveWorkingCopyAsync(dev);
+        await SaveAsync(dev);
 
         try
         {
@@ -186,7 +182,7 @@ public sealed class AuditHardeningInRevitTests
         using ClientSession dev = await ConnectDevAsync();
         Fixture fx = await ResolveFixtureAsync(client, dev);
         int wallCountBefore = (await ListTestWallsAsync(dev)).Length;
-        await SaveWorkingCopyAsync(dev);
+        await SaveAsync(dev);
 
         try
         {
@@ -237,7 +233,7 @@ public sealed class AuditHardeningInRevitTests
         }
         finally
         {
-            await SaveWorkingCopyAsync(dev);
+            await SaveAsync(dev);
         }
     }
 
@@ -249,7 +245,7 @@ public sealed class AuditHardeningInRevitTests
         Fixture fx = await ResolveFixtureAsync(client, dev);
         int wallCountBefore = (await ListTestWallsAsync(dev)).Length;
         var cleanup = new List<long>();
-        await SaveWorkingCopyAsync(dev);
+        await SaveAsync(dev);
 
         try
         {
@@ -314,7 +310,7 @@ public sealed class AuditHardeningInRevitTests
         Fixture fx = await ResolveFixtureAsync(client, dev);
         int wallCountBefore = (await ListTestWallsAsync(dev)).Length;
         var remaining = new List<long>();
-        await SaveWorkingCopyAsync(dev);
+        await SaveAsync(dev);
 
         try
         {
@@ -322,17 +318,23 @@ public sealed class AuditHardeningInRevitTests
             double[][] points = Enumerable.Range(0, 60)
                 .Select(i => new[] { 300.0 + (i * 2.0), 200.0 + ((i % 2) * 2.0) })
                 .ToArray();
-            JsonElement wallsResp = await CallSuccessAsync(client, "create_wall", new Dictionary<string, object?>
+            // Created by another session: what a session created itself does not count in the thresholds.
+            long[] wallIds;
+            await using (McpClient creator = await StartServerAsync())
             {
-                ["points"] = points,
-                ["typeId"] = fx.WallTypeId,
-                ["baseLevelId"] = fx.LevelId,
-                ["height"] = 3.2,
-                ["idempotencyKey"] = NewKey("many-walls"),
-            });
-            long[] wallIds = wallsResp.GetProperty("data").GetProperty("data").GetProperty("walls").EnumerateArray()
-                .Select(w => w.GetProperty("element").GetProperty("id").GetInt64())
-                .ToArray();
+                JsonElement wallsResp = await CallSuccessAsync(creator, "create_wall", new Dictionary<string, object?>
+                {
+                    ["points"] = points,
+                    ["typeId"] = fx.WallTypeId,
+                    ["baseLevelId"] = fx.LevelId,
+                    ["height"] = 3.2,
+                    ["idempotencyKey"] = NewKey("many-walls"),
+                });
+                wallIds = wallsResp.GetProperty("data").GetProperty("data").GetProperty("walls").EnumerateArray()
+                    .Select(w => w.GetProperty("element").GetProperty("id").GetInt64())
+                    .ToArray();
+            }
+
             wallIds.Length.Should().BeGreaterThan(55);
             remaining.AddRange(wallIds);
 
@@ -349,7 +351,7 @@ public sealed class AuditHardeningInRevitTests
                 if (result.IsError == true)
                 {
                     trippedAt = call;
-                    trippedText = GetText(result);
+                    trippedText = Text(result);
                     break;
                 }
 
@@ -397,7 +399,7 @@ public sealed class AuditHardeningInRevitTests
     private static async Task<Fixture> ResolveFixtureAsync(McpClient client, ClientSession dev)
     {
         // The cumulative window is in memory: start every test (and leave the next one) with an empty one.
-        _ = await dev.Connection.SendRequestAsync(ResetWriteWindowMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        _ = await dev.Connection.SendRequestAsync(ResetWriteWindowMethod, Json("{}"), TestContext.Current.CancellationToken);
         JsonElement levels = await CallSuccessAsync(client, "list_levels", new Dictionary<string, object?>());
         JsonElement? l01 = levels.GetProperty("data").GetProperty("items").EnumerateArray()
             .Where(l => l.GetProperty("name").GetString() == "B L01")
@@ -435,30 +437,24 @@ public sealed class AuditHardeningInRevitTests
                 cancellationToken: TestContext.Current.CancellationToken);
         }
 
-        _ = await dev.Connection.SendRequestAsync(ResetWriteWindowMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
-        await SaveWorkingCopyAsync(dev);
+        _ = await dev.Connection.SendRequestAsync(ResetWriteWindowMethod, Json("{}"), TestContext.Current.CancellationToken);
+        await SaveAsync(dev);
     }
 
     private static string NewKey(string prefix) => "audit-" + prefix + "-" + Guid.NewGuid().ToString("N");
 
-    private static string GetText(CallToolResult result) =>
-        result.Content.OfType<TextContentBlock>().Single().Text;
-
     private static async Task<JsonElement> CallSuccessAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
         CallToolResult result = await client.CallToolRoutedAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
-        string text = GetText(result);
+        string text = Text(result);
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
     }
 
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -466,38 +462,6 @@ public sealed class AuditHardeningInRevitTests
                 w.GetProperty("uniqueId").GetString()!,
                 w.GetProperty("mark").GetString()!))
             .ToArray();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private sealed record Fixture(long LevelId, long WallTypeId, long DoorTypeId);

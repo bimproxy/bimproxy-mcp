@@ -104,8 +104,8 @@ public sealed record GetScheduleDefinitionResult(
 public sealed record ScheduleChange
 {
     /// <summary>Gets the action.</summary>
-    [Description("add_field (field or parameterId; index, heading, hidden), remove_field (field or fieldIndex), update_field (field or fieldIndex; heading, hidden, widthMm, alignment, displayType), move_field (field or fieldIndex; index), add_filter (field, operator, value), remove_filter (filterIndex, or field), add_sort (field; descending, header, footer, footerCount, footerTitle, blankLine), remove_sort (sortIndex, or field), set_itemize (itemized), set_grand_totals (grandTotals; grandTotalCount, grandTotalTitle), add_formula (refused: Revit cannot set a formula).")]
-    [AllowedStringValues("add_field", "remove_field", "update_field", "move_field", "add_filter", "remove_filter", "add_sort", "remove_sort", "set_itemize", "set_grand_totals", "add_formula")]
+    [Description("add_field (field or parameterId; index, heading, hidden), remove_field (field or fieldIndex), update_field (field or fieldIndex; heading, hidden, widthMm, alignment, displayType, font, colours, unit format), move_field (field or fieldIndex; index), add_filter (field, operator, value), remove_filter (filterIndex, or field), add_sort (field; descending, header, footer, footerCount, footerTitle, blankLine), remove_sort (sortIndex, or field), set_itemize (itemized), set_grand_totals (grandTotals; grandTotalCount, grandTotalTitle), set_style (target; font, colours), add_formula (refused: Revit cannot set a formula).")]
+    [AllowedStringValues("add_field", "remove_field", "update_field", "move_field", "add_filter", "remove_filter", "add_sort", "remove_sort", "set_itemize", "set_grand_totals", "set_style", "add_formula")]
     public required string Action { get; init; }
 
     /// <summary>Gets the field name.</summary>
@@ -206,6 +206,74 @@ public sealed record ScheduleChange
     [Description("set_grand_totals: text of the grand total title. Aliases are restored to real values.")]
     [ModelTextInput]
     public string? GrandTotalTitle { get; init; }
+
+    /// <summary>Gets the style target.</summary>
+    [DescribeOnly]
+    [Description("set_style: the title row or the headings row.")]
+    [AllowedStringValues("title", "headings")]
+    public string? Target { get; init; }
+
+    /// <summary>Gets the font name.</summary>
+    [DescribeOnly]
+    [Description("update_field (column cells), set_style: font name.")]
+    public string? FontName { get; init; }
+
+    /// <summary>Gets the font size.</summary>
+    [DescribeOnly]
+    [Description("Text size in points.")]
+    [ValueRange(1, 200)]
+    public double? FontSizePt { get; init; }
+
+    /// <summary>Gets whether the text is bold.</summary>
+    [DescribeOnly]
+    [Description("Bold.")]
+    public bool? Bold { get; init; }
+
+    /// <summary>Gets whether the text is italic.</summary>
+    [DescribeOnly]
+    [Description("Italic.")]
+    public bool? Italic { get; init; }
+
+    /// <summary>Gets whether the text is underlined.</summary>
+    [DescribeOnly]
+    [Description("Underline.")]
+    public bool? Underline { get; init; }
+
+    /// <summary>Gets the text colour.</summary>
+    [DescribeOnly]
+    [Description("Text colour #RRGGBB.")]
+    public string? TextColor { get; init; }
+
+    /// <summary>Gets the background colour.</summary>
+    [DescribeOnly]
+    [Description("Background colour #RRGGBB.")]
+    public string? BackgroundColor { get; init; }
+
+    /// <summary>Gets the display unit.</summary>
+    [DescribeOnly]
+    [Description("update_field: display unit as in manage_units 'validUnits' ('millimeters'...).")]
+    public string? Unit { get; init; }
+
+    /// <summary>Gets the unit symbol.</summary>
+    [DescribeOnly]
+    [Description("update_field: unit symbol as in manage_units 'validSymbols' ('mm', 'none'...).")]
+    public string? Symbol { get; init; }
+
+    /// <summary>Gets the rounding.</summary>
+    [DescribeOnly]
+    [Description("update_field: rounding in the display unit (0.01...).")]
+    [ValueRange(0.000000000001, 1000000000000)]
+    public double? Accuracy { get; init; }
+
+    /// <summary>Gets the trailing zeros option.</summary>
+    [DescribeOnly]
+    [Description("update_field: hide trailing zeros.")]
+    public bool? SuppressTrailingZeros { get; init; }
+
+    /// <summary>Gets whether the column goes back to the project units.</summary>
+    [DescribeOnly]
+    [Description("update_field: back to the project units.")]
+    public bool? UseProjectUnits { get; init; }
 
     /// <summary>Gets the formula name.</summary>
     [Description("add_formula: name of the calculated field (refused, see 'action').")]
@@ -330,7 +398,7 @@ public static class ScheduleDefinitionTools
         risk: RiskLevel.Write,
         title: "Edit schedule",
         description:
-            "Edits a schedule with a list of 'changes' applied in order (all or none): add, remove, update and move fields (heading, hidden, width, alignment, totals), " +
+            "Edits a schedule with a list of 'changes' applied in order (all or none): add, remove, update and move fields (heading, hidden, width, alignment, totals, font, colours, unit format), " +
             "add and remove filters and sort or group keys, itemize, grand totals. Read get_schedule_definition first. A formula field is refused: Revit cannot set a formula. " +
             "Write operation, undoable via undo_action; pass dryRun: true to validate, 'modelVersion' and 'idempotencyKey'. " +
             DescriptionText.NamesAreData,

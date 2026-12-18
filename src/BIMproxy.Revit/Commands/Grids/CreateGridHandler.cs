@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Serialization.Metadata;
 using Autodesk.Revit.DB;
@@ -31,6 +32,7 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
     private const double DegreesToRadians = Math.PI / 180.0;
     private const double MaxArcRadiusFeet = 30000.0;
     private const double MaxArcSweepDegrees = 360.0 - 1e-6;
+    private const int MaxPolylineVertices = 32;
 
     private readonly ModelTextFactory _text;
 
@@ -60,12 +62,14 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
         Document document = context.Document.Document;
         ValidatedGrid spec = ValidateRequest(document, context.Request);
 
-        string summary = spec.IsArc
-            ? "Create 1 curved (arc) grid line."
-            : "Create 1 straight grid line.";
+        string summary = spec.Polyline is { } polyline
+            ? "Create 1 multi-segment grid of " + (polyline.Count - 1).ToString(CultureInfo.InvariantCulture) + " segments."
+            : spec.IsArc
+                ? "Create 1 curved (arc) grid line."
+                : "Create 1 straight grid line.";
 
         return new WritePlan(
-            CreateCount: 1,
+            CreateCount: spec.Polyline is { } segments ? segments.Count - 1 : 1,
             ModifyCount: 0,
             DeleteCount: 0,
             DeletedKinds: DeletedElementKinds.None,
@@ -78,6 +82,11 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
         Document document = context.Document.Document;
         ValidatedGrid spec = ValidateRequest(document, context.Request);
         Transform internalToProject = Transform.CreateTranslation(-spec.ProjectBaseFeet);
+
+        if (spec.Polyline is not null)
+        {
+            return CreateMultiSegment(context, spec, internalToProject);
+        }
 
         return context.Transaction("BIMproxy: create grid", () =>
         {
@@ -102,6 +111,7 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
                 }
 
                 grid.Name = spec.Name;
+                SetExtents(grid, spec);
             }
             catch (Autodesk.Revit.Exceptions.ArgumentException ex)
             {
@@ -127,11 +137,127 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
                 RevitElements.ToRef(grid),
                 gridName,
                 grid.IsCurved,
-                lengthMetres);
+                lengthMetres,
+                Bottom: ExtentMetres(grid, spec.ProjectBaseFeet, top: false),
+                Top: ExtentMetres(grid, spec.ProjectBaseFeet, top: true));
 
             CurveSummary curveSummary = BuildCurveSummary(curve, internalToProject);
             return new CreateGridResult(gridInfo, curveSummary);
         });
+    }
+
+    private CreateGridResult CreateMultiSegment(WriteContext<CreateGridRequest> context, ValidatedGrid spec, Transform internalToProject)
+    {
+        Document document = context.Document.Document;
+        IReadOnlyList<XYZ> vertices = spec.Polyline!;
+
+        return context.Transaction("BIMproxy: create multi-segment grid", () =>
+        {
+            MultiSegmentGrid chain;
+            List<Grid> grids;
+            SketchPlane sketch;
+            try
+            {
+                var loop = new CurveLoop();
+                for (int i = 0; i + 1 < vertices.Count; i++)
+                {
+                    loop.Append(Line.CreateBound(vertices[i], vertices[i + 1]));
+                }
+
+                if (!MultiSegmentGrid.IsValidCurveLoop(loop))
+                {
+                    throw new BimproxyException(
+                        ErrorCodes.InvalidArguments,
+                        "Revit refuses this line of segments as a multi-segment grid.",
+                        "Use straight segments that follow each other without crossing.");
+                }
+
+                sketch = SketchPlane.Create(document, Plane.CreateByNormalAndOrigin(XYZ.BasisZ, new XYZ(0, 0, spec.ProjectBaseFeet.Z)));
+                ElementId chainId = MultiSegmentGrid.Create(document, document.GetDefaultElementTypeId(ElementTypeGroup.GridType), loop, sketch.Id);
+                chain = (MultiSegmentGrid)document.GetElement(chainId);
+                chain.Text = spec.Name;
+
+                // The segments exist only after a regeneration.
+                document.Regenerate();
+                grids = chain.GetGridIds().Select(id => (Grid)document.GetElement(id)).OrderBy(g => RevitElements.ToInt64(g.Id)).ToList();
+                foreach (Grid grid in grids)
+                {
+                    SetExtents(grid, spec);
+                }
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException ex)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "Revit refused the requested grid name or geometry.",
+                    "Ensure the grid name is unique and valid, and that the segments satisfy Revit's curve tolerances.",
+                    ex);
+            }
+
+            context.RecordCreated(sketch);
+            context.RecordCreated(chain);
+            if (grids.Count == 0)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.RevitFailure,
+                    "Revit created the multi-segment grid but returned no segments for it.",
+                    "Retry once; if it fails again, create the grid in Revit and report the problem.");
+            }
+
+            ModelText name = _text.Create(spec.Name, DataClass.Technical);
+            context.RecordChange(chain.Id, "name", null, ParameterData.FromText(name));
+            document.Regenerate();
+
+            var infos = new List<GridInfo>(grids.Count);
+            foreach (Grid grid in grids)
+            {
+                context.RecordCreated(grid);
+                infos.Add(new GridInfo(
+                    RevitElements.ToRef(grid),
+                    name,
+                    IsCurved: false,
+                    Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(grid.Curve.Length, UnitTypeId.Meters)),
+                    RevitElements.ToInt64(chain.Id),
+                    ExtentMetres(grid, spec.ProjectBaseFeet, top: false),
+                    ExtentMetres(grid, spec.ProjectBaseFeet, top: true)));
+            }
+
+            Point3D[] points = vertices.Select(v => ResolvedCoordinateFrame.FeetToRoundedMetres(internalToProject.OfPoint(v))).ToArray();
+            return new CreateGridResult(infos[0], new CurveSummary(CurveKinds.Polyline, Points: points), infos);
+        });
+    }
+
+    private static void SetExtents(Grid grid, ValidatedGrid spec)
+    {
+        if (spec.BottomFeet is not { } bottom || spec.TopFeet is not { } top)
+        {
+            return;
+        }
+
+        try
+        {
+            grid.SetVerticalExtents(bottom, top);
+        }
+        catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ArgumentException or Autodesk.Revit.Exceptions.ArgumentOutOfRangeException or Autodesk.Revit.Exceptions.InvalidOperationException)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "Revit refused these 3D extents.",
+                "Pass 'bottom' below 'top', each within 9000 m of the project origin.",
+                ex);
+        }
+    }
+
+    internal static double? ExtentMetres(Grid grid, XYZ projectBaseFeet, bool top)
+    {
+        if (grid.IsCurved)
+        {
+            return null;
+        }
+
+        Outline extents = grid.GetExtents();
+        double feet = (top ? extents.MaximumPoint.Z : extents.MinimumPoint.Z) - projectBaseFeet.Z;
+        return Quantities.RoundLength(UnitUtils.ConvertFromInternalUnits(feet, UnitTypeId.Meters));
     }
 
     private static CurveSummary BuildCurveSummary(Curve curve, Transform internalToProject)
@@ -166,8 +292,17 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
         bool hasStart = request.Start is not null;
         bool hasEnd = request.End is not null;
         bool hasArc = request.Arc is not null;
+        bool hasPoints = request.Points is not null;
 
-        if ((hasStart || hasEnd) && hasArc)
+        if (hasPoints && (hasStart || hasEnd || hasArc))
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'points' (multi-segment grid) cannot be combined with 'start', 'end' or 'arc'.",
+                "Pass 'points' alone for a multi-segment grid.");
+        }
+
+        if (!hasPoints && (hasStart || hasEnd) && hasArc)
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
@@ -175,7 +310,7 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
                 "Omit 'arc' when passing 'start'/'end', or omit 'start' and 'end' when passing 'arc'.");
         }
 
-        if (!hasArc && (!hasStart || !hasEnd))
+        if (!hasPoints && !hasArc && (!hasStart || !hasEnd))
         {
             throw new BimproxyException(
                 ErrorCodes.InvalidArguments,
@@ -185,6 +320,30 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
 
         XYZ projectBaseFeet = BasePoint.GetProjectBasePoint(document)?.Position ?? XYZ.Zero;
         double shortCurveToleranceFeet = document.Application.ShortCurveTolerance;
+        (double? bottomFeet, double? topFeet) = ValidateExtents(request, projectBaseFeet);
+
+        if (hasPoints)
+        {
+            IReadOnlyList<Point2D> vertices = AnnotationRules.ValidatePolyline(
+                request.Points,
+                closed: false,
+                UnitUtils.ConvertFromInternalUnits(shortCurveToleranceFeet, UnitTypeId.Meters));
+            if (vertices.Count is < 3 or > MaxPolylineVertices)
+            {
+                throw new BimproxyException(
+                    ErrorCodes.InvalidArguments,
+                    "'points' needs 3 to 32 vertices.",
+                    "Use 'start' and 'end' for a single straight grid.");
+            }
+
+            XYZ[] polyline = vertices
+                .Select(v => new XYZ(
+                    projectBaseFeet.X + UnitUtils.ConvertToInternalUnits(v.X, UnitTypeId.Meters),
+                    projectBaseFeet.Y + UnitUtils.ConvertToInternalUnits(v.Y, UnitTypeId.Meters),
+                    projectBaseFeet.Z))
+                .ToArray();
+            return new ValidatedGrid(name, false, projectBaseFeet, null, null, null, 0.0, 0.0, 0.0, polyline, bottomFeet, topFeet);
+        }
 
         if (hasArc)
         {
@@ -258,7 +417,10 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
                 CenterInternal: centerInternal,
                 RadiusFeet: radiusFeet,
                 StartAngleRad: startRad,
-                EndAngleRad: endRad);
+                EndAngleRad: endRad,
+                Polyline: null,
+                BottomFeet: bottomFeet,
+                TopFeet: topFeet);
         }
 
         (double x1, double y1) = ValidatePoint2D(request.Start, "start");
@@ -290,7 +452,36 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
             CenterInternal: null,
             RadiusFeet: 0.0,
             StartAngleRad: 0.0,
-            EndAngleRad: 0.0);
+            EndAngleRad: 0.0,
+            Polyline: null,
+            BottomFeet: bottomFeet,
+            TopFeet: topFeet);
+    }
+
+    private static (double? Bottom, double? Top) ValidateExtents(CreateGridRequest request, XYZ projectBaseFeet)
+    {
+        if (request.Bottom is null && request.Top is null)
+        {
+            return (null, null);
+        }
+
+        if (request.Bottom is not { } bottom || request.Top is not { } top
+            || !CoordinateFrameTransform.IsFinite(bottom) || !CoordinateFrameTransform.IsFinite(top) || bottom >= top)
+        {
+            throw new BimproxyException(
+                ErrorCodes.InvalidArguments,
+                "'bottom' and 'top' go together and 'bottom' must be below 'top'.",
+                "Pass both, in metres in the project frame, for example bottom -1 and top 12.");
+        }
+
+        if (request.Arc is not null)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "A curved grid has no 3D extents.", "Omit 'bottom' and 'top' for an arc grid.");
+        }
+
+        return (
+            projectBaseFeet.Z + UnitUtils.ConvertToInternalUnits(bottom, UnitTypeId.Meters),
+            projectBaseFeet.Z + UnitUtils.ConvertToInternalUnits(top, UnitTypeId.Meters));
     }
 
     private static (double X, double Y) ValidatePoint2D(IReadOnlyList<double>? coords, string fieldName)
@@ -316,7 +507,7 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
         return (x, y);
     }
 
-    private static void EnsureUniqueGridName(Document document, string name)
+    internal static void EnsureUniqueGridName(Document document, string name)
     {
         using var collector = new FilteredElementCollector(document);
         bool exists = collector
@@ -342,5 +533,8 @@ public sealed class CreateGridHandler : RevitWriteHandler<CreateGridRequest, Cre
         XYZ? CenterInternal,
         double RadiusFeet,
         double StartAngleRad,
-        double EndAngleRad);
+        double EndAngleRad,
+        IReadOnlyList<XYZ>? Polyline,
+        double? BottomFeet,
+        double? TopFeet);
 }

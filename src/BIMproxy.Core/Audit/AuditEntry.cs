@@ -55,6 +55,13 @@ public sealed record AuditEntry
     /// <summary>Gets the error code, when the call failed.</summary>
     public string? ErrorCode { get; init; }
 
+    /// <summary>
+    /// Where an <c>internal_error</c> was thrown (exception type and first BIMproxy frame, never the message); omitted
+    /// when null, so entries written before this field existed keep their hash.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorSite { get; init; }
+
     /// <summary>Gets the elements affected (written) by the call; empty for reads.</summary>
     public IReadOnlyList<ElementRef> AffectedElements { get; init; } = [];
 

@@ -46,16 +46,6 @@ public sealed record CheckNamingRequest : PagedDocumentRequest
     public IReadOnlyList<string>? Categories { get; init; }
 }
 
-/// <summary>Status values of a <see cref="NamingGroup"/>.</summary>
-public static class NamingGroupStatuses
-{
-    /// <summary>A dominant pattern was found.</summary>
-    public const string Pattern = "pattern";
-
-    /// <summary>No pattern is shared by at least half of the names.</summary>
-    public const string NoDominantPattern = "no_dominant_pattern";
-}
-
 /// <summary>The dominant naming pattern of one group of names.</summary>
 /// <param name="Group">Revit ViewType name for views and templates</param>
 /// <param name="Pattern">Readable pattern, for example <c>Level {0}</c> or <c>A-{000}</c></param>

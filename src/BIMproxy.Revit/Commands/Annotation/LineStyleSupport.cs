@@ -27,6 +27,12 @@ internal static class LineStyleSupport
     /// <summary>Key: projection line weight (IntValue).</summary>
     public const string KeyWeight = "weight";
 
+    /// <summary>Key: cut line weight (IntValue).</summary>
+    public const string KeyCutWeight = "cutWeight";
+
+    /// <summary>Key: material id (ElementIdValue, negative for none).</summary>
+    public const string KeyMaterial = "material";
+
     /// <summary>Key: projection line pattern id (ElementIdValue).</summary>
     public const string KeyPattern = "pattern";
 
@@ -65,6 +71,26 @@ internal static class LineStyleSupport
         }
 
         return [.. styles.OrderBy(s => s.Category.Name, StringComparer.Ordinal).ThenBy(s => RevitElements.ToInt64(s.Style.Id))];
+    }
+
+    /// <summary>Reads the object styles of a category: itself, then its subcategories.</summary>
+    public static List<LineStyle> ReadObjectStyles(Category category)
+    {
+        var styles = new List<LineStyle>();
+        if (category.GetGraphicsStyle(GraphicsStyleType.Projection) is { } own)
+        {
+            styles.Add(new LineStyle(category, own));
+        }
+
+        foreach (Category sub in category.SubCategories)
+        {
+            if (sub.GetGraphicsStyle(GraphicsStyleType.Projection) is { } style)
+            {
+                styles.Add(new LineStyle(sub, style));
+            }
+        }
+
+        return [.. styles.Take(1).Concat(styles.Skip(1).OrderBy(s => s.Category.Name, StringComparer.Ordinal).ThenBy(s => RevitElements.ToInt64(s.Style.Id)))];
     }
 
     /// <summary>Finds a line style by name (case-insensitive).</summary>
@@ -179,7 +205,9 @@ internal static class LineStyleSupport
             ToHex(style.Category.LineColor),
             WeightOf(style.Category),
             pattern is null ? null : text.Create(pattern, DataClass.Technical),
-            usage is null ? null : usage.TryGetValue(id, out int count) ? count : 0);
+            usage is null ? null : usage.TryGetValue(id, out int count) ? count : 0,
+            style.Category.GetLineWeight(GraphicsStyleType.Cut),
+            style.Category.Material is { } material ? RevitElements.ToInt64(material.Id) : null);
     }
 
     /// <summary>Applies one recorded inverse operation of kind <see cref="UndoOperationKind.RestoreLineStyle"/>.</summary>
@@ -213,6 +241,13 @@ internal static class LineStyleSupport
                     break;
                 case KeyWeight:
                     category.SetLineWeight(op.IntValue ?? throw Unrestorable(key), GraphicsStyleType.Projection);
+                    break;
+                case KeyCutWeight:
+                    category.SetLineWeight(op.IntValue ?? throw Unrestorable(key), GraphicsStyleType.Cut);
+                    break;
+                case KeyMaterial:
+                    long materialId = op.ElementIdValue ?? throw Unrestorable(key);
+                    category.Material = materialId < 0 ? null : document.GetElement(new ElementId(materialId)) as Material;
                     break;
                 case KeyPattern:
                     category.SetLinePatternId(new ElementId(op.ElementIdValue ?? throw Unrestorable(key)), GraphicsStyleType.Projection);

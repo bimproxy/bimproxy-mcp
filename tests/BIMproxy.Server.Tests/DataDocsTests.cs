@@ -11,10 +11,10 @@ using BIMproxy.Server.Tools;
 
 namespace BIMproxy.Server.Tests;
 
-/// <summary>Checks of docs/data-by-tool.md (generated) and of the hand-written limits and practice guide pages.</summary>
+/// <summary>Checks of docs/reference/data-by-tool.md (generated) and of the hand-written limits and practice guide pages.</summary>
 public sealed class DataDocsTests
 {
-    private static readonly string[] Pages = ["limits.fr.md", "limits.md", "guide-cabinet.fr.md", "practice-guide.md"];
+    private static readonly string[] Pages = ["fr/limits.md", "limits.md", "fr/practice-guide.md", "practice-guide.md"];
 
     [Fact]
     public void Every_tool_of_the_catalog_appears_exactly_once_in_the_data_page()
@@ -24,7 +24,7 @@ public sealed class DataDocsTests
 
         foreach (BIMproxy.Contracts.Tools.ToolDescriptor descriptor in catalog.Descriptors)
         {
-            string row = "| [`" + descriptor.Name + "`](tools.md#" + descriptor.Name + ") |";
+            string row = "| [`" + descriptor.Name + "`](tools/" + descriptor.Toolset + ".md#" + descriptor.Name + ") |";
             CountOf(generated, row).Should().Be(1, descriptor.Name + " must have exactly one row");
         }
 
@@ -49,34 +49,34 @@ public sealed class DataDocsTests
     [Fact]
     public void Committed_data_page_matches_the_code()
     {
-        string committed = File.ReadAllText(Path.Combine(FindRoot(), "docs", "data-by-tool.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string committed = File.ReadAllText(Path.Combine(FindRoot(), "docs", "reference", "data-by-tool.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
 
         string generated = DataDocsGenerator.Generate(new McpToolCatalog());
 
-        committed.Should().Be(generated, "run scripts/generate-docs.ps1 and commit docs/data-by-tool.md");
+        committed.Should().Be(generated, "run scripts/generate-docs.ps1 and commit docs/reference/data-by-tool.md");
     }
 
     [Fact]
     public void Rules_file_excerpts_in_the_guides_are_fragments_of_the_published_example()
     {
         string root = FindRoot();
-        string example = StripWhitespace(File.ReadAllText(Path.Combine(root, "schemas", "bimproxy.rules.example.json")));
+        string example = StripWhitespace(File.ReadAllText(Path.Combine(root, "docs", "reference", "schemas", "bimproxy.rules.example.json")));
 
-        foreach (string page in new[] { "guide-cabinet.fr.md", "practice-guide.md" })
+        foreach (string page in new[] { "fr/practice-guide.md", "practice-guide.md" })
         {
             string text = File.ReadAllText(Path.Combine(root, "docs", page));
             MatchCollection blocks = Regex.Matches(text, "```json\r?\n(.*?)```", RegexOptions.Singleline);
             blocks.Count.Should().BeGreaterThan(0, page + " shows at least one excerpt");
             foreach (Match block in blocks)
             {
-                example.Should().Contain(StripWhitespace(block.Groups[1].Value), page + " must copy its excerpts from schemas/bimproxy.rules.example.json");
+                example.Should().Contain(StripWhitespace(block.Groups[1].Value), page + " must copy its excerpts from docs/reference/schemas/bimproxy.rules.example.json");
             }
         }
     }
 
     [Theory]
-    [InlineData("limits.fr.md", "limits.md")]
-    [InlineData("guide-cabinet.fr.md", "practice-guide.md")]
+    [InlineData("fr/limits.md", "limits.md")]
+    [InlineData("fr/practice-guide.md", "practice-guide.md")]
     public void A_french_page_and_its_english_twin_have_the_same_sections_and_items(string french, string english)
     {
         string root = FindRoot();
@@ -94,14 +94,15 @@ public sealed class DataDocsTests
         foreach (string page in Pages)
         {
             string text = File.ReadAllText(Path.Combine(root, "docs", page));
-            Regex.IsMatch(text, @"<!-- P-\d+:").Should().BeFalse(page + " must not carry planning markers of a lot");
+            Regex.IsMatch(text, @"<!-- P-\d+:").Should().BeFalse(page + " must not carry planning markers");
             Regex.IsMatch(Regex.Replace(text, "<!--.*?-->", string.Empty, RegexOptions.Singleline), "anonym", RegexOptions.IgnoreCase).Should().BeFalse(page + " must say what the filter does, not that data is anonymous");
         }
 
-        foreach (string page in Pages.Concat(["data-by-tool.md", "data-transparency.md"]))
+        foreach (string page in Pages.Concat(["reference/data-by-tool.md", "data-transparency.md"]))
         {
-            string directory = Path.Combine(root, "docs");
-            string text = File.ReadAllText(Path.Combine(directory, page));
+            string pagePath = Path.Combine(root, "docs", page);
+            string directory = Path.GetDirectoryName(pagePath)!;
+            string text = File.ReadAllText(pagePath);
             foreach (Match link in Regex.Matches(text, @"\]\(([^)#\s]+)(#[^)]*)?\)"))
             {
                 string target = link.Groups[1].Value;

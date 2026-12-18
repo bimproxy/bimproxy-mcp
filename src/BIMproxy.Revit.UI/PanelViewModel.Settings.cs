@@ -21,13 +21,18 @@ public sealed partial class PanelViewModel
     private string _circuitMaxCallsPerMinuteText = CircuitBreakerSettings.DefaultMaxCallsPerMinute.ToString(CultureInfo.InvariantCulture);
     private string? _circuitBreakerValidationError;
     private bool _liveViewEnabled = true;
+    private bool _centralActionsEnabled;
     private bool _approvalModeEnabled;
     private bool _approvalModeWrite = true;
     private bool _approvalModeDestructive = true;
     private bool _approvalModeScript = true;
+    private ApprovalDestructiveScope _approvalDestructiveScope = ApprovalDestructiveScope.NeedsHuman;
 
     /// <summary>Gets the Settings Approval Mode section header.</summary>
     public string SettingsApprovalSection => UiStrings.Get("Settings_ApprovalSection");
+
+    /// <summary>Gets the line under the approval group: off by default, and what happens without a card.</summary>
+    public string SettingsApprovalFooter => UiStrings.Get("Settings_ApprovalFooter");
 
     /// <summary>Gets the Settings Approval Mode master toggle label.</summary>
     public string SettingsApprovalEnabledLabel => UiStrings.Get("Settings_ApprovalEnabledLabel");
@@ -45,7 +50,35 @@ public sealed partial class PanelViewModel
     public string SettingsApprovalDestructiveLabel => UiStrings.Get("Settings_ApprovalDestructiveLabel");
 
     /// <summary>Gets the Settings Approval Mode Destructive level description.</summary>
-    public string SettingsApprovalDestructiveDescription => UiStrings.Get("Settings_ApprovalDestructiveDescription");
+    public string SettingsApprovalDestructiveDescription => UiStrings.Get(
+        _approvalDestructiveScope == ApprovalDestructiveScope.All
+            ? "Settings_ApprovalDestructiveDescriptionAll"
+            : "Settings_ApprovalDestructiveDescription");
+
+    /// <summary>Gets the label of the row that chooses when a deletion or large change goes to the Revit card.</summary>
+    public string SettingsApprovalScopeLabel => UiStrings.Get("Settings_ApprovalScopeLabel");
+
+    /// <summary>Gets the first choice of the scope: only above the safety limits (and for views, sheets, levels, families, purge).</summary>
+    public string SettingsApprovalScopeNeedsHuman => UiStrings.Get("Settings_ApprovalScopeNeedsHuman");
+
+    /// <summary>Gets the second choice of the scope: every deletion and large change.</summary>
+    public string SettingsApprovalScopeAll => UiStrings.Get("Settings_ApprovalScopeAll");
+
+    /// <summary>Gets or sets the scope of the deletion card as a list index: 0 = only when needed, 1 = always.</summary>
+    public int ApprovalDestructiveScopeIndex
+    {
+        get => _approvalDestructiveScope == ApprovalDestructiveScope.All ? 1 : 0;
+        set
+        {
+            ApprovalDestructiveScope scope = value == 1 ? ApprovalDestructiveScope.All : ApprovalDestructiveScope.NeedsHuman;
+            if (value >= 0 && _approvalDestructiveScope != scope)
+            {
+                _approvalDestructiveScope = scope;
+                NotifyApprovalScopeChanged();
+                PersistApprovalMode();
+            }
+        }
+    }
 
     /// <summary>Gets the Settings Approval Mode Script level label.</summary>
     public string SettingsApprovalScriptLabel => UiStrings.Get("Settings_ApprovalScriptLabel");
@@ -134,6 +167,30 @@ public sealed partial class PanelViewModel
                 _liveViewEnabled = value;
                 OnPropertyChanged();
                 _ = _settingsStore?.UpdateLiveViewEnabled(value);
+            }
+        }
+    }
+
+    /// <summary>Gets the title of the group of the central model actions.</summary>
+    public string SettingsWorksharingSection => UiStrings.Get("Settings_WorksharingSection");
+
+    /// <summary>Gets the label of the central model actions switch.</summary>
+    public string SettingsCentralActionsLabel => UiStrings.Get("Settings_CentralActionsLabel");
+
+    /// <summary>Gets the description of the central model actions switch.</summary>
+    public string SettingsCentralActionsDescription => UiStrings.Get("Settings_CentralActionsDescription");
+
+    /// <summary>Gets or sets whether the AI may relinquish and synchronize with the central model (each synchronization still needs approval).</summary>
+    public bool CentralActionsEnabled
+    {
+        get => _centralActionsEnabled;
+        set
+        {
+            if (_centralActionsEnabled != value)
+            {
+                _centralActionsEnabled = value;
+                OnPropertyChanged();
+                _ = _settingsStore?.UpdateCentralActionsEnabled(value);
             }
         }
     }
@@ -331,6 +388,12 @@ public sealed partial class PanelViewModel
                 OnPropertyChanged(nameof(LiveViewEnabled));
             }
 
+            if (_centralActionsEnabled != updated.CentralActionsEnabled)
+            {
+                _centralActionsEnabled = updated.CentralActionsEnabled;
+                OnPropertyChanged(nameof(CentralActionsEnabled));
+            }
+
             ApprovalModeSettings approval = updated.EffectiveApprovalMode;
             if (_approvalModeEnabled != approval.Enabled)
             {
@@ -356,6 +419,12 @@ public sealed partial class PanelViewModel
                 OnPropertyChanged(nameof(ApprovalModeScript));
             }
 
+            if (_approvalDestructiveScope != approval.DestructiveScope)
+            {
+                _approvalDestructiveScope = approval.DestructiveScope;
+                NotifyApprovalScopeChanged();
+            }
+
             OnPropertyChanged(nameof(SettingsSafetyLimitsSummary));
             RefreshExpertFromSettings();
         });
@@ -366,11 +435,14 @@ public sealed partial class PanelViewModel
         _maxDeleteThresholdText = current.MaxDeleteWithoutConfirm.ToString(CultureInfo.InvariantCulture);
         _maxModifyThresholdText = current.MaxModifyWithoutConfirm.ToString(CultureInfo.InvariantCulture);
         _liveViewEnabled = settings.LiveViewEnabled;
+        _centralActionsEnabled = settings.CentralActionsEnabled;
         ApprovalModeSettings approval = settings.EffectiveApprovalMode;
         _approvalModeEnabled = approval.Enabled;
         _approvalModeWrite = approval.Write;
         _approvalModeDestructive = approval.Destructive;
         _approvalModeScript = approval.Script;
+        _approvalDestructiveScope = approval.DestructiveScope;
+        NotifyApprovalScopeChanged();
         ThresholdsValidationError = null;
         OnPropertyChanged(nameof(MaxDeleteThresholdText));
         OnPropertyChanged(nameof(MaxModifyThresholdText));
@@ -384,6 +456,7 @@ public sealed partial class PanelViewModel
         OnPropertyChanged(nameof(CircuitMaxFailuresText));
         OnPropertyChanged(nameof(CircuitMaxCallsPerMinuteText));
         OnPropertyChanged(nameof(LiveViewEnabled));
+        OnPropertyChanged(nameof(CentralActionsEnabled));
         OnPropertyChanged(nameof(ApprovalModeEnabled));
         OnPropertyChanged(nameof(ApprovalModeWrite));
         OnPropertyChanged(nameof(ApprovalModeDestructive));
@@ -392,12 +465,26 @@ public sealed partial class PanelViewModel
         RefreshExpertFromSettings();
     }
 
-    private void PersistApprovalMode() =>
-        _ = _settingsStore?.UpdateApprovalMode(new ApprovalModeSettings(
+    private void NotifyApprovalScopeChanged()
+    {
+        OnPropertyChanged(nameof(ApprovalDestructiveScopeIndex));
+        OnPropertyChanged(nameof(SettingsApprovalDestructiveDescription));
+    }
+
+    private void PersistApprovalMode()
+    {
+        if (_settingsStore is null)
+        {
+            return;
+        }
+
+        _ = _settingsStore.UpdateApprovalMode(new ApprovalModeSettings(
             Enabled: _approvalModeEnabled,
             Write: _approvalModeWrite,
             Destructive: _approvalModeDestructive,
-            Script: _approvalModeScript));
+            Script: _approvalModeScript,
+            DestructiveScope: _approvalDestructiveScope));
+    }
 
     private void TryApplyThresholds()
     {

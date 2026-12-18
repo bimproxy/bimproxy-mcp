@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Import Project="..\..\build\Revit.props" />
+  <Import Project="..\build\Revit.props" />
 
   <PropertyGroup>
     <RootNamespace>BIMproxy.Revit</RootNamespace>
@@ -30,9 +30,19 @@
     <Reference Include="System.Net.Http" />
   </ItemGroup>
 
+  <!-- The list of installed printers (manage_printing) comes from the Windows print system. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Printing" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\packaging\BIMproxy.addin" Link="BIMproxy.addin" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Naming\Labels\*.json" />
+  </ItemGroup>
+
+  <!-- Dev/ holds the development probes and the test-model generators: Debug builds only, never in the product. -->
+  <ItemGroup Condition="!$(Configuration.StartsWith('Debug'))">
+    <Compile Remove="Dev\**" />
   </ItemGroup>
 
   <ItemGroup Condition="$(Configuration.StartsWith('Debug'))">

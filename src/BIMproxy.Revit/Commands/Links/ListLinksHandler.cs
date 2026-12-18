@@ -68,7 +68,7 @@ public sealed class ListLinksHandler : RevitToolHandler<ListLinksRequest, Page<L
             foreach ((RevitLinkInstance revitLink, RevitLinkType? linkType, LinkedFileStatus status) in LinkReader.ReadRevitLinks(doc))
             {
                 string rawName = StripDirectoryPath(GetRevitLinkName(revitLink, linkType));
-                rows.Add(new LinkRow(LinkKinds.Revit, rawName, RevitElements.ToInt64(revitLink.Id), revitLink, linkType, status, null));
+                rows.Add(new LinkRow(LinkKinds.Revit, rawName, RevitElements.ToInt64(revitLink.Id), revitLink, linkType, status, null, null));
             }
         }
 
@@ -77,7 +77,23 @@ public sealed class ListLinksHandler : RevitToolHandler<ListLinksRequest, Page<L
             foreach (ImportInstance cadLink in LinkReader.ReadCadLinks(doc))
             {
                 string rawName = StripDirectoryPath(GetCadLinkName(doc, cadLink));
-                rows.Add(new LinkRow(LinkKinds.Cad, rawName, RevitElements.ToInt64(cadLink.Id), null, null, LinkedFileStatus.Invalid, cadLink));
+                rows.Add(new LinkRow(LinkKinds.Cad, rawName, RevitElements.ToInt64(cadLink.Id), null, null, LinkedFileStatus.Invalid, cadLink, null));
+            }
+        }
+
+        if (requestedKind is null || string.Equals(requestedKind, LinkKinds.Image, StringComparison.Ordinal))
+        {
+            foreach (Element image in LinkReader.ReadInstances(doc, typeof(ImageInstance)))
+            {
+                rows.Add(new LinkRow(LinkKinds.Image, StripDirectoryPath(TypeName(doc, image)), RevitElements.ToInt64(image.Id), null, null, LinkedFileStatus.Invalid, null, image));
+            }
+        }
+
+        if (requestedKind is null || string.Equals(requestedKind, LinkKinds.PointCloud, StringComparison.Ordinal))
+        {
+            foreach (Element cloud in LinkReader.ReadInstances(doc, typeof(PointCloudInstance)))
+            {
+                rows.Add(new LinkRow(LinkKinds.PointCloud, StripDirectoryPath(TypeName(doc, cloud)), RevitElements.ToInt64(cloud.Id), null, null, LinkedFileStatus.Invalid, null, cloud));
             }
         }
 
@@ -104,9 +120,24 @@ public sealed class ListLinksHandler : RevitToolHandler<ListLinksRequest, Page<L
                 return ProjectRevitLink(revitLink, row.RevitLinkType, row.Status, row.RawName, projectBasePosition);
             }
 
-            return ProjectCadLink(doc, row.CadLink!, row.RawName);
+            return row.Other is { } other ? ProjectOther(doc, row.Kind, other, row.RawName) : ProjectCadLink(doc, row.CadLink!, row.RawName);
         });
     }
+
+    private LinkInfo ProjectOther(Document doc, string kind, Element instance, string rawName)
+    {
+        ElementId typeId = instance.GetTypeId();
+        ElementId owner = instance.OwnerViewId;
+        return new LinkInfo(
+            Kind: kind,
+            Instance: RevitElements.ToRef(instance),
+            Name: _text.Create(rawName, DataClass.FilePath, Aliases.File),
+            Type: typeId != ElementId.InvalidElementId && doc.GetElement(typeId) is { } type ? RevitElements.ToRef(type) : null,
+            OwnerView: owner != ElementId.InvalidElementId && doc.GetElement(owner) is { } view ? RevitElements.ToRef(view) : null);
+    }
+
+    private static string TypeName(Document doc, Element instance) =>
+        doc.GetElement(instance.GetTypeId())?.Name ?? instance.Name ?? string.Empty;
 
     private LinkInfo ProjectRevitLink(RevitLinkInstance instance, RevitLinkType? linkType, LinkedFileStatus status, string rawName, XYZ projectBasePosition)
     {
@@ -177,10 +208,20 @@ public sealed class ListLinksHandler : RevitToolHandler<ListLinksRequest, Page<L
             return LinkKinds.Cad;
         }
 
+        if (string.Equals(trimmed, LinkKinds.Image, StringComparison.OrdinalIgnoreCase))
+        {
+            return LinkKinds.Image;
+        }
+
+        if (string.Equals(trimmed, LinkKinds.PointCloud, StringComparison.OrdinalIgnoreCase))
+        {
+            return LinkKinds.PointCloud;
+        }
+
         throw new BimproxyException(
             ErrorCodes.InvalidArguments,
             "Invalid link kind filter.",
-            "Use 'revit' or 'cad', or omit 'kind' to return both.",
+            "Use 'revit', 'cad', 'image' or 'pointCloud', or omit 'kind' to return all.",
             ErrorDetails.Technical(("kind", raw)));
     }
 
@@ -267,5 +308,6 @@ public sealed class ListLinksHandler : RevitToolHandler<ListLinksRequest, Page<L
         RevitLinkInstance? RevitLink,
         RevitLinkType? RevitLinkType,
         LinkedFileStatus Status,
-        ImportInstance? CadLink);
+        ImportInstance? CadLink,
+        Element? Other);
 }

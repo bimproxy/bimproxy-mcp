@@ -1,0 +1,57 @@
+{
+  "id": "42-wall-layers",
+  "model": "BIMproxy-Test-Building.rvt",
+  "prompt": "Duplique le type de mur 'Générique - 200 mm' en 'Générique - 200 mm isolé', puis ajoute à ce nouveau type une couche d'isolant de 100 mm côté extérieur, hors du noyau.",
+  "checks": [
+    {
+      "description": "A wall type named Générique - 200 mm isolé exists",
+      "tool": "list_types",
+      "arguments": {
+        "category": "OST_Walls",
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "name",
+        "equals": "Générique - 200 mm isolé"
+      },
+      "expect": {
+        "equals": 1
+      }
+    },
+    {
+      "description": "Exactly one more wall type is 300 mm thick (the copy, not the original)",
+      "tool": "list_types",
+      "arguments": {
+        "category": "OST_Walls",
+        "includeLayers": true,
+        "limit": 500
+      },
+      "items": "data.items",
+      "where": {
+        "field": "layers.thickness",
+        "equals": "0.3"
+      },
+      "expect": {
+        "deltaEquals": 1
+      }
+    },
+    {
+      "description": "A wall type layer more is an insulation layer",
+      "tool": "list_types",
+      "arguments": {
+        "category": "OST_Walls",
+        "includeLayers": true,
+        "limit": 500
+      },
+      "items": "data.items.layers.layers",
+      "where": {
+        "field": "function",
+        "equals": "insulation"
+      },
+      "expect": {
+        "deltaMin": 1
+      }
+    }
+  ]
+}

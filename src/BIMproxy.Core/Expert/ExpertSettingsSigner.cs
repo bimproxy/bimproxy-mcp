@@ -135,6 +135,45 @@ public static class ExpertSettingsSigner
         }
     }
 
+    /// <summary>
+    /// Signs a record that is not the settings (a saved script module): HMAC-SHA256 with the same key, no counter. Never creates
+    /// the key: without one (expert mode never turned on) nothing can be signed.
+    /// </summary>
+    internal static string? SignRecord(string settingsPath, string canonical)
+    {
+        byte[]? key = GetKey(KeyPathOf(settingsPath), create: false);
+        return key is null ? null : Hmac(key, canonical);
+    }
+
+    /// <summary>Verifies a signature made by <see cref="SignRecord"/> with this installation's key.</summary>
+    internal static bool VerifyRecord(string settingsPath, string canonical, string? signature)
+    {
+        if (string.IsNullOrEmpty(signature))
+        {
+            return false;
+        }
+
+        byte[]? key = GetKey(KeyPathOf(settingsPath), create: false);
+        if (key is null)
+        {
+            return false;
+        }
+
+        string expected = Hmac(key, canonical);
+        if (expected.Length != signature!.Length)
+        {
+            return false;
+        }
+
+        int difference = 0;
+        for (int i = 0; i < expected.Length; i++)
+        {
+            difference |= expected[i] ^ char.ToLowerInvariant(signature[i]);
+        }
+
+        return difference == 0;
+    }
+
     private static string KeyPathOf(string settingsPath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath)) ?? string.Empty, KeyFileName);
 

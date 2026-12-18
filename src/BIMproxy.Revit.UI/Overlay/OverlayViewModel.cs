@@ -17,14 +17,14 @@ public sealed class OverlayApprovalItem : INotifyPropertyChanged
     private bool _isCodeVisible;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="refuseLabel">Secondary button label</param>
-    /// <param name="refuseCommand">Command of the secondary button</param>
     /// <param name="approvalId">Approval identifier</param>
     /// <param name="title">Card title</param>
     /// <param name="summary">One-line summary</param>
     /// <param name="requestedBy">Line "Requested by ..."</param>
     /// <param name="approveLabel">Primary button label</param>
+    /// <param name="refuseLabel">Secondary button label</param>
     /// <param name="approveCommand">Command of the primary button</param>
+    /// <param name="refuseCommand">Command of the secondary button</param>
     public OverlayApprovalItem(
         string approvalId,
         string title,

@@ -9,11 +9,10 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -25,8 +24,6 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class DocumentsSessionInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string FilesMethod = IpcProtocol.DevMethodPrefix + "files";
     private const string CloseDocumentMethod = IpcProtocol.DevMethodPrefix + "closeDocument";
 
@@ -36,7 +33,7 @@ public sealed class DocumentsSessionInRevitTests
         await using McpClient client = await StartServerAsync();
         using ClientSession dev = await ConnectDevAsync();
         Assert.SkipUnless(await CountAsync(client, "OST_Walls") >= 2, "Requires BIMproxy-Test-Building.rvt.");
-        string temp = Path.Combine(Path.GetTempPath(), "bimproxy-docs-" + Guid.NewGuid().ToString("N")[..8]);
+        string temp = Path.Combine(TestInstance.OutputFolder, "bimproxy-docs-" + Guid.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(temp);
         string previousFolders = (await dev.Connection.SendRequestAsync(FilesMethod, Json("{}"), Ct)).GetProperty("folders").GetRawText();
         await SaveAsync(dev);
@@ -144,7 +141,7 @@ public sealed class DocumentsSessionInRevitTests
         using ClientSession dev = await ConnectDevAsync();
         Assert.SkipUnless(await CountAsync(client, "OST_Walls") >= 2, "Requires BIMproxy-Test-Building.rvt.");
         string original = await ActivePathAsync(dev);
-        string temp = Path.Combine(Path.GetTempPath(), "bimproxy-docs-open-" + Guid.NewGuid().ToString("N")[..8]);
+        string temp = Path.Combine(TestInstance.OutputFolder, "bimproxy-docs-open-" + Guid.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(temp);
         string copy = Path.Combine(temp, "docs-copy.rvt");
         CopyShared(original, copy);
@@ -366,16 +363,230 @@ public sealed class DocumentsSessionInRevitTests
         (await CountAsync(client, "OST_Walls")).Should().Be(wallsBefore);
     }
 
-    private static System.Threading.CancellationToken Ct => TestContext.Current.CancellationToken;
+    [Fact]
+    public async Task A_family_file_opens_is_listed_as_a_family_and_closes_with_the_project_shown_again()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        Assert.SkipUnless(await CountAsync(client, "OST_Walls") >= 2, "Requires BIMproxy-Test-Building.rvt.");
+        string original = await ActivePathAsync(dev);
+        string source = Path.Combine(Path.GetDirectoryName(original)!, "BIMproxy-Test-Family.rfa");
+        Assert.SkipUnless(File.Exists(source), "Requires tests/models/BIMproxy-Test-Family.rfa.");
+        string temp = Path.Combine(TestInstance.OutputFolder, "bimproxy-docs-family-" + Guid.NewGuid().ToString("N")[..8]);
+        _ = Directory.CreateDirectory(temp);
+        CopyShared(source, Path.Combine(temp, "family-copy.rfa"));
+        string previousFolders = (await dev.Connection.SendRequestAsync(FilesMethod, Json("{}"), Ct)).GetProperty("folders").GetRawText();
+        string? familyId = null;
 
-    private static Dictionary<string, object?> Gateway(string tool, Dictionary<string, object?> arguments) =>
-        new() { ["tool"] = tool, ["arguments"] = arguments };
+        try
+        {
+            _ = await dev.Connection.SendRequestAsync(FilesMethod, Json("{\"folders\":[{\"alias\":\"docsfam\",\"path\":" + JsonSerializer.Serialize(temp) + ",\"write\":false}]}"), Ct);
+            int before = (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32();
+            JsonElement dry = await WriteAsync(client, "open_document", new() { ["folder"] = "docsfam", ["path"] = "family-copy.rfa", ["dryRun"] = true });
+            dry.GetProperty("data").GetProperty("data").GetProperty("kind").GetString().Should().Be("family");
+
+            JsonElement open = await WriteAsync(client, "open_document", new() { ["folder"] = "docsfam", ["path"] = "family-copy.rfa" });
+            JsonElement data = open.GetProperty("data").GetProperty("data");
+            familyId = data.GetProperty("documentId").GetString();
+            data.GetProperty("kind").GetString().Should().Be("family");
+            (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32().Should().Be(before + 1);
+
+            // Closing the shown family switches to the project first; the dry run changes nothing.
+            JsonElement closeDry = await WriteAsync(client, "close_document", new() { ["documentId"] = familyId, ["dryRun"] = true });
+            closeDry.GetProperty("data").GetProperty("data").GetProperty("switchedActiveDocument").GetBoolean().Should().BeTrue();
+            (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32().Should().Be(before + 1);
+            JsonElement closed = await WriteAsync(client, "close_document", new() { ["documentId"] = familyId });
+            closed.GetProperty("data").GetProperty("data").GetProperty("closed").GetBoolean().Should().BeTrue();
+            familyId = null;
+            (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32().Should().Be(before);
+            (await ActivePathAsync(dev)).Should().Be(original);
+
+            // The project that is shown and alone cannot be closed.
+            if (before == 1)
+            {
+                string activeId = (await CallAsync(client, "get_document_info", new())).GetProperty("document").GetProperty("documentId").GetString()!;
+                Text(await RawWriteAsync(client, "close_document", new() { ["documentId"] = activeId })).Should().Contain("invalid_arguments");
+            }
+        }
+        finally
+        {
+            if (familyId is not null)
+            {
+                _ = await dev.Connection.SendRequestAsync(CloseDocumentMethod, Json("{\"path\":" + JsonSerializer.Serialize(Path.Combine(temp, "family-copy.rfa")) + ",\"activatePath\":" + JsonSerializer.Serialize(original) + "}"), Ct);
+            }
+
+            _ = await dev.Connection.SendRequestAsync(FilesMethod, Json("{\"folders\":" + previousFolders + "}"), Ct);
+            Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_new_project_is_made_from_the_default_template_saved_in_an_allowed_folder_and_closed_again()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        Assert.SkipUnless(await CountAsync(client, "OST_Walls") >= 2, "Requires BIMproxy-Test-Building.rvt.");
+        string original = await ActivePathAsync(dev);
+        string temp = Path.Combine(TestInstance.OutputFolder, "bimproxy-docs-new-" + Guid.NewGuid().ToString("N")[..8]);
+        _ = Directory.CreateDirectory(temp);
+        string previousFolders = (await dev.Connection.SendRequestAsync(FilesMethod, Json("{}"), Ct)).GetProperty("folders").GetRawText();
+        string? newId = null;
+
+        try
+        {
+            _ = await dev.Connection.SendRequestAsync(
+                FilesMethod,
+                Json("{\"folders\":[{\"alias\":\"docsnew\",\"path\":" + JsonSerializer.Serialize(temp) + ",\"write\":true},{\"alias\":\"docsnewro\",\"path\":" + JsonSerializer.Serialize(temp) + ",\"write\":false}]}"),
+                Ct);
+            int before = (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32();
+
+            Text(await RawWriteAsync(client, "new_document", new() { ["folder"] = "docsnewro", ["fileName"] = "fresh" })).Should().Contain("folder_not_allowed");
+            Text(await RawWriteAsync(client, "new_document", new() { ["folder"] = "docsnew", ["fileName"] = "fresh", ["templateFolder"] = "docsnew" })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "new_document", new() { ["folder"] = "docsnew", ["fileName"] = "fresh", ["templateFolder"] = "docsnew", ["templatePath"] = "x.rvt" })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "new_document", new() { ["folder"] = "docsnew", ["fileName"] = "..\\evil" })).Should().Contain("invalid_arguments");
+
+            JsonElement dry = await WriteAsync(client, "new_document", new() { ["folder"] = "docsnew", ["fileName"] = "fresh", ["dryRun"] = true });
+            dry.GetProperty("data").GetProperty("data").GetProperty("created").GetBoolean().Should().BeFalse();
+            File.Exists(Path.Combine(temp, "fresh.rvt")).Should().BeFalse();
+
+            JsonElement made = await WriteAsync(client, "new_document", new() { ["folder"] = "docsnew", ["fileName"] = "fresh" });
+            newId = made.GetProperty("data").GetProperty("data").GetProperty("documentId").GetString();
+            made.GetProperty("data").GetProperty("data").GetProperty("created").GetBoolean().Should().BeTrue();
+            made.GetRawText().Should().NotContain(temp.Replace("\\", "\\\\", StringComparison.Ordinal), "full paths never leave BIMproxy");
+            File.Exists(Path.Combine(temp, "fresh.rvt")).Should().BeTrue();
+            (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32().Should().Be(before + 1);
+
+            // An existing file is never replaced.
+            Text(await RawWriteAsync(client, "new_document", new() { ["folder"] = "docsnew", ["fileName"] = "fresh" })).Should().Contain("invalid_arguments");
+
+            JsonElement closed = await WriteAsync(client, "close_document", new() { ["documentId"] = newId });
+            closed.GetProperty("data").GetProperty("data").GetProperty("closed").GetBoolean().Should().BeTrue();
+            newId = null;
+            (await CallAsync(client, "list_documents", new())).GetProperty("data").GetProperty("totalCount").GetInt32().Should().Be(before);
+            (await ActivePathAsync(dev)).Should().Be(original);
+        }
+        finally
+        {
+            if (newId is not null)
+            {
+                _ = await dev.Connection.SendRequestAsync(CloseDocumentMethod, Json("{\"path\":" + JsonSerializer.Serialize(Path.Combine(temp, "fresh.rvt")) + ",\"activatePath\":" + JsonSerializer.Serialize(original) + "}"), Ct);
+            }
+
+            _ = await dev.Connection.SendRequestAsync(FilesMethod, Json("{\"folders\":" + previousFolders + "}"), Ct);
+            Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Project_units_are_listed_changed_with_a_dry_run_refused_when_invalid_and_undone()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        Assert.SkipUnless(await CountAsync(client, "OST_Walls") >= 2, "Requires BIMproxy-Test-Building.rvt.");
+        await SaveAsync(dev);
+        string? pending = null;
+
+        try
+        {
+            JsonElement all = await WriteAsync(client, "manage_units", new());
+            all.GetProperty("data").GetProperty("data").GetProperty("specs").GetArrayLength().Should().BeGreaterThan(5);
+            JsonElement length = (await WriteAsync(client, "manage_units", new() { ["spec"] = "length" })).GetProperty("data").GetProperty("data").GetProperty("specs")[0];
+            length.GetProperty("validUnits").GetArrayLength().Should().BeGreaterThan(1);
+            bool grouping = length.GetProperty("useDigitGrouping").GetBoolean();
+
+            // Refusals change nothing.
+            Text(await RawWriteAsync(client, "manage_units", new() { ["operation"] = "set", ["spec"] = "length" })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "manage_units", new() { ["operation"] = "set", ["spec"] = "nope", ["useDigitGrouping"] = true })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "manage_units", new() { ["operation"] = "set", ["spec"] = "length", ["unit"] = "squareMeters" })).Should().Contain("invalid_arguments");
+
+            JsonElement dry = await WriteAsync(client, "manage_units", new() { ["operation"] = "set", ["spec"] = "length", ["useDigitGrouping"] = !grouping, ["dryRun"] = true });
+            dry.GetProperty("data").GetProperty("data").GetProperty("changed").EnumerateArray().Select(c => c.GetString()).Should().Contain("useDigitGrouping");
+            (await IsModifiedAsync(dev)).Should().BeFalse("a dry run rolls back");
+
+            JsonElement set = await WriteAsync(client, "manage_units", new() { ["operation"] = "set", ["spec"] = "length", ["useDigitGrouping"] = !grouping });
+            pending = UndoId(set);
+            set.GetProperty("data").GetProperty("data").GetProperty("specs")[0].GetProperty("useDigitGrouping").GetBoolean().Should().Be(!grouping);
+
+            await UndoAsync(client, set);
+            pending = null;
+            JsonElement back = (await WriteAsync(client, "manage_units", new() { ["spec"] = "length" })).GetProperty("data").GetProperty("data").GetProperty("specs")[0];
+            back.GetProperty("useDigitGrouping").GetBoolean().Should().Be(grouping);
+        }
+        finally
+        {
+            if (pending is not null)
+            {
+                _ = await client.CallToolRoutedAsync("undo_action", new Dictionary<string, object?> { ["callId"] = pending, ["idempotencyKey"] = Key("cleanup") }, cancellationToken: Ct);
+            }
+
+            await SaveAsync(dev);
+        }
+    }
+
+    [Fact]
+    public async Task Printing_lists_printers_and_settings_saves_and_deletes_a_setting_and_never_prints_without_confirmation()
+    {
+        await using McpClient client = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        Assert.SkipUnless(await CountAsync(client, "OST_Walls") >= 2, "Requires BIMproxy-Test-Building.rvt.");
+        await SaveAsync(dev);
+        string name = "BIMproxy test " + Guid.NewGuid().ToString("N")[..6];
+        string? pending = null;
+
+        try
+        {
+            JsonElement listed = (await WriteAsync(client, "manage_printing", new())).GetProperty("data").GetProperty("data");
+            string[] printers = listed.GetProperty("printers").EnumerateArray().Select(p => p.GetString()!).ToArray();
+            Assert.SkipUnless(printers.Length > 0, "Requires a printer installed in Windows.");
+
+            JsonElement dry = await WriteAsync(client, "manage_printing", new() { ["operation"] = "save_setting", ["name"] = name, ["orientation"] = "landscape", ["dryRun"] = true });
+            dry.GetProperty("data").GetProperty("dryRun").GetBoolean().Should().BeTrue();
+            (await SettingNamesAsync(client)).Should().NotContain(name);
+
+            JsonElement saved = await WriteAsync(client, "manage_printing", new() { ["operation"] = "save_setting", ["name"] = name, ["orientation"] = "landscape", ["colorDepth"] = "grayScale" });
+            pending = UndoId(saved);
+            saved.GetProperty("data").GetProperty("data").GetProperty("created").GetBoolean().Should().BeTrue();
+            (await SettingNamesAsync(client)).Should().Contain(name);
+            (await ActiveStatusAsync(dev)).IsModified.Should().BeTrue("a print setting is a change of the model");
+
+            Text(await RawWriteAsync(client, "manage_printing", new() { ["operation"] = "save_setting", ["name"] = name, ["paperSize"] = "no such paper" })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "manage_printing", new() { ["operation"] = "delete_setting", ["name"] = name + " unknown" })).Should().Contain("invalid_arguments");
+
+            // Printing needs a printer from the list, views, and the user's confirmation; nothing is sent here.
+            JsonElement views = await CallAsync(client, "list_views", new() { ["viewType"] = "FloorPlan", ["limit"] = 1 });
+            long viewId = views.GetProperty("data").GetProperty("items")[0].GetProperty("element").GetProperty("id").GetInt64();
+            Text(await RawWriteAsync(client, "manage_printing", new() { ["operation"] = "print", ["viewIds"] = new[] { viewId } })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "manage_printing", new() { ["operation"] = "print", ["printer"] = "No such printer", ["viewIds"] = new[] { viewId } })).Should().Contain("invalid_arguments");
+            Text(await RawWriteAsync(client, "manage_printing", new() { ["operation"] = "print", ["printer"] = printers[0], ["viewIds"] = new[] { viewId } })).Should().Contain("confirmation_required");
+            JsonElement printDry = await WriteAsync(client, "manage_printing", new() { ["operation"] = "print", ["printer"] = printers[0], ["viewIds"] = new[] { viewId }, ["dryRun"] = true });
+            printDry.GetProperty("data").GetProperty("data").GetProperty("printed").GetInt32().Should().Be(0);
+
+            await UndoAsync(client, saved);
+            pending = null;
+            (await SettingNamesAsync(client)).Should().NotContain(name);
+        }
+        finally
+        {
+            if (pending is not null)
+            {
+                _ = await client.CallToolRoutedAsync("undo_action", new Dictionary<string, object?> { ["callId"] = pending, ["idempotencyKey"] = Key("cleanup") }, cancellationToken: Ct);
+            }
+
+            await SaveAsync(dev);
+        }
+    }
+
+    private static async Task<string[]> SettingNamesAsync(McpClient client)
+    {
+        JsonElement result = await WriteAsync(client, "manage_printing", new());
+        return result.GetProperty("data").GetProperty("data").GetProperty("settings").EnumerateArray().Select(s => s.GetString()!).ToArray();
+    }
+
+    private static System.Threading.CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string Key(string step) => "docs-" + step + "-" + Guid.NewGuid().ToString("N");
 
     private static string UndoId(JsonElement write) => write.GetProperty("data").GetProperty("undo").GetProperty("callId").GetString()!;
-
-    private static string Text(CallToolResult result) => result.Content.OfType<TextContentBlock>().Single().Text;
 
     private static async Task<JsonElement> WriteAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
     {
@@ -464,30 +675,5 @@ public sealed class DocumentsSessionInRevitTests
         using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         input.CopyTo(output);
-    }
-
-    private static JsonElement Json(string text)
-    {
-        using JsonDocument document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(sessions[0], "BIMproxy.IntegrationTests", "0", MaxMessageBytes, TimeSpan.FromSeconds(10), NullLogger.Instance, Ct);
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: Ct);
     }
 }

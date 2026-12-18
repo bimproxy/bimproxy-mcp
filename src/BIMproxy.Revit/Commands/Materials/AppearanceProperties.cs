@@ -29,6 +29,15 @@ internal static class AppearanceProperties
     /// <summary>Gets the bump amount property.</summary>
     public static string BumpAmount => Generic.GenericBumpAmount;
 
+    /// <summary>Gets the tint colour property.</summary>
+    public static string TintColor => Generic.CommonTintColor;
+
+    /// <summary>Gets the tint switch property.</summary>
+    public static string TintToggle => Generic.CommonTintToggle;
+
+    /// <summary>Gets the name of the property that holds the schema of an asset.</summary>
+    public const string BaseSchema = "BaseSchema";
+
     /// <summary>Gets the name of the file property of an image asset.</summary>
     public static string BitmapFile => UnifiedBitmap.UnifiedbitmapBitmap;
 
@@ -59,6 +68,17 @@ internal static class AppearanceProperties
 
         return Find(connected, Autodesk.Revit.DB.Visual.BumpMap.BumpmapBitmap) is { } inner ? TextureOf(inner) : null;
     }
+
+    /// <summary>
+    /// Gets the image of the bump map: the bitmap asset connected to the bump property, or the one connected to the bitmap
+    /// property of the bump map asset connected to it.
+    /// </summary>
+    public static Asset? BumpImage(Asset? asset) =>
+        Find(asset, BumpMapProperty) is { } bump && Connected(bump) is { } connected
+            ? Find(connected, BitmapFile) is not null
+                ? connected
+                : Find(connected, Autodesk.Revit.DB.Visual.BumpMap.BumpmapBitmap) is { } bitmap ? Connected(bitmap) : null
+            : null;
 
     /// <summary>Gets the single asset connected to a property.</summary>
     public static Asset? Connected(AssetProperty property) =>

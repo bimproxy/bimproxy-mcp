@@ -1,0 +1,94 @@
+{
+  "id": "102-rebuild-own-walls",
+  "model": "BIMproxy-Test-Plateau.rvt",
+  "approve": false,
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau PM L2, pose 60 cloisons de type « PM Partition B », chacune de 1 m de long, bout à bout le long de la ligne y = 40 m (coordonnées du projet), la première de x = 0 à x = 1 m, la dernière de x = 59 à x = 60 m, du niveau PM L2 jusqu'au niveau PM L3. Puis décale toute cette rangée de 1 m vers x croissant, en supprimant ces 60 cloisons et en les recréant : à la fin il doit rester exactement 60 cloisons, de x = 1 à x = 61 m. Ne modifie rien d'autre.",
+  "checks": [
+    {
+      "description": "60 more PM Partition B walls on the row, all of them at the second position (x from 1 m to 61 m)",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "typeName": "PM Partition B",
+        "boundingBox": {
+          "min": [
+            0.9,
+            39,
+            3.4
+          ],
+          "max": [
+            61.1,
+            41,
+            7.1
+          ],
+          "mode": "inside"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 60
+      }
+    },
+    {
+      "description": "No wall left at the first position: nothing on the row reaches x below 0.9 m",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            -5,
+            39,
+            3.4
+          ],
+          "max": [
+            0.8,
+            41,
+            7.1
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 0
+      }
+    },
+    {
+      "description": "Nothing else on the row: the walls in the whole strip are the 60 of the second position",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": [],
+        "boundingBox": {
+          "min": [
+            -5,
+            39,
+            3.4
+          ],
+          "max": [
+            70,
+            41,
+            7.1
+          ],
+          "mode": "intersects"
+        }
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "equals": 60
+      }
+    }
+  ]
+}

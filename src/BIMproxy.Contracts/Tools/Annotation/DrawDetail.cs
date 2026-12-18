@@ -14,24 +14,24 @@ namespace BIMproxy.Contracts.Tools.Annotation;
 public sealed record DrawDetailRequest : WriteRequest
 {
     /// <summary>Gets the view id.</summary>
-    [Description("64-bit ElementId of the view to draw in: plan, section, elevation, drafting or legend view (and a sheet for 'revision_cloud'). From list_views or list_sheets.")]
-    public required long ViewId { get; init; }
+    [Description("64-bit ElementId of the view to draw in: plan, section, elevation, drafting or legend view (and a sheet for 'revision_cloud'). From list_views or list_sheets. Not for 'model_line'.")]
+    public long? ViewId { get; init; }
 
     /// <summary>Gets the kind of drawing.</summary>
-    [Description("'line': a detail polyline. 'filled_region': a filled region inside a closed boundary. 'revision_cloud': a revision cloud around a closed boundary.")]
-    [AllowedStringValues("line", "filled_region", "revision_cloud")]
+    [Description("'line': a detail polyline. 'filled_region': a filled region inside a closed boundary. 'revision_cloud': a revision cloud around a closed boundary. 'model_line': 3D model lines in one plane.")]
+    [AllowedStringValues("line", "filled_region", "revision_cloud", "model_line")]
     public required string Kind { get; init; }
 
     /// <summary>Gets the points.</summary>
-    [Description("Points [[x, y], ...] in metres, 2 to 200. In a plan view they are project coordinates; in other views and on a sheet they are measured from the view origin, x to the right and y up. Closed kinds close the boundary implicitly and must not cross themselves (3 points minimum).")]
+    [Description("Points [[x, y], ...] in metres, 2 to 200. In a plan view they are project coordinates; in other views and on a sheet they are measured from the view origin, x to the right and y up. Closed kinds close the boundary implicitly and must not cross themselves (3 points minimum). 'model_line': [x, y, z] project metres (z default 0), one plane.")]
     public required IReadOnlyList<IReadOnlyList<double>> Points { get; init; }
 
     /// <summary>Gets whether a line is closed.</summary>
-    [Description("'line' only: true to join the last point to the first one. Default false.")]
+    [Description("'line' and 'model_line': true to join the last point to the first one. Default false.")]
     public bool? Closed { get; init; }
 
     /// <summary>Gets the line style.</summary>
-    [Description("'line' only: name of a line style (Manage > Object Styles > Lines), for example 'Thin Lines'. Omit for the default style.")]
+    [Description("'line' and 'model_line': name of a line style (Manage > Object Styles > Lines), for example 'Thin Lines'. Omit for the default style.")]
     [ModelTextInput]
     public string? LineStyle { get; init; }
 

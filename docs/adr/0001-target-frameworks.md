@@ -15,7 +15,7 @@ The first plan targeted Revit 2022-2027 and a .NET 8 MCP server. Facts checked o
 - Add-in: R24 `net48`, R25/R26 `net8.0-windows`, R27 `net10.0-windows` (dictated by Revit).
 - Server, tests and tools: `net10.0-windows`.
 - Contracts and Core: `netstandard2.0` (loadable by every add-in). Transport: `net48;net8.0-windows` (ADR 0004).
-- One build configuration per Revit year: `Debug.R24` ... `Release.R27` (`Directory.Build.props`, `build/Revit.props`).
+- One build configuration per Revit year: `Debug.R24` ... `Release.R27` (`Directory.Build.props`, `src/build/Revit.props`).
 - Test framework: xUnit v3 + AwesomeAssertions (Apache-2.0). FluentAssertions 8+ is **not** used: commercial licence.
 
 ## Consequences

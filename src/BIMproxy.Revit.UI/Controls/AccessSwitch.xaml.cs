@@ -11,7 +11,7 @@ namespace BIMproxy.Revit.UI.Controls;
 
 /// <summary>
 /// Top card of the compact panel showing connection summary and the one-click AI access switch
-/// (docs/ui-design.md §3, §8).
+/// (docs/contributing/ui-design.md §3, §8).
 /// </summary>
 public partial class AccessSwitch : UserControl
 {

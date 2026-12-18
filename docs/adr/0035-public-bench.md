@@ -1,7 +1,7 @@
 # ADR 0035: public bench: protocol, levels and comparison rules
 
 Status: accepted (2026-12-08). Extends ADR 0024 (AI evaluations, bench v2). Written with the public bench of
-`docs/bench.md`, `scripts/eval.ps1 -McpConfig` and `evals/reports/INDEX.md`.
+`docs/bench.md`, `scripts/eval.ps1 -McpConfig` and `scripts/eval.ps1 -Index`.
 
 ## Context
 The bench of ADR 0024 measures what an AI does with BIMproxy: success on a task, tool calls, tokens, errors left in the
@@ -53,8 +53,8 @@ happened: on 2026-12-08 the trap tasks left no error in the baseline, so the gat
 cost at equal success. A claim about quality needs a task that fails before the change.
 
 ### 8. Evidence
-A published number comes from a committed report folder (`evals/reports/<date>-<label>-<commit>/`) that nobody edited.
-A new measurement is a new folder. Transcripts are never committed: they may hold aliased model data. The list of
+A published number comes from a report folder written by `-Label` (`evals/reports/<date>-<label>-<commit>/`) that nobody
+edited; `docs/bench.md` publishes the numbers. A new measurement is a new folder. Transcripts are never committed: they may hold aliased model data. The list of
 reports, with their main numbers, is generated (`.\scripts\eval.ps1 -Index`) and never typed. The report of a custom
 configuration run is never written to `evals/reports`: `-Label` is refused with `-McpConfig`, so that this folder holds
 BIMproxy's numbers only.
@@ -77,5 +77,5 @@ BIMproxy server version). Older reports do not have them and are not rewritten.
 
 ## Consequences
 - `scripts/eval.ps1` gains `-McpConfig <path>` and `-Index`; the report header gains three fields.
-- `docs/bench.md` is the public page; `evals/README.md` and `evals/reports/README.md` follow the same rules of writing.
-- The numbers of `docs/bench.md` are read from committed reports, and its table says which of them support a claim.
+- `docs/bench.md` is the public page; `evals/README.md` follows the same rules of writing.
+- The numbers of `docs/bench.md` are read from unedited reports, and its table says which of them support a claim.

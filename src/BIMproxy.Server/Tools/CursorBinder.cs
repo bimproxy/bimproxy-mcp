@@ -43,12 +43,12 @@ internal sealed class CursorBinder
     }
 
     /// <summary>Checks the <c>cursor</c> argument of a call and replaces it by the inner cursor of the add-in.</summary>
-    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent</param>
-    /// <returns>An error to return to the AI, or null</returns>
     /// <param name="tool">Name of the called tool</param>
     /// <param name="arguments">Arguments as sent by the AI</param>
+    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent</param>
     /// <param name="callId">Correlation id of the call</param>
     /// <param name="unwrapped">The arguments to send to Revit</param>
+    /// <returns>An error to return to the AI, or null</returns>
     public ToolError? TryUnbind(string tool, JsonElement arguments, string? fallbackDocumentId, string callId, out JsonElement unwrapped)
     {
         unwrapped = arguments;
@@ -75,9 +75,9 @@ internal sealed class CursorBinder
     }
 
     /// <summary>Wraps every <c>nextCursor</c> of a response into a cursor bound to the call.</summary>
-    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent, or null</param>
     /// <param name="tool">Name of the called tool</param>
     /// <param name="arguments">Arguments of the call as sent by the AI</param>
+    /// <param name="fallbackDocumentId">Document the call targets when <c>documentId</c> is absent, or null</param>
     /// <param name="responseText">Text of the response envelope</param>
     public string BindResponse(string tool, JsonElement arguments, string? fallbackDocumentId, string responseText)
     {

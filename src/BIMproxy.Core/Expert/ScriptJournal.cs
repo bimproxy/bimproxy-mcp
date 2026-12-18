@@ -22,12 +22,12 @@ public static class ScriptJournal
     public const string RefusedLabel = "refused-user";
 
     /// <summary>
-    /// Returns the arguments to store in the journal: the compiled assembly is replaced by its size, the seal is
+    /// Returns the arguments to store in the journal (scripts and modules): the compiled assembly is replaced by its size, the seal is
     /// dropped.
     /// </summary>
     public static string RedactArguments(string tool, string argumentsJson)
     {
-        if (!string.Equals(tool, ExecuteCsharpTool.Name, StringComparison.Ordinal))
+        if (!string.Equals(tool, ExecuteCsharpTool.Name, StringComparison.Ordinal) && !string.Equals(tool, ManageScriptModulesTool.Name, StringComparison.Ordinal))
         {
             return argumentsJson;
         }

@@ -129,6 +129,8 @@ public sealed class BatchReferenceResolverTests
     [InlineData("{\"name\":\"L2\",\"elevation\":3.2,\"idempotencyKey\":\"k1\"}")]
     [InlineData("{\"name\":\"L2\",\"elevation\":3.2,\"modelVersion\":\"doc.e.1\"}")]
     [InlineData("{\"name\":\"L2\",\"elevation\":3.2,\"documentId\":\"doc1\"}")]
+    [InlineData("{\"name\":\"L2\",\"elevation\":3.2,\"onWarning\":\"rollback\"}")]
+    [InlineData("{\"name\":\"L2\",\"elevation\":3.2,\"acceptWarnings\":[\"RoomFailures.RoomNotEnclosed\"]}")]
     public void Validate_refuses_per_step_write_control_properties(string argsJson)
     {
         ExecuteBatchOperation[] ops = [MakeOp("create_level", argsJson)];
@@ -312,6 +314,44 @@ public sealed class BatchReferenceResolverTests
         wrapped.Details["sample"].Class.Should().Be(DataClass.FreeText);
         doubleWrapped.Message.Should().Be(wrapped.Message);
     }
+
+    [Fact]
+    public void An_unexpected_step_failure_is_internal_error_naming_the_step_and_tool_without_the_message()
+    {
+        var cause = new InvalidOperationException("Canary text from the model");
+
+        BimproxyException wrapped = BatchReferenceResolver.WrapUnexpectedStepException(2, "create_wall", cause);
+
+        wrapped.Code.Should().Be(ErrorCodes.InternalError);
+        wrapped.Message.Should().Be("Step 2 (create_wall) failed with an unexpected error; nothing was changed");
+        wrapped.Details!["step"].Value.Should().Be("2");
+        wrapped.Details["tool"].Value.Should().Be("create_wall");
+        wrapped.InnerException.Should().BeSameAs(cause);
+        wrapped.Message.Should().NotContain("Canary");
+        ErrorSite.Describe(wrapped).Should().StartWith("System.InvalidOperationException").And.NotContain("Canary");
+    }
+
+    [Fact]
+    public void The_error_site_names_the_type_and_the_first_bimproxy_frame_never_the_message()
+    {
+        Exception thrown;
+        try
+        {
+            _ = Throws();
+            thrown = new InvalidOperationException();
+        }
+        catch (InvalidOperationException ex)
+        {
+            thrown = ex;
+        }
+
+        string site = ErrorSite.Describe(thrown);
+
+        site.Should().StartWith("System.InvalidOperationException at BIMproxy.Core.Tests.Writes.BatchReferenceResolverTests.Throws");
+        site.Should().NotContain("Canary");
+    }
+
+    private static int Throws() => throw new InvalidOperationException("Canary text from the model");
 
     [Fact]
     public void Policy_evaluates_combined_batch_totals_and_upgrades_risk_when_thresholds_exceeded()

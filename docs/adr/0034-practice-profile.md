@@ -1,7 +1,7 @@
 # ADR 0034: the practice profile (charter)
 
 Status: accepted (2026-12-08). Extends ADR 0023 (project rules) and ADR 0031 (verification after every write).
-Decision D-3 of 2026-12-07 applies: the verification report informs, it never cancels a write.
+The decision of 2026-12-07 applies: the verification report informs, it never cancels a write.
 
 ## Context
 A firm has a charter: the wall types one may use, the view templates, the names. `bimproxy.rules.json` (version 1, ADR 0023)
@@ -13,11 +13,11 @@ reads the guidance can still draw with a type the office does not use, and nobod
 ### 1. Three levels, one result
 The practice profile is read from up to three places, from the most general to the most specific:
 1. **the machine policy** (settings the IT or the BIM manager pushes to the machine: not built yet);
-2. **the firm file**, one rules file for the whole office, found through `IFirmRulesLocator` (this lot gives the interface
+2. **the firm file**, one rules file for the whole office, found through `IFirmRulesLocator` (this ADR gives the interface
    and a locator that finds nothing; the real one comes later);
 3. **the project file**, `bimproxy.rules.json` next to the model (as today).
 
-This lot builds levels 2 and 3 and their merge. A charter is optional: with no charter, nothing changes.
+This ADR builds levels 2 and 3 and their merge. A charter is optional: with no charter, nothing changes.
 
 ### 2. Version 2 of the rules file
 `version` accepts 1 and 2. Version 2 adds two optional lists:
@@ -41,7 +41,7 @@ firm first. An invalid file makes the whole result invalid (its errors are repor
 ### 4. What the charter does
 - **It informs at every write.** The code `off_charter` (ADR 0031, amended) reports the elements a write created, or whose type
   it changed, that use a type outside the charter. The text names no type, only element ids; the AI reads
-  `get_project_rules` for the list. The write is kept (D-3).
+  `get_project_rules` for the list. The write is kept (the report informs).
 - **It asks before a type is created outside the charter.** `manage_types` `duplicate` or `rename` to a name the charter
   does not list for that category answers `confirmation_required` (the message gives the name); `confirm: true`, or an approval
   in Revit, lets it through. This goes through `WriteImpact` and `WritePolicy.Decide`, like the other confirmations.
@@ -62,10 +62,10 @@ like the project file.
 - One optional contract addition on `get_project_rules` (the two lists and the sources) and one code in the closed list of `check`.
 - A charter costs one dictionary lookup per touched element; without a charter, nothing is read.
 - The charter is advice backed by a check, not a lock: an AI or a user can still use another type (after confirmation when
-  creating it). That is intended (D-3).
+  creating it). That is intended (the report informs).
 
 ## Alternatives considered
-- **Block a write that uses an off-charter type.** Rejected by D-3: the report informs; a tool that refuses on its own
+- **Block a write that uses an off-charter type.** Rejected: the report informs; a tool that refuses on its own
   judgement is not predictable, and a firm may need one exception.
 - **Store the charter in the model** (shared parameter or extensible storage). Rejected: it would travel with the file to the
   clients and partners, and changing it would need a write to the model; a file next to the model (or the firm file) is

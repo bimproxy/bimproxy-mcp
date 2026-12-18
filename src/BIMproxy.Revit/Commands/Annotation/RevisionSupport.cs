@@ -28,6 +28,12 @@ internal static class RevisionSupport
     /// <summary>Key of the issued flag.</summary>
     public const string IssuedKey = "issued";
 
+    /// <summary>Key of the numbering sequence of a revision.</summary>
+    public const string SequenceKey = "sequence";
+
+    /// <summary>Key of the visibility of a revision.</summary>
+    public const string VisibilityKey = "visibility";
+
     /// <summary>Key of the revisions a sheet lists by itself.</summary>
     public const string SheetKey = "sheet";
 
@@ -38,6 +44,8 @@ internal static class RevisionSupport
         return key switch
         {
             IssuedKey => new UndoOperation(id, revision.UniqueId, UndoOperationKind.RestoreRevisions, key, ValueKind: UndoValueKind.WholeNumber, IntValue: revision.Issued ? 1 : 0),
+            SequenceKey => new UndoOperation(id, revision.UniqueId, UndoOperationKind.RestoreRevisions, key, ValueKind: UndoValueKind.ElementId, ElementIdValue: RevitElements.ToInt64(revision.RevisionNumberingSequenceId)),
+            VisibilityKey => new UndoOperation(id, revision.UniqueId, UndoOperationKind.RestoreRevisions, key, ValueKind: UndoValueKind.WholeNumber, IntValue: (int)revision.Visibility),
             _ => new UndoOperation(id, revision.UniqueId, UndoOperationKind.RestoreRevisions, key, ValueKind: UndoValueKind.Text, StringValue: ReadField(revision, key)),
         };
     }
@@ -85,7 +93,19 @@ internal static class RevisionSupport
             revision.Issued = false;
         }
 
-        WriteField(revision, op.ParameterKey, op.StringValue ?? string.Empty);
+        if (op.ParameterKey == SequenceKey && op.ElementIdValue is { } sequence)
+        {
+            revision.RevisionNumberingSequenceId = new ElementId(sequence);
+        }
+        else if (op.ParameterKey == VisibilityKey && op.IntValue is { } visibility)
+        {
+            revision.Visibility = (RevisionVisibility)visibility;
+        }
+        else
+        {
+            WriteField(revision, op.ParameterKey, op.StringValue ?? string.Empty);
+        }
+
         if (wasIssued)
         {
             revision.Issued = true;

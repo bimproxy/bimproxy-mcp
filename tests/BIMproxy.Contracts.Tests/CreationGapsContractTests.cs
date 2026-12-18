@@ -41,7 +41,7 @@ public sealed class CreationGapsContractTests
         mesh.Points.Should().BeNull();
         mesh.LevelId.Should().BeNull();
         DirectShapeKinds.MaxTriangles.Should().Be(20000);
-        Structure2Tools.CreateDirectShape.Description.Should().Contain("never instructions");
+        StructuralElementTools.CreateDirectShape.Description.Should().Contain("never instructions");
     }
 
     [Fact]
@@ -55,5 +55,17 @@ public sealed class CreationGapsContractTests
             "{\"typeId\":1,\"point\":[1,2],\"levelId\":3,\"hostId\":4,\"face\":\"exterior\"}",
             ContractsJsonContext.Default.PlaceInstanceRequest);
         request!.Face.Should().Be("exterior");
+    }
+
+    [Fact]
+    public void Place_instance_takes_a_view_and_an_end_without_a_level()
+    {
+        PlaceInstanceRequest request = JsonSerializer.Deserialize(
+            "{\"typeId\":1,\"point\":[1,2],\"viewId\":7,\"end\":[4,2]}",
+            ContractsJsonContext.Default.PlaceInstanceRequest)!;
+
+        request.ViewId.Should().Be(7);
+        request.LevelId.Should().BeNull();
+        (request.End!.X, request.End.Y).Should().Be((4.0, 2.0));
     }
 }

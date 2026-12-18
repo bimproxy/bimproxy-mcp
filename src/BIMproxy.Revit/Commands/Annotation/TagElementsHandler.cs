@@ -16,6 +16,7 @@ using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
 using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Compatibility;
+using BIMproxy.Revit.Geometry;
 using BIMproxy.Revit.Naming;
 using BIMproxy.Revit.Tools;
 
@@ -65,6 +66,7 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
         Resolved resolved = Resolve(document, context.Request);
         View view = resolved.View;
         bool leader = context.Request.Leader ?? false;
+        TagOptions options = resolved.Options;
 
         List<(Element Tag, string Category)> tags = resolved.ToTag.Count == 0 ? [] : context.Transaction("BIMproxy: tag elements", () =>
         {
@@ -75,7 +77,7 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
                 XYZ point = CentreOf(element, view);
                 try
                 {
-                    created.Add((CreateTag(document, view, element, point, leader, resolved.TagTypeId), category));
+                    created.Add((CreateTag(document, view, element, point, leader, resolved.TagTypeId, options), category));
                 }
                 catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.InvalidOperationException or Autodesk.Revit.Exceptions.ArgumentException)
                 {
@@ -115,10 +117,12 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
         return new TagElementsResult(tags.Select(t => RevitElements.ToRef(t.Tag)).ToList(), tags.Count, resolved.Already.Values.Sum(), byCategory);
     }
 
-    private static Element CreateTag(Document document, View view, Element element, XYZ point, bool leader, ElementId? tagTypeId)
+    private static Element CreateTag(Document document, View view, Element element, XYZ point, bool leader, ElementId? tagTypeId, TagOptions options)
     {
         switch (element)
         {
+            case Room or Area when options.Material:
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "Rooms and areas have no material tags.", "Use 'tagBy': 'category' for rooms and areas.");
             case Room room:
                 return ChangeType(document, document.Create.NewRoomTag(new LinkElementId(room.Id), new UV(point.X, point.Y), view.Id), tagTypeId);
             case Area area when view is ViewPlan areaPlan:
@@ -126,10 +130,63 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
             case Area:
                 throw new BimproxyException(ErrorCodes.InvalidArguments, "Areas are tagged in area plans only.", "Pass the id of an area plan from list_views.");
             default:
-                return tagTypeId is { } symbolId
-                    ? IndependentTag.Create(document, symbolId, view.Id, new Reference(element), leader, TagOrientation.Horizontal, point)
-                    : IndependentTag.Create(document, view.Id, new Reference(element), leader, TagMode.TM_ADDBY_CATEGORY, TagOrientation.Horizontal, point);
+                var reference = new Reference(element);
+                IndependentTag tag = tagTypeId is { } symbolId
+                    ? IndependentTag.Create(document, symbolId, view.Id, reference, leader, options.Orientation, point)
+                    : IndependentTag.Create(document, view.Id, reference, leader, options.Material ? TagMode.TM_ADDBY_MATERIAL : TagMode.TM_ADDBY_CATEGORY, options.Orientation, point);
+                if (leader && (options.FreeEnd || options.Material))
+                {
+                    // Material tags only take a free end; it stays where the tag was placed.
+                    tag.LeaderEndCondition = LeaderEndCondition.Free;
+                    tag.SetLeaderEnd(reference, point);
+                }
+
+                if (options.HeadOffset is { } offset)
+                {
+                    tag.TagHeadPosition += offset;
+                }
+
+                return tag;
         }
+    }
+
+    private static TagOptions ParseOptions(TagElementsRequest request, View view)
+    {
+        TagOrientation orientation = request.Orientation switch
+        {
+            null or "horizontal" => TagOrientation.Horizontal,
+            "vertical" => TagOrientation.Vertical,
+            _ => throw new BimproxyException(ErrorCodes.InvalidArguments, "'orientation' must be 'horizontal' or 'vertical'.", "Remove it for horizontal tags."),
+        };
+        bool free = request.LeaderEnd switch
+        {
+            null or "attached" => false,
+            "free" => true,
+            _ => throw new BimproxyException(ErrorCodes.InvalidArguments, "'leaderEnd' must be 'attached' or 'free'.", "Remove it for an attached end."),
+        };
+        bool material = request.TagBy switch
+        {
+            null or "category" => false,
+            "material" => true,
+            _ => throw new BimproxyException(ErrorCodes.InvalidArguments, "'tagBy' must be 'category' or 'material'.", "Remove it to tag by category."),
+        };
+        if (free && request.Leader != true)
+        {
+            throw new BimproxyException(ErrorCodes.InvalidArguments, "'leaderEnd' needs 'leader': true.", "Pass leader: true, or remove 'leaderEnd'.");
+        }
+
+        XYZ? offset = null;
+        if (request.Offset is { } o)
+        {
+            if (double.IsNaN(o.X) || double.IsInfinity(o.X) || double.IsNaN(o.Y) || double.IsInfinity(o.Y))
+            {
+                throw new BimproxyException(ErrorCodes.InvalidArguments, "'offset' must be a finite [dx, dy] in metres.", "For example [1.0, 0.5].");
+            }
+
+            offset = (view.RightDirection * RevitUnits.ToFeet(o.X)) + (view.UpDirection * Geometry.RevitUnits.ToFeet(o.Y));
+        }
+
+        return new TagOptions(orientation, material, free, offset);
     }
 
     private static Element ChangeType(Document document, Element tag, ElementId? tagTypeId)
@@ -191,7 +248,8 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
                 "Pass explicit 'ids' in several calls.");
         }
 
-        HashSet<long> tagged = AnnotationSupport.TaggedInView(document, view);
+        TagOptions options = ParseOptions(request, view);
+        HashSet<long> tagged = AnnotationSupport.TaggedInView(document, view, options.Material);
         var categories = new List<string>();
         var already = new Dictionary<string, int>(StringComparer.Ordinal);
         var toTag = new List<(Element Element, string Category)>();
@@ -214,7 +272,7 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
         }
 
         ElementId? tagTypeId = ResolveTagType(document, request.TagTypeId, toTag.Select(t => t.Category).Distinct());
-        return new Resolved(view, toTag, already, categories, tagTypeId);
+        return new Resolved(view, toTag, already, categories, tagTypeId, options);
     }
 
     private static ElementId? ResolveTagType(Document document, long? tagTypeId, IEnumerable<string> categories)
@@ -269,5 +327,8 @@ public sealed class TagElementsHandler : RevitWriteHandler<TagElementsRequest, T
         List<(Element Element, string Category)> ToTag,
         Dictionary<string, int> Already,
         List<string> Categories,
-        ElementId? TagTypeId);
+        ElementId? TagTypeId,
+        TagOptions Options);
+
+    private sealed record TagOptions(TagOrientation Orientation, bool Material, bool FreeEnd, XYZ? HeadOffset);
 }

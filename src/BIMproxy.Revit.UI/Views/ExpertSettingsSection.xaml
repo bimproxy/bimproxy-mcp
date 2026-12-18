@@ -216,5 +216,68 @@
                          Command="{Binding AddExpertRuleCommand}" />
       </StackPanel>
     </controls:SettingsGroup>
+
+    <!-- Scripts the user approved to keep: read, show the code, delete. They are stored only after a click on an approval card. -->
+    <controls:SettingsGroup Header="{Binding SettingsModulesTitle}"
+                            Footer="{Binding SettingsModulesHelp}">
+      <StackPanel>
+        <ItemsControl ItemsSource="{Binding ScriptModules}" Focusable="False" AlternationCount="100">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:ScriptModuleRow}">
+              <StackPanel>
+                <Border x:Name="Separator"
+                        Height="1"
+                        Background="{DynamicResource Bn.Border}"
+                        Margin="{StaticResource Bn.Margin.RowSeparatorText}" />
+                <Grid MinHeight="{StaticResource Bn.Height.GroupedRow}" Margin="{StaticResource Bn.Padding.Row}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="{StaticResource Bn.Margin.Right8}">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Bn.Text.BodyStrong}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Purpose}" Style="{StaticResource Bn.Text.Secondary}" TextWrapping="Wrap"
+                               Visibility="{Binding HasPurpose, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding Details}" Style="{StaticResource Bn.Text.Caption}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1"
+                          Style="{StaticResource Bn.Button.Link}"
+                          VerticalAlignment="Center"
+                          Content="{Binding ShowCodeLabel}"
+                          Command="{Binding ShowCodeCommand}"
+                          Margin="{StaticResource Bn.Margin.Right8}" />
+                  <Button Grid.Column="2"
+                          Style="{StaticResource Bn.Button.Link}"
+                          VerticalAlignment="Center"
+                          Content="{Binding DeleteLabel}"
+                          Command="{Binding DeleteCommand}"
+                          AutomationProperties.Name="{Binding DeleteAutomationName}" />
+                </Grid>
+                <TextBox Text="{Binding Code, Mode=OneWay}"
+                         IsReadOnly="True"
+                         TextWrapping="NoWrap"
+                         HorizontalScrollBarVisibility="Auto"
+                         VerticalScrollBarVisibility="Auto"
+                         MaxHeight="240"
+                         FontFamily="{StaticResource Bn.Font.Mono}"
+                         Margin="{StaticResource Bn.Padding.Row}"
+                         AutomationProperties.Name="{Binding CodeAutomationName}"
+                         Visibility="{Binding IsCodeShown, Converter={StaticResource BoolToVis}}" />
+              </StackPanel>
+              <DataTemplate.Triggers>
+                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                  <Setter TargetName="Separator" Property="Visibility" Value="Collapsed" />
+                </Trigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding SettingsModulesEmpty}"
+                   Style="{StaticResource Bn.Text.Secondary}"
+                   Margin="{StaticResource Bn.Padding.Row}"
+                   Visibility="{Binding ScriptModulesEmpty, Converter={StaticResource BoolToVis}}" />
+      </StackPanel>
+    </controls:SettingsGroup>
   </StackPanel>
 </UserControl>

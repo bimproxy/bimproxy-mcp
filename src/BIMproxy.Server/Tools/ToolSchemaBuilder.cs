@@ -15,6 +15,7 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Contracts.Tools.Geometry;
 using BIMproxy.Contracts.Tools.Sheets;
+using BIMproxy.Contracts.Tools.Walls;
 
 namespace BIMproxy.Server.Tools;
 
@@ -324,6 +325,11 @@ internal static class ToolSchemaBuilder
             schema = PlanPointInputSchema();
         }
 
+        if (context.TypeInfo.Type == typeof(WallDetach))
+        {
+            schema = WallDetachSchema();
+        }
+
         if (schema is not JsonObject node)
         {
             return schema;
@@ -380,6 +386,13 @@ internal static class ToolSchemaBuilder
 
         return schema;
     }
+
+    private static JsonObject WallDetachSchema() => new()
+    {
+        ["type"] = new JsonArray("array", "string"),
+        ["items"] = new JsonObject { ["type"] = "integer" },
+        ["maxItems"] = WallDetach.MaxIds,
+    };
 
     private static JsonObject PlanPointInputSchema() => new()
     {

@@ -23,7 +23,7 @@ The design must make it possible without redesign; it is active from the first u
 ### 2. Classification in the contracts
 - `DataClass`: `FreeText` (default, most protective for text), `Technical`, `Geometry`, `ProjectIdentity`, `Person`,
   `Location`, `FilePath`, `RevitUi` (labels of built-in parameters and names of built-in categories, Revit interface text that is never aliased, so a sensitive value contained in a label cannot rewrite it; shared and project parameter names stay `Technical`). Every `ModelText` carries its class; `ModelTextFactory.Create` requires it (no default).
-- Every descriptor declares its model fields with their class (`ToolDescriptor.ModelFields`), published in `docs/tools.md`.
+- Every descriptor declares its model fields with their class (`ToolDescriptor.ModelFields`), published in `docs/reference/tools/`.
 - `ModelText.ToString()` never returns the value (no leak through logs or string formatting).
 
 ### 3. Rendering rules (Protected is the default level)
@@ -91,7 +91,9 @@ Decisions taken after the audit of the foundation; none weakens a rule above.
 - **Query oracle.** In Strict, free text is masked, so `contains` and `startsWith` filters (substring probes of masked text,
   recoverable character by character) are refused with `invalid_arguments`. Residual risk, accepted and listed in the threat
   model: `eq` with a complete guessed value still confirms the guess, and at Protected substring filters stay available
-  (the AI already reads the free text there, with known values replaced).
+  (the AI already reads the free text there, with known values replaced). Amended 2026-12-12: the rule now covers text
+  order, schedule and view filters, schedule row search and rename by find, and at Protected compares the aliased texts
+  (see the threat model, "Text oracle").
 
 ## Amendment: hardening (2026-12-01)
 
@@ -153,7 +155,7 @@ replays a response that was already scanned).
 **Correction.** Section 3 announced, for the Technical class at Strict, "same (+ field allow-list)". No field allow-list ever
 existed in the code: at Strict the only difference with Protected, in what the filter renders, is that `FreeText` is masked (a few tools also refuse at
 Strict: sheet captures, `contains` and `startsWith` filters on text, comparisons on free text in a chain). The table is corrected. A field allow-list is **not** built: no closed world by
-default (decision D-5 of the 2026-12-07 decisions); it may come later as an option of the Strict level if a firm asks for it.
+default (decided on 2026-12-07); it may come later as an option of the Strict level if a firm asks for it.
 
 ## Amendment: plain string fields, the folder alias is user text (2026-12-08)
 
@@ -235,3 +237,12 @@ keep the level of a call in flight and never lower the protection of that call.
 
 **No lock.** The enterprise policy of this ADR ("minimum level") is still planned and no mechanism exists, so the selector is
 never disabled by a policy.
+
+## Amendment: elements of linked models (2026-12-13)
+
+Read tools can read a loaded Revit link through the host (`linkInstanceId`). **Decision:** a link adds no new path to the AI.
+Its elements go through the egress filter of the host project, with the data classes the tool already declares. Before the
+first read, the harvest registers, in the alias table of the host, the same values for every loaded link as for the host
+(Project Information, sheet people, revision parties, file names, workset owners, central path), once per link and session.
+A value of a link is therefore aliased, propagated and masked like a value of the host. The new response fields are link
+instance ids (numbers). Links are read-only: a tool without `linkInstanceId` refuses it.

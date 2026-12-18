@@ -94,6 +94,23 @@ internal static class DocumentFileSupport
         return approvedInRevit ? "approved-revit" : "confirmed";
     }
 
+    /// <summary>Builds the refusal of a call that only a click in the BIMproxy window can approve (the AI's confirm is not enough).</summary>
+    public static BimproxyException HumanApprovalRequired(string summary, string tool, string reason) =>
+        new(
+            ErrorCodes.ConfirmationRequired,
+            "This needs the user's approval in the BIMproxy window.",
+            "Waiting for the user to approve or refuse this in the BIMproxy window in Revit. Never retry it by yourself.",
+            ErrorDetails.Technical(
+                ("summary", summary),
+                ("createCount", "0"),
+                ("modifyCount", "0"),
+                ("deleteCount", "0"),
+                ("reversible", "false"),
+                ("effectiveRisk", "destructive"),
+                ("reason", reason),
+                ("tool", tool),
+                ("approvalTarget", ApprovalProtocol.RevitApprovalTarget)));
+
     /// <summary>Gets whether two file paths designate the same file (case-insensitive, normalized).</summary>
     public static bool SamePath(string? a, string? b)
     {
@@ -236,7 +253,7 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
 
         var warnings = new List<ToolWarning>();
         var call = new SessionCall<TRequest>(app, request, warnings, callId, _services.Egress.ForProject(priorProjectKey), cancellationToken);
-        TData data = Execute(call);
+        TData data = WriteAuthorizationStamp.Apply(Execute(call), call.ApprovalDecision);
 
         // The envelope and the alias table are those of the active document once the call is over.
         ResolvedDocument? resolved = app.ActiveUIDocument?.Document is null ? null : _services.Documents.Resolve(app, null);
@@ -266,14 +283,7 @@ public abstract class SessionToolHandler<TRequest, TData> : IRevitToolHandler
 
     private TRequest Parse(JsonElement arguments)
     {
-        try
-        {
-            return arguments.Deserialize(RequestTypeInfo)
-                ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "Arguments must be a JSON object.");
-        }
-        catch (JsonException ex)
-        {
-            throw ArgumentErrors.Describe(ex, arguments, RequestTypeInfo, Descriptor.Name);
-        }
+        return ArgumentErrors.Read(arguments, RequestTypeInfo, Descriptor.Name)
+            ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "Arguments must be a JSON object.");
     }
 }

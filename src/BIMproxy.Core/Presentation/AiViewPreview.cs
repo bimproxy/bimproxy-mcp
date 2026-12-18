@@ -32,7 +32,7 @@ public sealed record AiViewSegment(AiViewSegmentKind Kind, string Sent, string? 
 /// <summary>One text value of a response that contains an alias or a mask.</summary>
 public sealed record AiViewItem(string Path, string Sent, IReadOnlyList<AiViewSegment> Segments);
 
-/// <summary>"What the AI sees" for one journaled call (docs/ui-design.md, History detail).</summary>
+/// <summary>"What the AI sees" for one journaled call (docs/contributing/ui-design.md, History detail).</summary>
 public sealed record AiViewPreview(IReadOnlyList<AiViewItem> Items, int UnchangedValues, bool Truncated, IReadOnlyList<AiViewImage> Images)
 {
     /// <summary>Gets an empty preview.</summary>

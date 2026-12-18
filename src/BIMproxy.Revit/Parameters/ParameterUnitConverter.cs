@@ -93,7 +93,8 @@ internal static class ParameterUnitConverter
             : (null, ParameterQuantityKind.Other);
     }
 
-    private static ForgeTypeId? TryGetParameterUnitTypeId(Parameter parameter)
+    /// <summary>Gets the unit of a parameter, or null when it has none.</summary>
+    internal static ForgeTypeId? TryGetParameterUnitTypeId(Parameter parameter)
     {
         try
         {
@@ -106,7 +107,8 @@ internal static class ParameterUnitConverter
         }
     }
 
-    private static ForgeTypeId? TryGetDocumentFormatUnit(Document doc, ForgeTypeId specTypeId)
+    /// <summary>Gets the document display unit of a measurable spec, or null when it has none.</summary>
+    internal static ForgeTypeId? TryGetDocumentFormatUnit(Document doc, ForgeTypeId specTypeId)
     {
         try
         {

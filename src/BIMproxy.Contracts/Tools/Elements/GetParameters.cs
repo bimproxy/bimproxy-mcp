@@ -6,6 +6,7 @@ using System.ComponentModel;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
 using BIMproxy.Contracts.Requests;
+using BIMproxy.Contracts.Tools.Links;
 
 namespace BIMproxy.Contracts.Tools.Elements;
 
@@ -24,6 +25,11 @@ public sealed record GetParametersRequest : PagedDocumentRequest
     [Description("Also read the type's parameters ('isInstance': false). Default false.")]
     [DescribeOnly]
     public bool IncludeType { get; init; }
+
+    /// <summary>Gets the optional Revit link instance whose model holds the element.</summary>
+    [Description(LinkedElements.ArgumentDescription)]
+    [DescribeOnly]
+    public long? LinkInstanceId { get; init; }
 }
 
 /// <summary>Descriptor of <c>get_parameters</c>.</summary>

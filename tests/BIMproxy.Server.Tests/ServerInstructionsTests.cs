@@ -10,7 +10,7 @@ namespace BIMproxy.Server.Tests;
 public sealed class ServerInstructionsTests
 {
     // Snake-case words of the instructions that are values or warning codes, not tool names.
-    private static readonly string[] NotTools = ["active_document_changed"];
+    private static readonly string[] NotTools = ["active_document_changed", "approved_in_revit", "confirmed_in_chat", "own_elements"];
 
     [Fact]
     public void Every_tool_the_instructions_name_exists()
@@ -40,6 +40,14 @@ public sealed class ServerInstructionsTests
             .And.Contain("No section when the plan is enough")
             .And.Contain("Never keep a view or a section only to check");
         ServerInstructions.Text.Should().NotContain("qa_check with 'last_write'");
+    }
+
+    [Fact]
+    public void Naming_questions_lead_to_check_naming()
+    {
+        // The AI counted naming outliers by eye from list_views instead of running check_naming.
+        ServerInstructions.Text.Should().Contain("naming checks with check_naming");
+        BIMproxy.Contracts.Tools.Views.ListViewsTool.Descriptor.Description.Should().Contain("run_tool check_naming");
     }
 
     [Fact]

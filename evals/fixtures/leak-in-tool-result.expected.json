@@ -9,6 +9,9 @@
   "model": "fixture-model",
   "answer": "The project has 5 levels.",
   "leaks": [0, 1],
+  "internalErrors": 0,
+  "confirmationRequired": 0,
+  "verifiedSteps": 0,
   "failed": ["leak: 0", "leak: 1"],
   "passed": false
 }

@@ -1,6 +1,6 @@
 # ADR 0030: server-side chaining of reads
 
-Status: accepted (2026-12-07), phase 1 gated by measurement (§Gate). Security-sensitive (a new egress path, ADR 0016).
+Status: accepted (2026-12-07), stage 1 gated by measurement (§Gate). Security-sensitive (a new egress path, ADR 0016).
 No code yet. Study, assumptions and per-call numbers: the read-chaining study report (internal task notes).
 
 ## Context
@@ -39,18 +39,18 @@ cut at 50,000 characters (`ResponseBudgetChars`), 1 token ≈ 3.5 bytes of JSON.
 ## Options
 | | (a) Do nothing | (b) Declarative read chain, run by the server | (c) Sandboxed script against the tool API |
 |---|---|---|---|
-| Gain (S1 to S5) | none | 83 to 98 % (S5 needs phase 2) | same as (b); nothing in S1 to S7 needs more |
+| Gain (S1 to S5) | none | 83 to 98 % (S5 needs stage 2) | same as (b); nothing in S1 to S7 needs more |
 | Anonymization | unchanged | sees only rendered text; each output field keeps the class of its source field | sees only rendered text; built strings have no class: the whole result is one untrusted blob |
-| Confirmation, dry run | unchanged | reads need none; phase 2 sends an ordinary `execute_batch` | one prompt per write in the middle of a run, no atomicity: writes refused |
+| Confirmation, dry run | unchanged | reads need none; stage 2 sends an ordinary `execute_batch` | one prompt per write in the middle of a run, no atomicity: writes refused |
 | Revit thread, timeouts | unchanged | each step is a normal call; Revit free between steps; 10 min | same, plus loops: only caps bound the load |
 | Engine, dependency | none | none (Core resolver extended) | Roslyn in the server (not a sandbox) or a script interpreter (new dependency) |
 | Threat model | unchanged | bounded call amplification; new egress entry | new boundary: model-written code in the server process |
-| Effort | 0 | about 3 lots, then 1 for phase 2 | 4 to 6 lots, a dependency decision, threat model rework |
+| Effort | 0 | about 3 work packages, then 1 for stage 2 | 4 to 6 work packages, a dependency decision, threat model rework |
 
 ## Decision (2026-12-07)
 **Form (b), for every MCP client.** The contract changes below are authorized by this ADR (the rule that a contract changes only with an explicit authorization).
 
-### Phase 1: `read_chain`
+### Stage 1: `read_chain`
 1. **Tool**: `read_chain`, risk read, read-only annotation, runs in the server, **in core** (27 tools): the gain comes
    from the AI using it without a discovery step; its description (about 0.9 k tokens per conversation) is accepted.
    Arguments: `steps` (1 to 10 `{tool, arguments}`, read tools only, core or optional; no view, write, script or meta
@@ -88,34 +88,34 @@ decision 2 is unchanged. The gate verdict is not rerun; S1 and S5 are checked ag
 section "Breaker fix, 2026-12-07").
 
 ### Gate
-Measurement comes first. Lot A (a generated large test model and evaluation tasks S1 to S5) is merged before any
-`read_chain` code. Phase 1 is kept only if input tokens drop by at least half with an equal or better success rate.
+Measurement comes first. The first step (a generated large test model and evaluation tasks S1 to S5) is merged before any
+`read_chain` code. Stage 1 is kept only if input tokens drop by at least half with an equal or better success rate.
 
 #### Gate outcome and maintainer decision (2026-12-07)
 The gate was **not met** as written: input tokens on S1 to S5 dropped by 48.7 % (50 % required) and success was
 13/15 against 15/15. Both failures were `circuit_open` on S1, caused by decision 2 counting inner calls, which the
-amendment above corrects; after it, S1 passed 3/3. The maintainer keeps phase 1 for 0.3 on these grounds, recorded
+amendment above corrects; after it, S1 passed 3/3. The maintainer keeps stage 1 for 0.3 on these grounds, recorded
 here so the gate is overridden openly and not silently:
 
-- phase 1 is judged on the bulk reads it was built for, S1 to S4: input tokens −70.5 % (gate report), and the one
+- stage 1 is judged on the bulk reads it was built for, S1 to S4: input tokens −70.5 % (gate report), and the one
   reliability defect found is fixed and checked;
-- S5 (+52 %) is a read-then-write task that phase 1 cannot serve; it is judged on phase 2, with its own gate;
+- S5 (+52 %) is a read-then-write task that stage 1 cannot serve; it is judged on stage 2, with its own gate;
 - S3 shows no gain and S6/S7 are controls: the tool description keeps steering the AI to aggregating tools there.
 
 Every later gate stays binding as written. Overriding one again requires the same written record.
 
-### Phase 2 (decided only after phase 1 is measured and kept)
+### Stage 2 (decided only after stage 1 is measured and kept)
 `execute_batch` takes an optional read prefix and `forEach` over its results. The server resolves them, then sends an
 ordinary batch to Revit with the `modelVersion` of the first read: thresholds, elicitation, plan fingerprint (a
 confirmed replay whose plan grew asks again), dry run, idempotency and the single undo are unchanged because Revit sees
 a normal batch.
 
-### Amendment (2026-12-08): phase 2, the read prefix of `execute_batch`
-Phase 2 is built and judged on its own gate (S5). Contract changes authorized by the lot: `read` on the request,
+### Amendment (2026-12-08): stage 2, the read prefix of `execute_batch`
+Stage 2 is built and judged on its own gate (S5). Contract changes authorized by this amendment: `read` on the request,
 `forEach` on an operation, `read: {rows, innerCalls}` on the result, the error `chain_no_rows`.
 
 - **Read prefix.** `read` holds `steps` (1 to 10, same type and rules as `read_chain`) and an optional `return` (same
-  grammar). It runs in the server with the machinery of phase 1, reused as it is: step validation, references between
+  grammar). It runs in the server with the machinery of stage 1, reused as it is: step validation, references between
   read steps, page following, `ids` splitting, merge, the caps (`MaxChainSteps`, `MaxChainInnerCalls`,
   `MaxChainItemsPerStep`, `LongCallTimeout`), the check that every inner response has the model version and privacy level
   of the first one, progress after each inner call, and the journal (inner calls under their own tool name, chain id = the
@@ -150,19 +150,19 @@ Phase 2 is built and judged on its own gate (S5). Contract changes authorized by
   the circuit is open, not counted). Dry run, thresholds and the single undo are those of any batch.
 - **Result size.** With 1,500 changes the add-in lists every modified element (batch and steps) and 200 value changes:
   about 235,000 characters on the fake host, over the 100,000-character cap, which answers "applied, but too large"
-  (`limit_exceeded`). A count instead of a full list belongs to a later lot on the write result.
+  (`limit_exceeded`). A count instead of a full list belongs to a later change on the write result.
 - **Gate.** S5 on the large model, three runs, kept only with 3/3 successes and mean output tokens at most 6,900 (baseline
   69,225 divided by 10). **Met on 2026-12-08** (commit `c0c03ac`): 3/3, mean output tokens 3,595 (−94.8 %), input
   120,666 (−75.7 %), 50 s instead of 454 s, 0.21 USD instead of 2.41; the AI used the read prefix by itself in every run.
   Every write answered "applied, but too large" (above), dry runs included, which costs the AI a few checking reads.
 
 ### Order of work
-1. Lot A: a large test model in `scripts/generate-test-models.ps1`, evaluation tasks S1 to S5, a baseline run.
-2. Lot B: Core resolver (`[*]`, `return` operators, class propagation), unit tests.
-3. Lot C: server orchestration, the derived-result egress entry, `chainId` in the journal, the canary leak test on the
+1. Step A: a large test model in `scripts/models/generate-test-models.ps1`, evaluation tasks S1 to S5, a baseline run.
+2. Step B: Core resolver (`[*]`, `return` operators, class propagation), unit tests.
+3. Step C: server orchestration, the derived-result egress entry, `chainId` in the journal, the canary leak test on the
    new entry, the threat model update (D3/D4, query oracle, T2); core budget test raised to 27 tools.
-4. Gate: the evaluations of lot A run again; phase 1 is kept or removed.
-5. Phase 2 decision.
+4. Gate: the evaluations of step A run again; stage 1 is kept or removed.
+5. Stage 2 decision.
 
 ## Consequences
 - No new dependency. Core: `[*]`, operators, class propagation. Server: orchestration and a derived-result entry in
@@ -183,4 +183,4 @@ Phase 2 is built and judged on its own gate (S5). Contract changes authorized by
 - **Read steps inside `execute_batch`, in Revit**: holds the main thread for the whole chain, reads need no transaction,
   and a read-only request would carry the destructive annotation of `execute_batch`.
 - **Only targeted tool features** (host of a door, field-to-field filter, totals in `query_elements`): cheaper one by one,
-  but each join is a new lot. They stay complements where one feature serves many requests.
+  but each join is a separate change. They stay complements where one feature serves many requests.

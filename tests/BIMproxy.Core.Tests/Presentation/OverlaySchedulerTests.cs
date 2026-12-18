@@ -3,6 +3,7 @@
 
 using System;
 using BIMproxy.Contracts.Responses;
+using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core.Activity;
 using BIMproxy.Core.Presentation;
 
@@ -302,9 +303,9 @@ public sealed class OverlaySchedulerTests
     public void A_batch_shows_one_pill_with_its_progress_and_nothing_when_it_ends()
     {
         OverlayScheduler queue = Create();
-        queue.OnActivity(Event("b1", OverlayScheduler.BatchTool, ActivityState.Modifying, current: 0, total: 12));
+        queue.OnActivity(Event("b1", ExecuteBatchTool.Name, ActivityState.Modifying, current: 0, total: 12));
         Advance(500);
-        queue.OnActivity(Event("b1", OverlayScheduler.BatchTool, ActivityState.Modifying, current: 5, total: 12));
+        queue.OnActivity(Event("b1", ExecuteBatchTool.Name, ActivityState.Modifying, current: 5, total: 12));
 
         OverlayPill working = queue.Current!;
         working.Kind.Should().Be(OverlayPillKind.Working);
@@ -312,7 +313,7 @@ public sealed class OverlaySchedulerTests
         working.ProgressCurrent.Should().Be(5);
         working.ProgressTotal.Should().Be(12);
 
-        queue.OnActivity(Event("b1", OverlayScheduler.BatchTool, ActivityState.Completed));
+        queue.OnActivity(Event("b1", ExecuteBatchTool.Name, ActivityState.Completed));
         queue.Current.Should().BeNull();
     }
 

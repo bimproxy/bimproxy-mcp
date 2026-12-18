@@ -4,7 +4,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-  <!-- Typography (docs/ui-design.md §2) -->
+  <!-- Typography (docs/contributing/ui-design.md §2) -->
   <FontFamily x:Key="Bn.Font.Text">Segoe UI Variable Text, Segoe UI</FontFamily>
   <FontFamily x:Key="Bn.Font.Mono">Cascadia Mono, Consolas</FontFamily>
 
@@ -16,16 +16,6 @@
 
   <FontWeight x:Key="Bn.Weight.Regular">Normal</FontWeight>
   <FontWeight x:Key="Bn.Weight.Semibold">SemiBold</FontWeight>
-
-  <!-- 4 px spacing grid -->
-  <sys:Double x:Key="Bn.Space.4">4</sys:Double>
-  <sys:Double x:Key="Bn.Space.8">8</sys:Double>
-  <sys:Double x:Key="Bn.Space.12">12</sys:Double>
-  <sys:Double x:Key="Bn.Space.16">16</sys:Double>
-  <sys:Double x:Key="Bn.Space.20">20</sys:Double>
-  <sys:Double x:Key="Bn.Space.24">24</sys:Double>
-  <sys:Double x:Key="Bn.Space.32">32</sys:Double>
-  <sys:Double x:Key="Bn.Space.40">40</sys:Double>
 
   <Thickness x:Key="Bn.Padding.Panel">12,12,12,12</Thickness>
   <Thickness x:Key="Bn.Padding.Page">24,24,24,24</Thickness>
@@ -56,7 +46,6 @@
   <Thickness x:Key="Bn.Margin.HistoryText">0,6,8,6</Thickness>
   <Thickness x:Key="Bn.Margin.Right12">0,0,12,0</Thickness>
   <Thickness x:Key="Bn.Margin.Left8">8,0,0,0</Thickness>
-  <Thickness x:Key="Bn.Margin.Left12">12,0,0,0</Thickness>
 
   <!-- Radii -->
   <CornerRadius x:Key="Bn.Radius.Chip">4</CornerRadius>
@@ -67,9 +56,7 @@
 
   <!-- Borders -->
   <Thickness x:Key="Bn.Border.Thin">1</Thickness>
-  <Thickness x:Key="Bn.Border.Bottom">0,0,0,1</Thickness>
   <Thickness x:Key="Bn.Border.Right">0,0,1,0</Thickness>
-  <Thickness x:Key="Bn.Border.Top">0,1,0,0</Thickness>
   <Thickness x:Key="Bn.Border.Focus">2</Thickness>
 
   <!-- Component dimensions -->
@@ -77,7 +64,6 @@
   <sys:Double x:Key="Bn.Size.Icon20">20</sys:Double>
   <sys:Double x:Key="Bn.Size.IconButton">28</sys:Double>
   <sys:Double x:Key="Bn.Size.StatusDot">8</sys:Double>
-  <sys:Double x:Key="Bn.Size.Ring">18</sys:Double>
   <sys:Double x:Key="Bn.Size.SwitchWidth">40</sys:Double>
   <sys:Double x:Key="Bn.Size.SwitchHeight">22</sys:Double>
   <sys:Double x:Key="Bn.Size.SwitchThumb">16</sys:Double>
@@ -89,7 +75,6 @@
   <Thickness x:Key="Bn.Margin.Top2">0,2,0,0</Thickness>
   <Thickness x:Key="Bn.Margin.Top24">0,24,0,0</Thickness>
   <Thickness x:Key="Bn.Margin.GroupTitle">12,24,12,8</Thickness>
-  <Thickness x:Key="Bn.Margin.GroupTitleFirst">12,0,12,8</Thickness>
   <Thickness x:Key="Bn.Margin.GroupFooter">12,8,12,0</Thickness>
   <Thickness x:Key="Bn.Margin.HoverInset">4,2,4,2</Thickness>
   <Thickness x:Key="Bn.Margin.InsetCard">12,4,12,12</Thickness>
@@ -107,7 +92,6 @@
   <sys:Double x:Key="Bn.Size.Stroke">1.5</sys:Double>
 
   <sys:Double x:Key="Bn.Height.TouchMin">28</sys:Double>
-  <sys:Double x:Key="Bn.Height.Segmented">28</sys:Double>
   <sys:Double x:Key="Bn.Height.CompactRow">40</sys:Double>
   <sys:Double x:Key="Bn.Height.GroupedRow">40</sys:Double>
   <sys:Double x:Key="Bn.Height.GroupedRowTwoLine">56</sys:Double>
@@ -119,20 +103,10 @@
   <sys:Double x:Key="Bn.Width.Content">640</sys:Double>
   <sys:Double x:Key="Bn.Width.Picker">152</sys:Double>
   <sys:Double x:Key="Bn.Height.PickerRow">32</sys:Double>
-  <sys:Double x:Key="Bn.Width.Rail">176</sys:Double>
-  <sys:Double x:Key="Bn.Width.MasterList">320</sys:Double>
-  <sys:Double x:Key="Bn.Width.Dialog">440</sys:Double>
   <GridLength x:Key="Bn.Column.Rail">176</GridLength>
   <GridLength x:Key="Bn.Column.MasterList">320</GridLength>
   <GridLength x:Key="Bn.Column.MetaLabel">120</GridLength>
   <sys:Double x:Key="Bn.Width.Overlay">320</sys:Double>
   <sys:Double x:Key="Bn.Width.ExpandedMin">900</sys:Double>
   <sys:Double x:Key="Bn.Height.ExpandedMin">560</sys:Double>
-
-  <!-- Durations (docs/ui-design.md §2) -->
-  <Duration x:Key="Bn.Duration.Hover">0:0:0.15</Duration>
-  <Duration x:Key="Bn.Duration.Expand">0:0:0.20</Duration>
-  <Duration x:Key="Bn.Duration.Mode">0:0:0.25</Duration>
-  <Duration x:Key="Bn.Duration.Spin">0:0:1.20</Duration>
-  <Duration x:Key="Bn.Duration.Pulse">0:0:1.60</Duration>
 </ResourceDictionary>

@@ -4,17 +4,15 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -26,9 +24,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class LiveViewInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string LiveViewMethod = IpcProtocol.DevMethodPrefix + "liveView";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string ListTestWallsMethod = IpcProtocol.DevMethodPrefix + "listTestWalls";
 
     [Fact]
@@ -55,7 +51,7 @@ public sealed class LiveViewInRevitTests
         await ClearLiveViewAsync(devSession);
         _ = await CallSuccessAsync(client, "set_selection", new Dictionary<string, object?> { ["ids"] = Array.Empty<long>() });
         await ClearLiveViewAsync(devSession);
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
 
         try
         {
@@ -116,7 +112,7 @@ public sealed class LiveViewInRevitTests
             timer.Elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(3.5));
 
             // 3. History click on the create_wall entry re-highlights the same 2 walls without modifying the document.
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
             (await GetActiveDocumentIsModifiedAsync(devSession)).Should().BeFalse();
 
             JsonElement rehighlighted = await HighlightHistoryAsync(devSession, writeCallId);
@@ -150,7 +146,7 @@ public sealed class LiveViewInRevitTests
 
             await ClearLiveViewAsync(devSession);
             await SetLiveViewEnabledAsync(devSession, true);
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -167,7 +163,7 @@ public sealed class LiveViewInRevitTests
 
         await SetLiveViewEnabledAsync(devSession, true);
         await ClearLiveViewAsync(devSession);
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         (await GetActiveDocumentIsModifiedAsync(devSession)).Should().BeFalse();
 
         try
@@ -229,36 +225,33 @@ public sealed class LiveViewInRevitTests
     private static string NewKey(string prefix) => "test-" + prefix + "-" + Guid.NewGuid().ToString("N");
 
     private static Task<JsonElement> GetLiveViewStatusAsync(ClientSession session) =>
-        session.Connection.SendRequestAsync(LiveViewMethod, ParseJson("{\"action\":\"status\"}"), TestContext.Current.CancellationToken);
+        session.Connection.SendRequestAsync(LiveViewMethod, Json("{\"action\":\"status\"}"), TestContext.Current.CancellationToken);
 
     private static Task<JsonElement> ClearLiveViewAsync(ClientSession session) =>
-        session.Connection.SendRequestAsync(LiveViewMethod, ParseJson("{\"action\":\"clear\"}"), TestContext.Current.CancellationToken);
+        session.Connection.SendRequestAsync(LiveViewMethod, Json("{\"action\":\"clear\"}"), TestContext.Current.CancellationToken);
 
     private static Task<JsonElement> SetLiveViewEnabledAsync(ClientSession session, bool enabled) =>
         session.Connection.SendRequestAsync(
             LiveViewMethod,
-            ParseJson("{\"action\":\"setEnabled\",\"enabled\":" + (enabled ? "true" : "false") + "}"),
+            Json("{\"action\":\"setEnabled\",\"enabled\":" + (enabled ? "true" : "false") + "}"),
             TestContext.Current.CancellationToken);
 
     private static Task<JsonElement> HighlightHistoryAsync(ClientSession session, string callId) =>
         session.Connection.SendRequestAsync(
             LiveViewMethod,
-            ParseJson("{\"action\":\"highlightHistory\",\"callId\":" + JsonSerializer.Serialize(callId) + "}"),
+            Json("{\"action\":\"highlightHistory\",\"callId\":" + JsonSerializer.Serialize(callId) + "}"),
             TestContext.Current.CancellationToken);
 
     private static async Task<bool> GetActiveDocumentIsModifiedAsync(ClientSession session)
     {
-        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
         HostStatusResult status = raw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         return status.Documents.Single(d => d.IsActive).IsModified;
     }
 
-    private static async Task SaveWorkingCopyAsync(ClientSession session) =>
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-
     private static async Task<(long Id, string UniqueId, string Mark)[]> ListTestWallsAsync(ClientSession session)
     {
-        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement result = await session.Connection.SendRequestAsync(ListTestWallsMethod, Json("{}"), TestContext.Current.CancellationToken);
         return result.GetProperty("walls")
             .EnumerateArray()
             .Select(w => (
@@ -275,37 +268,5 @@ public sealed class LiveViewInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

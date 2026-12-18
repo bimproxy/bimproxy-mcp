@@ -4,7 +4,7 @@ Status: accepted (2026-11-26)
 
 ## Decision
 - Version differences are isolated in `src/BIMproxy.Revit/Compatibility/` behind static methods or interfaces.
-  `REVIT20xx` and `REVIT20xx_OR_GREATER` symbols (defined by `build/Revit.props`) may appear **only** there
+  `REVIT20xx` and `REVIT20xx_OR_GREATER` symbols (defined by `src/build/Revit.props`) may appear **only** there
   (enforced by `RepositoryRulesTests`). The loader and `Transport/Security/PlatformPipes.cs` use `NETFRAMEWORK`
   for runtime differences, not Revit differences.
 - Contracts are identical for every version (64-bit ids).

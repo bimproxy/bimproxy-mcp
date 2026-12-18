@@ -12,6 +12,7 @@ using BIMproxy.Contracts.Tools.Vision;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Geometry;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Revit.Geometry;
 
 namespace BIMproxy.Revit.Vision;
 
@@ -22,7 +23,7 @@ public static class VisionGeometry
     public const string TemporaryPrefix = "BIMproxy_tmp_";
 
     /// <summary>Converts metres to Revit internal feet.</summary>
-    public static double Feet(double metres) => UnitUtils.ConvertToInternalUnits(metres, UnitTypeId.Meters);
+    public static double Feet(double metres) => RevitUnits.ToFeet(metres);
 
     /// <summary>Converts a project point in metres to an internal point in feet.</summary>
     public static XYZ ProjectToInternal(Document document, double x, double y, double z) =>

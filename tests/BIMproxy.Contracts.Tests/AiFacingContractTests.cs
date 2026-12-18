@@ -62,7 +62,7 @@ public sealed class AiFacingContractTests
         AllowedStringValuesAttribute links = typeof(BIMproxy.Contracts.Tools.Links.ListLinksRequest).GetProperty("Kind")!.GetCustomAttribute<AllowedStringValuesAttribute>()!;
 
         categories.Values.Should().BeEquivalentTo("model", "annotation", "analytical", "internal");
-        links.Values.Should().BeEquivalentTo("revit", "cad");
+        links.Values.Should().BeEquivalentTo("revit", "cad", "image", "pointCloud");
     }
 
     [Fact]

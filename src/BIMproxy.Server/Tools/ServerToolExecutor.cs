@@ -14,9 +14,11 @@ using BIMproxy.Contracts.Responses;
 using BIMproxy.Contracts.Serialization;
 using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Documents;
+using BIMproxy.Contracts.Tools.Expert;
 using BIMproxy.Contracts.Tools.Meta;
 using BIMproxy.Core.Errors;
 using BIMproxy.Core.Privacy;
+using BIMproxy.Server.Expert.Api;
 using BIMproxy.Server.Revit;
 
 namespace BIMproxy.Server.Tools;
@@ -40,13 +42,15 @@ internal sealed class ServerToolExecutor
     private readonly EgressFilter _egress;
     private readonly RevitGateway _gateway;
     private readonly Func<BIMproxy.Core.Expert.ExpertSettings>? _expertSettings;
+    private readonly RevitApiLookup? _apiLookup;
 
-    public ServerToolExecutor(McpToolCatalog catalog, EgressFilter egress, RevitGateway gateway, Func<BIMproxy.Core.Expert.ExpertSettings>? expertSettings = null)
+    public ServerToolExecutor(McpToolCatalog catalog, EgressFilter egress, RevitGateway gateway, Func<BIMproxy.Core.Expert.ExpertSettings>? expertSettings = null, RevitApiLookup? apiLookup = null)
     {
         _catalog = catalog;
         _egress = egress;
         _gateway = gateway;
         _expertSettings = expertSettings;
+        _apiLookup = apiLookup;
     }
 
     public async Task<ServerToolExecutionResult> ExecuteAsync(
@@ -62,6 +66,7 @@ internal sealed class ServerToolExecutor
                 DescribeCapabilitiesTool.Name => ExecuteDescribeCapabilities(descriptor, arguments),
                 GatewayTools.DescribeToolName => ExecuteDescribeTool(descriptor, arguments),
                 ListRevitInstancesTool.Name => await ExecuteListRevitInstancesAsync(descriptor, arguments, cancellationToken).ConfigureAwait(false),
+                DescribeRevitApiTool.Name => await ExecuteDescribeRevitApiAsync(descriptor, arguments, cancellationToken).ConfigureAwait(false),
                 _ => throw new BimproxyException(
                     ErrorCodes.ToolNotFound,
                     "No server handler is registered for this tool.",
@@ -268,6 +273,38 @@ internal sealed class ServerToolExecutor
 
         return new ServerToolExecutionResult(
             _egress.Success(response, ContractsJsonContext.Default.ToolResponsePageRevitInstanceInfo));
+    }
+
+    private async Task<ServerToolExecutionResult> ExecuteDescribeRevitApiAsync(
+        ToolDescriptor descriptor,
+        JsonElement arguments,
+        CancellationToken cancellationToken)
+    {
+        DescribeRevitApiRequest request;
+        try
+        {
+            request = arguments.Deserialize(ContractsJsonContext.Default.DescribeRevitApiRequest)
+                ?? throw new BimproxyException(ErrorCodes.InvalidArguments, "Arguments must be a JSON object.");
+        }
+        catch (JsonException ex)
+        {
+            throw ArgumentErrors.Describe(ex, arguments, ContractsJsonContext.Default.DescribeRevitApiRequest, DescribeRevitApiTool.Name);
+        }
+
+        RevitApiLookup lookup = _apiLookup
+            ?? throw new BimproxyException(ErrorCodes.RevitUnavailable, "The Revit API look-up is not available in this server.", "Use the other tools.");
+        RevitApiIndex index = await lookup.GetAsync(cancellationToken).ConfigureAwait(false);
+        RevitApiAnswer answer = index.Answer(request);
+        var response = new ToolResponse<DescribeRevitApiResult>(
+            answer.Data,
+            Document: null,
+            ModelVersion: null,
+            Units: null,
+            UntrustedFields: descriptor.UntrustedFields,
+            Warnings: answer.Warnings);
+
+        return new ServerToolExecutionResult(
+            _egress.Success(response, ContractsJsonContext.Default.ToolResponseDescribeRevitApiResult));
     }
 
     private ToolsetDefinition ResolveToolsetOrThrow(string? name)

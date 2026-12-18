@@ -1,6 +1,6 @@
 {
   "model": "BIMproxy-Test-Plateau-Rotated.rvt",
-  "generator": "scripts/generate-modelling-model.ps1 -Rotated",
+  "generator": "scripts/models/generate-modelling-model.ps1 -Rotated",
   "one": 1,
   "rotationDegrees": 17.3,
   "wallWidth": 0.1385,

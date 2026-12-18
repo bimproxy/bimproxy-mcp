@@ -62,6 +62,19 @@ internal static class LinkReader
         return results;
     }
 
+    /// <summary>Collects the instances of one element class (image, point cloud).</summary>
+    public static List<Element> ReadInstances(Document document, Type instanceClass)
+    {
+        var results = new List<Element>();
+        using var collector = new FilteredElementCollector(document);
+        foreach (Element element in collector.OfClass(instanceClass).WhereElementIsNotElementType())
+        {
+            results.Add(element);
+        }
+
+        return results;
+    }
+
     /// <summary>Counts Revit links (loaded vs not loaded) and CAD links/imports for <c>get_model_overview</c>.</summary>
     public static OverviewLinks ReadCounts(Document document)
     {

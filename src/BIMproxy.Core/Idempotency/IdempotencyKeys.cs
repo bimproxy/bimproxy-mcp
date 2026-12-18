@@ -1,7 +1,6 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
-using System;
 using System.Globalization;
 using BIMproxy.Core.Json;
 
@@ -32,37 +31,15 @@ public static class IdempotencyKeys
         return true;
     }
 
-    /// <summary>
-    /// Derives a key from the call content, its scope and an epoch: the same tool, arguments, scope and epoch always
-    /// give the same key.
-    /// </summary>
+    /// <summary>Derives a key from the call content: same tool, arguments, scope and epoch give the same key.</summary>
     /// <param name="tool">Tool name.</param>
-    /// <param name="canonicalArgumentsJson">
-    /// Arguments serialized canonically (without the key itself; they include <c>modelVersion</c> when the caller
-    /// gave it).
-    /// </param>
-    /// <param name="scope">
-    /// The resolved document the call targets, or null when unknown: the same call on another document is another
-    /// call.
-    /// </param>
-    /// <param name="epoch">Changes when the model is rolled back (undo): a call repeated after an undo is a new call.</param>
+    /// <param name="canonicalArgumentsJson">Canonical arguments without the key (with <c>modelVersion</c> when given).</param>
+    /// <param name="scope">Resolved target document, or null when unknown.</param>
+    /// <param name="epoch">Changes on undo: a call repeated after an undo is a new call.</param>
     /// <returns>A key prefixed with <c>auto:</c>.</returns>
     public static string DeriveStable(string tool, string canonicalArgumentsJson, string? scope = null, int epoch = 0)
     {
         string material = tool + "\n" + (scope ?? string.Empty) + "\n" + epoch.ToString(CultureInfo.InvariantCulture) + "\n" + canonicalArgumentsJson;
-        return "auto:" + CanonicalJson.Sha256Hex(material).Substring(0, 32);
-    }
-
-    /// <summary>Derives a key from the call content and a time window.</summary>
-    public static string Derive(string tool, string canonicalArgumentsJson, DateTimeOffset now, TimeSpan window)
-    {
-        if (window <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(window));
-        }
-
-        long bucket = now.UtcTicks / window.Ticks;
-        string material = tool + "\n" + bucket.ToString(CultureInfo.InvariantCulture) + "\n" + canonicalArgumentsJson;
         return "auto:" + CanonicalJson.Sha256Hex(material).Substring(0, 32);
     }
 }

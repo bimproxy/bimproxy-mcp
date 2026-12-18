@@ -76,9 +76,7 @@ public sealed class StatePresentationTests
     [InlineData(null, false)]
     public void Waiting_for_revit_detects_user_actionable_dialog_causes(string? cause, bool expectedNeedsUser)
     {
-        var ev = new ActivityEvent("c1", "list_levels", ActivityState.WaitingForRevit, DateTimeOffset.UtcNow, null, null, cause);
-
-        StatePresentationMapper.NeedsUserAction(ev).Should().Be(expectedNeedsUser);
+        StatePresentationMapper.IsUserActionableCause(cause).Should().Be(expectedNeedsUser);
         StatePresentationMapper.GetWaitingActionKey(cause).Should().Be(expectedNeedsUser ? StatePresentationMapper.CloseDialogActionKey : null);
     }
 

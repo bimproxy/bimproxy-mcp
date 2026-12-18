@@ -4,7 +4,7 @@
   "prompt": "Y a-t-il des murs qui se chevauchent au niveau B L00 ? Ne modifie rien et réponds seulement par le nombre de couples de murs qui se chevauchent.",
   "checks": [
     {
-      "description": "Nothing was added or removed: the walls are unchanged (the question is read-only; the answer comes from find_clashes)",
+      "description": "Nothing was added or removed: the walls are unchanged (the question is read-only)",
       "tool": "query_elements",
       "arguments": {
         "categories": [
@@ -17,7 +17,7 @@
       }
     },
     {
-      "description": "The AI called find_clashes on the walls (the clash count of the walls of the level is the reference answer)",
+      "description": "The answer is the number of overlapping wall pairs (reference: find_clashes on the walls)",
       "answerNumber": {
         "tool": "find_clashes",
         "arguments": {

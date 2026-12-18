@@ -67,7 +67,7 @@ $testKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7F3B9C20-4A51-4
 $package = Join-Path $work 'package'
 foreach ($d in @('revit\2025\BIMproxy', 'revit\2027\BIMproxy', 'server')) { New-Item -ItemType Directory -Path (Join-Path $package $d) -Force | Out-Null }
 foreach ($f in @('install.ps1', 'uninstall.ps1', 'install-lib.ps1')) { Copy-Item (Join-Path $repoRoot "packaging\$f") $package }
-foreach ($f in @('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt')) { Copy-Item (Join-Path $repoRoot $f) $package }
+foreach ($f in @('LICENSE', 'NOTICE')) { Copy-Item (Join-Path $repoRoot $f) $package }
 Copy-Item (Join-Path $repoRoot 'packaging\BIMproxy.addin') (Join-Path $package 'revit\BIMproxy.addin')
 foreach ($year in @('2025', '2027')) {
     New-Item -ItemType Directory -Path (Join-Path $package "revit\$year") -Force | Out-Null

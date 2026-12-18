@@ -12,7 +12,7 @@ namespace BIMproxy.Core.Tests.Presentation;
 
 /// <summary>
 /// Rules of the BIMproxy window and of the menu: three pages, Status first, one AI connection switch, and no text
-/// left behind by the pages that are gone. See docs/ui-design.md §3.
+/// left behind by the pages that are gone. See docs/contributing/ui-design.md §3.
 /// </summary>
 public sealed class WindowLayoutRulesTests
 {
@@ -21,7 +21,7 @@ public sealed class WindowLayoutRulesTests
     [Fact]
     public void The_window_has_three_pages()
     {
-        Enum.GetNames<ExpandedPage>().Should().Equal("Status", "History", "Settings");
+        Enum.GetNames<ExpandedPage>().Should().Equal("Status", "History", "Reports", "Settings");
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class WindowLayoutRulesTests
     }
 
     [Fact]
-    public void The_rail_shows_the_three_pages_in_order()
+    public void The_rail_shows_the_four_pages_in_order()
     {
         string[] bindings = XDocument.Load(View("Views", "ExpandedView.xaml"))
             .Descendants(Presentation + "RadioButton")
@@ -78,10 +78,11 @@ public sealed class WindowLayoutRulesTests
             .Select(e => (string?)e.Attribute("IsChecked") ?? string.Empty)
             .ToArray();
 
-        bindings.Should().HaveCount(3);
+        bindings.Should().HaveCount(4);
         bindings[0].Should().Contain("IsStatusPage");
         bindings[1].Should().Contain("IsHistoryPage");
-        bindings[2].Should().Contain("IsSettingsPage");
+        bindings[2].Should().Contain("IsReportsPage");
+        bindings[3].Should().Contain("IsSettingsPage");
     }
 
     [Fact]

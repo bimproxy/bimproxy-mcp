@@ -3,8 +3,8 @@
 Status: accepted.
 
 ## Context
-Maintainer decision of 2026-11-29: BIMproxy must cover every usage an AI can be asked for in Revit, at least everything the
-other Revit MCP servers offer, better and cheaper in tokens. The full-coverage work adds about 15
+Maintainer decision of 2026-11-29: BIMproxy must cover every usage an AI can be asked for in Revit, everything Revit
+users do, and do it cheaply in tokens. The full-coverage work adds about 15
 domains and well over a hundred usages. Without shared rules the tool list grows inconsistent: the acceptance tests
 found points written `[x, y]` in some tools and `{x, y}` in others, and the AI (and the test itself) failed calls on
 it. The first AI evaluations show that tokens go mostly into re-reading the context at each call, so fewer

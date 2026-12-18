@@ -19,6 +19,15 @@ internal sealed record DimensionTarget(IReadOnlyList<Reference> References, XYZ 
     public long Id { get; init; }
 }
 
+/// <summary>An arc to dimension: its geometry, its own reference and the references of its two ends.</summary>
+internal sealed record ArcTarget(Arc Arc, Reference Reference, Reference? Start, Reference? End);
+
+/// <summary>A straight line in a plan: the reference to dimension, a point on it and its direction.</summary>
+internal sealed record LineTarget(Reference Reference, XYZ Point, XYZ Direction);
+
+/// <summary>The face a spot dimension is bound to and the point of the face it evaluates (internal feet).</summary>
+internal sealed record SpotTarget(Reference Reference, XYZ Point);
+
 /// <summary>Resolves the Revit references used by <c>create_dimension</c>.</summary>
 internal static class DimensionTargets
 {
@@ -64,14 +73,129 @@ internal static class DimensionTargets
         Reference? reference = element switch
         {
             CurveElement { GeometryCurve: Arc arc } => arc.Reference,
-            Grid { Curve: Arc arc } grid => arc.Reference ?? GridArc(view, grid),
-            Wall { Location: LocationCurve { Curve: Arc } } wall => WallArc(view, wall),
+            Grid { Curve: Arc arc } grid => arc.Reference ?? GridArc(view, grid)?.Reference,
+            Wall { Location: LocationCurve { Curve: Arc } } wall => WallArc(view, wall)?.Reference,
             _ => null,
         };
 
         return reference ?? throw Refuse(
             "No arc reference could be obtained for this element.",
             "Pass a curved wall, a curved grid or a model/detail arc that is visible in the view, with kind 'radial' or 'diameter'.",
+            id);
+    }
+
+    /// <summary>Finds the arc of an element with the references of its two ends (curved wall, curved grid, model or detail arc).</summary>
+    public static ArcTarget ArcWithEnds(View view, Element? element, long id)
+    {
+        ArcTarget? target = element switch
+        {
+            CurveElement { GeometryCurve: Arc { Reference: { } reference } arc } => new ArcTarget(arc, reference, arc.GetEndPointReference(0), arc.GetEndPointReference(1)),
+            Grid { Curve: Arc } grid => GridArc(view, grid),
+            Wall { Location: LocationCurve { Curve: Arc } } wall => WallArc(view, wall),
+            _ => null,
+        };
+
+        return target is { Start: not null, End: not null } ? target : throw Refuse(
+            "No arc with end references could be obtained for this element.",
+            "Pass a curved wall, a curved grid or a model/detail arc that is visible in the view.",
+            id);
+    }
+
+    /// <summary>Finds the straight line of a wall (exterior face), grid or model/detail line, for an angular dimension.</summary>
+    public static LineTarget PlanLine(Element? element, long id)
+    {
+        switch (element)
+        {
+            case Grid { Curve: Line gridLine } grid:
+                return new LineTarget(new Reference(grid), gridLine.GetEndPoint(0), gridLine.Direction);
+            case Wall { Location: LocationCurve { Curve: Line } } wall:
+                if (ExteriorFace(wall) is { } face && wall.GetGeometryObjectFromReference(face) is PlanarFace planar)
+                {
+                    XYZ direction = XYZ.BasisZ.CrossProduct(planar.FaceNormal);
+                    if (direction.GetLength() > PlanParallelTolerance)
+                    {
+                        return new LineTarget(face, planar.Origin, direction.Normalize());
+                    }
+                }
+
+                throw Refuse("The wall has no vertical exterior face reference.", "Check that the wall is visible in the view, or use its grid.", id);
+            case CurveElement { GeometryCurve: Line { Reference: { } lineReference } line }:
+                return new LineTarget(lineReference, line.GetEndPoint(0), line.Direction);
+            default:
+                throw Refuse(
+                    "Only straight walls, straight grids and model or detail lines can be measured in an angular dimension.",
+                    "Pass the ids of two such elements.",
+                    id);
+        }
+    }
+
+    /// <summary>Finds the face a spot dimension is bound to and the point of it above or below (x, y) in internal feet.</summary>
+    public static SpotTarget SpotReference(View view, Element? element, long id, double x, double y)
+    {
+        if (element is Level level)
+        {
+            if (view is ViewPlan)
+            {
+                throw Refuse("A level cannot carry a spot dimension in a plan.", "Use a section or elevation view, or pass a floor, roof or ceiling.", id);
+            }
+
+            return new SpotTarget(new Reference(level), new XYZ(x, y, level.Elevation));
+        }
+
+        IList<Reference> hostFaces = element switch
+        {
+            Ceiling ceiling => HostObjectUtils.GetBottomFaces(ceiling),
+            Floor or RoofBase => HostObjectUtils.GetTopFaces((HostObject)element),
+            _ => [],
+        };
+
+        var candidates = new List<(Reference Reference, PlanarFace Face)>();
+        foreach (Reference faceReference in hostFaces)
+        {
+            if (element!.GetGeometryObjectFromReference(faceReference) is PlanarFace hostFace)
+            {
+                candidates.Add((faceReference, hostFace));
+            }
+        }
+
+        if (candidates.Count == 0 && element is not null)
+        {
+            var options = new Options { View = view, ComputeReferences = true };
+            GeometryElement? geometry = element.get_Geometry(options);
+            if (geometry is not null)
+            {
+                foreach (GeometryObject geometryObject in geometry)
+                {
+                    if (geometryObject is not Solid solid)
+                    {
+                        continue;
+                    }
+
+                    foreach (Face face in solid.Faces)
+                    {
+                        if (face is PlanarFace { Reference: { } faceReference } planar && Math.Abs(planar.FaceNormal.Z) > 0.5)
+                        {
+                            candidates.Add((faceReference, planar));
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach ((Reference reference, PlanarFace face) in candidates.OrderByDescending(c => c.Face.FaceNormal.Z).ThenByDescending(c => c.Face.Origin.Z))
+        {
+            // The point of the face above or below (x, y).
+            double z = face.Origin.Z - (((face.FaceNormal.X * (x - face.Origin.X)) + (face.FaceNormal.Y * (y - face.Origin.Y))) / face.FaceNormal.Z);
+            var point = new XYZ(x, y, z);
+            if (face.Project(point) is { } projected && projected.Distance < 1e-3)
+            {
+                return new SpotTarget(reference, point);
+            }
+        }
+
+        throw Refuse(
+            "No horizontal or sloped face of this element lies under or over that point.",
+            "Pass a floor, roof, ceiling or other element with a face at 'through' (or a level in a section or elevation).",
             id);
     }
 
@@ -183,7 +307,7 @@ internal static class DimensionTargets
         return new DimensionTarget([first.Reference, last.Reference], direction, anchor, FamilyMargin);
     }
 
-    private static Reference? GridArc(View view, Grid grid)
+    private static ArcTarget? GridArc(View view, Grid grid)
     {
         var options = new Options { View = view, ComputeReferences = true };
         GeometryElement? geometry = grid.get_Geometry(options);
@@ -194,16 +318,16 @@ internal static class DimensionTargets
 
         foreach (GeometryObject geometryObject in geometry)
         {
-            if (geometryObject is Arc { Reference: { } reference })
+            if (geometryObject is Arc { Reference: { } reference } arc)
             {
-                return reference;
+                return new ArcTarget(arc, reference, arc.GetEndPointReference(0), arc.GetEndPointReference(1));
             }
         }
 
         return null;
     }
 
-    private static Reference? WallArc(View view, Wall wall)
+    private static ArcTarget? WallArc(View view, Wall wall)
     {
         var options = new Options { View = view, ComputeReferences = true };
         GeometryElement? geometry = wall.get_Geometry(options);
@@ -212,7 +336,7 @@ internal static class DimensionTargets
             return null;
         }
 
-        Reference? best = null;
+        ArcTarget? best = null;
         double bestRadius = 0;
         foreach (GeometryObject geometryObject in geometry)
         {
@@ -227,7 +351,7 @@ internal static class DimensionTargets
                 if (edge.AsCurve() is Arc arc && arc.Radius > bestRadius && edge.Reference is { } edgeReference
                     && Math.Abs(arc.Normal.DotProduct(view.ViewDirection)) > 0.99)
                 {
-                    best = edgeReference;
+                    best = new ArcTarget(arc, edgeReference, edge.GetEndPointReference(0), edge.GetEndPointReference(1));
                     bestRadius = arc.Radius;
                 }
             }

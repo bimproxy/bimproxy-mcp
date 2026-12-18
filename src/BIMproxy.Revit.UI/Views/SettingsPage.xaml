@@ -13,7 +13,7 @@
   </UserControl.Resources>
 
   <Grid>
-    <!-- Main list: grouped rows, one line each (docs/ui-design.md §4) -->
+    <!-- Main list: grouped rows, one line each (docs/contributing/ui-design.md §4) -->
     <ScrollViewer x:Name="MainScroll"
                   VerticalScrollBarVisibility="Auto"
                   Focusable="False"
@@ -28,12 +28,14 @@
         <!-- Privacy: the level of anonymization, three choices with what each one does -->
         <local:PrivacySettingsSection x:Name="PrivacyGroup" />
 
-        <!-- Approval (off by default) and the row that opens the safety limits -->
+        <!-- Approval (off by default): one switch, then what waits for a click; the row that opens the safety limits closes the card -->
         <controls:SettingsGroup x:Name="ApprovalGroup"
                                 Header="{Binding SettingsApprovalSection}"
-                                Footer="{Binding SettingsApprovalEnabledDescription}">
+                                Footer="{Binding SettingsApprovalFooter}">
           <StackPanel>
-            <controls:SettingRow Label="{Binding SettingsApprovalEnabledLabel}" ShowSeparator="False">
+            <controls:SettingRow Label="{Binding SettingsApprovalEnabledLabel}"
+                                 Description="{Binding SettingsApprovalEnabledDescription}"
+                                 ShowSeparator="False">
               <ToggleButton Style="{StaticResource Bn.Switch}"
                             IsChecked="{Binding ApprovalModeEnabled, Mode=TwoWay}"
                             AutomationProperties.Name="{Binding SettingsApprovalEnabledLabel}"
@@ -41,14 +43,28 @@
             </controls:SettingRow>
             <StackPanel Visibility="{Binding ApprovalModeEnabled, Converter={StaticResource BoolToVis}}">
               <controls:SettingRow Label="{Binding SettingsApprovalWriteLabel}"
-                                   ToolTip="{Binding SettingsApprovalWriteDescription}">
+                                   Description="{Binding SettingsApprovalWriteDescription}">
                 <ToggleButton Style="{StaticResource Bn.Switch}"
                               IsChecked="{Binding ApprovalModeWrite, Mode=TwoWay}"
                               AutomationProperties.Name="{Binding SettingsApprovalWriteLabel}"
                               AutomationProperties.HelpText="{Binding SettingsApprovalWriteDescription}" />
               </controls:SettingRow>
-              <controls:SettingRow Label="{Binding SettingsApprovalDestructiveLabel}"
+              <!-- The choice of when a card appears belongs to this row: a compact picker under the label, the description follows the choice -->
+              <controls:SettingRow x:Name="ApprovalDestructiveRow"
+                                   Label="{Binding SettingsApprovalDestructiveLabel}"
                                    Description="{Binding SettingsApprovalDestructiveDescription}">
+                <controls:SettingRow.Detail>
+                  <ComboBox x:Name="ApprovalScopePicker"
+                            Style="{StaticResource Bn.Picker}"
+                            Width="190"
+                            HorizontalAlignment="Left"
+                            SelectedIndex="{Binding ApprovalDestructiveScopeIndex, Mode=TwoWay}"
+                            IsEnabled="{Binding ApprovalModeDestructive}"
+                            AutomationProperties.Name="{Binding SettingsApprovalScopeLabel}">
+                    <ComboBoxItem Content="{Binding SettingsApprovalScopeNeedsHuman}" />
+                    <ComboBoxItem Content="{Binding SettingsApprovalScopeAll}" />
+                  </ComboBox>
+                </controls:SettingRow.Detail>
                 <ToggleButton Style="{StaticResource Bn.Switch}"
                               IsChecked="{Binding ApprovalModeDestructive, Mode=TwoWay}"
                               AutomationProperties.Name="{Binding SettingsApprovalDestructiveLabel}"
@@ -67,6 +83,18 @@
                              Value="{Binding SettingsSafetyLimitsSummary}"
                              Command="{Binding OpenSafetyLimitsCommand}" />
           </StackPanel>
+        </controls:SettingsGroup>
+
+        <!-- Worksharing: the central model actions (ADR 0038, off by default); each synchronization still waits for an approval -->
+        <controls:SettingsGroup x:Name="WorksharingGroup" Header="{Binding SettingsWorksharingSection}">
+          <controls:SettingRow Label="{Binding SettingsCentralActionsLabel}"
+                               Description="{Binding SettingsCentralActionsDescription}"
+                               ShowSeparator="False">
+            <ToggleButton Style="{StaticResource Bn.Switch}"
+                          IsChecked="{Binding CentralActionsEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding SettingsCentralActionsLabel}"
+                          AutomationProperties.HelpText="{Binding SettingsCentralActionsDescription}" />
+          </controls:SettingRow>
         </controls:SettingsGroup>
 
         <!-- Folders the AI tools may read family files from or write exports to -->
@@ -150,11 +178,11 @@
                    AutomationProperties.LiveSetting="Polite"
                    Visibility="{Binding HasFoldersValidationError, Converter={StaticResource BoolToVis}}" />
 
-        <!-- Display -->
+        <!-- Display: what the user sees in the Revit view -->
         <controls:SettingsGroup Header="{Binding SettingsDisplaySection}">
           <controls:SettingRow Label="{Binding SettingsLiveViewLabel}"
-                               ShowSeparator="False"
-                               ToolTip="{Binding SettingsLiveViewDescription}">
+                               Description="{Binding SettingsLiveViewDescription}"
+                               ShowSeparator="False">
             <ToggleButton Style="{StaticResource Bn.Switch}"
                           IsChecked="{Binding LiveViewEnabled, Mode=TwoWay}"
                           AutomationProperties.Name="{Binding SettingsLiveViewLabel}"
@@ -162,13 +190,12 @@
           </controls:SettingRow>
         </controls:SettingsGroup>
 
-        <!-- Updates (ADR 0029): off unless the user turns it on; the explanation under the group says what is sent -->
-        <controls:SettingsGroup Header="{Binding SettingsUpdatesSection}"
-                                Footer="{Binding SettingsUpdatesFooter}">
+        <!-- Updates (ADR 0029): off unless the user turns it on; the row says what is sent -->
+        <controls:SettingsGroup Header="{Binding SettingsUpdatesSection}">
           <StackPanel>
             <controls:SettingRow x:Name="UpdateNoticeRow"
                                  Label="{Binding SettingsUpdatesLabel}"
-                                 Description="{Binding SettingsUpdatesLockedLine}"
+                                 Description="{Binding SettingsUpdatesRowDescription}"
                                  IsLocked="{Binding IsUpdateNoticeLocked}"
                                  ShowSeparator="False">
               <ToggleButton Style="{StaticResource Bn.Switch}"
@@ -178,7 +205,7 @@
                             ToolTipService.ShowOnDisabled="True"
                             ToolTipService.IsEnabled="{Binding IsUpdateNoticeLocked}"
                             AutomationProperties.Name="{Binding SettingsUpdatesLabel}"
-                            AutomationProperties.HelpText="{Binding SettingsUpdatesLockedLine}" />
+                            AutomationProperties.HelpText="{Binding SettingsUpdatesRowDescription}" />
             </controls:SettingRow>
             <controls:SettingRow Label="{Binding UpdateStatusText}">
               <Button Style="{StaticResource Bn.Button.Link}"
@@ -190,10 +217,11 @@
           </StackPanel>
         </controls:SettingsGroup>
 
-        <!-- Expert mode (ADR 0027): one row that shows the script mode in force and opens its own page -->
-        <controls:SettingsGroup Margin="{StaticResource Bn.Margin.Top24}">
+        <!-- Advanced: expert mode (ADR 0027), one row that shows the script mode in force and opens its own page -->
+        <controls:SettingsGroup Header="{Binding SettingsExpertGroupTitle}">
           <controls:NavRow x:Name="ExpertRow"
                            Label="{Binding SettingsExpertSection}"
+                           Description="{Binding SettingsExpertRowDescription}"
                            Value="{Binding SettingsExpertRowValue}"
                            ValueTone="{Binding SettingsExpertRowTone}"
                            ShowSeparator="False"

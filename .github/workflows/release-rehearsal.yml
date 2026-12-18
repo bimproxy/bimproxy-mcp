@@ -4,7 +4,7 @@
 name: Release rehearsal
 
 # Plays the signed release of release.yml from start to end, with a throwaway test certificate in place of SignPath,
-# so that the signing path is proven before a real release depends on it (docs/code-signing.md):
+# so that the signing path is proven before a real release depends on it (docs/security/code-signing.md):
 # - the same steps as release.yml (scripts/package.ps1 phases, scripts/release-signing.ps1 steps);
 # - the payload and the setup are signed through the include patterns of the SignPath artifact configurations
 #   (.signpath/artifact-configurations), with their parameters, match counts and product name and version checks;
@@ -77,14 +77,14 @@ jobs:
         run: |
           $props = Get-Content Directory.Build.props -Raw
           $version = [regex]::Match($props, '<VersionPrefix>(\d+\.\d+\.\d+)</VersionPrefix>').Groups[1].Value
-          foreach ($name in "bimproxy-$version-setup.exe", "bimproxy-$version-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md') {
+          foreach ($name in "bimproxy-$version-setup.exe", "bimproxy-$version-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md', 'get.ps1') {
             if (-not (Test-Path "artifacts/$name")) { throw "Missing: $name" }
           }
           foreach ($left in 'stage', 'setup-files', 'uninstaller') {
             if (Test-Path "artifacts/$left") { throw "Left behind: artifacts/$left" }
           }
           $lines = @(Get-Content artifacts/SHA256SUMS.txt | Where-Object { $_ })
-          if ($lines.Count -ne 2) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 2." }
+          if ($lines.Count -ne 3) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 3." }
           foreach ($line in $lines) {
             $hash, $name = $line -split '  ', 2
             if ((Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) { throw "Checksum mismatch for $name." }
@@ -183,11 +183,11 @@ jobs:
       - name: Checksums match the files
         run: |
           # Every file release.yml attaches to the draft release.
-          foreach ($name in "bimproxy-$env:VERSION-setup.exe", "bimproxy-$env:VERSION-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md') {
+          foreach ($name in "bimproxy-$env:VERSION-setup.exe", "bimproxy-$env:VERSION-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md', 'get.ps1') {
             if (-not (Test-Path "artifacts/$name")) { throw "Missing release file: $name" }
           }
           $lines = @(Get-Content artifacts/SHA256SUMS.txt | Where-Object { $_ })
-          if ($lines.Count -ne 2) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 2." }
+          if ($lines.Count -ne 3) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 3." }
           foreach ($line in $lines) {
             $hash, $name = $line -split '  ', 2
             $actual = (Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -237,7 +237,7 @@ jobs:
 
             # What the user gets on disk carries the signature: uninstaller, scripts, add-in, server.
             $installed = @('BIMproxy\setup\unins000.exe', 'BIMproxy\setup\uninstall.ps1', 'BIMproxy\setup\install-lib.ps1',
-              'BIMproxy\setup\restart-claude.ps1', 'BIMproxy\server\BIMproxy.Server.exe', 'Addins\2027\BIMproxy\BIMproxy.Revit.Loader.dll')
+              'BIMproxy\setup\restart-claude.ps1', 'BIMproxy\setup\restart-apps.ps1', 'BIMproxy\server\BIMproxy.Server.exe', 'Addins\2027\BIMproxy\BIMproxy.Revit.Loader.dll')
             foreach ($relative in $installed) {
               $path = Join-Path $root $relative
               if (-not (Test-Path $path)) { throw "Not installed: $relative" }

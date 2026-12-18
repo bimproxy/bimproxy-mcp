@@ -3,18 +3,18 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
 /// <summary>
 /// The reference end-to-end scenario: MCP client → BIMproxy.Server → secure pipe → Revit 2027 queue → handler → response.
-/// Expected values come from the generated test models (scripts/generate-test-models.ps1):
+/// Expected values come from the generated test models (scripts/models/generate-test-models.ps1):
 /// five levels at 0, 3.2, 6.4, 9.6 and 12.8 m above the internal origin; the Offset model has its project base point 10 m higher.
 /// </summary>
 public sealed class ListLevelsInRevitTests
@@ -124,17 +124,5 @@ public sealed class ListLevelsInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

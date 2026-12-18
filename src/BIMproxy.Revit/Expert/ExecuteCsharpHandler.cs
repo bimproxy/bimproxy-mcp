@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using BIMproxy.Contracts.Model;
 using BIMproxy.Contracts.Privacy;
@@ -20,6 +21,7 @@ using BIMproxy.Core.Privacy;
 using BIMproxy.Core.Expert;
 using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
+using BIMproxy.Revit.Documents;
 using BIMproxy.Revit.Hosting;
 using BIMproxy.Revit.Tools;
 
@@ -39,18 +41,32 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
 
     private const int MaxAssemblyBytes = 8 * 1024 * 1024;
 
+    // What the deletion guard counted, kept for the cumulative window once the call is committed.
+    private sealed record DeletionTally(int Deleted, int Own);
+
     private readonly ExpertSession _session;
     private readonly IAuditJournal _journal;
     private readonly HostIdentity _identity;
+    private readonly ScriptModuleStore _modules;
 
     /// <summary>Initializes a new instance.</summary>
-    public ExecuteCsharpHandler(ToolHandlerServices services, ModelTextFactory text, ExpertSession session, IAuditJournal journal, HostIdentity identity)
+    public ExecuteCsharpHandler(ToolHandlerServices services, ModelTextFactory text, ExpertSession session, IAuditJournal journal, HostIdentity identity, ScriptModuleStore modules)
         : base(services)
     {
         _ = text ?? throw new ArgumentNullException(nameof(text));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _journal = journal ?? throw new ArgumentNullException(nameof(journal));
         _identity = identity ?? throw new ArgumentNullException(nameof(identity));
+        _modules = modules ?? throw new ArgumentNullException(nameof(modules));
+
+        // Trust belongs to one stretch of "trust until Revit closes": leaving that mode forgets every trusted document.
+        Services.Settings.Changed += (_, settings) =>
+        {
+            if (settings.EffectiveExpert.Mode != ExpertMode.TrustUntilRevitCloses)
+            {
+                _session.ResetTrust();
+            }
+        };
     }
 
     /// <inheritdoc />
@@ -81,7 +97,8 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             || string.IsNullOrWhiteSpace(request.Code)
             || request.Code.Length > ExecuteCsharpTool.MaxCodeLength
             || string.IsNullOrWhiteSpace(request.Purpose)
-            || request.Assembly.Length > MaxAssemblyBytes * 4 / 3 + 8)
+            || request.Assembly.Length > MaxAssemblyBytes * 4 / 3 + 8
+            || !IsValidInput(request.InputJson))
         {
             throw NotPrepared();
         }
@@ -98,10 +115,12 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
 
         byte[] assembly = DecodeAssembly(request.Assembly);
         string? token = _session.GetToken();
-        if (token is null || !ScriptSeal.Verify(token, request.Code, assembly, request.Mode, request.AllowFilesAndNetwork, request.AllowPrograms, request.Seal))
+        if (token is null || !ScriptSeal.Verify(token, request.Code, assembly, request.Mode, request.AllowFilesAndNetwork, request.AllowPrograms, request.Seal, request.InputJson, request.Module))
         {
             throw NotPrepared();
         }
+
+        VerifyModule(request);
 
         if ((request.AllowFilesAndNetwork && !expert.AllowFilesAndNetwork) || (request.AllowPrograms && !expert.AllowPrograms))
         {
@@ -119,23 +138,58 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             Summary: request.Mode == "read" ? "Run a C# script in read mode (changes are rolled back)." : "Run a C# script in write mode.");
     }
 
+    // A script that says it comes from a module must be exactly the code the user approved, read again from this process' own store
+    // (signature and hash verified): the server's word is not enough for "approved and unchanged".
+    private void VerifyModule(ExecuteCsharpCompiledRequest request)
+    {
+        if (request.Module is null)
+        {
+            if (request.ModuleSha256 is not null)
+            {
+                throw NotPrepared();
+            }
+
+            return;
+        }
+
+        if (_modules.TryGet(request.Module, out ScriptModule? module) != ScriptModuleProblem.None
+            || module is null
+            || !string.Equals(module.Code, request.Code, StringComparison.Ordinal)
+            || !string.Equals(module.Mode, request.Mode, StringComparison.Ordinal)
+            || !string.Equals(module.CodeSha256, request.ModuleSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BimproxyException(
+                ErrorCodes.ScriptRefused,
+                "The module does not match what the user approved (it was changed, deleted or does not verify). Nothing was run.",
+                "Call manage_script_modules with operation 'list', and tell the user if the module is invalid.");
+        }
+    }
+
     /// <inheritdoc />
     protected override PolicyDecision PolicyHook(WriteContext<ExecuteCsharpCompiledRequest> context, WritePlan plan)
     {
         ExecuteCsharpCompiledRequest request = context.Request;
         ExpertSettings expert = Services.Settings.Current.EffectiveExpert;
+        string documentKey = DocumentKey(context.Document);
+        bool trusted = expert.Mode == ExpertMode.TrustUntilRevitCloses
+            && _session.IsTrusted(documentKey, () => ActiveDocumentKey(context.Call.Application));
         string label;
-        if (expert.Mode == ExpertMode.AskEachTime)
+        if (!trusted)
         {
             // The approval card of the BIMproxy window (top-right, same as every approval): the server shows it and waits
             // without blocking Revit, then replays the call. Only a click of the user issues the single-use grant consumed
-            // here.
-            if (Services.Approvals?.TryConsumeGrant(context.CallId, Descriptor.Name, ScriptSeal.CodeHash(request.Code)) != true)
+            // here. In "trust" mode the first script on a document that is not trusted yet asks too, and its approval
+            // gives trust to that document.
+            if (Services.Approvals?.TryConsumeGrant(context.CallId, Descriptor.Name, ScriptSeal.ApprovalHash(request.Code, request.InputJson)) != true)
             {
                 throw ApprovalRequired(request);
             }
 
             label = ApprovedLabel;
+            if (expert.Mode == ExpertMode.TrustUntilRevitCloses)
+            {
+                _session.Trust(documentKey);
+            }
         }
         else
         {
@@ -153,15 +207,24 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
     {
         ExecuteCsharpCompiledRequest request = context.Request;
         byte[] assembly = DecodeAssembly(request.Assembly);
-        // The aliases of the string literals of THIS code, resolved before the run into a plain dictionary.
+        // The aliases of the string literals of THIS code and of the strings of its input, resolved before the run into a plain
+        // dictionary: only those the alias table of the document knows.
         var aliasMap = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string token in request.AliasTokens ?? [])
         {
-            if (Aliases.AliasPattern.IsMatch(token) && request.Code.Contains(token, StringComparison.Ordinal) && context.Egress.TryResolveAlias(token, out string real))
+            bool written = request.Code.Contains(token, StringComparison.Ordinal) || request.InputJson?.Contains(token, StringComparison.Ordinal) == true;
+            if (Aliases.AliasPattern.IsMatch(token) && written && context.Egress.TryResolveAlias(token, out string real))
             {
                 aliasMap[token] = real;
             }
         }
+
+        bool write = request.Mode == "write";
+
+        // A deleted element can no longer be read: its category and unique id are listed before a write script runs.
+        ElementCatalogue catalogue = write
+            ? ElementCatalogue.Capture(context.Document.Document, withUniqueIds: context.Call.Own?.HasAny == true)
+            : new ElementCatalogue();
 
         // Self-protection (always, even with "Start programs")
         SettingsSnapshot before = SettingsSnapshot.Take(Services);
@@ -175,6 +238,8 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
                 TimeSpan.FromSeconds(request.TimeoutSeconds),
                 ExecuteCsharpTool.MaxResultBytes,
                 aliasMap,
+                request.InputJson,
+                context.FailurePolicy,
                 text => context.Egress.FilterFreeText(text),
                 context.CancellationToken);
         }
@@ -185,9 +250,11 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
 
         WriteChangeSnapshot changes = context.ChangeLog.Snapshot();
         bool changed = changes.Created.Count + changes.Modified.Count + changes.Deleted.Count > 0;
-        bool write = request.Mode == "write";
         if (changed && write)
         {
+            // Before anything is kept: above the threshold the whole group is rolled back (the pipeline does it when Apply throws).
+            context.HandlerState = EnforceDeletionThreshold(context, changes, catalogue);
+
             // The script committed its own transactions: keep them.
             context.NoteTransactionsCommittedByScript();
             if (changes.Modified.Count > 0 || changes.Deleted.Count > 0)
@@ -204,14 +271,20 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             context.Warn("read_mode_changes_rolled_back", "The script was run in read mode but changed the model: every change was rolled back. Use mode 'write' to keep changes.");
         }
 
-        if (outcome.WarningsDeleted > 0)
+        if (outcome.TransactionsRolledBack > 0)
         {
-            context.Warn("revit_warning", outcome.WarningsDeleted.ToString(CultureInfo.InvariantCulture) + " Revit warning(s) raised by the script's transactions were dismissed.");
+            context.Warn("revit_error_rolled_back", outcome.TransactionsRolledBack.ToString(CultureInfo.InvariantCulture) + " transaction(s) of the script were rolled back by Revit: see failures.");
         }
 
-        if (outcome.ErrorsRolledBack > 0)
+        IReadOnlyList<ScriptFailure> failures = ReportFailures(context, outcome);
+        IReadOnlyList<ScriptCategoryChange> categoryChanges = [];
+        if (write)
         {
-            context.Warn("revit_error_rolled_back", outcome.ErrorsRolledBack.ToString(CultureInfo.InvariantCulture) + " transaction(s) of the script were rolled back by Revit because of an error.");
+            categoryChanges = ScriptChangeReport.Build(context.Document.Document, changes, catalogue, out int droppedCategories);
+            if (droppedCategories > 0)
+            {
+                context.Warn("changes_truncated", "Only the " + ExecuteCsharpTool.MaxReportedItems.ToString(CultureInfo.InvariantCulture) + " largest categories are listed in changes.");
+            }
         }
 
         if (outcome.FamilyDocumentsClosed > 0)
@@ -247,7 +320,21 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             Result: result,
             ResultBytes: outcome.ResultJson is null ? 0 : Encoding.UTF8.GetByteCount(outcome.ResultJson),
             Logs: logs,
-            Notes: request.Notes ?? []);
+            Notes: request.Notes ?? [])
+        {
+            Failures = failures,
+            Changes = categoryChanges,
+        };
+    }
+
+    /// <inheritdoc />
+    protected override void OnCommitted(WriteContext<ExecuteCsharpCompiledRequest> context)
+    {
+        // The deletions of a script count in the window like those of any call: splitting them over scripts asks all the same.
+        if (context.HandlerState is DeletionTally tally && Services.Safety is { } safety)
+        {
+            safety.Cumulative.Record(context.Document.Id, 0, tally.Deleted, 0, tally.Own);
+        }
     }
 
     /// <inheritdoc />
@@ -278,7 +365,119 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
     protected override bool RequiresVerifiedCommit(WriteContext<ExecuteCsharpCompiledRequest> context) =>
         string.Equals(context.Request.Mode, "write", StringComparison.Ordinal);
 
-    // What the user decided (expert mode, approval mode, folders, thresholds) and what is waiting for the user must be the same
+    // A write script deletes at most the threshold of elements the session did not create: more rolls everything back and asks.
+    private DeletionTally EnforceDeletionThreshold(WriteContext<ExecuteCsharpCompiledRequest> context, WriteChangeSnapshot changes, ElementCatalogue catalogue)
+    {
+        long[] ids = [.. changes.Deleted.Select(static deleted => deleted.Id)];
+        int own = context.Call.Own is { HasAny: true } view ? view.Count(catalogue.UniqueIdsOf(ids)) : 0;
+
+        WriteThresholds thresholds = Services.Settings.Current.EffectiveThresholds;
+        RecentWrites recent = Services.Safety is { } safety
+            ? safety.Cumulative.GetRecentWrites(context.Document.Id, thresholds.CumulativeWindow)
+            : default;
+        long counted = Math.Max(0, (long)ids.Length - own) + Math.Max(0, (long)recent.Deleted - recent.OwnDeleted);
+        if (counted <= thresholds.MaxDeleteWithoutConfirm)
+        {
+            return new DeletionTally(ids.Length, own);
+        }
+
+        throw new BimproxyException(
+            ErrorCodes.ConfirmationRequired,
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "The script deleted {0} element(s) ({1} created by this session, {2} deleted by earlier calls in the last {3} minute(s)), which exceeds the confirmation threshold of {4}. Every change was rolled back.",
+                ids.Length,
+                own,
+                recent.Deleted,
+                thresholds.CumulativeWindowMinutes,
+                thresholds.MaxDeleteWithoutConfirm),
+            "A script cannot delete more than the threshold of elements it did not create, in any mode. Delete fewer per call, or use delete_elements, which the user confirms.",
+            ErrorDetails.Technical(
+                ("summary", "Run a C# script (write mode)."),
+                ("createCount", "0"),
+                ("modifyCount", "0"),
+                ("deleteCount", ids.Length.ToString(CultureInfo.InvariantCulture)),
+                ("ownDeleteCount", own.ToString(CultureInfo.InvariantCulture)),
+                ("cumulativeDeleteCount", recent.Deleted.ToString(CultureInfo.InvariantCulture)),
+                ("threshold", thresholds.MaxDeleteWithoutConfirm.ToString(CultureInfo.InvariantCulture)),
+                ("reversible", "false"),
+                ("effectiveRisk", "destructive"),
+                ("tool", ExecuteCsharpTool.Name)));
+    }
+
+    private static ScriptFailure[] ReportFailures(WriteContext<ExecuteCsharpCompiledRequest> context, ScriptRunOutcome outcome)
+    {
+        foreach (ScriptFailureEntry entry in outcome.Failures)
+        {
+            // The record the write pipeline keeps, so that qa_check last_write sees these failures like any other.
+            RevitFailureRecord failure = entry.Failure;
+            context.RaisedFailures.Add(new LastWriteFailure(failure.Severity, Handled: failure.Kept, failure.Description, failure.ElementIds, context.BatchStep, failure.FailureId, failure.FailureName, failure.Kept));
+        }
+
+        if (outcome.FailuresDropped > 0 || outcome.Failures.Count > ExecuteCsharpTool.MaxReportedItems)
+        {
+            context.Warn("failures_truncated", "Only the first " + ExecuteCsharpTool.MaxReportedItems.ToString(CultureInfo.InvariantCulture) + " failures are listed.");
+        }
+
+        return outcome.Failures
+            .Take(ExecuteCsharpTool.MaxReportedItems)
+            .Select(entry => new ScriptFailure(
+                entry.Failure.Severity,
+                entry.Failure.FailureId.ToString("D"),
+                entry.Failure.FailureName,
+
+                // Revit's text may embed an element or family name: free text, filtered here.
+                new ModelText(context.Egress.FilterFreeText(entry.Failure.Description), isTruncated: false, DataClass.FreeText, aliasCategory: null, renderLimit: 0, isFiltered: true),
+                entry.Failure.ElementIds,
+                entry.RolledBack ? "rolled_back" : "kept"))
+            .ToArray();
+    }
+
+    private static bool IsValidInput(string? json)
+    {
+        if (json is null)
+        {
+            return true;
+        }
+
+        if (Encoding.UTF8.GetByteCount(json) > ExecuteCsharpTool.MaxInputBytes)
+        {
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    // Trust belongs to one open of one document.
+    private string DocumentKey(ResolvedDocument document) => document.Id + "|" + Services.Versions.GetOpenGeneration(document);
+
+    private string? ActiveDocumentKey(Autodesk.Revit.UI.UIApplication application)
+    {
+        if (application.ActiveUIDocument is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return DocumentKey(Services.Documents.Resolve(application, null));
+        }
+        catch (BimproxyException)
+        {
+            // The active view is not a project (a family, a start page): being in front trusts no document.
+            return null;
+        }
+    }
+
+    // What the user decided (expert mode, approval mode, folders, thresholds, central actions) and what is waiting for the user must be the same
     // after the script: otherwise it is put back, the attempt is journaled, and the call fails (the pipeline rolls the model
     // back).
     private void VerifyUntouched(SettingsSnapshot before, WriteContext<ExecuteCsharpCompiledRequest> context)
@@ -313,7 +512,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             "A script can never change what the user decided in the BIMproxy panel.");
     }
 
-    private sealed record SettingsSnapshot(ExpertSettings Expert, ApprovalModeSettings Approval, FilesSettings Files, WriteThresholds Thresholds, PrivacyLevel Privacy, PrivacyLevel RequestedPrivacy, int PendingApprovals)
+    private sealed record SettingsSnapshot(ExpertSettings Expert, ApprovalModeSettings Approval, FilesSettings Files, WriteThresholds Thresholds, PrivacyLevel Privacy, PrivacyLevel RequestedPrivacy, bool CentralActions, int PendingApprovals)
     {
         public static SettingsSnapshot Take(ToolHandlerServices services)
         {
@@ -325,6 +524,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
                 current.EffectiveThresholds,
                 current.PrivacyLevel,
                 services.Settings.RequestedPrivacyLevel,
+                current.CentralActionsEnabled,
                 services.Approvals?.PendingCount ?? 0);
         }
 
@@ -334,7 +534,8 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             && Files.Folders.SequenceEqual(other.Files.Folders)
             && Thresholds.Equals(other.Thresholds)
             && Privacy == other.Privacy
-            && RequestedPrivacy == other.RequestedPrivacy;
+            && RequestedPrivacy == other.RequestedPrivacy
+            && CentralActions == other.CentralActions;
 
         public void Restore(BimproxySettingsStore store)
         {
@@ -344,6 +545,7 @@ public sealed class ExecuteCsharpHandler : RevitWriteHandler<ExecuteCsharpCompil
             _ = store.UpdateThresholds(Thresholds);
             _ = store.RestorePrivacyLevel(Privacy);
             _ = store.RestoreRequestedPrivacyLevel(RequestedPrivacy);
+            _ = store.UpdateCentralActionsEnabled(CentralActions);
         }
     }
 

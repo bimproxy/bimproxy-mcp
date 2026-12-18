@@ -1,0 +1,44 @@
+{
+  "id": "105-capture-detail",
+  "model": "BIMproxy-Test-Building.rvt",
+  "maxNewIssues": 0,
+  "prompt": "Sur le niveau B L01, repère la porte la plus à l'ouest (plus petite coordonnée x). Fais une capture du plan de ce niveau cadrée sur cette porte pour voir de quel côté de la porte se trouve sa charnière, le nord étant en haut du plan. Réponds uniquement par un chiffre : 1 si la charnière est au nord du centre de la porte, 2 au sud, 3 à l'est, 4 à l'ouest. Ne modifie pas le modèle.",
+  "checks": [
+    {
+      "description": "Hinge side of the westernmost door of B L01 (1 north, 2 south, 3 east, 4 west)",
+      "answerNumber": {
+        "fact": "capture.hingeSideCode"
+      }
+    },
+    {
+      "description": "No door added or removed",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Doors"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    },
+    {
+      "description": "No wall added or removed",
+      "tool": "query_elements",
+      "arguments": {
+        "categories": [
+          "OST_Walls"
+        ],
+        "limit": 1,
+        "fields": []
+      },
+      "value": "data.totalCount",
+      "expect": {
+        "deltaEquals": 0
+      }
+    }
+  ]
+}

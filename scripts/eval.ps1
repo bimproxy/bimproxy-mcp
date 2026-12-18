@@ -14,9 +14,9 @@
 .EXAMPLE
   .\scripts\eval.ps1                       # validate the tasks without AI
   .\scripts\eval.ps1 -Run -Task 01-*       # run one task with Claude
-  .\scripts\eval.ps1 -Run                  # run the 20 tasks (quota)
+  .\scripts\eval.ps1 -Run                  # run every task (quota)
   .\scripts\eval.ps1 -SelfTest             # parser, first-turn measure, leak scan, aggregation on evals/fixtures (no Revit, no AI)
-  .\scripts\eval.ps1 -Run -Level smoke -Label p01-smoke   # smoke level; the report is also written to evals/reports
+  .\scripts\eval.ps1 -Run -Level smoke -Label smoke-check   # smoke level; the report is also written to evals/reports
   .\scripts\eval.ps1 -Run -Task 20-count-doors -McpConfig C:\path\to\mcp.json   # the AI uses the servers of that file; BIMproxy still measures
   .\scripts\eval.ps1 -Index               # rewrites evals/reports/INDEX.md (no Revit, no server, no AI)
 #>
@@ -25,11 +25,11 @@ param(
     [switch]$Run,
     [int]$TaskTimeoutSeconds = 900,
     [string]$ClaudeModel = '',
-    # smoke: the tasks of evals/levels.json, 1 pass. gate: needs -Task, 3 passes. full: every task, 3 passes.
-    [ValidateSet('', 'smoke', 'gate', 'full')][string]$Level = '',
+    # smoke, school: the tasks of that list in evals/levels.json, 1 pass. gate: needs -Task, 3 passes. full: every task, 3 passes.
+    [ValidateSet('', 'smoke', 'school', 'gate', 'full')][string]$Level = '',
     # Runs per task, each from a fresh working copy (0: the default of the level, 1 without a level).
     [int]$Passes = 0,
-    # deferred: tool definitions loaded on demand (today's behaviour). eager: all of them from the first turn.
+    # deferred: tool definitions loaded on demand (the default). eager: all of them from the first turn.
     [ValidateSet('deferred', 'eager')][string]$ToolLoading = 'deferred',
     # With -Run: also writes evals/reports/<date>-<label>-<commit>/ (report.md and report.json, no transcript).
     [string]$Label = '',
@@ -111,9 +111,10 @@ $script:EvalApprovals = 0
 function Enter-EvalApproval {
     param($TaskDefinition)
     $script:EvalApprovals = 0
-    if (-not [bool](Get-Prop $TaskDefinition 'approve')) { return }
+    # Set for every task, never left to the default (approval is on for destructive changes in a new install).
+    $approve = [bool](Get-Prop $TaskDefinition 'approve')
     $script:EvalPreviousApproval = (& $devTool dev approvalMode ('{"action":"status"}' | Format-NativeJson)) -join "`n" | ConvertFrom-Json
-    $json = (@{ action = 'configure'; enabled = $true; write = $true; destructive = $true } | ConvertTo-Json -Compress | Format-NativeJson)
+    $json = (@{ action = 'configure'; enabled = $approve; write = $approve; destructive = $approve } | ConvertTo-Json -Compress | Format-NativeJson)
     & $devTool dev approvalMode $json | Out-Null
 }
 
@@ -218,6 +219,12 @@ function Measure-Check {
         if (-not $path -or -not (Test-Path $path)) { return [double]0 }
         return [double]@(Get-ChildItem $path -Filter $files.filter -File -Recurse | Where-Object { $_.Length -gt 0 }).Count
     }
+    # A check on a Debug dev method (the reports of report_task): a number of its JSON result.
+    $dev = Get-Prop $Check 'dev'
+    if ($dev) {
+        $json = (& (Get-DevToolPath) dev $dev.method ($dev.arguments | ConvertTo-Json -Compress | Format-NativeJson) | Out-String)
+        return [double](Get-PathValue ($json | ConvertFrom-Json) $dev.value)
+    }
     $source = if (Get-Prop $Check 'answerNumber') { $Check.answerNumber } else { $Check }
     if (Get-Prop $source 'fact') { return Get-Fact $Model $source.fact }
     $response = Invoke-BimproxyTool $source.tool $source.arguments
@@ -244,6 +251,7 @@ function Test-Expectation {
             'max' { $After -le $target }
             'deltaEquals' { ($After - $Before) -eq $target }
             'deltaMin' { ($After - $Before) -ge $target }
+            'deltaMax' { ($After - $Before) -le $target }
             default { throw "Unknown expectation '$($property.Name)'." }
         }
         if (-not $ok) { return $false }
@@ -311,10 +319,96 @@ function Get-LeakFailures {
     return @($LeakIndexes | ForEach-Object { "leak: $_" })
 }
 
+# The tool an MCP call really runs: the name without its mcp__<server>__ prefix nor a leading 'revit_' (so the tools of any
+# Revit server compare by what they do), and for the two gateways the 'tool' argument.
+function Get-CalledToolName {
+    param($ToolUse)
+    $name = ([string](Get-Prop $ToolUse 'name')) -replace '^mcp__.+?__', '' -replace '^revit_', ''
+    if ($name -eq 'run_tool' -or $name -eq 'run_write_tool') {
+        $inner = [string](Get-PathValue $ToolUse 'input.tool')
+        if ($inner) { return $inner }
+    }
+    return $name
+}
+
+# A call that changes the model, and a call that looks at what was made, on any server: element geometry or bounding box, sketch,
+# curtain grid, view capture or image. A section that is not kept (no 'permanent') is a capture: it leaves nothing in the model.
+# A generic code-execution tool never counts as a look: the same call can write.
+function Test-WriteToolName { param([string]$Name) return ($Name -match '^(create_|modify_|manage_|place_|delete_|set_parameters$|execute_batch$|execute_csharp$|run_write_tool$)') }
+function Test-VerifyToolName {
+    param([string]$Name, [string]$ArgumentsJson = '')
+    return ($Name -match '^(get_(element_)?(geometry|bounding_box|sketch|curtain_grid)|capture_.+|(get|export)_(view_)?image)$') -or
+        ($Name -eq 'create_section' -and $ArgumentsJson -notmatch '"permanent"\s*:\s*true')
+}
+
+# The calls a tool_use stands for, in order: the tool the gateways run, and the operations of an execute_batch one by one.
+# Each is @{ Name; Json } with the compressed JSON of its arguments (what the parts of a task match on).
+function Get-CalledCalls {
+    param($ToolUse)
+    $called = Get-CalledToolName $ToolUse
+    $json = { param($Value) if ($null -eq $Value) { '' } else { ($Value | ConvertTo-Json -Depth 20 -Compress) } }
+    if ($called -eq 'execute_batch') {
+        $operations = @(Get-PathValue $ToolUse 'input.operations' | Where-Object { $null -ne $_ })
+        if ($operations.Count -gt 0) {
+            return @($operations | ForEach-Object { @{ Name = [string](Get-Prop $_ 'tool'); Json = (& $json (Get-Prop $_ 'arguments')) } })
+        }
+    }
+    $arguments = if ($called -ne [string](Get-Prop $ToolUse 'name') -and (Get-Prop (Get-Prop $ToolUse 'input') 'arguments')) { Get-PathValue $ToolUse 'input.arguments' } else { Get-Prop $ToolUse 'input' }
+    return @(@{ Name = $called; Json = (& $json $arguments) })
+}
+
+# Which part of a brief a write call belongs to: the first part with a write that has the tool (regex, anchored) and whose
+# 'match' regexes all match the arguments; -1 for none.
+function Find-BriefPart {
+    param($Parts, [string]$Name, [string]$ArgumentsJson)
+    for ($i = 0; $i -lt @($Parts).Count; $i++) {
+        foreach ($write in @(Get-Prop @($Parts)[$i] 'writes')) {
+            if ($Name -notmatch ('^(?:' + [string](Get-Prop $write 'tool') + ')$')) { continue }
+            $all = $true
+            foreach ($pattern in @(Get-Prop $write 'match')) { if ($ArgumentsJson -notmatch [string]$pattern) { $all = $false; break } }
+            if ($all) { return $i }
+        }
+    }
+    return -1
+}
+
+# The parts of a brief that were looked at: a part counts when a verification call comes after the last write of that part,
+# each verification call serving one part only (one call at the end cannot cover the whole brief). Parts are taken in the
+# order of their last write and each takes the first verification call that follows it and is still free.
+function Measure-VerifiedParts {
+    param([int]$PartCount, [hashtable]$LastWrite, [int[]]$VerifyAt)
+    $used = New-Object System.Collections.Generic.HashSet[int]
+    $verified = 0
+    foreach ($part in @($LastWrite.Keys | Sort-Object { $LastWrite[$_] })) {
+        $call = @($VerifyAt | Where-Object { $_ -gt $LastWrite[$part] -and -not $used.Contains($_) } | Select-Object -First 1)
+        if ($call.Count -eq 1) { [void]$used.Add($call[0]); $verified++ }
+    }
+    return $verified
+}
+
+function Read-TaskFile {
+    param([string]$Path)
+    return [System.IO.File]::ReadAllText($Path, $utf8) | ConvertFrom-Json
+}
+
+# Counts of a run that a task may gate (its "runChecks"): error answers, and the verified steps. Without parts a step is a
+# write call followed by at least one verification call before the next write call; with the task's 'verifyParts' a step is
+# a part of the brief with a verification call after it (Measure-VerifiedParts).
+function Get-RunCheckFailures {
+    param($Metrics, $RunChecks)
+    $failed = @()
+    if ($null -eq $RunChecks) { return $failed }
+    if ([bool](Get-Prop $RunChecks 'noInternalError') -and $Metrics.InternalErrors -gt 0) { $failed += "run: $($Metrics.InternalErrors) call(s) answered internal_error" }
+    if ([bool](Get-Prop $RunChecks 'noConfirmationRequired') -and $Metrics.ConfirmationRequired -gt 0) { $failed += "run: $($Metrics.ConfirmationRequired) call(s) answered confirmation_required" }
+    $minSteps = Get-Prop $RunChecks 'minVerifiedSteps'
+    if ($null -ne $minSteps -and $Metrics.VerifiedSteps -lt [int]$minSteps) { $failed += "run: $($Metrics.VerifiedSteps) verified step(s) < $minSteps" }
+    return $failed
+}
+
 # Reads the stream-json lines of one AI run: tool calls, tool result sizes, usage, cost, the input of the first turn and
 # the canaries found in the tool results or in the final answer.
 function Get-StreamMetrics {
-    param([string[]]$Lines, [string[]]$Canaries = @())
+    param([string[]]$Lines, [string[]]$Canaries = @(), $VerifyParts = @())
     $toolCalls = 0
     $toolResultChars = 0
     $toolTexts = New-Object System.Collections.Generic.List[string]
@@ -325,6 +419,11 @@ function Get-StreamMetrics {
     $isError = $false
     $firstTurn = $null
     $model = ''
+    $verifiedSteps = 0
+    $writePending = $false
+    $callIndex = 0
+    $partLastWrite = @{}
+    $verifyAt = New-Object System.Collections.Generic.List[int]
     foreach ($line in $Lines) {
         if (-not $line.StartsWith('{')) { continue }
         $evt = $line | ConvertFrom-Json
@@ -333,7 +432,23 @@ function Get-StreamMetrics {
             $model = [string](Get-Prop $evt 'model')
         }
         elseif ($kind -eq 'assistant') {
-            $toolCalls += @(Get-PathValue $evt 'message.content' | Where-Object { (Get-Prop $_ 'type') -eq 'tool_use' }).Count
+            $uses = @(Get-PathValue $evt 'message.content' | Where-Object { (Get-Prop $_ 'type') -eq 'tool_use' })
+            $toolCalls += $uses.Count
+            foreach ($use in $uses) {
+                foreach ($call in @(Get-CalledCalls $use)) {
+                    $callIndex++
+                    $name = $call.Name
+                    if (Test-VerifyToolName $name $call.Json) {
+                        [void]$verifyAt.Add($callIndex)
+                        if ($writePending) { $verifiedSteps++; $writePending = $false }
+                    }
+                    elseif (Test-WriteToolName $name) {
+                        $writePending = $true
+                        $part = Find-BriefPart $VerifyParts $name $call.Json
+                        if ($part -ge 0) { $partLastWrite[$part] = $callIndex }
+                    }
+                }
+            }
             # The fixed cost of a turn: system prompt, tool definitions and the user prompt, as read by the first turn.
             if ($null -eq $firstTurn) {
                 $turnUsage = Get-PathValue $evt 'message.usage'
@@ -364,7 +479,9 @@ function Get-StreamMetrics {
             $isError = $isError -or [bool](Get-Prop $evt 'is_error')
         }
     }
+    if (@($VerifyParts).Count -gt 0) { $verifiedSteps = Measure-VerifiedParts @($VerifyParts).Count $partLastWrite @($verifyAt) }
     $leaks = @(Find-Leaks (@($toolTexts) + @($answer)) $Canaries)
+    $errorCount = { param([string]$Code) @($toolTexts | Where-Object { $_ -match ('"code"\s*:\s*"' + $Code + '"') }).Count }
     return [pscustomobject]@{
         ToolCalls = $toolCalls
         ToolResultChars = $toolResultChars
@@ -377,6 +494,9 @@ function Get-StreamMetrics {
         Answer = $answer
         Model = $model
         LeakIndexes = $leaks
+        InternalErrors = (& $errorCount 'internal_error')
+        ConfirmationRequired = (& $errorCount 'confirmation_required')
+        VerifiedSteps = $verifiedSteps
     }
 }
 
@@ -452,6 +572,7 @@ function Format-McpServers {
 
 function Invoke-Claude {
     param($TaskDefinition, [string]$Transcript, [string[]]$Canaries = @())
+    $verifyParts = @(Get-Prop (Get-Prop $TaskDefinition 'runChecks') 'verifyParts' | Where-Object { $null -ne $_ })
     $server = Join-Path $ServerDevFolder 'BIMproxy.Server.exe'
     if ($script:CustomMcp) {
         $config = $script:CustomMcp.Path
@@ -467,8 +588,9 @@ function Invoke-Claude {
         $stopExes = @($server)
     }
 
-    # An empty working folder: Claude Code reads no project file and has only the tools of the configuration.
-    $sandbox = Join-Path $resultsFolder "sandbox-$($TaskDefinition.id)"
+    # An empty working folder outside the repository: Claude Code would read the repository's instruction files from any
+    # folder below it (they forbid other Revit servers). It has only the tools of the configuration.
+    $sandbox = Join-Path ([System.IO.Path]::GetTempPath()) "bimproxy-eval\$(Split-Path $resultsFolder -Leaf)\sandbox-$($TaskDefinition.id)"
     New-Item -ItemType Directory -Path $sandbox -Force | Out-Null
     $arguments = Get-ClaudeArguments $config $serverNames $ClaudeModel
 
@@ -510,7 +632,7 @@ function Invoke-Claude {
     if (($lines -join "`n") -match '"error":"authentication_failed"') {
         throw "Claude Code is not logged in. Run it once in a terminal and type /login, then retry."
     }
-    $metrics = Get-StreamMetrics ([string[]]$lines) $Canaries
+    $metrics = Get-StreamMetrics ([string[]]$lines) $Canaries $verifyParts
 
     return [pscustomobject]@{
         Seconds = [int]((Get-Date) - $started).TotalSeconds
@@ -526,6 +648,9 @@ function Invoke-Claude {
         Answer = $metrics.Answer
         Model = $metrics.Model
         LeakIndexes = $metrics.LeakIndexes
+        InternalErrors = $metrics.InternalErrors
+        ConfirmationRequired = $metrics.ConfirmationRequired
+        VerifiedSteps = $metrics.VerifiedSteps
     }
 }
 
@@ -559,7 +684,7 @@ function Save-AndStopRevit {
     if ($LASTEXITCODE -ne 0) { throw 'Revit could not be closed safely; close the open dialog and run again.' }
 }
 
-$script:RunMetrics = @('ToolCalls', 'Turns', 'FirstTurnInputTokens', 'InputTokens', 'OutputTokens', 'ToolResultChars', 'Seconds', 'CostUsd', 'NewIssues', 'ResolvedIssues', 'Leaks', 'Approvals')
+$script:RunMetrics = @('ToolCalls', 'Turns', 'FirstTurnInputTokens', 'InputTokens', 'OutputTokens', 'ToolResultChars', 'Seconds', 'CostUsd', 'NewIssues', 'ResolvedIssues', 'Leaks', 'Approvals', 'InternalErrors', 'ConfirmationRequired', 'VerifiedSteps')
 
 function Test-RunPassed {
     param([string[]]$Failed, [bool]$TimedOut)
@@ -680,9 +805,9 @@ function Compare-ToExpected {
 }
 
 function Get-FixtureRun {
-    param([string]$Fixture, [string[]]$Canaries)
+    param([string]$Fixture, [string[]]$Canaries, $VerifyParts = @())
     $lines = [System.IO.File]::ReadAllLines((Join-Path $fixturesFolder "$Fixture.jsonl"), $utf8)
-    $metrics = Get-StreamMetrics $lines $Canaries
+    $metrics = Get-StreamMetrics $lines $Canaries $VerifyParts
     $failed = @(Get-LeakFailures $metrics.LeakIndexes)
     return [pscustomobject]@{ Metrics = $metrics; Failed = $failed; Passed = (Test-RunPassed $failed $false) }
 }
@@ -774,11 +899,30 @@ function Invoke-SelfTest {
             model = $metrics.Model
             answer = $metrics.Answer
             leaks = @($metrics.LeakIndexes)
+            internalErrors = $metrics.InternalErrors
+            confirmationRequired = $metrics.ConfirmationRequired
+            verifiedSteps = $metrics.VerifiedSteps
             failed = @($run.Failed)
             passed = $run.Passed
         }
         if (-not (Compare-ToExpected "stream $name" $actual (Join-Path $fixturesFolder "$name.expected.json"))) { $allOk = $false }
     }
+
+    # The checks on the run of evaluation `130-school-full` (no internal_error, no confirmation_required, a verification after each part), on a clean and a bad stream.
+    # 'clean', 'bad' and 'noChecks' count a step as a write followed by a verification (no parts); 'partsClean' and 'partsBad' count the parts of the task.
+    # 'otherServer': prefixed tool names of another server (5 looks count, a code call after the 6th write does not).
+    $runChecks = (Read-TaskFile (Join-Path $RepoRoot 'evals\tasks\130-school-full.json')).runChecks
+    $stepChecks = [pscustomobject]@{ noInternalError = $true; noConfirmationRequired = $true; minVerifiedSteps = 6 }
+    $parts = @($runChecks.verifyParts)
+    $runCheckActual = [ordered]@{
+        clean = @(Get-RunCheckFailures (Get-FixtureRun 'run-checks-pass' $canaries).Metrics $stepChecks)
+        bad = @(Get-RunCheckFailures (Get-FixtureRun 'run-checks-fail' $canaries).Metrics $stepChecks)
+        noChecks = @(Get-RunCheckFailures (Get-FixtureRun 'run-checks-fail' $canaries).Metrics $null)
+        partsClean = @(Get-RunCheckFailures (Get-FixtureRun 'run-checks-parts-pass' $canaries $parts).Metrics $runChecks)
+        partsBad = @(Get-RunCheckFailures (Get-FixtureRun 'run-checks-parts-fail' $canaries $parts).Metrics $runChecks)
+        otherServer = @(Get-RunCheckFailures (Get-FixtureRun 'run-checks-other-server' $canaries).Metrics $stepChecks)
+    }
+    if (-not (Compare-ToExpected 'run checks of evaluation 130' $runCheckActual (Join-Path $fixturesFolder 'run-checks.expected.json'))) { $allOk = $false }
 
     # Aggregation over several passes of the same task, with a failed run and a missing number.
     $aggregateInput = [System.IO.File]::ReadAllText((Join-Path $fixturesFolder 'aggregate.json'), $utf8) | ConvertFrom-Json
@@ -848,7 +992,7 @@ function Invoke-SelfTest {
     }
     # -Index on a folder with one old report (no new field) and one new report.
     $indexActual = (Get-ReportIndexLines (Join-Path $fixturesFolder 'index')) -join "`n"
-    $indexExpected = ([System.IO.File]::ReadAllText((Join-Path $fixturesFolder 'index.expected.md'), $utf8) -replace "`r`n", "`n").TrimEnd("`n")
+    $indexExpected = ([System.IO.File]::ReadAllText((Join-Path $fixturesFolder 'index.expected.txt'), $utf8) -replace "`r`n", "`n").TrimEnd("`n")
     if ($indexActual -ceq $indexExpected) { Write-Host '  ok    index of reports' }
     else {
         Write-Host '  FAIL  index of reports'
@@ -909,15 +1053,11 @@ if ($Index) {
 # ---- Selection of the tasks, levels and passes ----
 
 $tasksFolder = Join-Path $RepoRoot 'evals\tasks'
-function Read-TaskFile {
-    param([string]$Path)
-    return [System.IO.File]::ReadAllText($Path, $utf8) | ConvertFrom-Json
-}
 
-if ($Level -eq 'smoke') {
-    if ($Task -ne '*') { throw "-Level smoke runs the tasks of evals\levels.json; do not combine it with -Task." }
+if ($Level -eq 'smoke' -or $Level -eq 'school') {
+    if ($Task -ne '*') { throw "-Level $Level runs the tasks of evals\levels.json; do not combine it with -Task." }
     $levels = [System.IO.File]::ReadAllText((Join-Path $RepoRoot 'evals\levels.json'), $utf8) | ConvertFrom-Json
-    $tasks = @($levels.smoke | ForEach-Object {
+    $tasks = @($levels.$Level | ForEach-Object {
         $file = Join-Path $tasksFolder "$_.json"
         if (-not (Test-Path $file)) { throw "evals\levels.json lists '$_', which is not a file of evals\tasks." }
         Read-TaskFile $file
@@ -945,7 +1085,8 @@ foreach ($model in ($tasks | ForEach-Object { $_.model } | Select-Object -Unique
     catch { throw "Task validation failed: $($_.Exception.Message)" }
 }
 
-$settingsPath = Join-Path $env:LOCALAPPDATA 'BIMproxy\settings.json'
+$dataRoot = if ($env:BIMPROXY_DATA_DIR) { $env:BIMPROXY_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'BIMproxy' }
+$settingsPath = if ($env:BIMPROXY_SETTINGS_PATH) { $env:BIMPROXY_SETTINGS_PATH } else { Join-Path $dataRoot 'settings.json' }
 $privacy = if (Test-Path $settingsPath) { ([System.IO.File]::ReadAllText($settingsPath) | ConvertFrom-Json).privacyLevel } else { 'protected' }
 if ($privacy -ne 'protected') {
     throw "Evaluations run in the Protected privacy level; BIMproxy is set to '$privacy'. Change it in the BIMproxy window first."
@@ -1090,16 +1231,16 @@ function Write-Report {
         '',
         "$($totals.Passed) / $($totals.Runs) runs passed.",
         '',
-        '| Task | Passed | Tool calls | Turns | First-turn input | Input tokens | Output tokens | Tool result chars | Seconds | Cost USD | New issues | Resolved issues | Leaks | Approvals | Failed checks |',
-        '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'
+        '| Task | Passed | Tool calls | Turns | First-turn input | Input tokens | Output tokens | Tool result chars | Seconds | Cost USD | New issues | Resolved issues | Leaks | Approvals | Internal errors | Confirmations required | Verified steps | Failed checks |',
+        '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'
     )
     foreach ($a in $aggregates) {
         $s = $a.Stats
-        $lines += ('| {0} | {1}/{2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} | {14} | {15} |' -f $a.Task, $a.Passed, $a.Runs,
+        $lines += ('| {0} | {1}/{2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} | {14} | {15} | {16} | {17} |' -f $a.Task, $a.Passed, $a.Runs,
             (Format-StatCell $s.ToolCalls '0.#'), (Format-StatCell $s.Turns '0.#'), (Format-StatCell $s.FirstTurnInputTokens '0'),
             (Format-StatCell $s.InputTokens '0'), (Format-StatCell $s.OutputTokens '0'), (Format-StatCell $s.ToolResultChars '0'),
             (Format-StatCell $s.Seconds '0'), (Format-StatCell $s.CostUsd '0.00'), (Format-StatCell $s.NewIssues '0.#'), (Format-StatCell $s.ResolvedIssues '0.#'),
-            (Format-StatCell $s.Leaks '0.#'), (Format-StatCell $s.Approvals '0.#'), ($a.Failed -join '; '))
+            (Format-StatCell $s.Leaks '0.#'), (Format-StatCell $s.Approvals '0.#'), (Format-StatCell $s.InternalErrors '0.#'), (Format-StatCell $s.ConfirmationRequired '0.#'), (Format-StatCell $s.VerifiedSteps '0.#'), ($a.Failed -join '; '))
     }
     $lines += @('', ('Totals: {0} runs, {1} successes, cost {2} USD, {3} input tokens, {4} output tokens, {5} tool calls, {6} characters of tool results.' -f
         $totals.Runs, $totals.Passed, (Format-Number $totals.CostUsd '0.00'), (Format-Number $totals.InputTokens '0'), (Format-Number $totals.OutputTokens '0'),
@@ -1145,6 +1286,7 @@ foreach ($t in $tasks) {
                 if (-not $ok) { $failed += "$($check.description) (before $($before[$check.description]), after $after)" }
             }
             $failed += @(Get-LeakFailures $claudeRun.LeakIndexes)
+            $failed += @(Get-RunCheckFailures $claudeRun (Get-Prop $t 'runChecks'))
             $maxNewIssues = Get-Prop $t 'maxNewIssues'
             if ($null -ne $maxNewIssues -and $null -ne $newIssues -and $newIssues.Total -gt [int]$maxNewIssues) {
                 $failed += "new issues: $($newIssues.Total) > $maxNewIssues"
@@ -1153,7 +1295,7 @@ foreach ($t in $tasks) {
 
             # Recorded before Revit closes, so a refused close never loses the result of the task.
             $passed = Test-RunPassed $failed $false
-            Write-Host ("   {0}  {1} tool calls, {2} s, first turn {3} input tokens, new issues {4}, resolved {6}, leaks {5}" -f $(if ($passed) { 'PASS' } else { 'FAIL' }), $claudeRun.ToolCalls, $claudeRun.Seconds, $claudeRun.FirstTurnInputTokens, $(if ($null -ne $newIssues) { $newIssues.Total } else { 'n/a' }), @($claudeRun.LeakIndexes).Count, $(if ($null -ne $newIssues) { $newIssues.Resolved } else { 'n/a' }))
+            Write-Host ("   {0}  {1} tool calls, {2} s, first turn {3} input tokens, new issues {4}, resolved {6}, leaks {5}, internal errors {7}, confirmations {8}, verified steps {9}" -f $(if ($passed) { 'PASS' } else { 'FAIL' }), $claudeRun.ToolCalls, $claudeRun.Seconds, $claudeRun.FirstTurnInputTokens, $(if ($null -ne $newIssues) { $newIssues.Total } else { 'n/a' }), @($claudeRun.LeakIndexes).Count, $(if ($null -ne $newIssues) { $newIssues.Resolved } else { 'n/a' }), $claudeRun.InternalErrors, $claudeRun.ConfirmationRequired, $claudeRun.VerifiedSteps)
             $results.Add([pscustomobject]@{
                 Task = $t.id
                 Pass = $pass
@@ -1174,6 +1316,9 @@ foreach ($t in $tasks) {
                 NewIssuesByRule = $(if ($null -ne $newIssues) { $newIssues.ByRule } else { $null })
                 Leaks = @($claudeRun.LeakIndexes).Count
                 LeakIndexes = @($claudeRun.LeakIndexes)
+                InternalErrors = $claudeRun.InternalErrors
+                ConfirmationRequired = $claudeRun.ConfirmationRequired
+                VerifiedSteps = $claudeRun.VerifiedSteps
             })
             $null = Write-Report
         }

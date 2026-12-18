@@ -13,7 +13,7 @@ namespace BIMproxy.Revit.Geometry;
 
 /// <summary>
 /// Extracts compact geometry summaries (bounding box, location, simplified coarse curves) for a Revit element in a resolved
-/// coordinate frame, never emitting raw meshes or faces.
+/// coordinate frame, never emitting meshes.
 /// </summary>
 internal static class ElementGeometryExtractor
 {
@@ -25,6 +25,7 @@ internal static class ElementGeometryExtractor
         ResolvedCoordinateFrame frame,
         string detail,
         int maxCurvesPerElement,
+        int maxFacesPerElement,
         out bool truncated,
         out string? reason)
     {
@@ -40,8 +41,7 @@ internal static class ElementGeometryExtractor
         BoundingBox3D? box = ExtractBoundingBox(element, frame);
 
         LocationSummary? location = null;
-        if (string.Equals(detail, GeometryDetailLevels.Location, StringComparison.Ordinal)
-            || string.Equals(detail, GeometryDetailLevels.Curves, StringComparison.Ordinal))
+        if (!string.Equals(detail, GeometryDetailLevels.Box, StringComparison.Ordinal))
         {
             location = ExtractLocation(element, frame);
         }
@@ -56,7 +56,12 @@ internal static class ElementGeometryExtractor
             }
         }
 
-        if (box is null && location is null && curves is null)
+        FaceReading? faces = string.Equals(detail, GeometryDetailLevels.Faces, StringComparison.Ordinal)
+            ? ElementFaceExtractor.Read(element, frame, maxFacesPerElement)
+            : null;
+        truncated |= faces?.FaceCount is not null;
+
+        if (box is null && location is null && curves is null && faces is null)
         {
             reason = GeometryUnavailableReasons.NoGeometry;
             return null;
@@ -66,7 +71,14 @@ internal static class ElementGeometryExtractor
             Box: box,
             Location: location,
             Curves: curves,
-            Truncated: truncated ? true : null);
+            Truncated: truncated ? true : null,
+            Solids: faces?.Solids,
+            Volume: faces?.Volume,
+            ZMin: faces?.ZMin,
+            ZMax: faces?.ZMax,
+            Faces: faces?.Faces,
+            FaceCount: faces?.FaceCount,
+            SmallFacesSkipped: faces?.SmallFacesSkipped > 0 ? faces.SmallFacesSkipped : null);
     }
 
     private static BoundingBox3D? ExtractBoundingBox(Element element, ResolvedCoordinateFrame frame)

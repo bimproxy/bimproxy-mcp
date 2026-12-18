@@ -8,6 +8,7 @@ using System.IO;
 using System.Security;
 using System.Text;
 using System.Threading;
+using BIMproxy.Contracts;
 using BIMproxy.Transport.Security;
 using Microsoft.Extensions.Logging;
 
@@ -69,9 +70,8 @@ internal sealed class ServerFileLoggerProvider : ILoggerProvider
         TryEnsureDirectory();
     }
 
-    /// <summary>Gets the default log directory (<c>%LOCALAPPDATA%\BIMproxy\logs</c>).</summary>
-    public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BIMproxy", "logs");
+    /// <summary>Gets the default log directory (<c>logs</c> in the data folder).</summary>
+    public static string DefaultDirectory => BimproxyPaths.Combine("logs");
 
     /// <summary>
     /// Resolves the log directory from an explicit override, <see cref="LogDirectoryVariable"/>, or the default

@@ -27,9 +27,9 @@ public sealed class OverlayWindow : Window
     private HwndSource? _hooked;
 
     /// <summary>Initializes a new instance.</summary>
-    /// <param name="noActivate">True for the pill window that must never take the focus</param>
     /// <param name="content">The hosted view (stack or menu)</param>
     /// <param name="themeManager">Theme manager registering this window for live theme updates</param>
+    /// <param name="noActivate">True for the pill window that must never take the focus</param>
     public OverlayWindow(FrameworkElement content, ThemeManager themeManager, bool noActivate)
     {
         if (content is null)

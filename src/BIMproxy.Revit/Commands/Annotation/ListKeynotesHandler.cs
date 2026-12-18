@@ -14,6 +14,7 @@ using BIMproxy.Contracts.Tools;
 using BIMproxy.Contracts.Tools.Annotation;
 using BIMproxy.Core.Content;
 using BIMproxy.Core.Paging;
+using BIMproxy.Core.Privacy;
 using BIMproxy.Revit.Tools;
 
 namespace BIMproxy.Revit.Commands.Annotation;
@@ -51,7 +52,8 @@ public sealed class ListKeynotesHandler : RevitToolHandler<ListKeynotesRequest, 
         var entries = new List<(string Key, string Text, string Parent)>();
         foreach (KeyBasedTreeEntry entry in table.GetKeyBasedTreeEntries())
         {
-            if (prefix is not null && !entry.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            // Matched on the key as the AI sees it (aliases): a piece of a hidden value matches nothing.
+            if (!TextOracleGuard.VisibleStartsWith(toolCall.Egress, entry.Key, prefix))
             {
                 continue;
             }

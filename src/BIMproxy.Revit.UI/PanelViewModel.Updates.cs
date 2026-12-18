@@ -33,11 +33,6 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the update notice switch label.</summary>
     public string SettingsUpdatesLabel => UiStrings.Get("Settings_UpdatesLabel");
 
-    /// <summary>Gets the update notice switch description (what is sent, and that nothing is installed).</summary>
-    public string SettingsUpdatesDescription => _updates?.ManagedOff == true
-        ? UiStrings.Get("Settings_UpdatesManaged")
-        : UiStrings.Get("Settings_UpdatesDescription");
-
     /// <summary>
     /// Gets a value indicating whether the user may change the switch (not when an administrator turned it off).
     /// </summary>
@@ -199,7 +194,8 @@ public sealed partial class PanelViewModel
     {
         OnPropertyChanged(nameof(UpdateNoticeEnabled));
         OnPropertyChanged(nameof(CanChangeUpdateNotice));
-        OnPropertyChanged(nameof(SettingsUpdatesDescription));
+        OnPropertyChanged(nameof(IsUpdateNoticeLocked));
+        OnPropertyChanged(nameof(SettingsUpdatesRowDescription));
         OnPropertyChanged(nameof(UpdateStatusText));
         OnPropertyChanged(nameof(UpdateActionLabel));
         OnPropertyChanged(nameof(UpdateActionCommand));

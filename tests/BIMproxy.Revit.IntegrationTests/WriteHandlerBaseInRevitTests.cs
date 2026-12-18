@@ -3,17 +3,15 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BIMproxy.Contracts.Ipc;
 using BIMproxy.Contracts.Serialization;
-using BIMproxy.Transport.Discovery;
 using BIMproxy.Transport.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using static BIMproxy.Revit.IntegrationTests.AcceptanceSupport;
 
 namespace BIMproxy.Revit.IntegrationTests;
 
@@ -23,9 +21,7 @@ namespace BIMproxy.Revit.IntegrationTests;
 /// </summary>
 public sealed class WriteHandlerBaseInRevitTests
 {
-    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private const string DevWriteProbeTool = "dev_write_probe";
-    private const string MutateLevelMethod = IpcProtocol.DevMethodPrefix + "mutateLevel";
     private const string UndoLastMethod = IpcProtocol.DevMethodPrefix + "undoLast";
 
     [Fact]
@@ -35,7 +31,7 @@ public sealed class WriteHandlerBaseInRevitTests
         using ClientSession devSession = await ConnectDevAsync();
 
         // Start from a clean saved state so IsModified is false before dry run.
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
         bool modifiedBefore = await GetActiveDocumentIsModifiedAsync(devSession);
         modifiedBefore.Should().BeFalse();
 
@@ -89,7 +85,7 @@ public sealed class WriteHandlerBaseInRevitTests
         using ClientSession devSession = await ConnectDevAsync();
         await ModelGuards.SkipUnlessModelHasWallsAsync(devSession); // dev undoLast does not run on the MEP model
 
-        await SaveWorkingCopyAsync(devSession);
+        await SaveAsync(devSession);
 
         JsonElement levelsBefore = await CallMcpAsync(client, "list_levels", new Dictionary<string, object?>());
         string versionBefore = levelsBefore.GetProperty("modelVersion").GetString()!;
@@ -182,7 +178,7 @@ public sealed class WriteHandlerBaseInRevitTests
 
             // 6. Execute ONE Revit native Undo (Ctrl+Z equivalent): it must revert BOTH sub-transactions at once
             //    and report the exact assimilated TransactionGroup name from Revit's undo stack.
-            JsonElement undoResult = await devSession.Connection.SendRequestAsync(UndoLastMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+            JsonElement undoResult = await devSession.Connection.SendRequestAsync(UndoLastMethod, Json("{}"), TestContext.Current.CancellationToken);
             string[] undoneNames = undoResult.GetProperty("transactionNames").EnumerateArray().Select(e => e.GetString()!).ToArray();
             undoneNames.Should().Contain(expectedGroupName);
             needsRestore = false;
@@ -204,10 +200,10 @@ public sealed class WriteHandlerBaseInRevitTests
         {
             if (needsRestore)
             {
-                await devSession.Connection.SendRequestAsync(UndoLastMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+                await devSession.Connection.SendRequestAsync(UndoLastMethod, Json("{}"), TestContext.Current.CancellationToken);
             }
 
-            await SaveWorkingCopyAsync(devSession);
+            await SaveAsync(devSession);
         }
     }
 
@@ -217,7 +213,7 @@ public sealed class WriteHandlerBaseInRevitTests
         string callId,
         Dictionary<string, object?> arguments)
     {
-        JsonElement argsJson = ParseJson(JsonSerializer.Serialize(arguments));
+        JsonElement argsJson = Json(JsonSerializer.Serialize(arguments));
         JsonElement callParams = JsonSerializer.SerializeToElement(
             new ToolCallParams(tool, argsJson, callId, "BIMproxy.IntegrationTests"),
             ContractsJsonContext.Default.ToolCallParams);
@@ -227,34 +223,9 @@ public sealed class WriteHandlerBaseInRevitTests
 
     private static async Task<bool> GetActiveDocumentIsModifiedAsync(ClientSession session)
     {
-        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, ParseJson("{}"), TestContext.Current.CancellationToken);
+        JsonElement raw = await session.Connection.SendRequestAsync(IpcProtocol.HostStatusMethod, Json("{}"), TestContext.Current.CancellationToken);
         HostStatusResult status = raw.Deserialize(ContractsJsonContext.Default.HostStatusResult)!;
         return status.Documents.Single(d => d.IsActive).IsModified;
-    }
-
-    private static async Task SaveWorkingCopyAsync(ClientSession session)
-    {
-        await session.Connection.SendRequestAsync(MutateLevelMethod, ParseJson("{\"action\":\"save\"}"), TestContext.Current.CancellationToken);
-    }
-
-    private static async Task<ClientSession> ConnectDevAsync()
-    {
-        IReadOnlyList<SessionInfo> sessions = new SessionStore().ListLive();
-        sessions.Should().NotBeEmpty("Revit 2027 must be running with the deployed Debug add-in");
-        return await PipeClient.ConnectAsync(
-            sessions[0],
-            "BIMproxy.IntegrationTests",
-            "0",
-            MaxMessageBytes,
-            TimeSpan.FromSeconds(10),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static JsonElement ParseJson(string json)
-    {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
     }
 
     private static async Task<JsonElement> CallMcpAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
@@ -264,17 +235,5 @@ public sealed class WriteHandlerBaseInRevitTests
         result.IsError.Should().NotBe(true, text);
         using JsonDocument document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
-    }
-
-    private static Task<McpClient> StartServerAsync()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("BIMPROXY_INTEGRATION") == "1", "Integration tests run with scripts/test.ps1 -Integration, against Revit 2027.");
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "bimproxy-integration",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "BIMproxy.Server.dll")],
-        });
-        return McpClient.CreateAsync(transport, cancellationToken: TestContext.Current.CancellationToken);
     }
 }

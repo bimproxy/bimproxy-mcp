@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using BIMproxy.Core.Settings;
 using BIMproxy.Server.Diagnostics;
 using BIMproxy.Server.Docs;
 using BIMproxy.Server.Expert;
+using BIMproxy.Server.Expert.Api;
 using BIMproxy.Server.Revit;
 using BIMproxy.Server.Tools;
 using BIMproxy.Transport.Discovery;
@@ -29,15 +31,18 @@ internal static class Program
     {
         if (args.Length is 1 or 2 && string.Equals(args[0], "--print-tools-markdown", StringComparison.Ordinal))
         {
-            string markdown = ToolDocsGenerator.Generate(new McpToolCatalog());
+            // With a folder: one file per page (README.md and one file per toolset). Without: everything on stdout.
             if (args.Length == 2)
             {
-                // Written as UTF-8 without BOM whatever the console code page.
-                File.WriteAllText(args[1], markdown, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                Directory.CreateDirectory(args[1]);
+                foreach (KeyValuePair<string, string> file in ToolDocsGenerator.GenerateFiles(new McpToolCatalog()))
+                {
+                    WriteMarkdown(file.Value, Path.Combine(args[1], file.Key));
+                }
             }
             else
             {
-                Console.Out.Write(markdown);
+                WriteMarkdown(ToolDocsGenerator.Generate(new McpToolCatalog()), null);
             }
 
             return 0;
@@ -45,16 +50,7 @@ internal static class Program
 
         if (args.Length is 1 or 2 && string.Equals(args[0], "--print-data-markdown", StringComparison.Ordinal))
         {
-            string markdown = DataDocsGenerator.Generate(new McpToolCatalog());
-            if (args.Length == 2)
-            {
-                File.WriteAllText(args[1], markdown, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            }
-            else
-            {
-                Console.Out.Write(markdown);
-            }
-
+            WriteMarkdown(DataDocsGenerator.Generate(new McpToolCatalog()), args.Length == 2 ? args[1] : null);
             return 0;
         }
 
@@ -96,12 +92,15 @@ internal static class Program
         builder.Services.AddSingleton<RevitGateway>();
         builder.Services.AddSingleton<McpToolCatalog>();
         builder.Services.AddSingleton<SessionToolsetRegistry>();
+        builder.Services.AddSingleton<RevitRuntimeLocator>();
+        builder.Services.AddSingleton(sp => ExpertServerComposition.CreateApiLookup(sp.GetRequiredService<RevitGateway>(), sp.GetRequiredService<RevitRuntimeLocator>()));
         builder.Services.AddSingleton(sp => new ServerToolExecutor(
             sp.GetRequiredService<McpToolCatalog>(),
             sp.GetRequiredService<EgressFilter>(),
             sp.GetRequiredService<RevitGateway>(),
-            ExpertServerComposition.ReadSettings));
-        builder.Services.AddSingleton(sp => ExpertServerComposition.Create(sp.GetRequiredService<RevitGateway>(), sp.GetRequiredService<EgressFilter>()));
+            ExpertServerComposition.ReadSettings,
+            sp.GetRequiredService<RevitApiLookup>()));
+        builder.Services.AddSingleton(sp => ExpertServerComposition.Create(sp.GetRequiredService<RevitGateway>(), sp.GetRequiredService<EgressFilter>(), sp.GetRequiredService<RevitRuntimeLocator>()));
         builder.Services.AddSingleton<ToolCallBridge>();
         builder.Services.AddSingleton<ToolCallLogging>();
 
@@ -136,5 +135,17 @@ internal static class Program
         StartupDiagnostics.Log(host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("BIMproxy.Server.Startup"));
         await host.RunAsync().ConfigureAwait(false);
         return 0;
+    }
+
+    private static void WriteMarkdown(string markdown, string? path)
+    {
+        if (path is null)
+        {
+            Console.Out.Write(markdown);
+            return;
+        }
+
+        // UTF-8 without BOM whatever the console code page.
+        File.WriteAllText(path, markdown, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 }

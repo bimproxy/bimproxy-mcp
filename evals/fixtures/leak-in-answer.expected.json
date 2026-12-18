@@ -9,6 +9,9 @@
   "model": "fixture-model",
   "answer": "Delivered to 9 Rue Imaginaire, done.",
   "leaks": [2],
+  "internalErrors": 0,
+  "confirmationRequired": 0,
+  "verifiedSteps": 0,
   "failed": ["leak: 2"],
   "passed": false
 }
