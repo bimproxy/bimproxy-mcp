@@ -1,4 +1,4 @@
-# BIMproxy
+# BIMproxy – serveur MCP pour Autodesk Revit
 
 Un serveur MCP et un module Revit qui donnent aux assistants IA comme Claude un accès sûr et anonymisé à la maquette Revit
 que vous avez ouverte. Gratuit et open source, Windows uniquement.
