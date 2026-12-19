@@ -9,6 +9,10 @@ Version 0.4.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés m
 
 ## Installer
 
+**Windows 11 : désactivez d'abord le Contrôle intelligent des applications** (Smart App Control ; Sécurité Windows >
+Contrôle des applications et du navigateur > Paramètres du Contrôle intelligent des applications). Il bloque tout
+programme non signé, et BIMproxy ne l'est pas encore. Ce n'est pas votre antivirus : Microsoft Defender reste actif.
+
 Dans Windows PowerShell, Revit fermé :
 
 ```powershell
