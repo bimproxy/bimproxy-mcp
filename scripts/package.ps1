@@ -4,8 +4,8 @@
 <#
 .SYNOPSIS
   Builds the package: artifacts\bimproxy-<version>-win-x64.zip, artifacts\bimproxy-<version>-setup.exe,
-  artifacts\SHA256SUMS.txt, the filled install prompt (artifacts\install-prompt.md) and the one-command installer
-  (artifacts\get.ps1).
+  artifacts\SHA256SUMS.txt, the filled install prompt (artifacts\install-prompt.md), the one-command installer
+  (artifacts\get.ps1) and the MCP Registry package (artifacts\bimproxy-<version>.mcpb, artifacts\server.json).
   The version is the VersionPrefix of Directory.Build.props (the single place of the product version) unless -Version is given.
   A failed Release build stops the script. A package of a dirty working tree, or of a version with a "dev" suffix, is
   refused unless -AllowDev is given.
@@ -236,6 +236,10 @@ $getPath = Join-Path $artifacts 'get.ps1'
 [System.IO.File]::WriteAllText($getPath, $getSource.Replace("'{{VERSION}}'", "'$Version'"), (New-Object System.Text.UTF8Encoding($false)))
 $getHash = (Get-FileHash $getPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $sums += "$getHash  get.ps1`n"
+# 8. MCP Registry package (scripts\package-mcpb.ps1): bimproxy-<version>.mcpb, published with the release, and the
+# server.json that "mcp-publisher publish" sends (not a release file).
+$mcpbHash = & (Join-Path $PSScriptRoot 'package-mcpb.ps1') -ServerDir (Join-Path $stage 'server') -LicenseDir $stage -Version $Version -OutDir $artifacts
+$sums += "$mcpbHash  bimproxy-$Version.mcpb`n"
 [System.IO.File]::WriteAllText((Join-Path $artifacts 'SHA256SUMS.txt'), $sums, (New-Object System.Text.UTF8Encoding($false)))
 
 Remove-Item $stage, $setupFiles -Recurse -Force

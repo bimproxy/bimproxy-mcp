@@ -1,0 +1,28 @@
+{
+  "manifest_version": "0.3",
+  "name": "bimproxy",
+  "display_name": "BIMproxy for Autodesk Revit",
+  "version": "{{VERSION}}",
+  "description": "Revit MCP server: read, model, document and export the open Revit model. Needs the Revit add-in.",
+  "author": {
+    "name": "The BIMproxy Authors",
+    "url": "https://bimproxy.com"
+  },
+  "homepage": "https://bimproxy.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bimproxy/bimproxy-mcp"
+  },
+  "license": "Apache-2.0",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/BIMproxy.Server.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/BIMproxy.Server.exe",
+      "args": []
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32"]
+  }
+}
