@@ -1,9 +1,22 @@
 # BIMproxy – serveur MCP pour Autodesk Revit
 
+<a href="https://bimproxy.com/fr">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="../assets/banner.png">
+    <img src="../assets/banner.webp" width="100%" alt="BIMproxy, le serveur MCP pour Autodesk Revit : une maquette construite étape par étape par des appels d'outils MCP">
+  </picture>
+</a>
+
+<p align="center">
+  <a href="https://bimproxy.com/fr"><b>Site web</b></a> ·
+  <a href="https://github.com/bimproxy/bimproxy-mcp/releases/latest"><b>Télécharger</b></a> ·
+  <a href="install.md"><b>Guide d'installation</b></a> ·
+  <a href="../README.md"><b>Documentation</b></a> (en anglais) ·
+  <a href="../../README.md"><b>English</b></a>
+</p>
+
 Un serveur MCP et un module Revit qui donnent aux assistants IA comme Claude un accès sûr et anonymisé à la maquette Revit
 que vous avez ouverte. Gratuit et open source, Windows uniquement.
-
-[bimproxy.com](https://bimproxy.com) · [Documentation](../README.md) (en anglais) · [English](../../README.md)
 
 Version 0.4.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais non testés dans Revit.
 

@@ -244,7 +244,7 @@ switch ($Step) {
 
         # The setup changed when it was signed: the checksums are written again, in the format of package.ps1.
         $sums = ''
-        foreach ($name in $zipName, $setupName, 'get.ps1') {
+        foreach ($name in $zipName, $setupName, 'get.ps1', "bimproxy-$Version.mcpb") {
             $sums += "$((Get-FileHash -LiteralPath (Join-Path $artifacts $name) -Algorithm SHA256).Hash.ToLowerInvariant())  $name`n"
         }
         [System.IO.File]::WriteAllText((Join-Path $artifacts 'SHA256SUMS.txt'), $sums, (New-Object System.Text.UTF8Encoding($false)))

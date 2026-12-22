@@ -862,15 +862,36 @@ function Test-ScriptSigned {
 # A process started by a packaged app (Claude Desktop, its MCP servers, the commands of its Code tab) runs in the
 # package container: its writes below %LOCALAPPDATA% go to <package>\LocalCache\Local and shadow the real files.
 
-# True when the current process has a package identity (it runs inside a package container).
-# Uses GetCurrentPackageFullName: APPMODEL_ERROR_NO_PACKAGE (15700) means a normal process.
+# True when a package manifest lets Windows redirect the writes of its processes: only a manifest that turns off both
+# file system and registry write virtualization (desktop6, as the Microsoft Store PowerShell 7.2+ does) writes the
+# real files. Unreadable XML counts as redirected.
+function Test-ManifestVirtualizesWrites {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$ManifestXml)
+    try { [xml]$doc = $ManifestXml } catch { return $true }
+    $ns = New-Object System.Xml.XmlNamespaceManager $doc.NameTable
+    $ns.AddNamespace('d6', 'http://schemas.microsoft.com/appx/manifest/desktop/windows10/6')
+    $files = $doc.SelectSingleNode('//d6:FileSystemWriteVirtualization', $ns)
+    $registry = $doc.SelectSingleNode('//d6:RegistryWriteVirtualization', $ns)
+    return -not ($files -and $registry -and $files.InnerText.Trim() -eq 'disabled' -and $registry.InnerText.Trim() -eq 'disabled')
+}
+
+# True when the current process runs inside a package container whose writes are redirected (packaged Claude Desktop).
+# GetCurrentPackageFullName: APPMODEL_ERROR_NO_PACKAGE (15700) means a normal process. A package that turns write
+# virtualization off (Microsoft Store PowerShell) installs for real. A manifest that cannot be read counts as redirected.
 function Test-InPackageContainer {
-    if (-not ('BimproxyPackageProbe' -as [type])) {
-        Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class BimproxyPackageProbe { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int length, StringBuilder name); }'
+    if (-not ('BimproxyPackageInfo' -as [type])) {
+        Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class BimproxyPackageInfo { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int length, StringBuilder name); [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackagePath(ref int length, StringBuilder path); }'
     }
-    $length = 0
-    $name = New-Object System.Text.StringBuilder 512
-    return ([BimproxyPackageProbe]::GetCurrentPackageFullName([ref]$length, $name) -ne 15700)
+    $length = 512
+    if ([BimproxyPackageInfo]::GetCurrentPackageFullName([ref]$length, (New-Object System.Text.StringBuilder 512)) -eq 15700) { return $false }
+    try {
+        $length = 1024
+        $path = New-Object System.Text.StringBuilder 1024
+        if ([BimproxyPackageInfo]::GetCurrentPackagePath([ref]$length, $path) -ne 0) { return $true }
+        $manifest = [System.IO.File]::ReadAllText((Join-Path $path.ToString() 'AppxManifest.xml'))
+        return (Test-ManifestVirtualizesWrites -ManifestXml $manifest)
+    }
+    catch { return $true }
 }
 
 # Package roots of Claude Desktop: <LocalAppData>\Packages\Claude_*.

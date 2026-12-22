@@ -491,6 +491,26 @@ public sealed class PackagingTests : IDisposable
     }
 
     [Fact]
+    public void Only_a_package_that_turns_off_file_and_registry_write_virtualization_installs_for_real()
+    {
+        const string d6 = "xmlns:desktop6=\"http://schemas.microsoft.com/appx/manifest/desktop/windows10/6\"";
+        string store = Path.Combine(_temp, "store.xml");
+        string claude = Path.Combine(_temp, "claude.xml");
+        string registryOnly = Path.Combine(_temp, "registry-only.xml");
+        File.WriteAllText(store, $"<Package {d6}><Properties><desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization><desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization></Properties></Package>");
+        File.WriteAllText(claude, "<Package xmlns:v=\"http://schemas.microsoft.com/appx/manifest/virtualization/windows10\"><Properties><v:FileSystemWriteVirtualization><v:ExcludedDirectories /></v:FileSystemWriteVirtualization></Properties></Package>");
+        File.WriteAllText(registryOnly, $"<Package {d6}><Properties><desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization></Properties></Package>");
+
+        (int exit, string output) = RunLib(
+            $"foreach ($f in '{store}', '{claude}', '{registryOnly}') {{ Write-Output (Test-ManifestVirtualizesWrites -ManifestXml ([IO.File]::ReadAllText($f))) }}; " +
+            "Write-Output (Test-ManifestVirtualizesWrites -ManifestXml '<oops')");
+
+        exit.Should().Be(0, output);
+        string[] lines = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().Equal("False", "True", "True", "True");
+    }
+
+    [Fact]
     public void Install_exits_5_and_keeps_the_add_in_when_no_ai_client_could_be_configured()
     {
         string package = BuildFakePackage();
