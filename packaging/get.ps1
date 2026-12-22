@@ -50,13 +50,30 @@ function Invoke-BimproxyGet {
     $repository = 'https://github.com/bimproxy/bimproxy-mcp'
 
     # 1. Same refusals as install.ps1, before anything is downloaded.
+    # Refused only in a package whose writes Windows redirects (packaged Claude Desktop). A package that turns write
+    # virtualization off (Microsoft Store PowerShell) installs for real. Same rule as Test-InPackageContainer.
     $packaged = $SimulatePackaged
     if (-not $packaged) {
-        if (-not ('BimproxyPackageProbe' -as [type])) {
-            Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class BimproxyPackageProbe { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int length, StringBuilder name); }'
+        if (-not ('BimproxyPackageInfo' -as [type])) {
+            Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class BimproxyPackageInfo { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int length, StringBuilder name); [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackagePath(ref int length, StringBuilder path); }'
         }
-        $length = 0
-        $packaged = ([BimproxyPackageProbe]::GetCurrentPackageFullName([ref]$length, (New-Object System.Text.StringBuilder 512)) -ne 15700)
+        $length = 512
+        if ([BimproxyPackageInfo]::GetCurrentPackageFullName([ref]$length, (New-Object System.Text.StringBuilder 512)) -ne 15700) {
+            $packaged = $true
+            try {
+                $length = 1024
+                $path = New-Object System.Text.StringBuilder 1024
+                if ([BimproxyPackageInfo]::GetCurrentPackagePath([ref]$length, $path) -eq 0) {
+                    [xml]$manifest = [System.IO.File]::ReadAllText((Join-Path $path.ToString() 'AppxManifest.xml'))
+                    $ns = New-Object System.Xml.XmlNamespaceManager $manifest.NameTable
+                    $ns.AddNamespace('d6', 'http://schemas.microsoft.com/appx/manifest/desktop/windows10/6')
+                    $files = $manifest.SelectSingleNode('//d6:FileSystemWriteVirtualization', $ns)
+                    $registry = $manifest.SelectSingleNode('//d6:RegistryWriteVirtualization', $ns)
+                    $packaged = -not ($files -and $registry -and $files.InnerText.Trim() -eq 'disabled' -and $registry.InnerText.Trim() -eq 'disabled')
+                }
+            }
+            catch { $packaged = $true }
+        }
     }
     if ($packaged) {
         Write-Host 'This script runs inside a packaged app (Claude Desktop): files would go to a private copy of your user folders, not a real install. Nothing was changed. Run the setup (.exe), or this script from a normal Windows PowerShell window. / Ce script s''execute dans une application empaquetee (Claude Desktop) : les fichiers iraient dans une copie privee de vos dossiers. Rien n''a ete modifie. Lancez l''installeur (.exe), ou ce script depuis une fenetre Windows PowerShell normale.'

@@ -5,6 +5,11 @@ Notable changes, by version. Format: [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+### Fixed
+- `get.ps1`, `install.ps1` and `uninstall.ps1` no longer refuse to run in PowerShell 7 from the Microsoft Store: only a
+  package whose writes Windows redirects (packaged Claude Desktop) is refused.
+- Release: `SHA256SUMS.txt` of a signed release lists the `.mcpb` again.
+
 ## [0.4.0] - 2026-12-19
 
 Revit 2027 is tested in Revit; 2024, 2025 and 2026 are built but not tested. 190 tools (36 new), still 27 in the list sent
