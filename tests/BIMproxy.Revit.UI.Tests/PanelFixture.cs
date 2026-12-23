@@ -25,7 +25,7 @@ internal static class PanelFixture
     /// <summary>Creates the view model; must run on the STA thread. <paramref name="stateFolder"/> receives the (temporary) settings files;
     /// <paramref name="approvalMode"/> turns approval in Revit on with its three kinds of change, which unfolds the Approval group;
     /// <paramref name="language"/> is the language saved in <c>ui.json</c> beforehand (null: no file, so English); <paramref name="scope"/> is the
-    /// scope of the deletion card; <paramref name="central"/> and <paramref name="updates"/> turn the worksharing and the update notice switches on.</summary>
+    /// scope of the deletion card; <paramref name="feed"/> is the activity feed the test publishes to; <paramref name="central"/> and <paramref name="updates"/> turn the worksharing and the update notice switches on.</summary>
     public static PanelViewModel Create(
         string stateFolder,
         PrivacyLevel hostLevel,
@@ -33,7 +33,8 @@ internal static class PanelFixture
         string? language = null,
         ApprovalDestructiveScope scope = ApprovalDestructiveScope.NeedsHuman,
         bool central = false,
-        bool updates = false)
+        bool updates = false,
+        ActivityFeed? feed = null)
     {
         _ = Directory.CreateDirectory(stateFolder);
         if (language is not null)
@@ -42,7 +43,7 @@ internal static class PanelFixture
         }
 
         Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
-        var feed = new ActivityFeed();
+        feed ??= new ActivityFeed();
         var host = new BimproxyHostInfo("2027", "0.4.0", hostLevel, true, IntPtr.Zero);
         var vm = new PanelViewModel(feed, new AiAccessGate(), new InMemoryAuditJournal(), host, dispatcher, null, Path.Combine(stateFolder, "ui.json"));
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-BIMproxy 0.1.0 to 0.4.0 are not code-signed: Windows SmartScreen may warn about an unknown publisher, and
+BIMproxy 0.1.0 to 0.4.1 are not code-signed: Windows SmartScreen may warn about an unknown publisher, and
 Windows 11 Smart App Control, when on, blocks them (the setup says so and stops before changing anything). A first
 request to SignPath Foundation was declined in December 2026 because the project was too new; it will be made again
 later. The rules below apply to the first signed release.

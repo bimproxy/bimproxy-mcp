@@ -9,7 +9,7 @@
   <UserControl.Resources>
     <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
   </UserControl.Resources>
-  <Border Style="{StaticResource Bn.Card}"
+  <Border Style="{StaticResource Bn.Card.Floating}"
           CornerRadius="{StaticResource Bn.Radius.Overlay}"
           Padding="0">
     <StackPanel>

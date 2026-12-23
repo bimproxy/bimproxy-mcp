@@ -156,7 +156,7 @@ public sealed class OwnElementsTests
 public sealed class WritePolicyOwnElementsTests
 {
     private static PolicyDecision Decide(WriteImpact impact, RiskLevel risk = RiskLevel.Destructive, bool confirm = false) =>
-        WritePolicy.Decide(risk, impact, WriteThresholds.Default, confirm);
+        WritePolicy.Decide(risk, impact, new WriteThresholds(50, 500), confirm);
 
     [Fact]
     public void Deleting_sixty_own_elements_runs_without_confirmation()
@@ -282,7 +282,7 @@ public sealed class CumulativeOwnElementsTests
     public void Rebuilding_ones_own_work_again_and_again_never_reaches_the_threshold_but_foreign_elements_do()
     {
         var tracker = new CumulativeWriteTracker(() => Start);
-        WriteThresholds thresholds = WriteThresholds.Default;
+        WriteThresholds thresholds = new WriteThresholds(50, 500);
 
         // Four rebuilds of 60 own walls, then 40 of the user's elements.
         for (int i = 0; i < 4; i++)

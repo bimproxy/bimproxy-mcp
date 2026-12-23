@@ -49,7 +49,7 @@ Every tool with risk `Write`, `Destructive` or `Script` derives from `RevitWrite
 | Pipeline, failures, undo records, highlight | Revit | Revit API |
 
 ### 3. Thresholds (defaults, in `BimproxySettings`, editable in the window)
-- delete more than 50 elements: confirm; modify more than 500 elements: the call becomes `Destructive` and asks;
+- delete more than 20 elements: confirm; modify more than 200 elements: the call becomes `Destructive` and asks;
 - deleting any view, sheet, level or family: confirm;
 - always confirm: delete a level, purge, save, close, synchronize with central.
 A dry run is never subject to thresholds. `confirm: true` from the AI satisfies `Confirm`, never `Refuse`.

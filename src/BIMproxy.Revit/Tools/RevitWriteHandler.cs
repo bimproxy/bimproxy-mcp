@@ -118,7 +118,8 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             context.Request.Confirm,
             scriptEnabled: false,
             approvalMode: approvalMode,
-            approvedInRevit: approvedInRevit);
+            approvedInRevit: approvedInRevit,
+            deletedByThisCall: planImpact.CountedDelete);
 
         // Earlier deletions in the window count for the thresholds, not for this call.
         decision = decision with { Reversible = plan.DeleteCount == 0 };
@@ -228,6 +229,12 @@ public abstract class RevitWriteHandler<TRequest, TData> : RevitToolHandler<TReq
             ("tool", Descriptor.Name),
             ("planFingerprint", fingerprint.ToString()),
         };
+        if (!decision.Reversible)
+        {
+            // This handler only writes in a transaction: what BIMproxy cannot restore, Revit's own Undo can.
+            detailPairs.Add(("undoInRevit", "true"));
+        }
+
         if (plan.OwnModifyCount > 0 || plan.OwnDeleteCount > 0)
         {
             detailPairs.Add(("ownModifyCount", plan.OwnModifyCount.ToString(CultureInfo.InvariantCulture)));

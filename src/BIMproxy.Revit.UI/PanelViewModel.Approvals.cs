@@ -90,7 +90,7 @@ public sealed partial class PanelViewModel
 
             string reversibility = pending.Reversible
                 ? UiStrings.Get("Approval_Reversible")
-                : UiStrings.Get("Approval_NotReversible");
+                : UiStrings.Get(pending.UndoInRevit ? "Approval_UndoInRevit" : "Approval_NotReversible");
             string risk = pending.EffectiveRisk.ToLowerInvariant() switch
             {
                 "destructive" => UiStrings.Get("Approval_RiskDestructive"),

@@ -122,15 +122,15 @@ Le schéma est [`docs/reference/schemas/bimproxy.rules.schema.json`](../referenc
 2. Demandez à l'IA : « Donne-moi une vue d'ensemble de ce modèle. » Dans Historique, ouvrez l'appel.
 3. Onglet « Réponse brute » : le champ `privacy` indique le niveau voulu (`protected` par défaut).
 4. Onglet « Ce que voit l'IA » : le nom du projet et celui du client sont remplacés par des alias.
-5. Réglages, page « Limites de sécurité », section « Grosses modifications » : notez les valeurs de « Me demander avant de
-   supprimer plus de » et de « Me demander avant de modifier plus de ».
+5. Réglages, « Votre autorisation » : « Approuver dans Revit » est activé, avec « Supprimer : À chaque fois ». Notez le
+   nombre à côté de « Modifier : Plus de ».
 6. Demandez une écriture : « Écris “essai BIMproxy” dans le paramètre Commentaires d'un mur. »
 7. Onglet « Réponse brute » de cet appel : le champ `check` est présent, avec `"ok":true` si rien n'est signalé.
 8. En haut de la vue, la pastille « 1 modif. » apparaît, avec « Garder » et « Tout annuler ».
 9. Dans Historique, sélectionnez l'appel et cliquez sur « Annuler cette action » (ou « Tout annuler » dans la pastille) :
    le commentaire du mur retrouve sa valeur et la pastille disparaît.
 10. Fermez la copie sans l'enregistrer.
-<!-- source: Strings.fr.resx (Ribbon_PanelName, Nav_Status, Status_AuditModeLabel, Status_AuditSqlite, Nav_History, History_TabRawResponse, History_TabAiView, Settings_ThresholdsSection, Settings_MaxDeleteLabel, Settings_MaxModifyLabel, History_UndoButton, Overlay_Pending_One, Overlay_Keep, Overlay_UndoAll), docs/adr/0016-anonymization.md, src/BIMproxy.Revit/BimproxyApplication.cs (ribbon tab) -->
+<!-- source: Strings.fr.resx (Ribbon_PanelName, Nav_Status, Status_AuditModeLabel, Status_AuditSqlite, Nav_History, History_TabRawResponse, History_TabAiView, Settings_ApprovalSection, Settings_MaxDeleteLabel, Settings_MaxModifyLabel, History_UndoButton, Overlay_Pending_One, Overlay_Keep, Overlay_UndoAll), docs/adr/0016-anonymization.md, src/BIMproxy.Revit/BimproxyApplication.cs (ribbon tab) -->
 
 ## Quand quelque chose ne va pas
 - **Journaux techniques** : `%LOCALAPPDATA%\BIMproxy\logs\` : `addin-AAAAMMJJ.log` (module), `server-AAAAMMJJ.log` (serveur) et

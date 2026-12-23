@@ -15,7 +15,7 @@
     <!-- The pill: one at a time -->
     <Border x:Name="Pill"
             HorizontalAlignment="Right"
-            Style="{StaticResource Bn.Card}"
+            Style="{StaticResource Bn.Card.Floating}"
             CornerRadius="{StaticResource Bn.Radius.Overlay}"
             Padding="0"
             Visibility="{Binding HasPill, Converter={StaticResource BoolToVis}}"
@@ -103,7 +103,7 @@
     <ItemsControl x:Name="Cards" ItemsSource="{Binding Approvals}" Focusable="False">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
-          <Border Style="{StaticResource Bn.Card}"
+          <Border Style="{StaticResource Bn.Card.Floating}"
                   CornerRadius="{StaticResource Bn.Radius.Overlay}"
                   Padding="14,12,14,12"
                   Margin="{StaticResource Bn.Margin.Top8}"

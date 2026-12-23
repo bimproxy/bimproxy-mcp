@@ -28,7 +28,7 @@
         <!-- Privacy: the level of anonymization, three choices with what each one does -->
         <local:PrivacySettingsSection x:Name="PrivacyGroup" />
 
-        <!-- Approval (off by default): one switch, then what waits for a click; the row that opens the safety limits closes the card -->
+        <!-- Approval (on for a new install): one switch, then what waits for a click and from how many elements -->
         <controls:SettingsGroup x:Name="ApprovalGroup"
                                 Header="{Binding SettingsApprovalSection}"
                                 Footer="{Binding SettingsApprovalFooter}">
@@ -49,27 +49,60 @@
                               AutomationProperties.Name="{Binding SettingsApprovalWriteLabel}"
                               AutomationProperties.HelpText="{Binding SettingsApprovalWriteDescription}" />
               </controls:SettingRow>
-              <!-- The choice of when a card appears belongs to this row: a compact picker under the label, the description follows the choice -->
               <controls:SettingRow x:Name="ApprovalDestructiveRow"
                                    Label="{Binding SettingsApprovalDestructiveLabel}"
                                    Description="{Binding SettingsApprovalDestructiveDescription}">
-                <controls:SettingRow.Detail>
-                  <ComboBox x:Name="ApprovalScopePicker"
-                            Style="{StaticResource Bn.Picker}"
-                            Width="190"
-                            HorizontalAlignment="Left"
-                            SelectedIndex="{Binding ApprovalDestructiveScopeIndex, Mode=TwoWay}"
-                            IsEnabled="{Binding ApprovalModeDestructive}"
-                            AutomationProperties.Name="{Binding SettingsApprovalScopeLabel}">
-                    <ComboBoxItem Content="{Binding SettingsApprovalScopeNeedsHuman}" />
-                    <ComboBoxItem Content="{Binding SettingsApprovalScopeAll}" />
-                  </ComboBox>
-                </controls:SettingRow.Detail>
                 <ToggleButton Style="{StaticResource Bn.Switch}"
                               IsChecked="{Binding ApprovalModeDestructive, Mode=TwoWay}"
                               AutomationProperties.Name="{Binding SettingsApprovalDestructiveLabel}"
                               AutomationProperties.HelpText="{Binding SettingsApprovalDestructiveDescription}" />
               </controls:SettingRow>
+              <!-- From how many elements a card appears: each number sits next to the choice it belongs to -->
+              <StackPanel x:Name="ApprovalLimits"
+                          Visibility="{Binding ApprovalModeDestructive, Converter={StaticResource BoolToVis}}">
+                <controls:SettingRow x:Name="DeleteLimitRow" Label="{Binding SettingsDeleteRowLabel}">
+                  <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="ApprovalScopePicker"
+                              Style="{StaticResource Bn.Picker}"
+                              Width="124"
+                              VerticalAlignment="Center"
+                              SelectedIndex="{Binding ApprovalDestructiveScopeIndex, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding SettingsApprovalScopeLabel}">
+                      <ComboBoxItem Content="{Binding SettingsMoreThan}" />
+                      <ComboBoxItem Content="{Binding SettingsApprovalScopeAll}" />
+                    </ComboBox>
+                    <TextBox x:Name="MaxDeleteField"
+                             Style="{StaticResource Bn.NumberInput}"
+                             Margin="8,0,0,0"
+                             Text="{Binding MaxDeleteThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Visibility="{Binding IsDeleteLimitUsed, Converter={StaticResource BoolToVis}}"
+                             controls:NumberField.IsInvalid="{Binding HasThresholdsValidationError}"
+                             AutomationProperties.Name="{Binding SettingsMaxDeleteLabel}"
+                             AutomationProperties.HelpText="{Binding SettingsMaxDeleteDescription}" />
+                  </StackPanel>
+                </controls:SettingRow>
+                <controls:SettingRow x:Name="ModifyLimitRow" Label="{Binding SettingsModifyRowLabel}">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding SettingsMoreThan}"
+                               Style="{StaticResource Bn.Text.Body}"
+                               VerticalAlignment="Center" />
+                    <TextBox x:Name="MaxModifyField"
+                             Style="{StaticResource Bn.NumberInput}"
+                             Margin="8,0,0,0"
+                             Text="{Binding MaxModifyThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             controls:NumberField.IsInvalid="{Binding HasThresholdsValidationError}"
+                             AutomationProperties.Name="{Binding SettingsMaxModifyLabel}"
+                             AutomationProperties.HelpText="{Binding SettingsMaxModifyDescription}" />
+                  </StackPanel>
+                </controls:SettingRow>
+                <TextBlock Text="{Binding ThresholdsValidationError}"
+                           Style="{StaticResource Bn.Text.Secondary}"
+                           Foreground="{DynamicResource Bn.Err}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Bn.Margin.GroupFooter}"
+                           AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding HasThresholdsValidationError, Converter={StaticResource BoolToVis}}" />
+              </StackPanel>
               <controls:SettingRow Label="{Binding SettingsApprovalScriptLabel}"
                                    Description="{Binding SettingsApprovalScriptDescription}">
                 <ToggleButton Style="{StaticResource Bn.Switch}"
@@ -78,10 +111,6 @@
                               AutomationProperties.HelpText="{Binding SettingsApprovalScriptDescription}" />
               </controls:SettingRow>
             </StackPanel>
-            <controls:NavRow x:Name="SafetyLimitsRow"
-                             Label="{Binding SettingsSafetyLimitsTitle}"
-                             Value="{Binding SettingsSafetyLimitsSummary}"
-                             Command="{Binding OpenSafetyLimitsCommand}" />
           </StackPanel>
         </controls:SettingsGroup>
 
@@ -109,10 +138,19 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <StackPanel>
-                    <Border x:Name="Sep"
-                            Height="1"
+                    <Border Height="1"
                             Background="{DynamicResource Bn.Border}"
-                            Margin="{StaticResource Bn.Margin.RowSeparatorText}" />
+                            Margin="{StaticResource Bn.Margin.RowSeparatorText}">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Path=(ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
+                              <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                    </Border>
                     <Border MinHeight="{StaticResource Bn.Height.GroupedRowTwoLine}"
                             Padding="{StaticResource Bn.Padding.Row}">
                       <Grid>
@@ -156,11 +194,6 @@
                       </Grid>
                     </Border>
                   </StackPanel>
-                  <DataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding Path=(ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
-                      <Setter TargetName="Sep" Property="Visibility" Value="Collapsed" />
-                    </DataTrigger>
-                  </DataTemplate.Triggers>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -217,20 +250,26 @@
           </StackPanel>
         </controls:SettingsGroup>
 
-        <!-- Advanced: expert mode (ADR 0027), one row that shows the script mode in force and opens its own page -->
+        <!-- Advanced: expert mode (ADR 0027) with the script mode in force, and the pause of an AI that loops; each opens its page -->
         <controls:SettingsGroup Header="{Binding SettingsExpertGroupTitle}">
-          <controls:NavRow x:Name="ExpertRow"
-                           Label="{Binding SettingsExpertSection}"
-                           Description="{Binding SettingsExpertRowDescription}"
-                           Value="{Binding SettingsExpertRowValue}"
-                           ValueTone="{Binding SettingsExpertRowTone}"
-                           ShowSeparator="False"
-                           Command="{Binding OpenExpertCommand}" />
+          <StackPanel>
+            <controls:NavRow x:Name="ExpertRow"
+                             Label="{Binding SettingsExpertSection}"
+                             Description="{Binding SettingsExpertRowDescription}"
+                             Value="{Binding SettingsExpertRowValue}"
+                             ValueTone="{Binding SettingsExpertRowTone}"
+                             ShowSeparator="False"
+                             Command="{Binding OpenExpertCommand}" />
+            <controls:NavRow x:Name="SafetyLimitsRow"
+                             Label="{Binding SettingsSafetyLimitsTitle}"
+                             Description="{Binding SettingsSafetyLimitsDescription}"
+                             Command="{Binding OpenSafetyLimitsCommand}" />
+          </StackPanel>
         </controls:SettingsGroup>
       </StackPanel>
     </ScrollViewer>
 
-    <!-- Sub-page: safety limits (thresholds, safety stop for loops) -->
+    <!-- Sub-page: the pause of an AI that loops -->
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   Focusable="False"
                   Visibility="{Binding IsSettingsSafetyLimits, Converter={StaticResource BoolToVis}}">
@@ -246,36 +285,6 @@
                    Style="{StaticResource Bn.Text.PageTitle}"
                    Margin="{StaticResource Bn.Margin.Top8}"
                    controls:Heading.Level="1" />
-
-        <controls:SettingsGroup Header="{Binding SettingsThresholdsSection}"
-                                Footer="{Binding SettingsThresholdsFooter}">
-          <StackPanel>
-            <controls:SettingRow Label="{Binding SettingsMaxDeleteLabel}"
-                                 ShowSeparator="False"
-                                 ToolTip="{Binding SettingsMaxDeleteDescription}">
-              <TextBox Style="{StaticResource Bn.NumberInput}"
-                       Text="{Binding MaxDeleteThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                       controls:NumberField.IsInvalid="{Binding HasThresholdsValidationError}"
-                       AutomationProperties.Name="{Binding SettingsMaxDeleteLabel}"
-                       AutomationProperties.HelpText="{Binding SettingsMaxDeleteDescription}" />
-            </controls:SettingRow>
-            <controls:SettingRow Label="{Binding SettingsMaxModifyLabel}"
-                                 ToolTip="{Binding SettingsMaxModifyDescription}">
-              <TextBox Style="{StaticResource Bn.NumberInput}"
-                       Text="{Binding MaxModifyThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                       controls:NumberField.IsInvalid="{Binding HasThresholdsValidationError}"
-                       AutomationProperties.Name="{Binding SettingsMaxModifyLabel}"
-                       AutomationProperties.HelpText="{Binding SettingsMaxModifyDescription}" />
-            </controls:SettingRow>
-          </StackPanel>
-        </controls:SettingsGroup>
-        <TextBlock Text="{Binding ThresholdsValidationError}"
-                   Style="{StaticResource Bn.Text.Secondary}"
-                   Foreground="{DynamicResource Bn.Err}"
-                   TextWrapping="Wrap"
-                   Margin="{StaticResource Bn.Margin.GroupFooter}"
-                   AutomationProperties.LiveSetting="Polite"
-                   Visibility="{Binding HasThresholdsValidationError, Converter={StaticResource BoolToVis}}" />
 
         <controls:SettingsGroup Header="{Binding SettingsCircuitBreakerSection}"
                                 Footer="{Binding SettingsCircuitBreakerFooter}">

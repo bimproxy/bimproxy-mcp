@@ -20,7 +20,7 @@
 .PARAMETER UpdateNotice
   Passed to install.ps1 -UpdateNotice (on or off). Omitted: the previous choice is kept; never chosen means off.
 .PARAMETER Version
-  The version to install (for example 0.4.0). Default: the release this file comes from.
+  The version to install (for example 0.4.1). Default: the release this file comes from.
 .PARAMETER ContinueWithSmartAppControl
   TEST ONLY: installs even when Smart App Control is on; passed to install.ps1, which shows the warning.
 .PARAMETER BaseUrl

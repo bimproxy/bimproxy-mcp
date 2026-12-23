@@ -13,10 +13,14 @@ namespace BIMproxy.Core.Tests.Writes;
 public sealed class WritePolicyTests
 {
     [Fact]
+    public void The_default_limits_are_20_deletions_and_200_changes_in_10_minutes() =>
+        WriteThresholds.Default.Should().Be(new WriteThresholds(20, 200, 10));
+
+    [Fact]
     public void Small_write_or_deletion_below_threshold_runs_directly()
     {
         var writeImpact = new WriteImpact(2, 10, 0, SensitiveDeletedKinds.None, "Create 2, modify 10.");
-        PolicyDecision writeDecision = WritePolicy.Decide(RiskLevel.Write, writeImpact, WriteThresholds.Default, confirm: false);
+        PolicyDecision writeDecision = WritePolicy.Decide(RiskLevel.Write, writeImpact, new WriteThresholds(50, 500), confirm: false);
 
         writeDecision.Action.Should().Be(PolicyAction.Run);
         writeDecision.EffectiveRisk.Should().Be(RiskLevel.Write);
@@ -24,7 +28,7 @@ public sealed class WritePolicyTests
         writeDecision.Reason.Should().BeNull();
 
         var smallDelete = new WriteImpact(0, 0, 50, SensitiveDeletedKinds.None, "Delete 50 walls.");
-        PolicyDecision deleteDecision = WritePolicy.Decide(RiskLevel.Destructive, smallDelete, WriteThresholds.Default, confirm: false);
+        PolicyDecision deleteDecision = WritePolicy.Decide(RiskLevel.Destructive, smallDelete, new WriteThresholds(50, 500), confirm: false);
 
         deleteDecision.Action.Should().Be(PolicyAction.Run);
         deleteDecision.EffectiveRisk.Should().Be(RiskLevel.Destructive);
@@ -36,12 +40,12 @@ public sealed class WritePolicyTests
     {
         var impact = new WriteImpact(0, 0, 51, SensitiveDeletedKinds.None, "Delete 51 walls.");
 
-        PolicyDecision unconfirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, WriteThresholds.Default, confirm: false);
+        PolicyDecision unconfirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, new WriteThresholds(50, 500), confirm: false);
         unconfirmed.Action.Should().Be(PolicyAction.Confirm);
         unconfirmed.Reversible.Should().BeFalse();
         unconfirmed.Reason.Should().Contain("51").And.Contain("50");
 
-        PolicyDecision confirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, WriteThresholds.Default, confirm: true);
+        PolicyDecision confirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, new WriteThresholds(50, 500), confirm: true);
         confirmed.Action.Should().Be(PolicyAction.Run);
         confirmed.Reversible.Should().BeFalse();
     }
@@ -55,11 +59,11 @@ public sealed class WritePolicyTests
     {
         var impact = new WriteImpact(0, 0, 1, kind, "Delete 1 sensitive element.");
 
-        PolicyDecision unconfirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, WriteThresholds.Default, confirm: false);
+        PolicyDecision unconfirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, new WriteThresholds(50, 500), confirm: false);
         unconfirmed.Action.Should().Be(PolicyAction.Confirm);
         unconfirmed.Reversible.Should().BeFalse();
 
-        PolicyDecision confirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, WriteThresholds.Default, confirm: true);
+        PolicyDecision confirmed = WritePolicy.Decide(RiskLevel.Destructive, impact, new WriteThresholds(50, 500), confirm: true);
         confirmed.Action.Should().Be(PolicyAction.Run);
     }
 
@@ -68,8 +72,8 @@ public sealed class WritePolicyTests
     {
         var impact = new WriteImpact(0, 0, 0, SensitiveDeletedKinds.None, "Synchronize with central.", AlwaysConfirm: true);
 
-        WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: false).Action.Should().Be(PolicyAction.Confirm);
-        WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: true).Action.Should().Be(PolicyAction.Run);
+        WritePolicy.Decide(RiskLevel.Write, impact, new WriteThresholds(50, 500), confirm: false).Action.Should().Be(PolicyAction.Confirm);
+        WritePolicy.Decide(RiskLevel.Write, impact, new WriteThresholds(50, 500), confirm: true).Action.Should().Be(PolicyAction.Run);
     }
 
     [Fact]
@@ -77,12 +81,12 @@ public sealed class WritePolicyTests
     {
         var impact = new WriteImpact(0, 501, 0, SensitiveDeletedKinds.None, "Modify 501 walls.");
 
-        PolicyDecision unconfirmed = WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: false);
+        PolicyDecision unconfirmed = WritePolicy.Decide(RiskLevel.Write, impact, new WriteThresholds(50, 500), confirm: false);
         unconfirmed.Action.Should().Be(PolicyAction.Confirm);
         unconfirmed.EffectiveRisk.Should().Be(RiskLevel.Destructive);
         unconfirmed.Reversible.Should().BeTrue();
 
-        PolicyDecision confirmed = WritePolicy.Decide(RiskLevel.Write, impact, WriteThresholds.Default, confirm: true);
+        PolicyDecision confirmed = WritePolicy.Decide(RiskLevel.Write, impact, new WriteThresholds(50, 500), confirm: true);
         confirmed.Action.Should().Be(PolicyAction.Run);
         confirmed.EffectiveRisk.Should().Be(RiskLevel.Destructive);
     }
@@ -92,11 +96,11 @@ public sealed class WritePolicyTests
     {
         var impact = new WriteImpact(0, 1, 0, SensitiveDeletedKinds.None, "Run script.");
 
-        PolicyDecision refused = WritePolicy.Decide(RiskLevel.Script, impact, WriteThresholds.Default, confirm: true, scriptEnabled: false);
+        PolicyDecision refused = WritePolicy.Decide(RiskLevel.Script, impact, new WriteThresholds(50, 500), confirm: true, scriptEnabled: false);
         refused.Action.Should().Be(PolicyAction.Refuse);
         refused.EffectiveRisk.Should().Be(RiskLevel.Script);
 
-        PolicyDecision allowed = WritePolicy.Decide(RiskLevel.Script, impact, WriteThresholds.Default, confirm: false, scriptEnabled: true);
+        PolicyDecision allowed = WritePolicy.Decide(RiskLevel.Script, impact, new WriteThresholds(50, 500), confirm: false, scriptEnabled: true);
         allowed.Action.Should().Be(PolicyAction.Run);
     }
 

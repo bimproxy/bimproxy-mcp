@@ -99,11 +99,11 @@ public sealed class SettingsPageLayoutTests
         overlaps.Should().BeEmpty("no control may overlap another one:{0}{1}", Environment.NewLine, string.Join(Environment.NewLine, overlaps));
     }
 
-    /// <summary>The scope choice is a compact control inside the deletion row, not a row of its own.</summary>
+    /// <summary>The number sits next to the choice it belongs to, on the same line, and goes away with "every time".</summary>
     [Theory]
     [InlineData("fr")]
     [InlineData("en")]
-    public void The_scope_choice_sits_inside_the_deletion_row_and_has_no_row_of_its_own(string language)
+    public void The_deletion_number_sits_next_to_its_choice(string language)
     {
         string state = NewStateFolder();
         StaThread.Run(() =>
@@ -115,24 +115,24 @@ public sealed class SettingsPageLayoutTests
             LayoutProbe.Layout(page, 724, PageHeight);
 
             var picker = (ComboBox)page.FindName("ApprovalScopePicker");
-            var row = (FrameworkElement)page.FindName("ApprovalDestructiveRow");
-            picker.Should().NotBeNull();
-            row.Should().NotBeNull();
-            IsDescendantOf(picker, row).Should().BeTrue("the picker belongs to the deletion row");
-            picker.TransformToAncestor(page).TransformBounds(new Rect(0, 0, picker.ActualWidth, picker.ActualHeight))
-                .Bottom.Should().BeLessThanOrEqualTo(row.TransformToAncestor(page).TransformBounds(new Rect(0, 0, row.ActualWidth, row.ActualHeight)).Bottom);
-            picker.ActualWidth.Should().BeLessThan(row.ActualWidth / 2, "the picker is compact");
-
-            // No separate row asks "when" any more: the old label is gone, and the choices are the new ones.
-            CollectTexts(page).Should().NotContain("Demander l'accord").And.NotContain("Ask for approval");
+            var number = (TextBox)page.FindName("MaxDeleteField");
+            Rect pickerBounds = picker.TransformToAncestor(page).TransformBounds(new Rect(0, 0, picker.ActualWidth, picker.ActualHeight));
+            Rect numberBounds = number.TransformToAncestor(page).TransformBounds(new Rect(0, 0, number.ActualWidth, number.ActualHeight));
+            number.Text.Should().Be("20");
+            numberBounds.Left.Should().BeInRange(pickerBounds.Right, pickerBounds.Right + 12);
+            Math.Abs(((numberBounds.Top + numberBounds.Bottom) / 2) - ((pickerBounds.Top + pickerBounds.Bottom) / 2)).Should().BeLessThan(2, "same line");
             picker.Items.Cast<ComboBoxItem>().Select(i => (string)i.Content).Should().Equal(
-                language == "fr" ? new[] { "Au-delà des limites", "À chaque suppression" } : new[] { "Above the limits", "Every deletion" });
+                language == "fr" ? new[] { "Plus de", "À chaque fois" } : new[] { "More than", "Every time" });
+
+            vm.ApprovalDestructiveScopeIndex = 1;
+            LayoutProbe.Layout(page, 724, PageHeight);
+            number.Visibility.Should().Be(Visibility.Collapsed);
         });
     }
 
-    /// <summary>The scope choice only matters when the deletion row is on: it is greyed out while that switch is off.</summary>
+    /// <summary>The two numbers belong to the cards: no card for deletions and large changes, no number on the page.</summary>
     [Fact]
-    public void The_scope_choice_is_disabled_while_the_deletion_switch_is_off()
+    public void The_numbers_go_away_with_the_cards()
     {
         string state = NewStateFolder();
         StaThread.Run(() =>
@@ -142,18 +142,18 @@ public sealed class SettingsPageLayoutTests
             var page = new SettingsPage { DataContext = vm };
             ThemeManager.ApplyToElement(page, BimproxyTheme.Light);
             LayoutProbe.Layout(page, 724, PageHeight);
-            var picker = (ComboBox)page.FindName("ApprovalScopePicker");
-
-            vm.ApprovalModeDestructive.Should().BeTrue();
-            picker.IsEnabled.Should().BeTrue();
+            var number = (TextBox)page.FindName("MaxModifyField");
+            number.ActualHeight.Should().BeGreaterThan(0);
+            CollectTexts(page).Should().Contain("Change");
 
             vm.ApprovalModeDestructive = false;
             LayoutProbe.Layout(page, 724, PageHeight);
-            picker.IsEnabled.Should().BeFalse("the scope means nothing while the deletion row is off");
+            CollectTexts(page).Should().NotContain("Change");
 
             vm.ApprovalModeDestructive = true;
+            vm.ApprovalModeEnabled = false;
             LayoutProbe.Layout(page, 724, PageHeight);
-            picker.IsEnabled.Should().BeTrue();
+            CollectTexts(page).Should().NotContain("Change").And.NotContain("Delete");
         });
     }
 
@@ -237,6 +237,10 @@ public sealed class SettingsPageLayoutTests
             Shoot(state, shots, "polish-fr-all-on-scope-above-the-limits", "fr", approval: true, ApprovalDestructiveScope.NeedsHuman, everythingOn: true);
             Shoot(state, shots, "polish-fr-all-on-scope-every-deletion", "fr", approval: true, ApprovalDestructiveScope.All, everythingOn: true);
             Shoot(state, shots, "polish-en-default", "en", approval: false, ApprovalDestructiveScope.NeedsHuman, everythingOn: false);
+            Shoot(state, shots, "polish-fr-dark", "fr", approval: true, ApprovalDestructiveScope.NeedsHuman, everythingOn: true, BimproxyTheme.Dark);
+            Shoot(state, shots, "polish-fr-light", "fr", approval: true, ApprovalDestructiveScope.NeedsHuman, everythingOn: true);
+            ShootOpenList(state, shots, "polish-list-dark", BimproxyTheme.Dark);
+            ShootOpenList(state, shots, "polish-list-light", BimproxyTheme.Light);
         });
     }
 
@@ -272,19 +276,38 @@ public sealed class SettingsPageLayoutTests
         });
     }
 
-    private static void Shoot(string state, string shots, string name, string language, bool approval, ApprovalDestructiveScope scope, bool everythingOn)
+    private static void Shoot(string state, string shots, string name, string language, bool approval, ApprovalDestructiveScope scope, bool everythingOn, BimproxyTheme theme = BimproxyTheme.Light)
     {
         string folder = Path.Combine(state, name);
         var vm = PanelFixture.Create(folder, PrivacyLevel.Protected, approval, language, scope, central: everythingOn, updates: everythingOn);
         vm.SelectedPage = ExpandedPage.Settings;
         var view = new ExpandedView { DataContext = vm };
-        ThemeManager.ApplyToElement(view, BimproxyTheme.Light);
+        ThemeManager.ApplyToElement(view, theme);
         LayoutProbe.Layout(view, 900, PageHeight);
 
         // Cut the picture where the page ends instead of leaving a white tail.
         double extent = CollectScrollViewers(view).Where(s => s.IsVisible || s.Visibility == Visibility.Visible).Select(s => s.ExtentHeight).DefaultIfEmpty(PageHeight).Max();
         LayoutProbe.Layout(view, 900, Math.Max(700, Math.Ceiling(extent) + 8));
         LayoutProbe.SavePng(view, Path.Combine(shots, name + ".png"));
+    }
+
+    /// <summary>The open list of the deletion choice, drawn alone (a popup is not part of the page picture).</summary>
+    private static void ShootOpenList(string state, string shots, string name, BimproxyTheme theme)
+    {
+        var vm = PanelFixture.Create(Path.Combine(state, name), PrivacyLevel.Protected, approvalMode: true, "fr");
+        vm.SelectedPage = ExpandedPage.Settings;
+        var page = new SettingsPage { DataContext = vm };
+        ThemeManager.ApplyToElement(page, theme);
+        LayoutProbe.Layout(page, 724, PageHeight);
+        var picker = (ComboBox)page.FindName("ApprovalScopePicker");
+        var popup = (System.Windows.Controls.Primitives.Popup)picker.Template.FindName("PART_Popup", picker);
+        var content = (FrameworkElement)popup.Child;
+        popup.Child = null;
+        var frame = new Border { Child = content, DataContext = picker };
+        ThemeManager.ApplyToElement(frame, theme);
+        frame.SetResourceReference(Border.BackgroundProperty, "Bn.Surface");
+        LayoutProbe.Layout(frame, 160, 110);
+        LayoutProbe.SavePng(frame, Path.Combine(shots, name + ".png"));
     }
 
     private static List<string> LayoutAndFindOverlaps(PanelViewModel vm, string host, double width, out FrameworkElement root)
@@ -337,22 +360,6 @@ public sealed class SettingsPageLayoutTests
                 yield return string.Create(CultureInfo.InvariantCulture, $"Settings cards {i} and {i + 1} are only {gap:0.#} px apart (minimum {MinimumGroupGap} px)");
             }
         }
-    }
-
-    private static bool IsDescendantOf(DependencyObject node, DependencyObject ancestor)
-    {
-        DependencyObject? current = node;
-        while (current is not null)
-        {
-            if (ReferenceEquals(current, ancestor))
-            {
-                return true;
-            }
-
-            current = VisualTreeHelper.GetParent(current);
-        }
-
-        return false;
     }
 
     /// <summary>The visible texts under <paramref name="root"/> (a collapsed element hides what it holds).</summary>

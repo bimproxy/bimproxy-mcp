@@ -60,7 +60,7 @@ public sealed record BimproxySettings(
     /// <summary>Gets the effective circuit breaker settings (never null).</summary>
     public CircuitBreakerSettings EffectiveCircuitBreaker => CircuitBreaker ?? CircuitBreakerSettings.Default;
 
-    /// <summary>Gets the effective "Approve in Revit" mode settings (never null; disabled by default).</summary>
+    /// <summary>Gets the effective "Approve in Revit" mode settings (never null; on for a new install).</summary>
     public ApprovalModeSettings EffectiveApprovalMode => ApprovalMode ?? ApprovalModeSettings.Default;
 
     /// <summary>Gets the effective folders allowed for family files and exports (never null; none by default).</summary>

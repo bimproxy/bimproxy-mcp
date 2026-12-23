@@ -18,7 +18,7 @@
 An MCP server and Revit add-in that give AI assistants such as Claude safe, anonymized access to the Revit model you have
 open. Free and open source, Windows only.
 
-Version 0.4.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but not tested in Revit.
+Version 0.4.1. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but not tested in Revit.
 
 ## Install
 
@@ -32,7 +32,7 @@ In Windows PowerShell, with Revit closed:
 irm https://github.com/bimproxy/bimproxy-mcp/releases/latest/download/get.ps1 | iex
 ```
 
-Or download `bimproxy-0.4.0-setup.exe` or `bimproxy-0.4.0-win-x64.zip` from [Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest).
+Or download `bimproxy-0.4.1-setup.exe` or `bimproxy-0.4.1-win-x64.zip` from [Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest).
 Details, SmartScreen, Smart App Control and uninstall: [docs/install.md](docs/install.md).
 Releases are not code-signed yet: [code signing policy](docs/security/code-signing.md).
 

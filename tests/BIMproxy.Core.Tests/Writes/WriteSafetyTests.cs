@@ -113,7 +113,7 @@ public sealed class WriteSafetyTests
     public void Splitting_a_big_modification_in_small_calls_crosses_the_threshold_through_the_window()
     {
         var tracker = new CumulativeWriteTracker(() => Start);
-        WriteThresholds thresholds = WriteThresholds.Default;
+        WriteThresholds thresholds = new WriteThresholds(50, 500);
 
         // Ten calls of 60 modifications each stay under the threshold of 500 on their own.
         PolicyAction last = PolicyAction.Run;

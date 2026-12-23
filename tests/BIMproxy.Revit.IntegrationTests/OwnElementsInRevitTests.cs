@@ -303,6 +303,60 @@ public sealed class OwnElementsInRevitTests
     }
 
     [Fact]
+    public async Task One_wall_the_session_did_not_create_is_deleted_only_after_the_users_click()
+    {
+        await using McpClient creator = await StartServerAsync();
+        await using McpClient other = await StartServerAsync();
+        using ClientSession dev = await ConnectDevAsync();
+        Fixture fx = await ResolveFixtureAsync(creator, dev);
+        var cleanup = new List<long>();
+        ApprovalState previous = await ReadApprovalAsync(dev);
+
+        try
+        {
+            // The settings of a new install.
+            await ConfigureApprovalAsync(dev, enabled: true);
+            long[] walls = await CreateWallsAsync(creator, fx, 2, 370.0);
+            cleanup.AddRange(walls);
+            long[] one = [walls[0]];
+
+            // Refused: the wall stays, even though the AI sent confirm: true.
+            Task<CallToolResult> asked = DeleteAsync(other, one, confirm: true);
+            JsonElement status = await WaitForPendingApprovalAsync(dev);
+            status.GetProperty("activeTool").GetString().Should().Be("delete_elements");
+            status.GetProperty("deleteCount").GetInt32().Should().Be(1);
+            await DecideAsync(dev, "refuse");
+            CallToolResult refused = await asked.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            refused.IsError.Should().BeTrue();
+            ErrorOf(refused).GetProperty("code").GetString().Should().Be("confirmation_declined");
+            _ = await CallSuccessAsync(other, "get_element", new Dictionary<string, object?> { ["ids"] = one });
+
+            // Approved: the wall is deleted, and the response says who allowed it.
+            asked = DeleteAsync(other, one);
+            _ = await WaitForPendingApprovalAsync(dev);
+            await DecideAsync(dev, "approve");
+            CallToolResult approved = await asked.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            approved.IsError.Should().NotBe(true, Text(approved));
+            _ = cleanup.Remove(walls[0]);
+            using (JsonDocument document = JsonDocument.Parse(Text(approved)))
+            {
+                document.RootElement.GetProperty("data").GetProperty("authorization").GetString().Should().Be("approved_in_revit");
+            }
+
+            // The session that created the other wall deletes it freely.
+            CallToolResult own = await DeleteAsync(creator, [walls[1]]);
+            own.IsError.Should().NotBe(true, Text(own));
+            _ = cleanup.Remove(walls[1]);
+            (await ReadApprovalAsync(dev)).PendingCount.Should().Be(0);
+        }
+        finally
+        {
+            await RestoreApprovalAsync(dev, previous);
+            await CleanupAsync(creator, dev, cleanup);
+        }
+    }
+
+    [Fact]
     public async Task A_level_with_a_wall_the_session_did_not_create_on_it_still_asks_for_the_card()
     {
         await using McpClient creator = await StartServerAsync();
@@ -442,12 +496,13 @@ public sealed class OwnElementsInRevitTests
         return ids;
     }
 
-    private static async Task<CallToolResult> DeleteAsync(McpClient client, long[] ids) =>
+    private static async Task<CallToolResult> DeleteAsync(McpClient client, long[] ids, bool confirm = false) =>
         await client.CallToolRoutedAsync(
             "delete_elements",
             new Dictionary<string, object?>
             {
                 ["ids"] = ids,
+                ["confirm"] = confirm,
                 ["idempotencyKey"] = "own-elements-delete-" + Guid.NewGuid().ToString("N"),
             },
             cancellationToken: TestContext.Current.CancellationToken);

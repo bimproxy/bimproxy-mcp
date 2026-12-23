@@ -44,7 +44,10 @@ public sealed class ThemeContrastTests
     [InlineData("Text", "WarnBg", 4.5)]
     [InlineData("Text2", "WarnBg", 4.5)]
     [InlineData("ToastText", "ToastBg", 4.5)]
-    // Outlines of inputs, radios and pickers: a control must be visible on a card and on the page (3:1).
+    // Text typed or chosen in a field, on its fill.
+    [InlineData("Text", "Field", 4.5)]
+    [InlineData("Text2", "Field", 4.5)]
+    // Outlines of radios: a control must be visible on a card and on the page (3:1).
     [InlineData("ControlBorder", "Surface", 3.0)]
     [InlineData("ControlBorder", "Bg", 3.0)]
     [InlineData("SwitchOff", "Surface", 3.0)]

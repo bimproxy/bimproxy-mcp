@@ -118,6 +118,7 @@ public sealed class ThemeManager : IDisposable
         if (!element.Resources.MergedDictionaries.Contains(Structure))
         {
             element.Resources.MergedDictionaries.Add(Structure);
+            Controls.FocusRing.Follow(element);
         }
     }
 

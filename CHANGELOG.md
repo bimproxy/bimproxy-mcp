@@ -5,7 +5,23 @@ Notable changes, by version. Format: [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-23
+
+The AI no longer deletes your existing elements by itself, and the install works in PowerShell from the Microsoft Store.
+
+### Changed
+- New installs: the AI no longer deletes existing elements by itself. A card in Revit waits for your click; what the AI
+  created in the session stays free to delete. An upgrade keeps your settings.
+- "Every time" also covers deletions made inside an ordinary change (a remade roof, for example).
+- The deletion card says that Ctrl+Z in Revit undoes it; saving or overwriting a file never promises an undo.
+- Settings: the numbers of deletions and changes that need your click sit next to the choice, in "Your approval". The
+  "Safety limits" page is now "Automatic pause", for an AI that loops.
+- Lower default limits: 20 deletions and 200 changes (were 50 and 500).
+- The blue focus ring shows only when you use the keyboard.
+- Quieter look: cards and fields without outlines, softer lists, thin scroll bars, a title bar in the colour of the page.
+
 ### Fixed
+- A refused or failed action is no longer listed as done on the Status page.
 - `get.ps1`, `install.ps1` and `uninstall.ps1` no longer refuse to run in PowerShell 7 from the Microsoft Store: only a
   package whose writes Windows redirects (packaged Claude Desktop) is refused.
 - Release: `SHA256SUMS.txt` of a signed release lists the `.mcpb` again.

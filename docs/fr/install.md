@@ -1,6 +1,6 @@
 # Installer BIMproxy
 
-BIMproxy 0.4.0 s'installe par utilisateur, sans droits administrateur. Il n'utilise pas le réseau à l'exécution, sauf
+BIMproxy 0.4.1 s'installe par utilisateur, sans droits administrateur. Il n'utilise pas le réseau à l'exécution, sauf
 l'avis de nouvelle version si vous l'activez. Seule l'installation en une commande télécharge quelque chose : les fichiers
 de la version. Tous les chemins installent les mêmes fichiers.
 
@@ -23,15 +23,15 @@ Assistants que l'on peut connecter, et comment le faire à la main : [clients.md
 
 Les versions sont sur la page [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) :
 
-- `bimproxy-0.4.0-setup.exe` : le programme d'installation.
-- `bimproxy-0.4.0-win-x64.zip` : les mêmes fichiers, pour une installation manuelle.
+- `bimproxy-0.4.1-setup.exe` : le programme d'installation.
+- `bimproxy-0.4.1-win-x64.zip` : les mêmes fichiers, pour une installation manuelle.
 - `get.ps1` : l'installation en une commande.
 - `SHA256SUMS.txt` : le SHA-256 attendu de ces fichiers.
 
 Vérifiez le SHA-256 avant de lancer quoi que ce soit, depuis le dossier de téléchargement :
 
 ```powershell
-Get-FileHash .\bimproxy-0.4.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.4.1-setup.exe -Algorithm SHA256
 ```
 
 Il doit être celui de `SHA256SUMS.txt`. S'il diffère, ne lancez pas le fichier : téléchargez-le de nouveau.
@@ -88,7 +88,7 @@ BIMproxy (pas encore signé) même sans la marque Internet : l'installeur s'arr�
 
 ## Zip
 
-1. Téléchargez `bimproxy-0.4.0-win-x64.zip` et comparez son SHA-256 avec `SHA256SUMS.txt`
+1. Téléchargez `bimproxy-0.4.1-win-x64.zip` et comparez son SHA-256 avec `SHA256SUMS.txt`
    (`Get-FileHash <fichier> -Algorithm SHA256`).
 2. Extrayez-le, fermez Revit, quittez Claude Desktop.
 3. Listez les assistants détectés, puis connectez ceux que vous choisissez :
@@ -142,8 +142,9 @@ et installe exactement les mêmes fichiers.
    **Toujours charger**. Cette question n'est posée qu'une fois.
 3. Ouvrez une maquette et demandez à votre assistant d'appeler `get_model_overview`. Travaillez sur une copie.
 4. Un premier test : demandez « Liste les niveaux de ma maquette ».
-5. Pour une carte dans le panneau BIMproxy avant les suppressions et les scripts, activez « Approuver dans Revit »
-   (Réglages, « Votre autorisation » ; désactivé par défaut). Une mise à jour garde vos réglages. Voir
+5. Une carte dans Revit attend votre clic avant que l'IA supprime des éléments existants ou lance un script (« Approuver
+   dans Revit », dans Réglages, « Votre autorisation » ; activé sur les nouvelles installations). Une mise à jour garde vos
+   réglages. Voir
    [Limites](limits.md#autorisation-dans-revit).
 
 ## Dépannage

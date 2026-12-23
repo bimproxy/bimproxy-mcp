@@ -97,8 +97,8 @@ public sealed class UiDesignRulesTests
     [Theory]
     [InlineData("Settings_DisplaySection")]
     [InlineData("Settings_SafetyLimitsTitle")]
-    [InlineData("Settings_SafetyLimitsSummary")]
-    [InlineData("Settings_ThresholdsFooter")]
+    [InlineData("Settings_SafetyLimitsDescription")]
+    [InlineData("Settings_ApprovalFooter")]
     [InlineData("Settings_CircuitBreakerFooter")]
     [InlineData("Settings_BackAutomation")]
     [InlineData("Settings_FolderWriteShort")]
@@ -128,9 +128,9 @@ public sealed class UiDesignRulesTests
     }
 
     [Fact]
-    public void The_safety_limits_summary_shows_both_thresholds()
+    public void The_line_shown_without_cards_gives_both_numbers()
     {
-        Placeholders(Texts("Strings.resx")["Settings_SafetyLimitsSummary"]).Should().Equal("{0}", "{1}");
+        Placeholders(Texts("Strings.resx")["Settings_ApprovalFooter"]).Should().Equal("{0}", "{1}");
     }
 
     private static string[] Placeholders(string text) =>

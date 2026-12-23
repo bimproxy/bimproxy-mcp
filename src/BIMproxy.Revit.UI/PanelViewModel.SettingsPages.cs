@@ -1,10 +1,8 @@
 // Copyright 2026 The BIMproxy Authors
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Globalization;
 using System.Windows.Input;
 using BIMproxy.Core.Presentation;
-using BIMproxy.Core.Settings;
 using BIMproxy.Core.Writes;
 using BIMproxy.Revit.UI.Resources;
 using BIMproxy.Revit.UI.ViewModels;
@@ -12,7 +10,7 @@ using BIMproxy.Revit.UI.ViewModels;
 namespace BIMproxy.Revit.UI;
 
 /// <summary>
-/// Settings page layout part of the view model: the two sub-pages (safety limits, expert mode), the values
+/// Settings page layout part of the view model: the two sub-pages (pause of an AI that loops, expert mode), the values
 /// shown on the rows that open them, and the texts of the grouped rows.
 /// </summary>
 public sealed partial class PanelViewModel
@@ -52,24 +50,23 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the title of the group that holds the display switches.</summary>
     public string SettingsDisplaySection => UiStrings.Get("Settings_DisplaySection");
 
-    /// <summary>Gets the label of the row and the title of the sub-page of the safety limits.</summary>
+    /// <summary>Gets the label of the row and the title of the sub-page of the pause of an AI that loops.</summary>
     public string SettingsSafetyLimitsTitle => UiStrings.Get("Settings_SafetyLimitsTitle");
 
-    /// <summary>Gets the two thresholds in force, shown on the row that opens the safety limits.</summary>
-    public string SettingsSafetyLimitsSummary
-    {
-        get
-        {
-            WriteThresholds thresholds = (_settingsStore?.Current ?? BimproxySettings.Default).EffectiveThresholds;
-            return UiStrings.Format(
-                "Settings_SafetyLimitsSummary",
-                thresholds.MaxDeleteWithoutConfirm.ToString(CultureInfo.CurrentCulture),
-                thresholds.MaxModifyWithoutConfirm.ToString(CultureInfo.CurrentCulture));
-        }
-    }
+    /// <summary>Gets the second line of the row that opens the pause of an AI that loops.</summary>
+    public string SettingsSafetyLimitsDescription => UiStrings.Get("Settings_SafetyLimitsDescription");
 
-    /// <summary>Gets the explanation under the two thresholds.</summary>
-    public string SettingsThresholdsFooter => UiStrings.Get("Settings_ThresholdsFooter");
+    /// <summary>Gets a value indicating whether the deletion number is shown: it has no effect when every deletion waits for a click.</summary>
+    public bool IsDeleteLimitUsed => _approvalDestructiveScope == ApprovalDestructiveScope.NeedsHuman;
+
+    /// <summary>Gets the label of the row that says from how many deletions a card appears.</summary>
+    public string SettingsDeleteRowLabel => UiStrings.Get("Settings_DeleteRowLabel");
+
+    /// <summary>Gets the label of the row that says from how many changes a card appears.</summary>
+    public string SettingsModifyRowLabel => UiStrings.Get("Settings_ModifyRowLabel");
+
+    /// <summary>Gets the words before a number: "more than".</summary>
+    public string SettingsMoreThan => UiStrings.Get("Settings_MoreThan");
 
     /// <summary>Gets the explanation under the limits of the safety stop.</summary>
     public string SettingsCircuitBreakerFooter => UiStrings.Get("Settings_CircuitBreakerFooter");
@@ -132,7 +129,6 @@ public sealed partial class PanelViewModel
 
     private void NotifySettingsSummaries()
     {
-        OnPropertyChanged(nameof(SettingsSafetyLimitsSummary));
         OnPropertyChanged(nameof(SettingsExpertRowValue));
         OnPropertyChanged(nameof(SettingsExpertRowTone));
         OnPropertyChanged(nameof(IsSettingsConfirmationOpen));

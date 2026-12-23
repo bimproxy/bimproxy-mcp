@@ -9,7 +9,7 @@ namespace BIMproxy.Server.Tests;
 public sealed class ConfirmationPromptTextTests
 {
     private static readonly ConfirmationPromptInfo Deletion =
-        new("Delete 60 elements.", "0", "0", "60", false, "Above the deletion threshold (50).", null, "Destructive", "delete_elements");
+        new("Delete 60 elements.", "0", "0", "60", false, "Above the deletion threshold (50).", null, "Destructive", "delete_elements", UndoInRevit: true);
 
     [Fact]
     public void English_windows_gets_the_english_prompt_with_the_summary_and_the_reason()
@@ -42,6 +42,15 @@ public sealed class ConfirmationPromptTextTests
 
         ConfirmationFlow.BuildPromptMessage(creation, CultureInfo.GetCultureInfo("fr-FR"))
             .Should().Contain("4 création(s)").And.Contain("« Annuler cette action » ou Ctrl+Z");
+    }
+
+    [Fact]
+    public void A_file_operation_never_promises_that_revit_can_undo_it()
+    {
+        ConfirmationPromptInfo save = Deletion with { DeleteCount = "0", UndoInRevit = false };
+
+        ConfirmationFlow.BuildPromptMessage(save, CultureInfo.GetCultureInfo("fr-FR")).Should().Contain("Pas annulable.").And.NotContain("Ctrl+Z");
+        ConfirmationFlow.BuildPromptMessage(save).Should().Contain("Cannot be undone.").And.NotContain("Ctrl+Z");
     }
 
     [Fact]

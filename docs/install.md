@@ -1,6 +1,6 @@
 # Installing BIMproxy
 
-BIMproxy 0.4.0 installs per user, with no administrator rights. It uses no network at run time, except the update notice
+BIMproxy 0.4.1 installs per user, with no administrator rights. It uses no network at run time, except the update notice
 if you turn it on. Only the one-command path downloads anything: the release files. Every path installs the same files.
 
 Supported: Windows 10/11 and Autodesk Revit 2024 to 2027 (only the versions found on the PC are installed).
@@ -22,15 +22,15 @@ Which assistants can be connected, and how to do it by hand: [clients.md](client
 
 Releases are on the [GitHub Releases](https://github.com/bimproxy/bimproxy-mcp/releases/latest) page:
 
-- `bimproxy-0.4.0-setup.exe`: the setup program.
-- `bimproxy-0.4.0-win-x64.zip`: the same files, for a manual install.
+- `bimproxy-0.4.1-setup.exe`: the setup program.
+- `bimproxy-0.4.1-win-x64.zip`: the same files, for a manual install.
 - `get.ps1`: the one-command installer.
 - `SHA256SUMS.txt`: the expected SHA-256 of these files.
 
 Check the SHA-256 before you run anything, from the download folder:
 
 ```powershell
-Get-FileHash .\bimproxy-0.4.0-setup.exe -Algorithm SHA256
+Get-FileHash .\bimproxy-0.4.1-setup.exe -Algorithm SHA256
 ```
 
 It must match `SHA256SUMS.txt`. If it differs, do not run the file: download it again.
@@ -83,7 +83,7 @@ yet) even without the Internet mark: the installer stops (exit 6) before changin
 
 ## Zip
 
-1. Download `bimproxy-0.4.0-win-x64.zip` and compare its SHA-256 with `SHA256SUMS.txt`
+1. Download `bimproxy-0.4.1-win-x64.zip` and compare its SHA-256 with `SHA256SUMS.txt`
    (`Get-FileHash <file> -Algorithm SHA256`).
 2. Extract it, close Revit, quit Claude Desktop.
 3. List the detected assistants, then connect the ones you choose:
@@ -132,8 +132,8 @@ More info, then Run anyway). It runs the same `install.ps1`, hidden, and install
    **Always load**. This is asked once.
 3. Open a model and ask your assistant to call `get_model_overview`. Work on a copy of your project.
 4. A first test: ask "List the levels of my model".
-5. For a card in the BIMproxy panel before deletions and scripts, turn on "Approve in Revit" (Settings, "Your approval";
-   off by default). An upgrade keeps your settings. See [Limits](limits.md#approval-in-revit).
+5. A card in Revit waits for your click before the AI deletes existing elements or runs a script ("Approve in Revit", in
+   Settings, "Your approval"; on for new installs). An upgrade keeps your settings. See [Limits](limits.md#approval-in-revit).
 
 ## Troubleshooting
 

@@ -104,11 +104,9 @@ public sealed class PanelCopyRulesTests
     [InlineData("Settings_ApprovalFooter")]
     [InlineData("Settings_ApprovalWriteDescription")]
     [InlineData("Settings_ApprovalDestructiveDescription")]
-    [InlineData("Settings_ApprovalDestructiveDescriptionAll")]
     [InlineData("Settings_ApprovalScriptDescription")]
     [InlineData("Settings_CentralActionsDescription")]
     [InlineData("Settings_ExpertRowDescription")]
-    [InlineData("Settings_ThresholdsFooter")]
     [InlineData("Settings_CircuitBreakerFooter")]
     [InlineData("Settings_FoldersDescription")]
     [InlineData("Settings_LiveViewDescription")]
@@ -131,12 +129,14 @@ public sealed class PanelCopyRulesTests
             ("Settings_ApprovalWriteLabel", "Chaque modification", "Every change"),
             ("Settings_ApprovalWriteDescription", "Créer, modifier, déplacer" + NoBreakSpace + ": une carte à chaque action.", "Create, modify, move: a card for each action."),
             ("Settings_ApprovalDestructiveLabel", "Suppressions et gros changements", "Deletions and large changes"),
-            ("Settings_ApprovalScopeNeedsHuman", "Au-delà des limites", "Above the limits"),
-            ("Settings_ApprovalScopeAll", "À chaque suppression", "Every deletion"),
+            ("Settings_DeleteRowLabel", "Supprimer", "Delete"),
+            ("Settings_ModifyRowLabel", "Modifier", "Change"),
+            ("Settings_MoreThan", "Plus de", "More than"),
+            ("Settings_ApprovalScopeAll", "À chaque fois", "Every time"),
             ("Settings_ApprovalScriptLabel", "Scripts", "Scripts"),
             ("Settings_ApprovalScriptDescription", "Chaque script attend votre clic.", "Each script waits for your click."),
-            ("Settings_ApprovalFooter", "Sans carte, l'IA vous demande dans la conversation au-delà des limites.", "Without a card, the AI asks you in the conversation above the limits."),
-            ("Settings_ApprovalDestructiveDescription", "Et toujours pour vues, feuilles, niveaux, familles et purge. Hors travail de l'IA.", "And always for views, sheets, levels, families and purge. The AI's own work excluded."),
+            ("Settings_ApprovalFooter", "Sans carte, l'IA vous demande dans la conversation au-delà de {0} suppressions ou {1} modifications.", "Without a card, the AI asks you in the conversation above {0} deletions or {1} changes."),
+            ("Settings_ApprovalDestructiveDescription", "Toujours pour vues, feuilles, niveaux, familles et purge. Sauf ce que l'IA vient de créer.", "Always for views, sheets, levels, families and purge. Except what the AI just created."),
             ("Settings_CentralActionsDescription", "Synchroniser, rendre vos éléments empruntés, activer le travail partagé. Votre accord à chaque fois.", "Sync, relinquish your borrowed elements, enable worksharing. Your approval each time."),
         ];
         foreach ((string key, string french, string english) in expected)
@@ -170,8 +170,7 @@ public sealed class PanelCopyRulesTests
     {
         string[] keys =
         [
-            "Settings_ApprovalEnabledDescription", "Settings_ApprovalWriteDescription", "Settings_ApprovalDestructiveDescription", "Settings_ApprovalDestructiveDescriptionAll",
-            "Settings_ApprovalScriptDescription", "Settings_LiveViewDescription", "Settings_UpdatesDescription", "Settings_ExpertRowDescription",
+            "Settings_ApprovalEnabledDescription", "Settings_ApprovalWriteDescription", "Settings_ApprovalDestructiveDescription", "Settings_ApprovalScriptDescription", "Settings_LiveViewDescription", "Settings_UpdatesDescription", "Settings_ExpertRowDescription",
         ];
         foreach (string key in keys)
         {

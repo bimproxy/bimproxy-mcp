@@ -123,13 +123,14 @@ public sealed class OwnWorkIsFreeToDeleteTests
     [Fact]
     public void Authorization_is_reported_for_each_way_a_write_can_be_allowed()
     {
-        // direct: nothing needed a confirmation.
-        PolicyDecision direct = Decide(new WriteImpact(0, 0, 2, SensitiveDeletedKinds.None, "s"), NewDefaults);
+        // direct: nothing needed a confirmation (cards only above the limits).
+        ApprovalModeSettings aboveLimits = NewDefaults with { DestructiveScope = ApprovalDestructiveScope.NeedsHuman };
+        PolicyDecision direct = Decide(new WriteImpact(0, 0, 2, SensitiveDeletedKinds.None, "s"), aboveLimits);
         Authorization(direct, approvedInRevit: false, confirm: false).Should().Be(WriteAuthorization.Direct);
         Authorization(direct, approvedInRevit: false, confirm: true).Should().Be(WriteAuthorization.Direct, "confirm: true that nobody needed is not a confirmation");
 
         // direct: all own, and it would not have needed anything either.
-        PolicyDecision ownSmall = Decide(new WriteImpact(0, 0, 2, SensitiveDeletedKinds.None, "s", OwnDeleteCount: 2), NewDefaults);
+        PolicyDecision ownSmall = Decide(new WriteImpact(0, 0, 2, SensitiveDeletedKinds.None, "s", OwnDeleteCount: 2), aboveLimits);
         Authorization(ownSmall, approvedInRevit: false, confirm: false).Should().Be(WriteAuthorization.Direct);
 
         // own_elements: it would have needed a human.
