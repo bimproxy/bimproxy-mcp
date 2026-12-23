@@ -55,6 +55,8 @@
   <CornerRadius x:Key="Bn.Radius.Overlay">14</CornerRadius>
 
   <!-- Borders -->
+  <Thickness x:Key="Bn.Margin.PopupShadow">12,8,12,16</Thickness>
+  <DropShadowEffect x:Key="Bn.Shadow.Popup" BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.28" Color="Black" />
   <Thickness x:Key="Bn.Border.Thin">1</Thickness>
   <Thickness x:Key="Bn.Border.Right">0,0,1,0</Thickness>
   <Thickness x:Key="Bn.Border.Focus">2</Thickness>

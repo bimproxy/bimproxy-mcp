@@ -119,14 +119,14 @@ To do in Revit, in fifteen minutes, on a detached copy of the model (never on th
 2. Ask the AI: "Give me an overview of this model." In History, open the call.
 3. "Raw response" tab: the `privacy` field shows the level you want (`protected` by default).
 4. "What the AI sees" tab: the project name and the client name are replaced by aliases.
-5. Settings, "Safety limits" page, "Large changes" section: note the values of "Ask me before deleting more than" and "Ask me before changing more than".
+5. Settings, "Your approval": "Approve in Revit" is on, with "Delete: Every time". Note the number next to "Change: More than".
 6. Ask for one write: "Write 'BIMproxy test' in the Comments parameter of a wall."
 7. "Raw response" tab of that call: the `check` field is present, with `"ok":true` if nothing is reported.
 8. At the top of the view, the "1 AI change" pill appears, with "Keep" and "Undo all".
 9. In History, select the call and click "Undo this action" (or "Undo all" on the pill): the wall's comment gets its
    previous value back and the pill goes away.
 10. Close the copy without saving it.
-<!-- source: Strings.resx (Ribbon_PanelName, Nav_Status, Status_AuditModeLabel, Status_AuditSqlite, Nav_History, History_TabRawResponse, History_TabAiView, Settings_ThresholdsSection, Settings_MaxDeleteLabel, Settings_MaxModifyLabel, History_UndoButton, Overlay_Pending_One, Overlay_Keep, Overlay_UndoAll), docs/adr/0016-anonymization.md, src/BIMproxy.Revit/BimproxyApplication.cs (ribbon tab) -->
+<!-- source: Strings.resx (Ribbon_PanelName, Nav_Status, Status_AuditModeLabel, Status_AuditSqlite, Nav_History, History_TabRawResponse, History_TabAiView, Settings_ApprovalSection, Settings_MaxDeleteLabel, Settings_MaxModifyLabel, History_UndoButton, Overlay_Pending_One, Overlay_Keep, Overlay_UndoAll), docs/adr/0016-anonymization.md, src/BIMproxy.Revit/BimproxyApplication.cs (ribbon tab) -->
 
 ## When something goes wrong
 - **Technical logs**: `%LOCALAPPDATA%\BIMproxy\logs\`: `addin-YYYYMMDD.log` (add-in), `server-YYYYMMDD.log` (server) and

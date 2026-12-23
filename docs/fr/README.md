@@ -18,7 +18,7 @@
 Un serveur MCP et un module Revit qui donnent aux assistants IA comme Claude un accès sûr et anonymisé à la maquette Revit
 que vous avez ouverte. Gratuit et open source, Windows uniquement.
 
-Version 0.4.0. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais non testés dans Revit.
+Version 0.4.1. Revit 2027 est testé ; Revit 2024, 2025 et 2026 sont compilés mais non testés dans Revit.
 
 ## Installer
 
@@ -32,7 +32,7 @@ Dans Windows PowerShell, Revit fermé :
 irm https://github.com/bimproxy/bimproxy-mcp/releases/latest/download/get.ps1 | iex
 ```
 
-Ou téléchargez `bimproxy-0.4.0-setup.exe` ou `bimproxy-0.4.0-win-x64.zip` depuis les [versions](https://github.com/bimproxy/bimproxy-mcp/releases/latest).
+Ou téléchargez `bimproxy-0.4.1-setup.exe` ou `bimproxy-0.4.1-win-x64.zip` depuis les [versions](https://github.com/bimproxy/bimproxy-mcp/releases/latest).
 Détails, SmartScreen, Smart App Control et désinstallation : [docs/fr/install.md](install.md).
 Les versions ne sont pas encore signées : [politique de signature](../security/code-signing.md) (en anglais).
 

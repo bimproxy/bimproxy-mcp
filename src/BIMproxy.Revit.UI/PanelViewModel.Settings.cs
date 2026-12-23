@@ -32,7 +32,12 @@ public sealed partial class PanelViewModel
     public string SettingsApprovalSection => UiStrings.Get("Settings_ApprovalSection");
 
     /// <summary>Gets the line under the approval group: off by default, and what happens without a card.</summary>
-    public string SettingsApprovalFooter => UiStrings.Get("Settings_ApprovalFooter");
+    public string SettingsApprovalFooter => _approvalModeEnabled && _approvalModeDestructive
+        ? string.Empty
+        : UiStrings.Format(
+            "Settings_ApprovalFooter",
+            ThresholdsInForce.MaxDeleteWithoutConfirm.ToString(CultureInfo.CurrentCulture),
+            ThresholdsInForce.MaxModifyWithoutConfirm.ToString(CultureInfo.CurrentCulture));
 
     /// <summary>Gets the Settings Approval Mode master toggle label.</summary>
     public string SettingsApprovalEnabledLabel => UiStrings.Get("Settings_ApprovalEnabledLabel");
@@ -50,16 +55,12 @@ public sealed partial class PanelViewModel
     public string SettingsApprovalDestructiveLabel => UiStrings.Get("Settings_ApprovalDestructiveLabel");
 
     /// <summary>Gets the Settings Approval Mode Destructive level description.</summary>
-    public string SettingsApprovalDestructiveDescription => UiStrings.Get(
-        _approvalDestructiveScope == ApprovalDestructiveScope.All
-            ? "Settings_ApprovalDestructiveDescriptionAll"
-            : "Settings_ApprovalDestructiveDescription");
+    public string SettingsApprovalDestructiveDescription => UiStrings.Get("Settings_ApprovalDestructiveDescription");
 
     /// <summary>Gets the label of the row that chooses when a deletion or large change goes to the Revit card.</summary>
     public string SettingsApprovalScopeLabel => UiStrings.Get("Settings_ApprovalScopeLabel");
 
-    /// <summary>Gets the first choice of the scope: only above the safety limits (and for views, sheets, levels, families, purge).</summary>
-    public string SettingsApprovalScopeNeedsHuman => UiStrings.Get("Settings_ApprovalScopeNeedsHuman");
+    private WriteThresholds ThresholdsInForce => (_settingsStore?.Current ?? BimproxySettings.Default).EffectiveThresholds;
 
     /// <summary>Gets the second choice of the scope: every deletion and large change.</summary>
     public string SettingsApprovalScopeAll => UiStrings.Get("Settings_ApprovalScopeAll");
@@ -86,7 +87,7 @@ public sealed partial class PanelViewModel
     /// <summary>Gets the Settings Approval Mode Script level description.</summary>
     public string SettingsApprovalScriptDescription => UiStrings.Get("Settings_ApprovalScriptDescription");
 
-    /// <summary>Gets or sets whether optional "Approve in Revit" mode is enabled (off by default).</summary>
+    /// <summary>Gets or sets whether optional "Approve in Revit" mode is enabled (on for a new install).</summary>
     public bool ApprovalModeEnabled
     {
         get => _approvalModeEnabled;
@@ -96,6 +97,7 @@ public sealed partial class PanelViewModel
             {
                 _approvalModeEnabled = value;
                 OnPropertyChanged();
+                NotifyDeleteLimitUse();
                 NotifyProtection();
                 PersistApprovalMode();
             }
@@ -127,6 +129,7 @@ public sealed partial class PanelViewModel
             {
                 _approvalModeDestructive = value;
                 OnPropertyChanged();
+                NotifyDeleteLimitUse();
                 PersistApprovalMode();
             }
         }
@@ -146,9 +149,6 @@ public sealed partial class PanelViewModel
             }
         }
     }
-
-    /// <summary>Gets the Settings Safety Thresholds section header.</summary>
-    public string SettingsThresholdsSection => UiStrings.Get("Settings_ThresholdsSection");
 
     /// <summary>Gets the Settings Live View switch label ("Show the AI's actions in the view").</summary>
     public string SettingsLiveViewLabel => UiStrings.Get("Settings_LiveViewLabel");
@@ -425,7 +425,7 @@ public sealed partial class PanelViewModel
                 NotifyApprovalScopeChanged();
             }
 
-            OnPropertyChanged(nameof(SettingsSafetyLimitsSummary));
+            NotifyDeleteLimitUse();
             RefreshExpertFromSettings();
         });
 
@@ -468,7 +468,13 @@ public sealed partial class PanelViewModel
     private void NotifyApprovalScopeChanged()
     {
         OnPropertyChanged(nameof(ApprovalDestructiveScopeIndex));
-        OnPropertyChanged(nameof(SettingsApprovalDestructiveDescription));
+        NotifyDeleteLimitUse();
+    }
+
+    private void NotifyDeleteLimitUse()
+    {
+        OnPropertyChanged(nameof(IsDeleteLimitUsed));
+        OnPropertyChanged(nameof(SettingsApprovalFooter));
     }
 
     private void PersistApprovalMode()

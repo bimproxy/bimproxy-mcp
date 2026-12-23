@@ -207,8 +207,10 @@ public sealed class FeedbackRulesTests
         Value(french, "Error_undo_conflict").Should().Be("Cette action ne peut plus être annulée depuis BIMproxy.");
         Value(english, "History_UndoFailed").Should().Be("This action can no longer be undone from BIMproxy.");
         Value(french, "History_UndoFailed").Should().Be("Cette action ne peut plus être annulée depuis BIMproxy.");
-        Value(english, "Approval_NotReversible").Should().Be("Cannot be undone from BIMproxy.");
-        Value(french, "Approval_NotReversible").Should().Be("Non annulable depuis BIMproxy.");
+        Value(english, "Approval_NotReversible").Should().Be("Cannot be undone from BIMproxy");
+        Value(english, "Approval_UndoInRevit").Should().Be("Undo with Ctrl+Z in Revit");
+        Value(french, "Approval_NotReversible").Should().Be("Non annulable depuis BIMproxy");
+        Value(french, "Approval_UndoInRevit").Should().Be("Annulable avec Ctrl+Z dans Revit");
         Value(english, FeedbackRules.UndoNoteKey).Should().Be("Revit's own Undo (Ctrl+Z) still works if needed.");
         Value(french, FeedbackRules.UndoNoteKey).Should().Be("L'annulation de Revit (Ctrl+Z) reste possible si besoin.");
         Value(english, "Rail_Title").Should().Be("AI access");

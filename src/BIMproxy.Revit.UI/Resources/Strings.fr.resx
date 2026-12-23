@@ -482,7 +482,6 @@
   <data name="ToolActive_set_parameters" xml:space="preserve"><value>Modification de paramètres</value></data>
   <data name="ToolPast_apply_parameter_table" xml:space="preserve"><value>Tableau de paramètres appliqué</value></data>
   <data name="ToolActive_apply_parameter_table" xml:space="preserve"><value>Application d&apos;un tableau de paramètres</value></data>
-  <data name="Settings_ThresholdsSection" xml:space="preserve"><value>Grosses modifications</value></data>
   <data name="Settings_MaxDeleteLabel" xml:space="preserve"><value>Me demander avant de supprimer plus de</value></data>
   <data name="Settings_MaxDeleteDescription" xml:space="preserve"><value>L'IA doit vous demander avant de supprimer plus d'éléments.</value></data>
   <data name="Settings_MaxModifyLabel" xml:space="preserve"><value>Me demander avant de modifier plus de</value></data>
@@ -548,7 +547,8 @@
   <data name="Action_CancelAutomation" xml:space="preserve"><value>Annuler la modification en cours</value></data>
   <data name="Approval_CardTitle" xml:space="preserve"><value>Votre autorisation est requise · {0}</value></data>
   <data name="Approval_Reversible" xml:space="preserve"><value>Annulable depuis BIMproxy</value></data>
-  <data name="Approval_NotReversible" xml:space="preserve"><value>Non annulable depuis BIMproxy.</value></data>
+  <data name="Approval_NotReversible" xml:space="preserve"><value>Non annulable depuis BIMproxy</value></data>
+  <data name="Approval_UndoInRevit" xml:space="preserve"><value>Annulable avec Ctrl+Z dans Revit</value></data>
   <data name="Approval_ExpiresIn" xml:space="preserve"><value>Expire dans {0} s</value></data>
   <data name="Approval_RiskWrite" xml:space="preserve"><value>Modification</value></data>
   <data name="Approval_RiskDestructive" xml:space="preserve"><value>Suppression ou grosse modification</value></data>
@@ -562,11 +562,9 @@
   <data name="Settings_ApprovalWriteLabel" xml:space="preserve"><value>Chaque modification</value></data>
   <data name="Settings_ApprovalWriteDescription" xml:space="preserve"><value>Créer, modifier, déplacer : une carte à chaque action.</value></data>
   <data name="Settings_ApprovalDestructiveLabel" xml:space="preserve"><value>Suppressions et gros changements</value></data>
-  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Et toujours pour vues, feuilles, niveaux, familles et purge. Hors travail de l&apos;IA.</value></data>
-  <data name="Settings_ApprovalDestructiveDescriptionAll" xml:space="preserve"><value>Chaque suppression et chaque gros changement attend votre clic.</value></data>
+  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Toujours pour vues, feuilles, niveaux, familles et purge. Sauf ce que l&apos;IA vient de créer.</value></data>
   <data name="Settings_ApprovalScopeLabel" xml:space="preserve"><value>Quand afficher une carte</value></data>
-  <data name="Settings_ApprovalScopeNeedsHuman" xml:space="preserve"><value>Au-delà des limites</value></data>
-  <data name="Settings_ApprovalScopeAll" xml:space="preserve"><value>À chaque suppression</value></data>
+  <data name="Settings_ApprovalScopeAll" xml:space="preserve"><value>À chaque fois</value></data>
   <data name="Settings_ApprovalScriptLabel" xml:space="preserve"><value>Scripts</value></data>
   <data name="Settings_ApprovalScriptDescription" xml:space="preserve"><value>Chaque script attend votre clic.</value></data>
   <data name="AiView_RevealButton" xml:space="preserve"><value>Envoyer tel quel, une fois</value></data>
@@ -741,12 +739,14 @@
   <data name="ScriptApproval_Note_aliases_in_constants" xml:space="preserve"><value>Les alias comme PROJECT_1 dans des constantes (const, attributs, case) ne sont pas remplacés par les vraies valeurs.</value></data>
   <data name="Settings_ExpertSigningFailed" xml:space="preserve"><value>Les scripts n'ont pas pu être activés : BIMproxy n'a pas pu protéger son fichier de réglages (fichier de clé en lecture seule). Ils restent désactivés. Fermez Revit, vérifiez que le dossier des réglages BIMproxy est modifiable, puis réessayez.</value></data>
   <data name="Settings_DisplaySection" xml:space="preserve"><value>Affichage</value></data>
-  <data name="Settings_SafetyLimitsTitle" xml:space="preserve"><value>Limites de sécurité</value></data>
-  <data name="Settings_SafetyLimitsSummary" xml:space="preserve"><value>{0} suppressions · {1} modifications</value></data>
-  <data name="Settings_ThresholdsFooter" xml:space="preserve"><value>Au-delà de ces nombres d&apos;éléments, l&apos;IA doit d&apos;abord vous demander.</value></data>
+  <data name="Settings_SafetyLimitsTitle" xml:space="preserve"><value>Pause automatique</value></data>
+  <data name="Settings_SafetyLimitsDescription" xml:space="preserve"><value>Met l&apos;IA en pause si elle tourne en boucle.</value></data>
+  <data name="Settings_MoreThan" xml:space="preserve"><value>Plus de</value></data>
+  <data name="Settings_DeleteRowLabel" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="Settings_ModifyRowLabel" xml:space="preserve"><value>Modifier</value></data>
   <data name="Settings_CircuitBreakerFooter" xml:space="preserve"><value>Quand une limite est atteinte, BIMproxy met l&apos;IA en pause. Vous pouvez reprendre à tout moment.</value></data>
   <data name="Settings_BackAutomation" xml:space="preserve"><value>Retour aux réglages</value></data>
-  <data name="Settings_FolderWriteShort" xml:space="preserve"><value>Écriture</value></data>
+  <data name="Settings_FolderWriteShort" xml:space="preserve"><value>L&apos;IA peut écrire</value></data>
   <data name="Settings_FolderWriteAutomation" xml:space="preserve"><value>Autoriser l&apos;écriture dans {0}</value></data>
   <data name="Settings_FolderRemoveAutomation" xml:space="preserve"><value>Retirer {0}</value></data>
   <data name="Status_ProtectionSection" xml:space="preserve"><value>Protection</value></data>
@@ -771,7 +771,7 @@
   <data name="Automation_ScriptCode" xml:space="preserve"><value>Code du script</value></data>
   <data name="Language_PickerAutomation" xml:space="preserve"><value>Langue</value></data>
   <data name="Settings_ExpertGroupTitle" xml:space="preserve"><value>Avancé</value></data>
-  <data name="Settings_ApprovalFooter" xml:space="preserve"><value>Sans carte, l&apos;IA vous demande dans la conversation au-delà des limites.</value></data>
+  <data name="Settings_ApprovalFooter" xml:space="preserve"><value>Sans carte, l&apos;IA vous demande dans la conversation au-delà de {0} suppressions ou {1} modifications.</value></data>
   <data name="Settings_ExpertRowDescription" xml:space="preserve"><value>Scripts écrits par l&apos;IA et réponses aux boîtes de dialogue de Revit.</value></data>
   <data name="Settings_WorksharingSection" xml:space="preserve"><value>Travail partagé</value></data>
 </root>

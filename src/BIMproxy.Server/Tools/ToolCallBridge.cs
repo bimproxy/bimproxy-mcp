@@ -761,7 +761,8 @@ internal sealed class ToolCallBridge
             Reason: string.IsNullOrWhiteSpace(prompt.Reason) ? null : _egress.FilterTechnicalText(prompt.Reason!),
             RequestedAtUtc: now,
             ExpiresAtUtc: now + _approvalWaiter.Timeout,
-            ClientName: clientName);
+            ClientName: clientName,
+            UndoInRevit: prompt.UndoInRevit);
         return _approvalWaiter.WaitForApprovalAsync(
             request,
             _gateway.RequestApprovalAsync,

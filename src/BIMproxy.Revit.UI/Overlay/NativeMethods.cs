@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace BIMproxy.Revit.UI.Overlay;
 
-/// <summary>The two window-style calls needed to keep the pill from ever taking the focus away from Revit.</summary>
+/// <summary>The window calls that keep the pill from taking the focus away from Revit, and the colour of a title bar.</summary>
 internal static class NativeMethods
 {
     internal const int GwlExStyle = -20;
@@ -14,6 +14,9 @@ internal static class NativeMethods
     internal const int WsExToolWindow = 0x00000080;
     internal const int WmMouseActivate = 0x0021;
     internal const int MaNoActivate = 3;
+    internal const int DwmUseImmersiveDarkMode = 20;
+    internal const int DwmCaptionColor = 35;
+    internal const int DwmDefaultColor = -1;
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct Rect
@@ -40,4 +43,8 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
     internal static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    /// <summary>Returns an error code, ignored by the callers, on a Windows that does not know the attribute.</summary>
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
 }

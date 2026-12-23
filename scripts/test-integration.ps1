@@ -181,9 +181,9 @@ try {
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
         $dataRoot = Join-Path $folder 'data'
         New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
-        # Tests set what they need; approval in Revit (on for a new install) is off unless a test turns it on.
+        # Tests set what they need and count on limits of 50 and 500; approval in Revit (on for a new install) is off unless a test turns it on.
         if ($Settings) { Copy-Item $Settings (Join-Path $dataRoot 'settings.json') }
-        else { Set-Content -LiteralPath (Join-Path $dataRoot 'settings.json') -Value '{ "approvalMode": { "enabled": false } }' -Encoding ASCII }
+        else { Set-Content -LiteralPath (Join-Path $dataRoot 'settings.json') -Value '{ "approvalMode": { "enabled": false }, "thresholds": { "maxDeleteWithoutConfirm": 50, "maxModifyWithoutConfirm": 500 } }' -Encoding ASCII }
         Write-Host ("   instance {0}: {1} filter(s), about {2:0} s" -f $bin.Index, $bin.Filters.Count, $bin.Seconds)
         [pscustomobject]@{
             Index = $bin.Index; Filters = $bin.Filters; Folder = $folder; DataRoot = $dataRoot

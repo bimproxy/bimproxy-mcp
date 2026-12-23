@@ -31,6 +31,7 @@ public sealed class ExpandedWindowController : IDisposable
 
         _viewModel.ExpandRequested += OnExpandRequested;
         _viewModel.ToggleExpandRequested += OnToggleExpandRequested;
+        _themeManager.ThemeChanged += OnThemeChanged;
     }
 
     /// <summary>Opens or activates the expanded window on the requested page.</summary>
@@ -57,6 +58,7 @@ public sealed class ExpandedWindowController : IDisposable
                 _themeManager.Register(_window);
                 _window.SetRevitOwner(_viewModel.HostInfo.MainWindowHandle);
                 _window.RestoreGeometry(_viewModel.Preferences);
+                _window.ApplyTitleBar(_themeManager.CurrentTheme);
                 _window.Closing += OnWindowClosing;
                 _window.Show();
                 _viewModel.SaveWindowGeometry(_window.Left, _window.Top, _window.Width, _window.Height, isExpanded: true);
@@ -95,6 +97,7 @@ public sealed class ExpandedWindowController : IDisposable
         _disposed = true;
         _viewModel.ExpandRequested -= OnExpandRequested;
         _viewModel.ToggleExpandRequested -= OnToggleExpandRequested;
+        _themeManager.ThemeChanged -= OnThemeChanged;
 
         if (_window is not null)
         {
@@ -103,6 +106,8 @@ public sealed class ExpandedWindowController : IDisposable
             _window = null;
         }
     }
+
+    private void OnThemeChanged(object? sender, BimproxyTheme theme) => _window?.ApplyTitleBar(theme);
 
     private void OnExpandRequested(object? sender, ExpandedPage page) => Show(page);
 

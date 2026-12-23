@@ -89,19 +89,19 @@ Chaque réponse d'écriture contient un court rapport, `check`, sur ce que l'éc
 <!-- source: docs/adr/0008-undo-strategy.md, docs/adr/0032-pending-changes.md, src/BIMproxy.Core/Writes/UndoRecord.cs (UndoConflictEvaluator), Strings.fr.resx (History_UndoFailed), docs/data-transparency.md -->
 
 ## Autorisation dans Revit
-- « Approuver dans Revit » est désactivé par défaut. Au-delà des limites de sécurité, la confirmation passe alors par votre
-  client IA : il vous demande lui-même s'il gère l'élicitation MCP, sinon l'IA vous demande dans la conversation, et rien ne
-  l'empêche de répondre seule. Activez-le dans Réglages, « Votre autorisation », pour une carte dans le panneau BIMproxy que
-  vous seul pouvez cliquer.
-- Activé : chaque modification (si vous le choisissez) ; les suppressions et gros changements au-delà des limites, et
-  toujours pour les vues, feuilles, niveaux, familles existants et la purge (ou chaque suppression, si vous le choisissez) ;
-  les scripts.
+- « Approuver dans Revit » est activé sur les nouvelles installations (depuis la 0.4.1) : une carte que vous seul pouvez
+  cliquer apparaît dans Revit avant que l'IA supprime ce qu'elle n'a pas créé, avant un gros changement et avant un script.
+  Le niveau de confidentialité n'y change rien.
+- Dans Réglages, « Votre autorisation », vous pouvez demander une carte à chaque modification, ou seulement au-delà des
+  limites (alors toujours pour les vues, feuilles, niveaux, familles existants et la purge).
+- Si vous le désactivez, seul ce qui dépasse les limites est confirmé, par votre client IA : il vous demande lui-même s'il
+  gère l'élicitation MCP, sinon l'IA vous demande dans la conversation, et rien ne l'empêche de répondre seule.
 - Supprimer ce que l'IA a créé pendant la session (un niveau avec ses vues compris) se fait sans carte ni confirmation, tant
   que rien d'autre ne part avec ; c'est journalisé et annulable.
 - Chaque réponse d'écriture dit comment elle a été autorisée (`authorization` : directe, approuvée dans Revit, confirmée
   dans la conversation, éléments de l'IA), pour que l'assistant le rapporte tel quel.
 - Une mise à jour garde vos réglages. Une carte sans réponse est refusée au bout de 2 minutes.
-<!-- source: docs/adr/0007-permissions-thresholds.md (amendment 0.4.0), src/BIMproxy.Core/Writes/ApprovalMode.cs, src/BIMproxy.Core/Writes/WritePolicy.cs -->
+<!-- source: docs/adr/0007-permissions-thresholds.md (amendment 0.4.1), src/BIMproxy.Core/Writes/ApprovalMode.cs, src/BIMproxy.Core/Writes/WritePolicy.cs -->
 
 ## Travail à plusieurs (modèle partagé)
 - Recharger la dernière version, rendre ce que l'on possède et synchroniser avec le central existent dans un seul outil, `central_model` (ADR 0038). Recharger ne met à jour que la copie locale et demande la confirmation habituelle. Rendre (seulement ce que l'utilisateur possède et n'a pas modifié) et synchroniser sont refusés tant que l'utilisateur n'a pas activé « Synchroniser avec le fichier central » dans les réglages (désactivé par défaut). Une synchronisation publie pour toute l'équipe et BIMproxy ne peut pas l'annuler : chaque appel demande l'approbation de l'utilisateur dans la fenêtre BIMproxy (le `confirm` de l'IA ne suffit pas) et un commentaire. Jamais dans un lot, une chaîne ou un script, jamais relancée seule. BIMproxy n'emprunte jamais un élément volontairement. Revit emprunte lui-même un élément quand on le modifie.
@@ -142,12 +142,12 @@ Chaque réponse d'écriture contient un court rapport, `check`, sur ce que l'éc
   commande en cours), l'appel est abandonné au bout de 15 s (`revit_busy`).
 - Une réponse d'écriture liste au plus 100 éléments créés, modifiés et supprimés, avec le total. `set_parameters` accepte
   500 changements par appel. Les valeurs avant et après sont limitées à 200.
-- Les seuils de confirmation par défaut sont 50 suppressions et 500 modifications. Vous les changez dans Réglages,
-  « Limites de sécurité », section « Grosses modifications ».
+- Les seuils de confirmation par défaut sont 20 suppressions et 200 modifications. Vous les changez dans Réglages,
+  « Votre autorisation ».
 - Un `read_chain` fait au plus 10 étapes, 100 appels internes et 20 000 éléments par étape.
 - Le tube local accepte 16 connexions et 32 requêtes en cours. Une image fait de 256 à 2048 px de large.
 - Le plus grand modèle de test compte 4 140 murs, 1 200 portes et 600 pièces sur 12 niveaux. Au-delà, rien n'est mesuré.
-<!-- source: docs/adr/0005-revit-execution-queue.md, docs/adr/0031 (section 7), WriteResult.cs (MaxListed), docs/security/threat-model.md (D2, D3), WriteThresholds.cs, Strings.fr.resx (Settings_ThresholdsSection), tests/models/README.md -->
+<!-- source: docs/adr/0005-revit-execution-queue.md, docs/adr/0031 (section 7), WriteResult.cs (MaxListed), docs/security/threat-model.md (D2, D3), WriteThresholds.cs, Strings.fr.resx (Settings_ApprovalSection), tests/models/README.md -->
 
 ## Installation
 - Cette version n'est pas signée. Windows SmartScreen peut afficher « éditeur inconnu », et Revit demande une fois de charger

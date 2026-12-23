@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="..\..\packaging\assets\BIMproxy.ico" Link="Assets\BIMproxy.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\BIMproxy.Core\BIMproxy.Core.csproj" />
   </ItemGroup>
 

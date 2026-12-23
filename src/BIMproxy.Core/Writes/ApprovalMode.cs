@@ -15,7 +15,10 @@ namespace BIMproxy.Core.Writes;
 /// <summary>Which destructive calls the Revit card approves when destructive approval is on.</summary>
 public enum ApprovalDestructiveScope
 {
-    /// <summary>Every call of a tool declared destructive, and every change that needs a human (settings written before 0.4.0).</summary>
+    /// <summary>
+    /// Every deletion of an element the session did not create, every call of a tool declared destructive, and every
+    /// change that needs a human. The default of a new install since 0.4.1.
+    /// </summary>
     All = 0,
 
     /// <summary>
@@ -42,10 +45,10 @@ public sealed record ApprovalModeSettings(
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// Settings of a new install (no settings file): approval in Revit off (the user's choice for 0.4.0); when the user turns
-    /// it on, destructive changes that need a human and scripts go to the card, ordinary writes do not.
+    /// Settings of a new install (no settings file): every deletion of an existing element, large changes and scripts wait
+    /// for the user's click in Revit; ordinary writes and the deletion of the session's own elements do not (ADR 0007).
     /// </summary>
-    public static ApprovalModeSettings Default { get; } = new();
+    public static ApprovalModeSettings Default { get; } = new(Enabled: true, DestructiveScope: ApprovalDestructiveScope.All);
 
     /// <summary>
     /// What a settings file without an approval section means: it was written before approval in Revit was on by default,
@@ -136,6 +139,12 @@ public sealed record PendingApproval(
     /// </summary>
     public string? ClientName { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether Revit's own Undo (Ctrl+Z) reverts the change although BIMproxy cannot: a deletion
+    /// in the model, not a saved or overwritten file.
+    /// </summary>
+    public bool UndoInRevit { get; init; }
+
     /// <summary>Gets the full C# code of a script waiting for approval (expert mode, ADR 0027), or null for any other request.</summary>
     public string? Code { get; init; }
 
@@ -174,6 +183,7 @@ public sealed record PendingApproval(
             message.ExpiresAtUtc)
         {
             ClientName = message.ClientName,
+            UndoInRevit = message.UndoInRevit,
             Code = message.Code,
             Purpose = message.Purpose,
             CodeHash = message.CodeHash,
@@ -634,6 +644,7 @@ public static class ApprovalProtocol
 /// <param name="CodeHash">Optional SHA-256 of the sealed code of a script: the user's grant is bound to it.</param>
 /// <param name="Module">Optional name of a saved script module: the card of a run (with <paramref name="ModuleApprovedAtUtc"/>) or of a save (without it)</param>
 /// <param name="ModuleApprovedAtUtc">Optional date the user approved the module that is run, unchanged</param>
+/// <param name="UndoInRevit">True when Revit's own Undo (Ctrl+Z) reverts the change although BIMproxy cannot</param>
 public sealed record ApprovalRequestMessage(
     string ApprovalId,
     string CallId,
@@ -652,7 +663,8 @@ public sealed record ApprovalRequestMessage(
     string? Purpose = null,
     string? CodeHash = null,
     string? Module = null,
-    DateTimeOffset? ModuleApprovedAtUtc = null);
+    DateTimeOffset? ModuleApprovedAtUtc = null,
+    bool UndoInRevit = false);
 
 /// <summary>
 /// Acknowledgement returned by Revit for <see cref="ApprovalProtocol.RequestMethod"/> and <see

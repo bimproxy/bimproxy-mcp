@@ -7,7 +7,7 @@
   packaging\mcpb\manifest.json) and <OutDir>\server.json (packaging\mcpb\server.json with the version and the .mcpb hash),
   the file "mcp-publisher publish" sends. Called by package.ps1; also runs alone on the server folder of a published zip.
 .EXAMPLE
-  .\scripts\package-mcpb.ps1 -ServerDir C:\tmp\bimproxy-0.4.0\server -LicenseDir C:\tmp\bimproxy-0.4.0 -Version 0.4.0 -OutDir C:\tmp\out
+  .\scripts\package-mcpb.ps1 -ServerDir C:\tmp\bimproxy-0.4.1\server -LicenseDir C:\tmp\bimproxy-0.4.1 -Version 0.4.1 -OutDir C:\tmp\out
 #>
 param(
     [Parameter(Mandatory)][string]$ServerDir,

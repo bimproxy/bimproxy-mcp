@@ -29,8 +29,10 @@ No literal colour, size or duration in views: everything comes from these keys.
 | `Bn.Surface` | `#FFFFFF` | `#2B2B2B` | cards, inputs, buttons |
 | `Bn.Surface2` | `#EBEBEB` | `#3A3A3A` | navigation rail, neutral chips |
 | `Bn.Selected` | `#E0E0E0` | `#3A3A3A` | selected row / nav item |
-| `Bn.Border` | `#E5E5E5` | `#3A3A3A` | 1 px separators and outlines of cards |
-| `Bn.ControlBorder` | `#8A8A8A` | `#8C8C8C` | outline of inputs, radio marks and pickers (≥ 3:1 on Bg and Surface) |
+| `Bn.Border` | `#E5E5E5` | `#3A3A3A` | 1 px separators, hairline of what floats (lists, cards over the view) |
+| `Bn.Field` | `#EFEFEF` | `#3D3D3D` | fill of inputs and pickers: no outline |
+| `Bn.QuietOutline` | none | none | outline of cards and fields, drawn in high contrast only |
+| `Bn.ControlBorder` | `#8A8A8A` | `#8C8C8C` | outline of radio marks (≥ 3:1 on Bg and Surface) |
 | `Bn.Track` | `#E5E5E5` | `#3A3A3A` | progress track |
 | `Bn.Text` | `#1A1A1A` | `#F3F3F3` | primary text |
 | `Bn.Text2` | `#5C5C5C` | `#C5C5C5` | secondary text (≥ 7:1 light) |
@@ -124,13 +126,14 @@ when needed, one line of explanation under the card. A row is one line: label le
 a second line in small grey text only when the label alone is not enough. Groups, in this order: Privacy (three choice
 rows Protected, Strict, Open with what each one does; under the card, the level in use and when a change applies; Open
 asks for a confirmation in a warning card whose default button keeps the protection), Approval (the master switch, the
-three kinds of actions when it is on, and a row "Safety limits" that shows the two thresholds in force), Folders for the
+three kinds of actions when it is on, and next to "Delete" and "Change" the number from which a card appears; without
+cards, one line under the group gives these numbers), Folders for the
 AI (one row per allowed folder: alias, full path in small grey text, a "Write" switch and a Remove icon button; "Add a
 folder..." at the bottom opens the folder picker and the alias is derived from the folder name), Display (live view),
 Updates (the switch, the installed version with its action, and under the card what is sent and to
-whom), then one row "Expert mode" that shows the script mode in force.
+whom), then "Advanced": "Expert mode" that shows the script mode in force, and "Automatic pause".
 
-**Sub-pages of Settings.** "Safety limits" (the thresholds and the safety stop for loops, as number fields) and "Expert
+**Sub-pages of Settings.** "Automatic pause" (the safety stop for loops, as number fields) and "Expert
 mode" open in place of the main list, with a back row at the top that names the page it returns to. Escape and Alt+Left
 go back (while a confirmation card is open, Escape answers the card). Leaving Settings for another page forgets the
 sub-page: Settings always opens on its main list. The keyboard focus follows: it lands on the back row when a sub-page
@@ -218,7 +221,7 @@ privacy level.
 - Live regions: assertive for approval cards, the questions of the privacy and expert warnings and the "could not
   sign" card; polite for notices, validation texts, the pill and the toast.
 - WCAG AA contrast for all text (checked for the token pairs above by `ThemeContrastTests`); visible 2 px `Bn.Accent`
-  focus ring; Windows high-contrast mode switches to system colours.
+  focus ring for the keyboard, never after a click (`FocusRing`); Windows high-contrast mode switches to system colours.
 - Per-monitor DPI; vector icons only.
 - UI thread of Revit: updates batched, no synchronous I/O; journal and history queries off the UI thread.
 

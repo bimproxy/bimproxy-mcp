@@ -243,7 +243,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     public string HistoryRefreshLabel => UiStrings.Get("History_Refresh");
 
     /// <summary>Gets the History empty-state text.</summary>
-    public string HistoryEmptyText => UiStrings.Get("History_Empty");
+    public string HistoryEmptyText => UiStrings.Get(string.IsNullOrWhiteSpace(HistorySearchQuery) ? "Activity_Empty" : "History_Empty");
 
     /// <summary>Gets the History detail empty prompt.</summary>
     public string HistorySelectPrompt => UiStrings.Get("History_SelectPrompt");
@@ -479,6 +479,7 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
             {
                 _historySearchQuery = normalized;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(HistoryEmptyText));
                 RebuildHistoryItems();
             }
         }
@@ -634,7 +635,8 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
     public string RevitVersion => _hostInfo.RevitVersion;
 
     /// <summary>Gets the BIMproxy add-in version string.</summary>
-    public string BimproxyVersion => _hostInfo.BimproxyVersion;
+    public string BimproxyVersion =>
+        Version.TryParse(_hostInfo.BimproxyVersion, out Version? version) && version.Revision == 0 ? version.ToString(3) : _hostInfo.BimproxyVersion;
 
     /// <summary>Gets the localized audit journal mode description.</summary>
     public string AuditJournalMode => _hostInfo.IsPersistentAuditJournal
@@ -964,7 +966,14 @@ public sealed partial class PanelViewModel : INotifyPropertyChanged, IDisposable
         {
             ActivityItem item = compact[i];
             StatePresentation presentation = DescribeItem(item);
-            string primary = UiStrings.ToolPastLabel(item.Tool);
+            string primary = item.IsActive
+                ? UiStrings.ToolActiveLabel(item.Tool)
+                : ViewModels.HistoryLabelRules.PlainLabel(
+                    item.UiState,
+                    item.UiState == UiState.Error && ErrorPresentation.Classify(item.ErrorCode) is (ErrorKind.Failed or ErrorKind.Handshake),
+                    UiStrings.ToolPastLabel(item.Tool),
+                    UiStrings.Get(ViewModels.HistoryLabelRules.NotDoneFormatKey),
+                    UiStrings.Get(ViewModels.HistoryLabelRules.FailedFormatKey));
             string secondary = !string.IsNullOrEmpty(item.ErrorCode)
                 ? ErrorText(item.ErrorCode!)
                 : item.IsActive ? UiStrings.StateLabel(item.UiState) : string.Empty;

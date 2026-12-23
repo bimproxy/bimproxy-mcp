@@ -482,7 +482,6 @@
   <data name="ToolActive_set_parameters" xml:space="preserve"><value>Updating parameters</value></data>
   <data name="ToolPast_apply_parameter_table" xml:space="preserve"><value>Applied a parameter table</value></data>
   <data name="ToolActive_apply_parameter_table" xml:space="preserve"><value>Applying a parameter table</value></data>
-  <data name="Settings_ThresholdsSection" xml:space="preserve"><value>Large changes</value></data>
   <data name="Settings_MaxDeleteLabel" xml:space="preserve"><value>Ask me before deleting more than</value></data>
   <data name="Settings_MaxDeleteDescription" xml:space="preserve"><value>The AI must ask you before deleting more elements than this.</value></data>
   <data name="Settings_MaxModifyLabel" xml:space="preserve"><value>Ask me before changing more than</value></data>
@@ -548,7 +547,8 @@
   <data name="Action_CancelAutomation" xml:space="preserve"><value>Cancel the change in progress</value></data>
   <data name="Approval_CardTitle" xml:space="preserve"><value>Your permission is needed · {0}</value></data>
   <data name="Approval_Reversible" xml:space="preserve"><value>Can be undone from BIMproxy</value></data>
-  <data name="Approval_NotReversible" xml:space="preserve"><value>Cannot be undone from BIMproxy.</value></data>
+  <data name="Approval_NotReversible" xml:space="preserve"><value>Cannot be undone from BIMproxy</value></data>
+  <data name="Approval_UndoInRevit" xml:space="preserve"><value>Undo with Ctrl+Z in Revit</value></data>
   <data name="Approval_ExpiresIn" xml:space="preserve"><value>Expires in {0} s</value></data>
   <data name="Approval_RiskWrite" xml:space="preserve"><value>Change</value></data>
   <data name="Approval_RiskDestructive" xml:space="preserve"><value>Deletion or large change</value></data>
@@ -562,11 +562,9 @@
   <data name="Settings_ApprovalWriteLabel" xml:space="preserve"><value>Every change</value></data>
   <data name="Settings_ApprovalWriteDescription" xml:space="preserve"><value>Create, modify, move: a card for each action.</value></data>
   <data name="Settings_ApprovalDestructiveLabel" xml:space="preserve"><value>Deletions and large changes</value></data>
-  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>And always for views, sheets, levels, families and purge. The AI&apos;s own work excluded.</value></data>
-  <data name="Settings_ApprovalDestructiveDescriptionAll" xml:space="preserve"><value>Every deletion and every large change waits for your click.</value></data>
+  <data name="Settings_ApprovalDestructiveDescription" xml:space="preserve"><value>Always for views, sheets, levels, families and purge. Except what the AI just created.</value></data>
   <data name="Settings_ApprovalScopeLabel" xml:space="preserve"><value>When to show a card</value></data>
-  <data name="Settings_ApprovalScopeNeedsHuman" xml:space="preserve"><value>Above the limits</value></data>
-  <data name="Settings_ApprovalScopeAll" xml:space="preserve"><value>Every deletion</value></data>
+  <data name="Settings_ApprovalScopeAll" xml:space="preserve"><value>Every time</value></data>
   <data name="Settings_ApprovalScriptLabel" xml:space="preserve"><value>Scripts</value></data>
   <data name="Settings_ApprovalScriptDescription" xml:space="preserve"><value>Each script waits for your click.</value></data>
   <data name="AiView_RevealButton" xml:space="preserve"><value>Send as is, once</value></data>
@@ -741,12 +739,14 @@
   <data name="ScriptApproval_Note_aliases_in_constants" xml:space="preserve"><value>Aliases such as PROJECT_1 inside constants (const, attributes, case labels) are not replaced by real values.</value></data>
   <data name="Settings_ExpertSigningFailed" xml:space="preserve"><value>Scripts could not be turned on: BIMproxy could not protect its settings file (the key file is read-only). They stay off. Close Revit, make sure BIMproxy's settings folder is writable, then try again.</value></data>
   <data name="Settings_DisplaySection" xml:space="preserve"><value>Display</value></data>
-  <data name="Settings_SafetyLimitsTitle" xml:space="preserve"><value>Safety limits</value></data>
-  <data name="Settings_SafetyLimitsSummary" xml:space="preserve"><value>{0} deletions · {1} changes</value></data>
-  <data name="Settings_ThresholdsFooter" xml:space="preserve"><value>Above these numbers of elements, the AI must ask you first.</value></data>
+  <data name="Settings_SafetyLimitsTitle" xml:space="preserve"><value>Automatic pause</value></data>
+  <data name="Settings_SafetyLimitsDescription" xml:space="preserve"><value>Pauses the AI if it loops.</value></data>
+  <data name="Settings_MoreThan" xml:space="preserve"><value>More than</value></data>
+  <data name="Settings_DeleteRowLabel" xml:space="preserve"><value>Delete</value></data>
+  <data name="Settings_ModifyRowLabel" xml:space="preserve"><value>Change</value></data>
   <data name="Settings_CircuitBreakerFooter" xml:space="preserve"><value>When a limit is reached, BIMproxy pauses the AI. You can resume at any time.</value></data>
   <data name="Settings_BackAutomation" xml:space="preserve"><value>Back to Settings</value></data>
-  <data name="Settings_FolderWriteShort" xml:space="preserve"><value>Write</value></data>
+  <data name="Settings_FolderWriteShort" xml:space="preserve"><value>AI can write</value></data>
   <data name="Settings_FolderWriteAutomation" xml:space="preserve"><value>Allow writing in {0}</value></data>
   <data name="Settings_FolderRemoveAutomation" xml:space="preserve"><value>Remove {0}</value></data>
   <data name="Status_ProtectionSection" xml:space="preserve"><value>Protection</value></data>
@@ -771,7 +771,7 @@
   <data name="Automation_ScriptCode" xml:space="preserve"><value>Script code</value></data>
   <data name="Language_PickerAutomation" xml:space="preserve"><value>Language</value></data>
   <data name="Settings_ExpertGroupTitle" xml:space="preserve"><value>Advanced</value></data>
-  <data name="Settings_ApprovalFooter" xml:space="preserve"><value>Without a card, the AI asks you in the conversation above the limits.</value></data>
+  <data name="Settings_ApprovalFooter" xml:space="preserve"><value>Without a card, the AI asks you in the conversation above {0} deletions or {1} changes.</value></data>
   <data name="Settings_ExpertRowDescription" xml:space="preserve"><value>Scripts written by the AI and answers to Revit dialogs.</value></data>
   <data name="Settings_WorksharingSection" xml:space="preserve"><value>Worksharing</value></data>
 </root>

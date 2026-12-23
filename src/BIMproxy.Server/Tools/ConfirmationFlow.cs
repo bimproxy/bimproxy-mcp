@@ -154,6 +154,7 @@ internal sealed class ConfirmationFlow
             string? approvalTarget = null;
             string? effectiveRisk = null;
             string? tool = null;
+            bool undoInRevit = false;
 
             if (error.TryGetProperty("details", out JsonElement details) && details.ValueKind == JsonValueKind.Object)
             {
@@ -197,13 +198,18 @@ internal sealed class ConfirmationFlow
                     effectiveRisk = risk.GetString();
                 }
 
+                if (details.TryGetProperty("undoInRevit", out JsonElement undo) && undo.ValueKind == JsonValueKind.String)
+                {
+                    undoInRevit = string.Equals(undo.GetString(), "true", StringComparison.OrdinalIgnoreCase);
+                }
+
                 if (details.TryGetProperty("tool", out JsonElement t) && t.ValueKind == JsonValueKind.String)
                 {
                     tool = t.GetString();
                 }
             }
 
-            info = new ConfirmationPromptInfo(summary, createCount, modifyCount, deleteCount, reversible, reason, approvalTarget, effectiveRisk, tool);
+            info = new ConfirmationPromptInfo(summary, createCount, modifyCount, deleteCount, reversible, reason, approvalTarget, effectiveRisk, tool, undoInRevit);
             return true;
         }
         catch (JsonException)
@@ -223,14 +229,18 @@ internal sealed class ConfirmationFlow
         {
             string reversibleFr = info.Reversible
                 ? "Annulable (bouton « Annuler cette action » ou Ctrl+Z dans Revit)."
-                : "Pas annulable automatiquement : Ctrl+Z dans Revit remet les éléments supprimés.";
+                : info.UndoInRevit
+                    ? "Pas annulable automatiquement : Ctrl+Z dans Revit remet les éléments supprimés."
+                    : "Pas annulable.";
             return $"BIMproxy demande votre accord avant de modifier la maquette Revit. Impact : {info.CreateCount} création(s), "
                 + $"{info.ModifyCount} modification(s), {info.DeleteCount} suppression(s). {reversibleFr}";
         }
 
         string reversibility = info.Reversible
             ? "Reversible (undo available)."
-            : "Not automatically reversible (use Ctrl+Z in Revit to restore deletions).";
+            : info.UndoInRevit
+                ? "Not automatically reversible (use Ctrl+Z in Revit to restore deletions)."
+                : "Cannot be undone.";
         return string.IsNullOrWhiteSpace(info.Reason)
             ? $"{info.Summary} Impact: create {info.CreateCount}, modify {info.ModifyCount}, delete {info.DeleteCount}. {reversibility}"
             : $"{info.Summary} {info.Reason} Impact: create {info.CreateCount}, modify {info.ModifyCount}, delete {info.DeleteCount}. {reversibility}";
@@ -378,4 +388,5 @@ internal sealed record ConfirmationPromptInfo(
     string? Reason,
     string? ApprovalTarget = null,
     string? EffectiveRisk = null,
-    string? Tool = null);
+    string? Tool = null,
+    bool UndoInRevit = false);

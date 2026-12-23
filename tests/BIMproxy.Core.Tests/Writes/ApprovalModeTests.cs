@@ -13,17 +13,15 @@ namespace BIMproxy.Core.Tests.Writes;
 public sealed class ApprovalModeTests
 {
     [Fact]
-    public void A_new_install_has_approval_off_and_when_turned_on_approves_destructive_changes_and_scripts_not_ordinary_writes()
+    public void A_new_install_approves_destructive_changes_and_scripts_in_revit_not_ordinary_writes()
     {
         ApprovalModeSettings defaults = ApprovalModeSettings.Default;
-        defaults.Should().Be(new ApprovalModeSettings(Enabled: false, Write: false, Destructive: true, Script: true, DestructiveScope: ApprovalDestructiveScope.NeedsHuman));
-        defaults.RequiresApproval(RiskLevel.Destructive).Should().BeFalse("the main switch is off by default");
-        ApprovalModeSettings on = defaults with { Enabled = true };
-        on.RequiresApproval(RiskLevel.Read).Should().BeFalse();
-        on.RequiresApproval(RiskLevel.View).Should().BeFalse();
-        on.RequiresApproval(RiskLevel.Write).Should().BeFalse();
-        on.RequiresApproval(RiskLevel.Destructive).Should().BeTrue();
-        on.RequiresApproval(RiskLevel.Script).Should().BeTrue();
+        defaults.Should().Be(new ApprovalModeSettings(Enabled: true, Write: false, Destructive: true, Script: true, DestructiveScope: ApprovalDestructiveScope.All));
+        defaults.RequiresApproval(RiskLevel.Read).Should().BeFalse();
+        defaults.RequiresApproval(RiskLevel.View).Should().BeFalse();
+        defaults.RequiresApproval(RiskLevel.Write).Should().BeFalse();
+        defaults.RequiresApproval(RiskLevel.Destructive).Should().BeTrue();
+        defaults.RequiresApproval(RiskLevel.Script).Should().BeTrue();
         ApprovalModeSettings.DefaultTimeout.Should().Be(TimeSpan.FromMinutes(2));
         ApprovalModeSettings.Legacy.Enabled.Should().BeFalse("an existing install keeps approval off unless the user turned it on");
     }
@@ -62,7 +60,7 @@ public sealed class ApprovalModeTests
     }
 
     [Fact]
-    public void An_upgraded_file_without_a_destructive_scope_means_all_and_a_new_install_writes_needs_human()
+    public void A_file_without_a_destructive_scope_means_all_and_a_new_install_writes_its_scope()
     {
         string folder = NewFolder();
         string old = Path.Combine(folder, "old.json");
@@ -72,7 +70,7 @@ public sealed class ApprovalModeTests
         string fresh = Path.Combine(folder, "settings.json");
         var store = new BimproxySettingsStore(BimproxySettings.Default, fresh);
         store.UpdateLiveViewEnabled(false).Should().BeTrue();
-        File.ReadAllText(fresh).Should().Contain("destructiveScope").And.Contain("needsHuman");
+        File.ReadAllText(fresh).Should().Contain("destructiveScope").And.Contain("\"all\"");
         BimproxySettings.Load(fresh, out _).EffectiveApprovalMode.Should().Be(ApprovalModeSettings.Default);
     }
 
@@ -86,6 +84,41 @@ public sealed class ApprovalModeTests
         decision.RequiresRevitApproval.Should().BeFalse();
         decision.Action.Should().Be(PolicyAction.Run);
         decision.OwnElementsOnly.Should().Be(wouldHaveNeededTheCard);
+    }
+
+    [Theory]
+    [InlineData(RiskLevel.Destructive, 1, 0)]
+    [InlineData(RiskLevel.Destructive, 3, 2)]
+    [InlineData(RiskLevel.Write, 1, 0)]
+    public void On_a_new_install_deleting_one_existing_element_waits_for_the_revit_card_whatever_the_declared_risk(RiskLevel declared, int deleted, int own)
+    {
+        var impact = new WriteImpact(0, 0, deleted, SensitiveDeletedKinds.None, "Delete walls.", OwnDeleteCount: own);
+
+        PolicyDecision asked = WritePolicy.Decide(declared, impact, WriteThresholds.Default, confirm: true, approvalMode: ApprovalModeSettings.Default);
+        asked.Action.Should().Be(PolicyAction.Confirm, "confirm: true from the AI does not replace the card");
+        asked.RequiresRevitApproval.Should().BeTrue();
+        asked.Reason.Should().Contain("did not create");
+
+        WritePolicy.Decide(declared, impact, WriteThresholds.Default, confirm: false, approvalMode: ApprovalModeSettings.Default, approvedInRevit: true)
+            .Action.Should().Be(PolicyAction.Run);
+    }
+
+    [Fact]
+    public void Earlier_deletions_never_make_a_change_that_deletes_nothing_ask()
+    {
+        // 3 deletions by earlier calls of the window are in the count; this call only modifies.
+        var change = new WriteImpact(0, 1, 3, SensitiveDeletedKinds.None, "Move 1 wall.");
+        WritePolicy.Decide(RiskLevel.Write, change, WriteThresholds.Default, confirm: false, approvalMode: ApprovalModeSettings.Default, deletedByThisCall: 0)
+            .Action.Should().Be(PolicyAction.Run);
+    }
+
+    [Fact]
+    public void With_the_scope_above_the_limits_deleting_one_existing_element_runs_without_a_card()
+    {
+        var one = new WriteImpact(0, 0, 1, SensitiveDeletedKinds.None, "Delete 1 wall.");
+        ApprovalModeSettings limits = ApprovalModeSettings.Default with { DestructiveScope = ApprovalDestructiveScope.NeedsHuman };
+        WritePolicy.Decide(RiskLevel.Destructive, one, WriteThresholds.Default, confirm: false, approvalMode: limits)
+            .Action.Should().Be(PolicyAction.Run);
     }
 
     [Theory]

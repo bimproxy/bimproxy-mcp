@@ -9,19 +9,107 @@
   </ResourceDictionary.MergedDictionaries>
 
 
-  <!-- Keyboard focus ring (2 px Bn.Accent, docs/contributing/ui-design.md §6) -->
+  <!-- Keyboard focus ring (2 px Bn.Accent, docs/contributing/ui-design.md §6); never after a click (FocusRing) -->
   <Style x:Key="Bn.FocusVisual">
     <Setter Property="Control.Template">
       <Setter.Value>
         <ControlTemplate>
-          <Border Margin="-2"
+          <Border x:Name="Ring"
+                  Margin="-2"
                   BorderBrush="{DynamicResource Bn.Accent}"
                   BorderThickness="{StaticResource Bn.Border.Focus}"
                   CornerRadius="{StaticResource Bn.Radius.Control}"
-                  SnapsToDevicePixels="True" />
+                  SnapsToDevicePixels="True"
+                  Visibility="Collapsed" />
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsVisible, Source={x:Static controls:FocusRing.State}}" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <!-- Scroll bars: a thin rounded thumb on the page, no track and no arrows (Windows draws a wide white bar otherwise) -->
+  <Style x:Key="Bn.ScrollPage" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Border Background="Transparent" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="Bn.ScrollThumb" TargetType="Thumb">
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Thumb">
+          <Border Background="Transparent">
+            <Border x:Name="Bar"
+                    Margin="3"
+                    Background="{DynamicResource Bn.ControlBorder}"
+                    CornerRadius="3"
+                    Opacity="0.55" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bar" Property="Opacity" Value="1" />
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+              <Setter TargetName="Bar" Property="Opacity" Value="1" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <ControlTemplate x:Key="Bn.ScrollBar.Vertical" TargetType="ScrollBar">
+    <Grid Background="Transparent">
+      <Track x:Name="PART_Track" IsDirectionReversed="True">
+        <Track.DecreaseRepeatButton>
+          <RepeatButton Style="{StaticResource Bn.ScrollPage}" Command="ScrollBar.PageUpCommand" />
+        </Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton>
+          <RepeatButton Style="{StaticResource Bn.ScrollPage}" Command="ScrollBar.PageDownCommand" />
+        </Track.IncreaseRepeatButton>
+        <Track.Thumb>
+          <Thumb Style="{StaticResource Bn.ScrollThumb}" MinHeight="32" />
+        </Track.Thumb>
+      </Track>
+    </Grid>
+  </ControlTemplate>
+  <ControlTemplate x:Key="Bn.ScrollBar.Horizontal" TargetType="ScrollBar">
+    <Grid Background="Transparent">
+      <Track x:Name="PART_Track">
+        <Track.DecreaseRepeatButton>
+          <RepeatButton Style="{StaticResource Bn.ScrollPage}" Command="ScrollBar.PageLeftCommand" />
+        </Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton>
+          <RepeatButton Style="{StaticResource Bn.ScrollPage}" Command="ScrollBar.PageRightCommand" />
+        </Track.IncreaseRepeatButton>
+        <Track.Thumb>
+          <Thumb Style="{StaticResource Bn.ScrollThumb}" MinWidth="32" />
+        </Track.Thumb>
+      </Track>
+    </Grid>
+  </ControlTemplate>
+  <Style TargetType="ScrollBar">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="MinWidth" Value="12" />
+    <Setter Property="Template" Value="{StaticResource Bn.ScrollBar.Vertical}" />
+    <Style.Triggers>
+      <Trigger Property="Orientation" Value="Horizontal">
+        <Setter Property="Width" Value="Auto" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="MinHeight" Value="12" />
+        <Setter Property="Template" Value="{StaticResource Bn.ScrollBar.Horizontal}" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <!-- Typography -->
@@ -69,14 +157,19 @@
     <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Secondary}" />
   </Style>
 
-  <!-- Cards and grouped containers (12 px radius, 1 px border, no panel shadow) -->
+  <!-- Cards and grouped containers (12 px radius, no outline: the fill is enough; high contrast draws one) -->
   <Style x:Key="Bn.Card" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Bn.Border}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.QuietOutline}" />
     <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
     <Setter Property="CornerRadius" Value="{StaticResource Bn.Radius.Card}" />
     <Setter Property="Padding" Value="{StaticResource Bn.Padding.Card}" />
     <Setter Property="SnapsToDevicePixels" Value="True" />
+  </Style>
+
+  <!-- A card that floats over the Revit view keeps a hairline -->
+  <Style x:Key="Bn.Card.Floating" TargetType="Border" BasedOn="{StaticResource Bn.Card}">
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.Border}" />
   </Style>
 
   <Style x:Key="Bn.GroupedCard" TargetType="Border" BasedOn="{StaticResource Bn.Card}">
@@ -104,11 +197,18 @@
     <Setter Property="Control.Template">
       <Setter.Value>
         <ControlTemplate>
-          <Border Margin="2,1,2,0"
+          <Border x:Name="Ring"
+                  Margin="2,1,2,0"
                   BorderBrush="{DynamicResource Bn.Accent}"
                   BorderThickness="{StaticResource Bn.Border.Focus}"
                   CornerRadius="10"
-                  SnapsToDevicePixels="True" />
+                  SnapsToDevicePixels="True"
+                  Visibility="Collapsed" />
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsVisible, Source={x:Static controls:FocusRing.State}}" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
@@ -780,8 +880,8 @@
     <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Bn.Text}" />
-    <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Bn.ControlBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Bn.Field}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.QuietOutline}" />
     <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
     <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
     <Setter Property="Padding" Value="{StaticResource Bn.Padding.Input}" />
@@ -845,12 +945,12 @@
     <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Bn.Text}" />
-    <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Bn.ControlBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Bn.Field}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.QuietOutline}" />
     <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
     <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
     <Setter Property="Width" Value="{StaticResource Bn.Width.NumberInput}" />
-    <Setter Property="Padding" Value="{StaticResource Bn.Padding.ButtonCompact}" />
+    <Setter Property="Padding" Value="8,0,8,0" />
     <Setter Property="controls:NumberField.StepWithArrows" Value="True" />
     <Setter Property="HorizontalContentAlignment" Value="Right" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -929,8 +1029,8 @@
     <Setter Property="FontFamily" Value="{StaticResource Bn.Font.Text}" />
     <Setter Property="FontSize" Value="{StaticResource Bn.FontSize.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Bn.Text}" />
-    <Setter Property="Background" Value="{DynamicResource Bn.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Bn.ControlBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Bn.Field}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Bn.QuietOutline}" />
     <Setter Property="BorderThickness" Value="{StaticResource Bn.Border.Thin}" />
     <Setter Property="MinHeight" Value="{StaticResource Bn.Height.TouchMin}" />
     <Setter Property="Width" Value="{StaticResource Bn.Width.Picker}" />
@@ -984,26 +1084,29 @@
                    Focusable="False"
                    PopupAnimation="None"
                    IsOpen="{TemplateBinding IsDropDownOpen}">
-              <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                      Background="{DynamicResource Bn.Surface}"
-                      BorderBrush="{DynamicResource Bn.ControlBorder}"
-                      BorderThickness="{StaticResource Bn.Border.Thin}"
-                      CornerRadius="{StaticResource Bn.Radius.Control}"
-                      Padding="4"
-                      SnapsToDevicePixels="True">
-                <ScrollViewer Focusable="False">
-                  <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
-                </ScrollViewer>
-              </Border>
+              <Grid Margin="{StaticResource Bn.Margin.PopupShadow}">
+                <!-- The shadow is on its own shape: an effect on the list would blur its text -->
+                <Border Background="{DynamicResource Bn.Surface}"
+                        CornerRadius="{StaticResource Bn.Radius.Control}"
+                        Effect="{StaticResource Bn.Shadow.Popup}" />
+                <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                        Background="{DynamicResource Bn.Surface}"
+                        BorderBrush="{DynamicResource Bn.Border}"
+                        BorderThickness="{StaticResource Bn.Border.Thin}"
+                        CornerRadius="{StaticResource Bn.Radius.Control}"
+                        Padding="4"
+                        SnapsToDevicePixels="True">
+                  <ScrollViewer Focusable="False">
+                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                  </ScrollViewer>
+                </Border>
+              </Grid>
             </Popup>
           </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
-            </Trigger>
-            <Trigger Property="IsDropDownOpen" Value="True">
-              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Bn.Accent}" />
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource Bn.Selected}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter Property="Opacity" Value="0.4" />
@@ -1073,15 +1176,21 @@
                    Focusable="False"
                    PopupAnimation="None"
                    IsOpen="{TemplateBinding IsDropDownOpen}">
-              <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                      Background="{DynamicResource Bn.Surface}"
-                      BorderBrush="{DynamicResource Bn.ControlBorder}"
-                      BorderThickness="{StaticResource Bn.Border.Thin}"
-                      CornerRadius="{StaticResource Bn.Radius.Control}"
-                      Padding="4"
-                      SnapsToDevicePixels="True">
-                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
-              </Border>
+              <Grid Margin="{StaticResource Bn.Margin.PopupShadow}">
+                <!-- The shadow is on its own shape: an effect on the list would blur its text -->
+                <Border Background="{DynamicResource Bn.Surface}"
+                        CornerRadius="{StaticResource Bn.Radius.Control}"
+                        Effect="{StaticResource Bn.Shadow.Popup}" />
+                <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                        Background="{DynamicResource Bn.Surface}"
+                        BorderBrush="{DynamicResource Bn.Border}"
+                        BorderThickness="{StaticResource Bn.Border.Thin}"
+                        CornerRadius="{StaticResource Bn.Radius.Control}"
+                        Padding="4"
+                        SnapsToDevicePixels="True">
+                  <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                </Border>
+              </Grid>
             </Popup>
           </Grid>
           <ControlTemplate.Triggers>

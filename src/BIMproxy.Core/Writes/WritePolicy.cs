@@ -113,7 +113,8 @@ public static class WritePolicy
         bool confirm,
         bool scriptEnabled = false,
         ApprovalModeSettings? approvalMode = null,
-        bool approvedInRevit = false)
+        bool approvedInRevit = false,
+        int? deletedByThisCall = null)
     {
         if (impact is null)
         {
@@ -145,7 +146,9 @@ public static class WritePolicy
 
         // A change that needs a human (a threshold, an always-confirm operation, a sensitive deletion) goes to the Revit card
         // when destructive changes are approved there, whatever its declared risk: the AI cannot confirm it by itself.
-        bool approvalNeeded = approvalMode?.RequiresApproval(effectiveRisk, needsHuman: confirmReason is not null) == true;
+        // With the scope All, so does any deletion of an element the session did not create, even inside an ordinary write.
+        bool deletesExisting = (deletedByThisCall ?? impact.CountedDelete) > 0 && approvalMode?.DestructiveScope == ApprovalDestructiveScope.All;
+        bool approvalNeeded = approvalMode?.RequiresApproval(effectiveRisk, needsHuman: confirmReason is not null || deletesExisting) == true;
 
         // Own work is free to delete: when every removed element was created by this session, neither the confirmation nor
         // the Revit card applies, whatever the kind, the count or the approval scope. Reported so the response can say why.
@@ -156,7 +159,10 @@ public static class WritePolicy
 
         if (approvalNeeded)
         {
-            string approvalReason = confirmReason ?? FormatApprovalModeReason(effectiveRisk);
+            string approvalReason = confirmReason
+                ?? (deletesExisting
+                    ? "Deleting elements this session did not create needs the user's approval in Revit."
+                    : FormatApprovalModeReason(effectiveRisk));
             return approvedInRevit
                 ? new PolicyDecision(PolicyAction.Run, effectiveRisk, approvalReason, reversible, RequiresRevitApproval: true)
                 : new PolicyDecision(PolicyAction.Confirm, effectiveRisk, approvalReason, reversible, RequiresRevitApproval: true);

@@ -89,17 +89,18 @@ Every write response carries a short report, `check`, on what the write touched.
 <!-- source: docs/adr/0008-undo-strategy.md, docs/adr/0032-pending-changes.md, src/BIMproxy.Core/Writes/UndoRecord.cs (UndoConflictEvaluator), Strings.resx (History_UndoFailed), docs/data-transparency.md -->
 
 ## Approval in Revit
-- "Approve in Revit" is off by default. Then, above the safety limits, the confirmation goes through your AI client: it asks
-  you itself when it supports MCP elicitation, otherwise the AI asks you in the conversation, and nothing stops it from
-  answering alone. Turn it on in Settings, "Your approval", for a card in the BIMproxy panel that only you can click.
-- When it is on: every change (if you choose it); deletions and large changes above the limits, and always for existing
-  views, sheets, levels, families and the purge (or every deletion, if you choose it); scripts.
+- "Approve in Revit" is on for new installs (since 0.4.1): a card that only you can click appears in Revit before the AI
+  deletes anything it did not create, before a large change and before a script. The privacy level does not change this.
+- In Settings, "Your approval", you can ask for a card on every change, or only above the limits (then always for existing
+  views, sheets, levels, families and the purge).
+- When you turn it off, only what is above the limits is confirmed, through your AI client: it asks you itself when it
+  supports MCP elicitation, otherwise the AI asks you in the conversation, and nothing stops it from answering alone.
 - Deleting what the AI created in the session (a level with its views included) runs without a card or confirmation, as
   long as nothing else goes with it; it is journaled and undoable.
 - Each write response says how it was authorized (`authorization`: direct, approved in Revit, confirmed in the chat, own
   elements), so the assistant can report it as it was.
 - An upgrade keeps your settings. An unanswered card is declined after 2 minutes.
-<!-- source: docs/adr/0007-permissions-thresholds.md (amendment 0.4.0), src/BIMproxy.Core/Writes/ApprovalMode.cs, src/BIMproxy.Core/Writes/WritePolicy.cs -->
+<!-- source: docs/adr/0007-permissions-thresholds.md (amendment 0.4.1), src/BIMproxy.Core/Writes/ApprovalMode.cs, src/BIMproxy.Core/Writes/WritePolicy.cs -->
 
 ## Working with others (shared model)
 - Reload latest, relinquish and synchronize with central exist in one tool, `central_model` (ADR 0038). Reload latest only
@@ -144,12 +145,11 @@ Every write response carries a short report, `check`, on what the write touched.
   call is abandoned after 15 s (`revit_busy`).
 - A write response lists at most 100 created, modified and deleted elements, with the total. `set_parameters` accepts 500
   changes per call. Before and after values are limited to 200.
-- The default confirmation thresholds are 50 deletions and 500 modifications. You change them in Settings, "Safety limits",
-  section "Large changes".
+- The default confirmation thresholds are 20 deletions and 200 modifications. You change them in Settings, "Your approval".
 - A `read_chain` makes at most 10 steps, 100 inner calls and 20,000 items per step.
 - The local pipe accepts 16 connections and 32 requests in flight. An image is 256 to 2048 px wide.
 - The largest test model has 4,140 walls, 1,200 doors and 600 rooms on 12 levels. Beyond that, nothing is measured.
-<!-- source: docs/adr/0005-revit-execution-queue.md, docs/adr/0031 (section 7), WriteResult.cs (MaxListed), docs/security/threat-model.md (D2, D3), WriteThresholds.cs, Strings.resx (Settings_ThresholdsSection), tests/models/README.md -->
+<!-- source: docs/adr/0005-revit-execution-queue.md, docs/adr/0031 (section 7), WriteResult.cs (MaxListed), docs/security/threat-model.md (D2, D3), WriteThresholds.cs, Strings.resx (Settings_ApprovalSection), tests/models/README.md -->
 
 ## Installation
 - This version is not code-signed. Windows SmartScreen may show "unknown publisher", and Revit asks once whether to load

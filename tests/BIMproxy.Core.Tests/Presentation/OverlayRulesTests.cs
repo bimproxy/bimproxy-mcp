@@ -104,6 +104,8 @@ public sealed class OverlayRulesTests
         var message = new BIMproxy.Core.Writes.ApprovalRequestMessage("a1", "c1", "create_level", "s", 1, 0, 0, true, "write", null, now, now.AddMinutes(2), "claude-code");
 
         BIMproxy.Core.Writes.PendingApproval.FromMessage(message).ClientName.Should().Be("claude-code");
+        BIMproxy.Core.Writes.PendingApproval.FromMessage(message).UndoInRevit.Should().BeFalse();
+        BIMproxy.Core.Writes.PendingApproval.FromMessage(message with { UndoInRevit = true }).UndoInRevit.Should().BeTrue();
         ClientDisplayName.From(null, "Assistant IA").Should().Be("Assistant IA");
     }
 

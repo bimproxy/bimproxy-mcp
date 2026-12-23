@@ -4,7 +4,7 @@
 namespace BIMproxy.Core.Writes;
 
 /// <summary>Configurable safety thresholds governing automatic confirmation prompts for write operations.</summary>
-/// <param name="MaxDeleteWithoutConfirm">Maximum number of elements deleted without asking for confirmation (default 50).</param>
+/// <param name="MaxDeleteWithoutConfirm">Maximum number of elements deleted without asking for confirmation (default 20).</param>
 /// <param name="MaxModifyWithoutConfirm">
 /// Maximum number of elements modified without upgrading to Destructive and asking for confirmation.
 /// </param>
@@ -19,10 +19,10 @@ public sealed record WriteThresholds(
     int CumulativeWindowMinutes = WriteThresholds.DefaultCumulativeWindowMinutes)
 {
     /// <summary>Default maximum deletions allowed without confirmation.</summary>
-    public const int DefaultMaxDeleteWithoutConfirm = 50;
+    public const int DefaultMaxDeleteWithoutConfirm = 20;
 
     /// <summary>Default maximum modifications allowed without upgrading to Destructive and asking for confirmation.</summary>
-    public const int DefaultMaxModifyWithoutConfirm = 500;
+    public const int DefaultMaxModifyWithoutConfirm = 200;
 
     /// <summary>Default length of the cumulative window, in minutes.</summary>
     public const int DefaultCumulativeWindowMinutes = 10;

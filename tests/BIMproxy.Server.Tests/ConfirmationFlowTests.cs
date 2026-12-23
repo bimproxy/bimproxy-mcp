@@ -149,6 +149,7 @@ public sealed class ConfirmationFlowTests : IAsyncLifetime
                     ("modifyCount", "0"),
                     ("deleteCount", "1"),
                     ("reversible", "false"),
+                    ("undoInRevit", "true"),
                     ("effectiveRisk", "destructive")));
             return egress.Failure(ex, call.CallId);
         }
