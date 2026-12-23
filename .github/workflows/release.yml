@@ -190,6 +190,8 @@ jobs:
             artifacts/SHA256SUMS.txt
             artifacts/install-prompt.md
             artifacts/get.ps1
+            artifacts/bimproxy-${{ steps.version.outputs.version }}.mcpb
+            artifacts/server.json
           if-no-files-found: error
 
       - name: Draft the GitHub Release
@@ -211,7 +213,8 @@ jobs:
           $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
           [System.IO.File]::WriteAllText($notes, $section + "`n", (New-Object System.Text.UTF8Encoding($false)))
           # install-prompt.md too: the website links to it in the release of each version. get.ps1: the one-command install.
+          # The .mcpb: the MCP Registry package (server.json, kept in the build files, is published with mcp-publisher).
           gh release create "v$env:VERSION" --draft --verify-tag --title "BIMproxy $env:VERSION" --notes-file $notes `
             "artifacts/bimproxy-$env:VERSION-setup.exe" "artifacts/bimproxy-$env:VERSION-win-x64.zip" artifacts/SHA256SUMS.txt `
-            artifacts/install-prompt.md artifacts/get.ps1
+            artifacts/install-prompt.md artifacts/get.ps1 "artifacts/bimproxy-$env:VERSION.mcpb"
           if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }

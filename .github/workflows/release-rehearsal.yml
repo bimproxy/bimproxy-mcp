@@ -77,14 +77,14 @@ jobs:
         run: |
           $props = Get-Content Directory.Build.props -Raw
           $version = [regex]::Match($props, '<VersionPrefix>(\d+\.\d+\.\d+)</VersionPrefix>').Groups[1].Value
-          foreach ($name in "bimproxy-$version-setup.exe", "bimproxy-$version-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md', 'get.ps1') {
+          foreach ($name in "bimproxy-$version-setup.exe", "bimproxy-$version-win-x64.zip", "bimproxy-$version.mcpb", 'SHA256SUMS.txt', 'install-prompt.md', 'get.ps1') {
             if (-not (Test-Path "artifacts/$name")) { throw "Missing: $name" }
           }
           foreach ($left in 'stage', 'setup-files', 'uninstaller') {
             if (Test-Path "artifacts/$left") { throw "Left behind: artifacts/$left" }
           }
           $lines = @(Get-Content artifacts/SHA256SUMS.txt | Where-Object { $_ })
-          if ($lines.Count -ne 3) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 3." }
+          if ($lines.Count -ne 4) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 4." }
           foreach ($line in $lines) {
             $hash, $name = $line -split '  ', 2
             if ((Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) { throw "Checksum mismatch for $name." }
@@ -183,11 +183,11 @@ jobs:
       - name: Checksums match the files
         run: |
           # Every file release.yml attaches to the draft release.
-          foreach ($name in "bimproxy-$env:VERSION-setup.exe", "bimproxy-$env:VERSION-win-x64.zip", 'SHA256SUMS.txt', 'install-prompt.md', 'get.ps1') {
+          foreach ($name in "bimproxy-$env:VERSION-setup.exe", "bimproxy-$env:VERSION-win-x64.zip", "bimproxy-$env:VERSION.mcpb", 'SHA256SUMS.txt', 'install-prompt.md', 'get.ps1') {
             if (-not (Test-Path "artifacts/$name")) { throw "Missing release file: $name" }
           }
           $lines = @(Get-Content artifacts/SHA256SUMS.txt | Where-Object { $_ })
-          if ($lines.Count -ne 3) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 3." }
+          if ($lines.Count -ne 4) { throw "SHA256SUMS.txt has $($lines.Count) lines, expected 4." }
           foreach ($line in $lines) {
             $hash, $name = $line -split '  ', 2
             $actual = (Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant()

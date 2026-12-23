@@ -1,13 +1,30 @@
-# BIMproxy
+# BIMproxy – Autodesk Revit MCP server
+
+<a href="https://bimproxy.com">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/banner.png">
+    <img src="docs/assets/banner.webp" width="100%" alt="BIMproxy, the Autodesk Revit MCP server: a building model built step by step by MCP tool calls">
+  </picture>
+</a>
+
+<p align="center">
+  <a href="https://bimproxy.com"><b>Website</b></a> ·
+  <a href="https://github.com/bimproxy/bimproxy-mcp/releases/latest"><b>Download</b></a> ·
+  <a href="docs/install.md"><b>Install guide</b></a> ·
+  <a href="docs/README.md"><b>Documentation</b></a> ·
+  <a href="docs/fr/README.md"><b>Français</b></a>
+</p>
 
 An MCP server and Revit add-in that give AI assistants such as Claude safe, anonymized access to the Revit model you have
 open. Free and open source, Windows only.
 
-[bimproxy.com](https://bimproxy.com) · [Documentation](docs/README.md) · [Français](docs/fr/README.md)
-
 Version 0.4.0. Revit 2027 is tested; Revit 2024, 2025 and 2026 are built but not tested in Revit.
 
 ## Install
+
+**Windows 11: turn off Smart App Control first** (Windows Security > App & browser control > Smart App Control settings).
+It blocks every program that is not code-signed, and BIMproxy is not yet. It is not your antivirus: Microsoft Defender
+stays on.
 
 In Windows PowerShell, with Revit closed:
 
