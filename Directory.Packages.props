@@ -9,11 +9,14 @@
   -->
 
   <PropertyGroup>
+    <!-- Loaded in Revit, next to the libraries of Revit and other add-ins: a new major version needs a Revit load test. -->
     <MicrosoftExtensionsVersion>10.0.16</MicrosoftExtensionsVersion>
+    <!-- The MCP server is a process of its own, and ModelContextProtocol sets its minimum. -->
+    <MicrosoftExtensionsVersion Condition="$(MSBuildProjectName.StartsWith('BIMproxy.Server')) or '$(MSBuildProjectName)' == 'BIMproxy.Revit.IntegrationTests'">11.0.1</MicrosoftExtensionsVersion>
   </PropertyGroup>
 
   <ItemGroup Label="Runtime">
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="$(MicrosoftExtensionsVersion)" />

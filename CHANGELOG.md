@@ -5,6 +5,10 @@ Notable changes, by version. Format: [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+### Changed
+- Dependencies: ModelContextProtocol 2.4.1 to 2.5.0 and Microsoft.Extensions 10.0.16 to 11.0.1, in the MCP server only. The
+  Revit add-in keeps 10.0.16.
+
 ## [0.4.1] - 2026-12-23
 
 The AI no longer deletes your existing elements by itself, and the install works in PowerShell from the Microsoft Store.

@@ -20,14 +20,15 @@ Versions are the ones of this release (see Directory.Packages.props in the sourc
       Copyright (c) .NET Foundation and Contributors. Copyright (c) Microsoft Corporation.
   Microsoft.Extensions.DependencyInjection, .DependencyInjection.Abstractions, .Hosting, .Hosting.Abstractions,
   .Logging, .Logging.Abstractions, .Options, .Configuration.*, .Caching.Abstractions, .Diagnostics.*,
-  .FileProviders.*, .FileSystemGlobbing, .Primitives, 10.0.15
-  Microsoft.Extensions.AI.Abstractions, 10.11.0
-  Microsoft.Bcl.AsyncInterfaces, 10.0.15
-  System.Text.Json, 10.0.15
-  System.Security.Cryptography.ProtectedData, 10.0.15
-  System.Diagnostics.EventLog, 10.0.15
+  .FileProviders.*, .FileSystemGlobbing, .Primitives, 11.0.1 (server) and 10.0.16 (Revit add-in)
+  Microsoft.Extensions.AI.Abstractions, 11.1.0
+  Microsoft.Bcl.AsyncInterfaces, 10.0.16
+  System.Text.Json, 11.0.1 (server) and 10.0.16 (Revit add-in)
+  System.Security.Cryptography.ProtectedData, 11.0.1 (server) and 10.0.16 (Revit add-in)
+  System.Diagnostics.EventLog, System.Diagnostics.DiagnosticSource, System.IO.Pipelines, System.Text.Encodings.Web,
+  11.0.1 (server)
   System.Collections.Immutable, System.Reflection.Metadata (dependencies of Roslyn)
-  Microsoft.Data.Sqlite, Microsoft.Data.Sqlite.Core, 10.0.15
+  Microsoft.Data.Sqlite, Microsoft.Data.Sqlite.Core, 10.0.16
       Copyright (c) .NET Foundation and Contributors. Copyright (c) Microsoft Corporation. All rights reserved.
   PolySharp, 1.17.1 (build time: C# language support code compiled into the add-in; no assembly is shipped)
       Copyright (c) 2026 Sergio Pedri
@@ -51,7 +52,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 2. Components under the Apache License 2.0
 ------------------------------------------
 
-  ModelContextProtocol, ModelContextProtocol.Core, 2.4.1
+  ModelContextProtocol, ModelContextProtocol.Core, 2.5.0
       Copyright (c) Model Context Protocol a Series of LF Projects, LLC.
   SQLitePCLRaw.core, SQLitePCLRaw.provider.*, SQLitePCLRaw.bundle_e_sqlite3, 2.1.13
       Copyright 2014-2024 SourceGear, LLC
